@@ -34,6 +34,13 @@ v1 goal.
 - The game image is read **directly from the SD card** (`sdmc:/3ds/sotn/`), so
   modded discs work without an extraction step.
 
+## Input compatibility
+
+The port is not an emulator: the game code is native, and the `.bin` supplies
+data. **Ultimate v1.4 is validated.** Data-only randomizers/mods based on a
+supported base may work; code-changing randomizers need a matching native
+build. See [`docs/INPUTS.md`](docs/INPUTS.md).
+
 **Iteration 2 — 3DS-specific features**
 
 - Always-visible castle map on the bottom screen.
