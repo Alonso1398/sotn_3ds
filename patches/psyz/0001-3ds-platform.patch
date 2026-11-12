@@ -44,16 +44,17 @@ index 106f2c5..1341a1f 100644
      target_link_libraries(psyz PUBLIC SDL3::SDL3 ${PSYZ_LIBS})
 diff --git a/psyz/src/platform/3ds/3ds_audio.c b/psyz/src/platform/3ds/3ds_audio.c
 new file mode 100644
-index 0000000..775637b
+index 0000000..b8c2a59
 --- /dev/null
 +++ b/psyz/src/platform/3ds/3ds_audio.c
-@@ -0,0 +1,98 @@
+@@ -0,0 +1,123 @@
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +// NDSP audio backend: PsyZ's SPU mixer -> 44.1 kHz stereo PCM -> NDSP.
 +#include "3ds_compat.h"
 +#include <psyz.h>
 +#include <psyz/log.h>
 +#include <stdbool.h>
++#include <stdio.h>
 +#include <string.h>
 +
 +#define BUF_FRAMES 512
@@ -68,6 +69,7 @@ index 0000000..775637b
 +static volatile bool stop_requested;
 +static volatile bool paused;
 +static bool inited;
++static bool ndsp_started;
 +
 +static void AudioThread(void* arg) {
 +    (void)arg;
@@ -91,17 +93,36 @@ index 0000000..775637b
 +    }
 +}
 +
++static bool dsp_firmware_available(void) {
++    // libctru's ndspInit can fault inside the DSP address conversion when the
++    // firmware is absent. Check the conventional dump path first.
++    FILE* f = fopen("sdmc:/3ds/dspfirm.cdc", "rb");
++    if (!f) {
++        return false;
++    }
++    fseek(f, 0, SEEK_END);
++    long size = ftell(f);
++    fclose(f);
++    return size > 0;
++}
++
 +int Psyz_AudioInit(void) {
 +    if (inited) {
 +        return 0;
 +    }
 +    Psyz_SpuInit();
 +    LightLock_Init(&lock);
-+    if (R_FAILED(ndspInit())) {
-+        ERRORF("ndspInit failed (DSP firmware missing?)");
++    if (!dsp_firmware_available()) {
++        WARNF("sdmc:/3ds/dspfirm.cdc not found; audio disabled");
 +        inited = true;
 +        return -1;
 +    }
++    if (R_FAILED(ndspInit())) {
++        ERRORF("ndspInit failed (invalid DSP firmware?)");
++        inited = true;
++        return -1;
++    }
++    ndsp_started = true;
 +    ndspSetOutputMode(NDSP_OUTPUT_STEREO);
 +    ndspChnSetInterp(0, NDSP_INTERP_LINEAR);
 +    ndspChnSetRate(0, SAMPLE_RATE);
@@ -119,6 +140,7 @@ index 0000000..775637b
 +    if (!thread) {
 +        ERRORF("failed to create the audio thread");
 +        ndspExit();
++        ndsp_started = false;
 +        inited = true;
 +        return -1;
 +    }
@@ -137,7 +159,10 @@ index 0000000..775637b
 +        threadFree(thread);
 +        thread = NULL;
 +    }
-+    ndspExit();
++    if (ndsp_started) {
++        ndspExit();
++        ndsp_started = false;
++    }
 +    inited = false;
 +}
 +

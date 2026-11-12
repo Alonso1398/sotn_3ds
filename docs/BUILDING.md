@@ -235,6 +235,20 @@ dist/SOTN3DS.cia        (when makerom + bannertool are available)
 - A bootstrapped tree (`python tools/bootstrap.py`) and the PsyZ 3DS patch;
   the script applies the patch if the tree predates it.
 
+### DSP firmware (audio)
+
+NDSP needs the console's DSP firmware at:
+
+```
+sdmc:/3ds/dspfirm.cdc
+```
+
+The bring-up target checks for this file before calling `ndspInit`; without it
+audio is disabled and the app still boots. (libctru's `ndspInit` can data-abort
+if the firmware is absent, which is what the first crash dump showed.)
+To dump it, use `DSP1` / GodMode9's "DSP firmware" extraction and copy the
+resulting `dspfirm.cdc` to `sdmc:/3ds/`.
+
 ### Home Menu metadata and artwork
 
 - `port/3ds/assets/icon.png`, `banner.png`, `banner.wav` are original generated

@@ -111,7 +111,10 @@ PC-specific patches added on top of the mod (all in
 - [x] Top-screen presentation (PS1 VRAM → 320×240 centered on 400×240).
 - [x] Bottom-screen console for logs.
 - [x] D-Pad + Circle Pad + face buttons + L/R + ZL/ZR → L2/R2.
-- [x] NDSP audio: 44.1 kHz stereo pulled from PsyZ's SPU mixer.
+- [x] NDSP audio: 44.1 kHz stereo pulled from PsyZ's SPU mixer; it now
+      checks `sdmc:/3ds/dspfirm.cdc` first and skips audio when missing
+      (the first hardware test crashed inside libctru `ndspInit` because of
+      this).
 - [x] File I/O shims and ISO9660 PVD check of `sdmc:/3ds/sotn/game.bin`.
 - [x] First `.3dsx` builds: `build/upstream/build/3ds-test/sotn3ds-test.3dsx`.
 - [x] Reproducible one-command build: `./build_3ds.sh` → `dist/SOTN3DS.{3dsx,smdh,cia}`.

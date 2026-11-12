@@ -74,6 +74,8 @@ builder/dist/
 # Local toolchain and editor state.
 local.mk
 *.log
+*.dmp
+/dumps/
 *.tmp
 .DS_Store
 Thumbs.db

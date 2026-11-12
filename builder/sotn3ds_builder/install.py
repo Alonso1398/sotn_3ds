@@ -126,6 +126,13 @@ def stage(
     else:
         print("  skip   game.bin (--no-copy-bin)")
 
+    dspfirm = sd_root / "3ds" / "dspfirm.cdc"
+    if not dspfirm.exists():
+        print(
+            f"  note   {dspfirm} is missing; the port will run without audio.\n"
+            "         Copy your console's DSP firmware there to enable NDSP."
+        )
+
     _write_text(game_cue, cue_text(), dry_run=dry_run)
     _write_text(config, config_text(disc), dry_run=dry_run)
 

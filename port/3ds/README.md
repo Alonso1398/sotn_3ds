@@ -9,7 +9,8 @@ This is the libctru side of the port. `tools/bootstrap.py` copies it into
 - [x] libctru init, top-screen presentation, bottom-screen console.
 - [x] PS1 software rasterizer vendored from PsyZ (MIT) and compiled for ARM11.
 - [x] Input: D-Pad + Circle Pad, face buttons, L/R, **ZL/ZR → L2/R2**.
-- [x] Audio: NDSP 44.1 kHz stereo pulled from PsyZ's SPU mixer.
+- [x] Audio: NDSP 44.1 kHz stereo pulled from PsyZ's SPU mixer. Requires
+      `sdmc:/3ds/dspfirm.cdc`; audio is skipped (not crashed) when it is missing.
 - [x] File I/O shims and an ISO9660 PVD sanity check of
       `sdmc:/3ds/sotn/game.bin`.
 - [x] First `.3dsx` builds (`sotn3ds-test.3dsx`).

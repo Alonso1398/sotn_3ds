@@ -97,6 +97,10 @@ metadata, and (if `makerom`/`bannertool` are available) the `.cia`. The builder
 then stages the app and the game data on the SD card. The current target is the
 bring-up harness; the game target replaces it in M3.
 
+**Audio setup:** copy your console's DSP firmware to `sdmc:/3ds/dspfirm.cdc`.
+Without it the port runs silently (the bring-up target now detects this and
+disables NDSP instead of crashing).
+
 ## Controls (planned, New 3DS)
 
 | 3DS | PlayStation |
