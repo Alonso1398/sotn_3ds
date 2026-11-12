@@ -76,6 +76,7 @@ target_compile_definitions(sotn3ds-game PRIVATE
     HARD_LINK
     _internal_version_us
     __psyz
+    SOTN3DS
     SOTN3DS_STATIC_MODULES
 )
 

@@ -743,15 +743,16 @@ index 0000000..065bba3
 +}
 diff --git a/psyz/src/platform/3ds/3ds_log.c b/psyz/src/platform/3ds/3ds_log.c
 new file mode 100644
-index 0000000..3217059
+index 0000000..0338926
 --- /dev/null
 +++ b/psyz/src/platform/3ds/3ds_log.c
-@@ -0,0 +1,19 @@
+@@ -0,0 +1,22 @@
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +#include <psyz.h>
 +#include <psyz/log.h>
 +#include <stdarg.h>
 +#include <stdio.h>
++#include <string.h>
 +
 +void psyz_log(unsigned int level, const char* file, unsigned int line,
 +              const char* func, const char* fmt, ...) {
@@ -760,7 +761,9 @@ index 0000000..3217059
 +    if (level >= sizeof(levels) - 1) {
 +        return;
 +    }
-+    printf("[%c][%s:%u][%s] ", levels[level], file, line, func);
++    const char* base = strrchr(file, '/');
++    base = base ? base + 1 : file;
++    printf("[%c][%s:%u][%s] ", levels[level], base, line, func);
 +    va_start(args, fmt);
 +    vprintf(fmt, args);
 +    va_end(args);
