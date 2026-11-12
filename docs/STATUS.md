@@ -148,10 +148,11 @@ PC-specific patches added on top of the mod (all in
 - [x] Hardware progress: reaches the Konami logo and `entering title loop`.
 - [x] Fixed native crashes found so far:
       `MOD_DUB_STATE` fixed PS1 address, `g_RelicDefs` rodata write,
+      `MOD_MENU_STR` fixed PS1 address, `MOD_MEMCPY` PS1 BIOS pointer,
       RIC2 fixed CD pointer, audio/CD recursive-lock deadlock.
 - [ ] Verify the title screen/first stage after the single-bin + CD changes.
-- [ ] Performance: Konami logo/FMV is ~1 fps and garbled; title-screen
-      performance not yet measured after the CD path fix.
+- [ ] Performance/video: Konami logo/FMV is ~1 fps and garbled even with the
+      single-bin CD path; investigate MDEC/video display and rasterizer.
 - [ ] Sound: still silent in the reported run; check `dspfirm.cdc`, NDSP and
       the SPU/XA path.
 - [ ] Add remaining overlays (weapons, servants, other stages, bosses).

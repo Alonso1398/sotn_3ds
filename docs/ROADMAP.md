@@ -64,7 +64,8 @@ from the game image, plays audio, and survives a suspend/resume.
 - [x] CD/XA/FMV layer fed by `game.cue` from the same `.bin`.
 - [x] Builder copies only `game.bin` + `game.cue` by default.
 - [x] Fixed the first native/PS1 memory mismatches:
-      `MOD_DUB_STATE`, writable `g_RelicDefs`, RIC2 guard.
+      `MOD_DUB_STATE`, writable `g_RelicDefs`, `MOD_MENU_STR`,
+      `MOD_MEMCPY`, RIC2 guard.
 - [ ] Verify the title screen and first stage on hardware.
 - [ ] Audit remaining PS1 fixed addresses / `const` writes as they are reached.
 - [ ] Profile: CPU per subsystem, software rasterizer/MDEC cost, audio.

@@ -1,0 +1,18 @@
+diff --git a/mods/sotn-ultimate/src/menu/2C048_mod_player_select.h b/mods/sotn-ultimate/src/menu/2C048_mod_player_select.h
+index 820d2e4..a912d4c 100644
+--- a/mods/sotn-ultimate/src/menu/2C048_mod_player_select.h
++++ b/mods/sotn-ultimate/src/menu/2C048_mod_player_select.h
+@@ -163,7 +163,12 @@ static const ModJpDubTable g_ModJpDubTable MOD_RO = {
+ // mods/sotn-ultimate/tools/check_menu_text.py) and both versions, for src/dra/
+ // game_handlers.c ModApplyDubText.
+ #include "../../../../src/st/sel/mod_dub_text.h"
+-#if defined(MOD_SATURN_STAGE_TEST)
++#if defined(VERSION_PC) || defined(SOTN3DS)
++// Native targets keep g_MenuStr as a normal array; the PS1 address is not
++// mapped and ModTextSlot must index the native pointer array.
++extern const char* g_MenuStr[110];
++#define MOD_MENU_STR ((u8*)g_MenuStr)
++#elif defined(MOD_SATURN_STAGE_TEST)
+ // test builds (dialogue warp chain): its teleports and stop table add 0x2C
+ // bytes of DRA data before g_MenuStr
+ #define MOD_MENU_STR ((u8*)0x800A83B8)

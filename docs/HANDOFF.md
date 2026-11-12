@@ -14,9 +14,10 @@ for the exact commit.
   reader (`port/3ds/source/iso_3ds.c`) feeds `src/pc/io.c`; the CD/XA/FMV layer
   reads raw sectors from the same image.
 - **Hardware progress:** the `.3dsx` reaches the Konami logo and the
-  `entering title loop` log. The logo is garbled and ~1 fps. Audio has not
-  worked in the reported runs. The current single-bin + CD-path build has not
-  yet been tested on hardware.
+  `entering title loop` log. The logo is still garbled and ~1 fps. The
+  single-bin + ISO reader + CD path builds have been tested; SEL then crashed
+  on `MOD_MENU_STR` (fixed) and `MOD_MEMCPY` (fixed). Audio has not worked in
+  the reported runs.
 - **CIA:** still crashes / is deferred. Use the `.3dsx` for development.
 
 ## Build and run
@@ -65,6 +66,8 @@ it duplicates ~586 MB.
 | Hard freeze in `DoCdCommand` | audio thread held a non-recursive lock, `Psyz_CdPullSamples` re-locked it | `RecursiveLock` |
 | Crash in `ModJpDubCopy` | `MOD_DUB_STATE` hard-coded to PS1 `0x8013644C` | use native `g_ModDub` on PC/3DS |
 | Crash in `ModDubTextCopy` | wrote into `g_RelicDefs`, which is `const`/rodata on native | keep the relic table writable on native |
+| Crash reading `0x800A8458` | `MOD_MENU_STR` fixed at PS1 `0x800A838C` | point it at native `g_MenuStr` |
+| Save/status conversion | `MOD_MEMCPY` called PS1 BIOS `0x800160C4` | use native `memcpy` on PC/3DS |
 | RIC2 path | fixed PS1 pointer `0x8013C000` | disabled the unused native CD overlay path |
 | Konami logo garbage | the game had no CD path, so CD-streamed FMV had no data | pass `game.cue`; builder copies `game.bin`; direct ISO reader |
 
@@ -72,9 +75,11 @@ it duplicates ~586 MB.
 
 1. **Test the current build on hardware.** Use `dist/SOTN3DS.3dsx`, `game.bin`,
    `game.cue`; no `disks/us`.
-2. **Performance.** Konami logo/FMV was ~1 fps. `osSetSpeedupEnable(true)` and
-   `PSYZ_LOG_LEVEL_W` are enabled. Profile the software rasterizer and MDEC;
-   consider frame skip, then a citro3d path.
+2. **Konami logo / FMV.** It is garbled and ~1 fps even with the CD path and
+   single-bin data. The data path is now validated; this is likely the
+   **MDEC decode / video display path** or the software rasterizer. Profile
+   `DecDCT*`/`MDEC` and the display mode; consider frame skip and eventually
+   citro3d.
 3. **Sound.** Confirm `sdmc:/3ds/dspfirm.cdc`, look for the `dspfirm` warning,
    then verify NDSP/SPU and the CD/XA path.
 4. **Remaining PS1 assumptions.** Continue the audit for:
