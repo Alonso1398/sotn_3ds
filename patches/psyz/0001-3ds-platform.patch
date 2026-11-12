@@ -44,10 +44,10 @@ index 106f2c5..1341a1f 100644
      target_link_libraries(psyz PUBLIC SDL3::SDL3 ${PSYZ_LIBS})
 diff --git a/psyz/src/platform/3ds/3ds_audio.c b/psyz/src/platform/3ds/3ds_audio.c
 new file mode 100644
-index 0000000..b8c2a59
+index 0000000..286130f
 --- /dev/null
 +++ b/psyz/src/platform/3ds/3ds_audio.c
-@@ -0,0 +1,123 @@
+@@ -0,0 +1,130 @@
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +// NDSP audio backend: PsyZ's SPU mixer -> 44.1 kHz stereo PCM -> NDSP.
 +#include "3ds_compat.h"
@@ -155,7 +155,14 @@ index 0000000..b8c2a59
 +    }
 +    stop_requested = true;
 +    if (thread) {
-+        threadJoin(thread, U64_MAX);
++        // Do not block shutdown forever if NDSP is stuck in a wave-buffer
++        // submission. The process is exiting; detaching is safer than a hang.
++        if (R_FAILED(threadJoin(thread, 1000000000ULL))) {
++            WARNF("audio thread did not stop in time; detaching");
++            threadDetach(thread);
++            thread = NULL;
++            return;
++        }
 +        threadFree(thread);
 +        thread = NULL;
 +    }
