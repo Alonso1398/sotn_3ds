@@ -68,7 +68,8 @@ it duplicates ~586 MB.
 | Crash in `ModDubTextCopy` | wrote into `g_RelicDefs`, which is `const`/rodata on native | keep the relic table writable on native |
 | Crash reading `0x800A8458` | `MOD_MENU_STR` fixed at PS1 `0x800A838C` | point it at native `g_MenuStr` |
 | Save/status conversion | `MOD_MEMCPY` called PS1 BIOS `0x800160C4` | use native `memcpy` on PC/3DS |
-| Crash writing `0x05224EF8` | `AllocPrimitives()` returned -1 (primitive pool exhausted); SEL wrote through `&g_PrimBuf[-1]`, corrupting `g_GpuUsage` | clear the primitive pool before the SEL menu allocates |
+| Crash writing `0x05224EF8` | `AllocPrimitives()` returned -1 (primitive pool exhausted); SEL wrote through `&g_PrimBuf[-1]`, which aliases `g_GpuUsage` | reset `g_GpuUsage` per SEL frame / at menu init, clear primitives, and return a dummy slot instead of -1 on native |
+| Intro video | PsyZ `libpress` MDEC functions are `NOT_IMPLEMENTED` stubs; `func_801B9C80` in `src/pc/stages/stage_sel.c` just ends the intro | FMV/MDEC is currently skipped/broken; the garbled "logo" is the title screen, not decoded video |
 | RIC2 path | fixed PS1 pointer `0x8013C000` | disabled the unused native CD overlay path |
 | Konami logo garbage | the game had no CD path, so CD-streamed FMV had no data | pass `game.cue`; builder copies `game.bin`; direct ISO reader |
 
@@ -76,11 +77,11 @@ it duplicates ~586 MB.
 
 1. **Test the current build on hardware.** Use `dist/SOTN3DS.3dsx`, `game.bin`,
    `game.cue`; no `disks/us`.
-2. **Konami logo / FMV.** It is garbled and ~1 fps even with the CD path and
-   single-bin data. The data path is now validated; this is likely the
-   **MDEC decode / video display path** or the software rasterizer. Profile
-   `DecDCT*`/`MDEC` and the display mode; consider frame skip and eventually
-   citro3d.
+2. **Title screen / FMV.** PsyZ's `libpress` MDEC entry points are stubs, so
+   the Konami FMV is skipped by the PC SEL stub and any `Game_VideoPlayback`
+   cutscene cannot decode. The garbled image is the title screen. Fix the
+   title-screen texture/VRAM path first; then implement MDEC (`DecDCTin`,
+   `DecDCTout`, `DecDCTvlc`, sync) or a pre-decoded video path.
 3. **Sound.** Confirm `sdmc:/3ds/dspfirm.cdc`, look for the `dspfirm` warning,
    then verify NDSP/SPU and the CD/XA path.
 4. **Remaining PS1 assumptions.** Continue the audit for:

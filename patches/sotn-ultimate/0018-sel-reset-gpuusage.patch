@@ -1,0 +1,76 @@
+diff --git a/src/st/sel/2C048.c b/src/st/sel/2C048.c
+index 216fc14..5c3a81d 100644
+--- a/src/st/sel/2C048.c
++++ b/src/st/sel/2C048.c
+@@ -1,5 +1,6 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ #include "sel.h"
++#include <string.h>
+ #if defined(VERSION_PC) || defined(SOTN3DS)
+ extern void DestroyAllPrimitives(void);
+ #endif
+@@ -1227,6 +1228,13 @@ void Update(void) {
+     s32 temp_s1;
+     s32 var_s4;
+ 
++#if defined(VERSION_PC) || defined(SOTN3DS)
++    // The intro/logo shares the primitive and GPU-usage globals. SEL is
++    // entered without going through DRA's per-frame reset, so start from a
++    // clean slate here as well.
++    memset(&g_GpuUsage, 0, sizeof(g_GpuUsage));
++#endif
++
+ #if defined(MOD_SATURN) && defined(VERSION_US)
+     ModJpDubCopy();
+ #endif
+@@ -1239,9 +1247,9 @@ void Update(void) {
+         break;
+     case Upd_Eng_MenuInit:
+ #if defined(VERSION_PC) || defined(SOTN3DS)
+-        // The logo/intro stage can leave primitives allocated; the
+-        // AllocPrimitives() pool is only 0x400 entries and SEL does not
+-        // check for -1. Clear it before the menu allocates its own.
++        // The logo/intro stage can leave primitives and a corrupted GPU
++        // usage counter behind. Clear both before the menu allocates.
++        memset(&g_GpuUsage, 0, sizeof(g_GpuUsage));
+         DestroyAllPrimitives();
+ #endif
+         g_api.PlaySfx(MU_PRAYER);
+diff --git a/src/st/sel/318CC.c b/src/st/sel/318CC.c
+index b99cc74..0f88ab5 100644
+--- a/src/st/sel/318CC.c
++++ b/src/st/sel/318CC.c
+@@ -392,7 +392,14 @@ void func_801B263C(char* str, s32 id) {
+ 
+ void func_801B2700(s32 tpage, s32 otIdx) {
+     OT_TYPE* ot = g_CurrentBuffer->ot;
+-    DR_MODE* drawMode = &g_CurrentBuffer->drawModes[g_GpuUsage.drawModes];
++    DR_MODE* drawMode;
++
++#if defined(VERSION_PC) || defined(SOTN3DS)
++    if (g_GpuUsage.drawModes >= MAX_DRAW_MODES) {
++        return;
++    }
++#endif
++    drawMode = &g_CurrentBuffer->drawModes[g_GpuUsage.drawModes];
+ 
+     SetDrawMode(drawMode, 0, 0, tpage, &D_80182584);
+     AddPrim(&ot[otIdx], drawMode);
+@@ -402,9 +409,16 @@ void func_801B2700(s32 tpage, s32 otIdx) {
+ void func_801B27A8(s32 x, s32 y, s32 w, s32 h, s32 u, s32 v, s32 clut,
+                    s32 tpage, s32 tge, s32 c) {
+     OT_TYPE* ot = g_CurrentBuffer->ot;
+-    SPRT* sprite = &g_CurrentBuffer->sprite[g_GpuUsage.sp];
++    SPRT* sprite;
+     s32 otIdx = 0x20;
+ 
++#if defined(VERSION_PC) || defined(SOTN3DS)
++    if (g_GpuUsage.sp >= MAX_SPRT_COUNT) {
++        return;
++    }
++#endif
++    sprite = &g_CurrentBuffer->sprite[g_GpuUsage.sp];
++
+     SetSemiTrans(sprite, 0);
+     SetShadeTex(sprite, tge);
+     sprite->x0 = x;

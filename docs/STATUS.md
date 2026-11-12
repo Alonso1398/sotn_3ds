@@ -152,8 +152,9 @@ PC-specific patches added on top of the mod (all in
       SEL primitive-pool exhaustion, RIC2 fixed CD pointer,
       audio/CD recursive-lock deadlock.
 - [ ] Verify the title screen/first stage after the single-bin + CD changes.
-- [ ] Performance/video: Konami logo/FMV is ~1 fps and garbled even with the
-      single-bin CD path; investigate MDEC/video display and rasterizer.
+- [ ] Performance/video: the title screen is slow/garbled; PsyZ's MDEC
+      (`libpress`) is stubbed, so FMV playback is skipped. Fix the
+      title-screen VRAM path and implement MDEC or a pre-decoded video path.
 - [ ] Sound: still silent in the reported run; check `dspfirm.cdc`, NDSP and
       the SPU/XA path.
 - [ ] Add remaining overlays (weapons, servants, other stages, bosses).
