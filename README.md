@@ -29,11 +29,11 @@ v1 goal.
 - Input: a SOTN Ultimate PS1 Track 1 `.bin` (v1.4), or a retail US Track 1 in a
   later phase.
 - Output: a ready-to-run SD card layout with `SOTN3DS.cia` / `SOTN3DS.3dsx`
-  and the extracted game data, or a standalone `.cia` built from the repository.
+  and a single `game.bin`, or a standalone `.cia` built from the repository.
 - Game on the top screen, full 3DS controls, audio, memory-card saves.
-- The builder extracts the user's `.bin` to `sdmc:/3ds/sotn/disks/us` for the
-  game's file loader **and** keeps `game.bin` + `game.cue` for CD/XA music and
-  FMV streaming. The `.bin` is needed on the SD for those streams.
+- The builder copies the user's `.bin` as `sdmc:/3ds/sotn/game.bin` plus
+  `game.cue`. The runtime reads ISO9660 files **and** CD/XA/FMV sectors from
+  that single image; there is no second extracted copy.
 
 ## Input compatibility
 
@@ -78,7 +78,7 @@ See [`docs/PROVENANCE.md`](docs/PROVENANCE.md) for licences and attribution.
 ## Repository layout
 
 ```
-docs/                 Architecture, roadmap, build instructions, controls, status
+docs/                 Architecture, roadmap, build instructions, status, HANDOFF
 tools/bootstrap.py    Fetch the pinned upstream tree and apply our patches
 tools/extract_disc.py Dependency-free ISO9660 extractor for Track 1 images
 tools/pc_baseline.py  Reproduce the vanilla PC PsyZ baseline
@@ -100,10 +100,10 @@ python -m builder.sotn3ds_builder \
     --bin "SOTN Ultimate (PS1 Version) v1.4.bin" --sd /media/SDCARD
 ```
 
-`./build_3ds.sh` builds the current 3DS target, generates the Home Menu
-metadata, and (if `makerom`/`bannertool` are available) the `.cia`. The builder
-then stages the app and the game data on the SD card. The current target is the
-bring-up harness; the game target replaces it in M3.
+`./build_3ds.sh` builds the game target, generates the Home Menu metadata, and
+(if `makerom`/`bannertool` are available) the `.cia`. The builder then stages
+the app and the single `game.bin` on the SD card. `--test` builds the M2
+bring-up harness instead.
 
 **Audio setup:** copy your console's DSP firmware to `sdmc:/3ds/dspfirm.cdc`.
 Without it the port runs silently (the bring-up target now detects this and

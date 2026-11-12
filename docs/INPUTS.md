@@ -45,26 +45,15 @@ changes are not executed. We would need either:
 
 ## How we plan to handle it
 
-The builder extracts the user's `.bin` to the SD data tree and compares the
-**code overlay hashes** against the supported native build.
+The runtime reads the ISO9660 tree directly from the user's `.bin` (single
+copy). The builder can optionally extract a tree (`--extract`) for developer
+inspection and overlay-hash comparison.
 
 1. Detect the **base** by MD5 (Ultimate v1.4, retail US, …).
-2. Extract the ISO9660 tree to `sdmc:/3ds/sotn/disks/us`.
-3. Compare the code overlays (DRA, stage/boss/weapon files) against the native
-   build's expected hashes.
-4. If the code matches and only data differs, allow the disc (data-only mode).
-5. If the code differs, warn and refuse, or select a matching native variant
+2. Read the code overlays through the ISO reader and compare their hashes
+   against the native build.
+3. If the code matches and only data differs, allow the disc (data-only mode).
+4. If the code differs, warn and refuse, or select a matching native variant
    if we ship one.
-6. Keep the builder's known-hash list extendable so new randomizer bases can be
+5. Keep the builder's known-hash list extendable so new randomizer bases can be
    added without changing the runtime.
-
-## What we need to support a specific randomizer
-
-- Its name/version and a link.
-- The base disc it expects (retail US or Ultimate v1.4).
-- Whether it patches code overlays or only data.
-- A patched `.bin` (or the randomizer's source) to compare overlay hashes.
-- Its save-format changes, if any.
-
-Until then, the safe statement is: **Ultimate v1.4 data is supported; arbitrary
-code-changing randomizers are not.**

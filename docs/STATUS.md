@@ -1,5 +1,12 @@
 # Status and validation log
 
+> **3DS player data is single-copy:** the builder copies only `game.bin` +
+> `game.cue`; the runtime reads ISO9660 files and CD/XA/FMV sectors from that
+> image. The extraction sections below describe the **PC baseline/developer**
+> workflow, not the player install. See [`HANDOFF.md`](HANDOFF.md) for the
+> current session state.
+
+
 This page records what has actually been run, not what is planned. It exists so
 the next session does not have to rediscover the same build issues.
 
@@ -131,35 +138,46 @@ PC-specific patches added on top of the mod (all in
 - [x] Generated `port/3ds/game_sources.cmake` from the pinned PC CMake lists.
 - [x] Statically linked DRA + RIC + SEL + NZ0 into `sotn3ds-game`.
 - [x] Static overlay registry (`3ds_module.c`) with SEL/NZ0 entry points.
-- [x] Per-stage duplicate-symbol renaming (`port/3ds/stage_dup_syms.cmake`),
-      including `g_Overlay`, `g_saveIconPal`, `g_ModJpSpill`, `g_ModPspSpill`.
-- [x] Builder extracts the Ultimate `.bin` to `sdmc:/3ds/sotn/disks/us` and
-      reuses the PC file loader.
+- [x] Per-stage duplicate-symbol renaming (`port/3ds/stage_dup_syms.cmake`).
+- [x] Single-copy ISO9660 reader (`port/3ds/source/iso_3ds.c`) wired into
+      `src/pc/io.c`; the SD holds only `game.bin` + `game.cue`.
+- [x] CD/XA/FMV path: `game_main` passes `sdmc:/3ds/sotn/game.cue`; the CD
+      layer reads raw sectors from the same `game.bin`.
 - [x] `build_3ds.sh` defaults to the game target; `--test` builds the harness.
-- [x] `dist/SOTN3DS.3dsx` (game) and `dist/SOTN3DS.cia` build; staged SD layout
-      in `build/test-sd/3ds/sotn` for verification.
-- [ ] Verify the title screen / first stage on hardware.
-- [ ] Add the remaining overlays (other stages, weapons, servants, bosses).
-- [ ] XA music from the extracted `XA_STR1`.
-- [ ] Direct `.bin` mode (optional).
-- [ ] `.cia` boot issue (the 3DSX is the development path for now).
+- [x] `dist/SOTN3DS.3dsx` and `.cia` build.
+- [x] Hardware progress: reaches the Konami logo and `entering title loop`.
+- [x] Fixed native crashes found so far:
+      `MOD_DUB_STATE` fixed PS1 address, `g_RelicDefs` rodata write,
+      RIC2 fixed CD pointer, audio/CD recursive-lock deadlock.
+- [ ] Verify the title screen/first stage after the single-bin + CD changes.
+- [ ] Performance: Konami logo/FMV is ~1 fps and garbled; title-screen
+      performance not yet measured after the CD path fix.
+- [ ] Sound: still silent in the reported run; check `dspfirm.cdc`, NDSP and
+      the SPU/XA path.
+- [ ] Add remaining overlays (weapons, servants, other stages, bosses).
+- [ ] `.cia` boot issue (3DSX is the development path for now).
+- [ ] Remove temporary `SoundInit`/`MainGame` trace prints once stable.
 
 ## Open issues
 
-1. **Game code on 3DS.** The backend skeleton builds, but DRA/SEL/NZ0 and the
-   overlay modules are not linked into the 3DS target yet.
-2. **Static overlays.** Need `nm`-based duplicate-symbol renaming and a
-   registry replacement for `dlopen` before the game can load stages.
-3. **Data layout for the game.** v1 will have the builder extract the `.bin`
-   to `sdmc:/3ds/sotn/disks/us` and reuse the PC file loader. Direct `.bin`
-   reading is an optional later mode.
-4. **`.cia` packaging.** The `.3dsx` builds; makerom/bannertool and the New
-   3DS 124 MB memory mode are still to wire up.
-5. **New stages in the PC target.** The PC CMake overlay list still contains
-   only the retail stages. GDN/PRS/RGDN/RPRS need `add_overlay` entries and
-   their PC `stage_*.c` wrappers before entering the new rooms on PC.
-6. **`sotn-disk` bug.** Reported here; upstream may want a fix. Until then,
-   `tools/extract_disc.py` is the Ultimate extractor.
-7. **Retail vs Ultimate.** The builder recognises retail Track 1 but refuses to
-   install it. Vanilla/retail support is a later phase; the first release is
-   Ultimate-only.
+1. **Title screen verification.** After the single-bin ISO reader and CD path
+   changes, the game still needs a hardware run to confirm the title screen and
+   first stage.
+2. **Performance.** The Konami logo/FMV is ~1 fps and garbled; title-screen
+   performance has not been measured since the CD path was fixed. Speedup and
+   log quieting are enabled. Next levers: frame skip, MDEC/rasterizer profiling,
+   and eventually citro3d.
+3. **Sound.** The reported run was silent. The CD/XA path is now wired; check
+   `sdmc:/3ds/dspfirm.cdc`, the `dspfirm` warning, NDSP, and the SPU mixer.
+4. **Native/PS1 mismatches.** Fixed so far: `MOD_DUB_STATE`, `g_RelicDefs`
+   rodata write, RIC2 fixed CD pointer, audio/CD recursive-lock deadlock.
+   Remaining fixed-address/`const` assumptions are audited as they are reached;
+   see [`HANDOFF.md`](HANDOFF.md) for the list and method.
+5. **Overlays.** Only SEL and NZ0 are linked. Weapons, servants, bosses and the
+   other stages still need static modules.
+6. **`.cia` boot issue.** The 3DSX is the development path for now.
+7. **New stages in the PC target.** GDN/PRS/RGDN/RPRS need PC `add_overlay`
+   entries and wrappers.
+8. **`sotn-disk` bug.** Use `tools/extract_disc.py` for the Ultimate disc.
+9. **Retail vs Ultimate.** Retail Track 1 is recognised but not installable;
+   the first release is Ultimate-only.

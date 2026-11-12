@@ -1,28 +1,8 @@
 diff --git a/src/dra/42398.c b/src/dra/42398.c
-index 464cb7b..d6f15ce 100644
+index 593b0e3..d6f15ce 100644
 --- a/src/dra/42398.c
 +++ b/src/dra/42398.c
-@@ -31,7 +31,9 @@ static s32 g_DebugWaitInfoTimer;
- // Saturn port: takes over the dropped video recorder's slot so DRA's BSS
- // keeps its retail size
- s32 g_GodspeedTapTimer;
--#else
-+#endif
-+#if !defined(MOD_GODSPEED) || defined(VERSION_PC)
-+// The PC target keeps the video recorder code; the disc build drops it.
- static s32 g_DebugRecordVideoFid;
- #endif
- static s16 D_80136308[128];
-@@ -270,7 +272,7 @@ const u8 g_ModDraPad[MOD_DRA_PAD] = {1};
- // and HBlank readouts further down, are only called from the HD/PC parts of
- // DebugUpdate and MainGame. The mod drops them on US to make room (see
- // g_ModDraPad and MOD_DATA_PAD).
--#if !defined(MOD_SATURN)
-+#if !defined(MOD_SATURN) || defined(VERSION_PC)
- const char* D_800A0144[] = {
-     "normal", "dark", "light", "reverse", "pale",
- };
-@@ -822,6 +824,9 @@ void MainGame(void) {
+@@ -824,6 +824,9 @@ void MainGame(void) {
      ChangeClearPAD(0);
      SetupEvents();
      ResetGraph(0);
@@ -32,7 +12,7 @@ index 464cb7b..d6f15ce 100644
      SetGraphDebug(0);
      InitGeom();
      GsInitVcount();
-@@ -843,6 +848,9 @@ void MainGame(void) {
+@@ -845,6 +848,9 @@ void MainGame(void) {
  #endif
      g_CurrentBuffer = &g_GpuBuffers[0];
  #if defined(VERSION_US)
@@ -42,7 +22,7 @@ index 464cb7b..d6f15ce 100644
      SetCdPos(OFF_SD_XA_STR1);
  #elif defined(VERSION_HD)
      do {
-@@ -851,9 +859,24 @@ void MainGame(void) {
+@@ -853,9 +859,24 @@ void MainGame(void) {
      SetCdPos(CdPosToInt(&fp));
  #endif
      SoundInit();

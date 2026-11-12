@@ -24,10 +24,14 @@ The builder:
 1. checks the file size and computes its MD5,
 2. matches it against `upstream.lock` (Ultimate v1.4 is recognised; retail US
    is recognised but not yet installable),
-3. creates `sdmc:/3ds/sotn/`, copies the `.bin`, writes `game.cue` and
-   `sotn3ds.cfg`, and extracts the ISO tree to `disks/us`,
+3. creates `sdmc:/3ds/sotn/`, copies the `.bin` as `game.bin`, writes
+   `game.cue` and `sotn3ds.cfg`,
 4. copies `dist/SOTN3DS.cia` (and `.3dsx` if present) to the card,
 5. prints whether to install the CIA with FBI or launch the 3DSX.
+
+**The `.bin` is the only game-data copy.** The runtime reads ISO9660 files and
+CD/XA/FMV sectors from it; `disks/us` is no longer used. If you have an old
+`disks/us` tree on the card, delete it to reclaim ~586 MB.
 
 Useful flags:
 
@@ -35,10 +39,12 @@ Useful flags:
 python -m builder.sotn3ds_builder --bin game.bin --out ./sd-staging   # no SD, just stage
 python -m builder.sotn3ds_builder --bin game.bin --verify            # hash only
 python -m builder.sotn3ds_builder --bin game.bin --sd /media/SD --no-copy-bin
+python -m builder.sotn3ds_builder --bin game.bin --sd /media/SD --extract  # developer tree
 python -m builder.sotn3ds_builder --bin game.bin --sd /media/SD --dry-run
 ```
 
-The `.bin` is **copied**, not moved or modified. You keep the original.
+`--extract` writes a `disks/us` tree for debugging/overlay inspection; the
+current runtime ignores it. The `.bin` is **copied**, not moved or modified.
 
 ## B. Developer: PC PsyZ baseline
 
@@ -263,8 +269,8 @@ resulting `dspfirm.cdc` to `sdmc:/3ds/`.
 
 `build_3ds.sh` now defaults to the **game target** (`sotn3ds-game`): DRA +
 RIC + SEL + NZ0 statically linked, with the static overlay registry. The SD
-data tree is extracted by the builder to `sdmc:/3ds/sotn/disks/us`. Use
-`--test` for the M2 bring-up harness.
+holds one `game.bin`; the runtime reads ISO9660 files and CD/XA/FMV sectors
+from it. Use `--test` for the M2 bring-up harness.
 
 ## D. Emulator notes
 

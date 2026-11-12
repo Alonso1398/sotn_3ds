@@ -1,0 +1,68 @@
+diff --git a/src/pc/io.c b/src/pc/io.c
+index 0b633ae..57be623 100644
+--- a/src/pc/io.c
++++ b/src/pc/io.c
+@@ -2,6 +2,10 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include "pc.h"
++#if defined(SOTN3DS)
++#include "iso_3ds.h"
++#include <string.h>
++#endif
+ 
+ struct FileAsStringCbParams {
+     bool (*callback)(const struct FileAsString*);
+@@ -72,6 +76,24 @@ static bool _FileUseContentCb(const struct FileOpenRead* f) {
+ // true if successful.
+ bool FileOpenRead(
+     bool (*cb)(const struct FileOpenRead*), const char* filename, void* param) {
++#if defined(SOTN3DS)
++    size_t len = 0;
++    void* content = Sotn3dsIsoReadAll(filename, &len);
++    if (!content) {
++        ERRORF("unable to open '%s'", filename);
++        return false;
++    }
++    FILE* f = fmemopen(content, len, "rb");
++    if (!f) {
++        free(content);
++        return false;
++    }
++    struct FileOpenRead s = {filename, f, len, param};
++    bool r = cb(&s);
++    fclose(f);
++    free(content);
++    return r;
++#else
+     INFOF("open '%s'", filename);
+     FILE* f = fopen(filename, "rb");
+     if (f == NULL) {
+@@ -91,11 +113,19 @@ bool FileOpenRead(
+     bool r = cb(&s);
+     fclose(f);
+     return r;
++#endif
+ }
+ 
+ // Read the content of a binary file into the specified buffer by maxlen bytes.
+ // The number of read bytes is returned; a negative value represents a failure.
+ int FileReadToBuf(const char* filename, void* dst, int offset, size_t maxlen) {
++#if defined(SOTN3DS)
++    int n = Sotn3dsIsoReadFile(filename, dst, (unsigned)offset, maxlen);
++    if (n < 0) {
++        ERRORF("unable to read '%s'", filename);
++    }
++    return n;
++#else
+     INFOF("open '%s'", filename);
+     FILE* f = fopen(filename, "rb");
+     if (f == NULL) {
+@@ -106,6 +136,7 @@ int FileReadToBuf(const char* filename, void* dst, int offset, size_t maxlen) {
+     size_t bytesRead = fread(dst, 1, maxlen, f);
+     fclose(f);
+     return (int)(bytesRead);
++#endif
+ }
+ 
+ // Read the content of a file as a null-terminated string and pass it to

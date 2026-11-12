@@ -4,8 +4,7 @@
 The layout is intentionally small and stable:
 
     <sd>/3ds/sotn/
-        disks/us/         ISO9660 tree extracted from the user's Track 1
-        game.bin          optional copy of the Track 1 image
+        game.bin          the user's Track 1 image (the only data copy)
         game.cue          generated single-track cue
         sotn3ds.cfg       JSON metadata for the runtime
         saves/            PS1 memory-card images
@@ -53,7 +52,7 @@ def cue_text(bin_name: str = "game.bin") -> str:
     )
 
 
-def config_text(disc: DiscImage) -> str:
+def config_text(disc: DiscImage, extract_data: bool) -> str:
     payload = {
         "schema": CONFIG_SCHEMA,
         "title": "Castlevania: Symphony of the Night",
@@ -66,10 +65,11 @@ def config_text(disc: DiscImage) -> str:
             "file": "game.bin",
             "cue": "game.cue",
         },
-        "data": {
-            "mode": "extracted",
-            "path": "disks/us",
-        },
+        "data": (
+            {"mode": "extracted", "path": "disks/us"}
+            if extract_data
+            else {"mode": "bin", "file": "game.bin"}
+        ),
         "features": {
             "bottom_screen_map": True,
             "stereo_3d": True,
@@ -110,7 +110,7 @@ def stage(
     sd_root: Path,
     app_dir: Path | None,
     *,
-    extract_data: bool = True,
+    extract_data: bool = False,
     copy_bin: bool = True,
     dry_run: bool = False,
     force: bool = False,
@@ -149,12 +149,18 @@ def stage(
                 progress=progress,
             )
     else:
-        print("  skip   ISO extraction (--no-extract)")
+        print("  data   game.bin is read directly by the ISO9660 loader")
+        if (root / "disks" / "us").exists():
+            print(f"  note   old extracted tree still at {root / 'disks' / 'us'}")
+            print("         it is no longer used and can be deleted")
 
     if copy_bin:
         _copy_file(disc.path, game_bin, dry_run=dry_run, force=force)
     else:
-        print("  skip   game.bin (use --copy-bin to keep the image on SD)")
+        print("  skip   game.bin (--no-copy-bin)")
+
+    if not copy_bin and not extract_data:
+        raise InstallError("no game data selected: copy game.bin or use --extract")
 
     dspfirm = sd_root / "3ds" / "dspfirm.cdc"
     if not dspfirm.exists():
@@ -164,7 +170,7 @@ def stage(
         )
 
     _write_text(game_cue, cue_text(), dry_run=dry_run)
-    _write_text(config, config_text(disc), dry_run=dry_run)
+    _write_text(config, config_text(disc, extract_data), dry_run=dry_run)
 
     copied_apps: list[Path] = []
     if app_dir is not None:

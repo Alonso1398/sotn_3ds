@@ -1,5 +1,5 @@
 diff --git a/src/config_us.h b/src/config_us.h
-index fdbb825..d3a4832 100644
+index 9bde13a..d3a4832 100644
 --- a/src/config_us.h
 +++ b/src/config_us.h
 @@ -206,9 +206,12 @@ SpellDef g_SpellDefs[] = {
@@ -17,12 +17,3 @@ index fdbb825..d3a4832 100644
  const
  #endif
  RelicDesc g_RelicDefs[] = {
-@@ -284,7 +287,7 @@ const
-         999999,
- };
- 
--#if defined(MOD_SATURN) && defined(MOD_DRA_CONFIG)
-+#if defined(MOD_SATURN) && defined(MOD_DRA_CONFIG) && !defined(VERSION_PC)
- // Saturn port: the System screen's "Ultimate settings" row and popup
- // (mods/sotn-ultimate/src/menu/sysopt.c, in BIN/ARC_F2.BIN, loaded only
- // in Alucard games): the three stubs menu.c calls instead of func_800F5E68 /

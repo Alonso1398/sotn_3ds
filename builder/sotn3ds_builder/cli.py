@@ -41,14 +41,14 @@ def _parser() -> argparse.ArgumentParser:
         help=f"directory containing SOTN3DS.cia/.3dsx (default: {DEFAULT_APP_DIR})",
     )
     p.add_argument(
-        "--copy-bin",
+        "--extract",
         action="store_true",
-        help="compatibility no-op; game.bin is copied by default",
+        help="also extract the ISO9660 tree (developer/debug mode; not used by the runtime)",
     )
     p.add_argument(
         "--no-extract",
         action="store_true",
-        help="do not extract the ISO9660 tree (use existing disks/us data)",
+        help="compatibility no-op; game.bin is read directly",
     )
     p.add_argument(
         "--no-copy-bin",
@@ -115,7 +115,7 @@ def main(argv: list[str] | None = None) -> int:
             disc,
             target,
             args.app if args.app is not None else None,
-            extract_data=not args.no_extract,
+            extract_data=args.extract,
             copy_bin=not args.no_copy_bin,
             dry_run=args.dry_run,
             force=args.force,

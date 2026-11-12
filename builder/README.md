@@ -29,15 +29,16 @@ python -m builder.sotn3ds_builder \
 (default: `<repo>/dist`). If it is empty, the builder still stages the game
 data and tells you to add the application later.
 
-The `.bin` is copied to `game.bin` by default because the CD/XA/movie streams
-read from the disc image. Use `--no-copy-bin` only if it is already on the
-card.
+The `.bin` is copied to `game.bin` by default. It is the **only** game-data
+copy: the runtime reads the ISO9660 files and the CD/XA/FMV sectors from it.
+`--extract` is a developer/debug option that also writes a `disks/us` tree;
+the current runtime does not use it.
 
 ## What it writes
 
 ```
 <sd>/3ds/sotn/
-  game.bin          the input .bin (needed for CD/XA/FMV streams)
+  game.bin          the input .bin; the runtime reads files from it
   game.cue          generated single-track cue
   sotn3ds.cfg       JSON: version, MD5, size, feature flags
   saves/            PS1 memory-card files (created by the runtime)

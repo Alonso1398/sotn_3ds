@@ -17,6 +17,7 @@ add_executable(sotn3ds-test
 target_include_directories(sotn3ds-test PRIVATE
     "${UPSTREAM_DIR}/tools/psyz/psyz/include"
     "${UPSTREAM_DIR}/tools/psyz/psyz/src/platform/3ds"
+    "${CMAKE_CURRENT_SOURCE_DIR}/source"
 )
 target_link_libraries(sotn3ds-test PRIVATE psyz)
 target_compile_options(sotn3ds-test PRIVATE -O2 -g -std=gnu17)
@@ -47,6 +48,7 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/stage_dup_syms.cmake")
 
 add_executable(sotn3ds-game
     source/game_main.c
+    source/iso_3ds.c
     "${UPSTREAM_DIR}/tools/psyz/psyz/src/platform/3ds/3ds_module.c"
     ${GAME_SOURCE_FILES_PC}
     ${GAME_SOURCE_FILES_DRA}
@@ -66,6 +68,7 @@ target_include_directories(sotn3ds-game PRIVATE
     "${UPSTREAM_DIR}/tools/psyz/psyz/include"
     "${UPSTREAM_DIR}/tools/psyz/psyz/src"
     "${UPSTREAM_DIR}/tools/psyz/psyz/src/platform/3ds"
+    "${CMAKE_CURRENT_SOURCE_DIR}/source"
 )
 
 target_compile_definitions(psyz PRIVATE PSYZ_LOG_LEVEL=LOG_LEVEL_W)

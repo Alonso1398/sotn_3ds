@@ -5,6 +5,7 @@
 #include <unistd.h>
 #include <psyz.h>
 #include "pc.h"
+#include "iso_3ds.h"
 
 int main(int argc, char** argv) {
     (void)argc;
@@ -21,6 +22,12 @@ int main(int argc, char** argv) {
     if (chdir("sdmc:/3ds/sotn") != 0) {
         printf("error: cannot chdir to sdmc:/3ds/sotn\n");
         printf("stage the data with the builder first.\n");
+        gfxExit();
+        return 1;
+    }
+
+    if (!Sotn3dsIsoInit("sdmc:/3ds/sotn/game.bin")) {
+        printf("error: cannot mount sdmc:/3ds/sotn/game.bin\n");
         gfxExit();
         return 1;
     }

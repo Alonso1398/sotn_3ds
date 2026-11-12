@@ -46,10 +46,10 @@ plays a test tone, reads input, and mounts `sdmc:/3ds/sotn/game.bin`.
 - [x] Implement `3ds_audio.c` (NDSP linear PCM, ring buffer).
 - [x] Implement basic file I/O and a PVD check of `game.bin`.
 - [x] Build a `.3dsx` (`sotn3ds-test.3dsx`) with `tools/build_3ds_test.sh`.
-- [ ] Implement XA music from the extracted `SD/XA_STR1`/sector map.
-- [ ] (Later) direct `.bin` mode without extraction.
+- [x] Implement the XA/CD audio path from the single `game.bin`.
+- [x] Read ISO9660 files directly from `game.bin` (no extracted tree).
 - [ ] Implement `save_3ds.c` (PS1 memory-card files on SD).
-- [ ] Implement the static overlay registry (`module_3ds.c`).
+- [x] Implement the static overlay registry (`module_3ds.c`).
 - [ ] Build a 124 MB New 3DS `.cia`.
 - [ ] Run on hardware/emulator and survive suspend/resume.
 
@@ -60,12 +60,16 @@ from the game image, plays audio, and survives a suspend/resume.
 
 - [x] Link `DRA`, `RIC`, `SEL` and `NZ0` statically.
 - [x] Static overlay registry and per-stage duplicate-symbol renaming.
-- [x] Builder extraction of the `.bin` to the SD data tree.
-- [ ] Boot to the title screen and start a new game on hardware.
-- [ ] Fix memory, alignment and endianness issues found by the 3DS backend.
-- [ ] Profile: CPU per subsystem, rasterizer cost, audio underruns, frame
-      pacing. Target 60 Hz logic and a stable 60 Hz presentation on New 3DS.
+- [x] Single-copy data: runtime ISO9660 reader over `game.bin`.
+- [x] CD/XA/FMV layer fed by `game.cue` from the same `.bin`.
+- [x] Builder copies only `game.bin` + `game.cue` by default.
+- [x] Fixed the first native/PS1 memory mismatches:
+      `MOD_DUB_STATE`, writable `g_RelicDefs`, RIC2 guard.
+- [ ] Verify the title screen and first stage on hardware.
+- [ ] Audit remaining PS1 fixed addresses / `const` writes as they are reached.
+- [ ] Profile: CPU per subsystem, software rasterizer/MDEC cost, audio.
 - [ ] Add a frame-skip fallback and a performance overlay.
+- [ ] Remove the temporary boot trace `printf`s once stable.
 
 **Acceptance:** playable from the title screen through the Castle Entrance on
 a New 3DS, with audio and saves, at 60 Hz logic.

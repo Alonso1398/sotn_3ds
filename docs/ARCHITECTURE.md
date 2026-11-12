@@ -70,38 +70,31 @@ shows the software path is the bottleneck.
 
 ## 4. Disc access
 
-**v1 uses an extracted data tree, not a runtime ISO reader.** The `.bin` is
-still the only input the user provides; the builder extracts it at install time.
-This is the same layout the PC PsyZ build uses, so the 3DS target can reuse the
-existing file loader and reach the title screen sooner.
-
-The builder installs:
+**The user's Track 1 `.bin` is the only game-data copy on the SD card.** The
+builder copies it as `game.bin`; the runtime reads both the ISO9660 files and
+the raw CD/XA/FMV sectors from that same image.
 
 ```
 sdmc:/3ds/sotn/
   SOTN3DS.cia          (or .3dsx)
-  disks/us/            ISO9660 tree extracted from the user's Track 1
-    DRA.BIN
-    BIN/...
-    ST/NZ0/NZ0.BIN
-    SD/XA_STR1
-    ...
+  game.bin             the user's Track 1 image (single copy)
+  game.cue             single-track cue for the CD layer
   saves/card1.sav      created at runtime
   sotn3ds.cfg          version, MD5, data mode
 ```
 
-- The extraction is done by the dependency-free extractor in
-  `tools/extract_disc.py` (the same logic the builder will call).
-- The runtime `chdir`s to `sdmc:/3ds/sotn` and opens files with normal stdio, so
-  the PC `src/pc/io.c` path handling works unchanged.
-- XA music is streamed from the extracted `SD/XA_STR1` (or the optional
-  `game.bin`) through a small sector map; the exact mechanism is an M3/M4 item.
-- A direct `.bin` mode (read the ISO at runtime, no extraction) is a later
-  optimization. It is not required for the first playable build.
+- `port/3ds/source/iso_3ds.c` walks the ISO9660 tree once at startup and builds
+  a small path → (LBA, size) table. `src/pc/io.c` maps the game's
+  `disks/us/...` paths to that reader for `FileReadToBuf`, `FileAsString`,
+  `FileUseContent` and `FileOpenRead` (via `fmemopen`).
+- The CD layer gets `sdmc:/3ds/sotn/game.cue` and reads raw 2352-byte sectors
+  from the same `game.bin` for XA music, voices and FMV/MDEC streams.
+- `--extract` (`tools/extract_disc.py`) is a developer/debug option that also
+  writes a `disks/us` tree; the current runtime does **not** use it. Players do
+  not need it and should not keep it on the SD (it duplicates ~586 MB).
 
-Randomizers are easier in this model: the builder extracts the randomized tree
-and the runtime reads it; we can compare overlay hashes during install to decide
-whether the native build is compatible.
+Randomizer support can use the same ISO reader: the builder/runtime can compare
+overlay hashes from the image without extracting the whole tree.
 
 ## 5. Video
 
