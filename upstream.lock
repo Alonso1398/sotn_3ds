@@ -1,0 +1,58 @@
+# Pinned revisions for the SOTN 3DS port.
+#
+# tools/bootstrap.py reads this file and fetches the primary tree.  Nothing
+# listed here is vendored into this repository.
+#
+# Update a pin deliberately, then run:
+#   python tools/bootstrap.py --clean
+# and re-verify the PC baseline and the 3DS build.
+
+[sotn_ultimate]
+# Primary source tree: the Ultimate mod on top of sotn-decomp.
+# License: AGPL-3.0-or-later.
+repository = "https://github.com/renanbianchi/sotn-ultimate.git"
+commit = "22a9c6d68fd63a5fe938c3704262e012a79e584b"
+version = "v1.4"
+notes = "Ultimate disc layout v1.4; the PC/PsyZ target lives in src/pc and CMakeLists.txt."
+
+[psyz]
+# PlayStation 1 runtime replacement used by the native target.
+# License: MIT (the vendored PSY-Q decomp portions keep their own notices).
+repository = "https://github.com/Xeeynamo/psyz.git"
+commit = "b52003e55c0d1b20719e984dd19bd4d760eeb14a"
+notes = "Commit pinned by sotn-ultimate. The 3DS backend is added by patches/psyz."
+
+[sotn_decomp]
+# Read-only reference for upstream diffs and documentation. Not fetched by
+# bootstrap.py unless it grows a --with-reference option.
+# License: AGPL-3.0-or-later.
+repository = "https://github.com/Xeeynamo/sotn-decomp.git"
+commit = "233977669b5e118e8e73d2493a206b0235133858"
+notes = "Upstream decomp at the time this scaffold was written."
+
+[reference.symphonyrecomp_3ds]
+# Prior art only. NO LICENSE is declared by this repository, so no code may
+# be copied from it. We record the revision so we can refer to behaviour and
+# implementation notes without vendoring it.
+# License: none declared (all rights reserved by default).
+repository = "https://github.com/randygil/SymphonyRecomp-3DS.git"
+commit = "2ced1d765ab1f586aa4ab00aa6abe5ef9f9dae61"
+notes = "Reference-only. Do not vendor, do not copy code."
+
+[discs]
+# Known-good hashes used by the builder to recognise a disc image.  These are
+# never shipped; the builder reads the user's own file.
+#
+# SOTN Ultimate v1.4, PS1 Track 1 (self-contained: XA music is in Track 1).
+ultimate_v14_md5 = "901d74656aedbd8da3050d6a3716f32f"
+ultimate_v14_size = 704762688
+#
+# Retail US PS1 Track 1 (SLUS-00067).
+us_track1_md5 = "acbb3a2e4a8f865f363dc06df147afa2"
+us_track1_size = 538655040
+#
+# Sega Saturn Japanese Track 1, used by the Ultimate builder.
+saturn_track1_md5 = "32f037579707e192320db6e8f24ef571"
+#
+# PSP Dracula X Chronicles USA ISO, used by the Ultimate builder.
+psp_usa_iso_md5 = "9734bc89f4956324c28df897e25f1a71"

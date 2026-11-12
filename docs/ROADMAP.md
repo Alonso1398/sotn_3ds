@@ -1,0 +1,108 @@
+# Roadmap
+
+Each milestone has a concrete acceptance test. The order is deliberate: get a
+correct PC baseline, then bring up the 3DS backend, then add the mod content,
+then the 3DS-only features.
+
+## M0 — Repository scaffold (done)
+
+- [x] Git repository, `.gitignore`, upstream pins, licences, provenance.
+- [x] Architecture, build and controls documentation.
+- [x] Builder that validates a Track 1 `.bin` and stages an SD card layout.
+- [x] Bootstrap script that recreates `build/upstream` from the pins.
+
+**Acceptance:** `python -m builder.sotn3ds_builder --bin <Ultimate.bin> --out <dir>`
+detects the image and writes the expected SD layout.
+
+## M1 — PC PsyZ baseline from the Ultimate source
+
+Goal: prove that the Ultimate tree compiles and runs on the existing PC PsyZ
+target before touching the 3DS.
+
+- [ ] Bootstrap `sotn-ultimate` at the pinned commit.
+- [ ] Extract the retail/Ultimate disc layout (`disks/us`) and assets.
+- [ ] Build `make pc` and run the title screen / a save / the first stage.
+- [ ] Record a deterministic replay or spawn-point command for regression.
+- [ ] Add the Ultimate-only stages (GDN/PRS/RGDN/RPRS) to the PC CMake target
+      or confirm the existing scripts are enough for asset generation.
+- [ ] Document the exact asset pipeline for a single Ultimate `.bin` input.
+
+**Acceptance:** the PC build boots to the title screen from the Ultimate
+assets and reaches the Castle Entrance without missing-file errors.
+
+## M2 — PsyZ 3DS backend skeleton
+
+Goal: a `.3dsx` that initialises libctru, presents a test pattern at 60 Hz,
+plays a test tone, reads input, and mounts `sdmc:/3ds/sotn/game.bin`.
+
+- [ ] Add `PLATFORM_3DS` to PsyZ and a `src/platform/3ds/` backend.
+- [ ] Port the SDL3 software rasterizer to a 3DS present path (citro2d blit).
+- [ ] Implement `platform_3ds.c` (init, main loop, VSync, New 3DS speedup).
+- [ ] Implement `input_3ds.c` (hid keys, Circle Pad dead zone, ZL/ZR).
+- [ ] Implement `audio_3ds.c` (NDSP linear PCM, ring buffer).
+- [ ] Implement `disc_3ds.c` (ISO9660 reader over `game.bin`, file API).
+- [ ] Implement `save_3ds.c` (PS1 memory-card files on SD).
+- [ ] Implement the static overlay registry (`module_3ds.c`).
+- [ ] Build a `.3dsx` and a 124 MB New 3DS `.cia`.
+
+**Acceptance:** the test application runs on hardware/emulator, reads a file
+from the game image, plays audio, and survives a suspend/resume.
+
+## M3 — Game boot on 3DS
+
+- [ ] Link `DRA`, `RIC`, `SEL` and the first stage (`NP3`/`NZ0`) statically.
+- [ ] Boot to the title screen and start a new game.
+- [ ] Fix memory, alignment and endianness issues found by the 3DS backend.
+- [ ] Profile: CPU per subsystem, rasterizer cost, audio underruns, frame
+      pacing. Target 60 Hz logic and a stable 60 Hz presentation on New 3DS.
+- [ ] Add a frame-skip fallback and a performance overlay.
+
+**Acceptance:** playable from the title screen through the Castle Entrance on
+a New 3DS, with audio and saves, at 60 Hz logic.
+
+## M4 — Ultimate content on 3DS
+
+- [ ] Link all stage, boss, weapon and servant overlays statically.
+- [ ] Add GDN, RGDN, PRS and RPRS to the build and the overlay registry.
+- [ ] Wire the Ultimate-only assets (Saturn stages, enemies, items, music,
+      PSP dub/Maria) into the SD layout.
+- [ ] Verify save compatibility (retail save → Ultimate save conversion).
+- [ ] Verify music streaming and the XA table.
+
+**Acceptance:** the Underground Garden, Cursed Prison and their inverted
+twins are reachable and playable; Maria (Saturn and PSP) works; music streams.
+
+## M5 — Builder and release packaging
+
+- [ ] Builder validates Ultimate v1.4 and retail US Track 1.
+- [ ] Builder stages `sdmc:/3ds/sotn/` and copies the matching `.cia`/`.3dsx`.
+- [ ] `.cia` uses New 3DS memory mode (124 MB) and 804 MHz.
+- [ ] Add `--verify`, `--dry-run`, `--no-copy-bin`, `--app` options.
+- [ ] Add a GitHub Actions release job that builds the app and the builder but
+      never uploads game data.
+- [ ] (Later) retail US input: accept Track 1 + Track 2 + optional Saturn/PSP
+      discs and run the Ultimate conversion at install time.
+
+**Acceptance:** a clean SD card + the user's Ultimate `.bin` + the release ZIP
+produces a bootable install with one command.
+
+## M6 — 3DS features
+
+- [ ] Bottom-screen map: explored map, current room, touch pan/zoom, inverted
+      castle toggle.
+- [ ] Stereoscopic 3D: per-layer depth, left/right eye parallax, slider
+      control, HUD at zero parallax.
+- [ ] Quality of life: suspend/resume, configurable scaling, remapping,
+      screenshots, optional fast-forward for cutscenes.
+- [ ] Forwarder `.cia` (optional).
+
+**Acceptance:** both features can be toggled at runtime; the 3D slider has no
+effect at 0; the map remains readable at 320×240.
+
+## Stretch
+
+- Old 3DS support (software rasterizer budget and 64 MB mode).
+- Hardware-accelerated PS1 GPU via citro3d/PICA.
+- Widescreen / 16:9 presentation.
+- Texture filtering options.
+- A second screen mode that mirrors the in-game map screen during gameplay.

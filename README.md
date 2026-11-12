@@ -1,0 +1,111 @@
+# Castlevania: Symphony of the Night — native Nintendo 3DS port
+
+A native, homebrew port of *Castlevania: Symphony of the Night* for the
+**New Nintendo 3DS family**, built from the decompilation and the **SOTN
+Ultimate** mod. No emulator runs on the console; the game's C is compiled for
+the ARM11.
+
+> **Status: scaffold + validated PC baseline.** The repository layout, upstream
+> pins, documentation, disc extractor and installer builder are in place. The
+> vanilla PsyZ PC build boots the Alchemy Laboratory; the Ultimate content and
+> the 3DS backend are the next milestones. See
+> [`docs/STATUS.md`](docs/STATUS.md) and [`docs/ROADMAP.md`](docs/ROADMAP.md).
+
+The repository contains **no game data**. You need your own legally obtained
+disc images. The builder reads your `.bin`, compares its MD5 and installs the
+data to your SD card; nothing is uploaded.
+
+## Why New 3DS
+
+The port targets the **New 3DS / New 2DS XL**. The extra ZL/ZR buttons map to
+the PlayStation's L2/R2, which removes the need for a touch-screen substitute
+for those triggers. Old 3DS support may be investigated later, but it is not a
+v1 goal.
+
+## What it will do
+
+**Iteration 1 — the builder and a playable port**
+
+- Input: a SOTN Ultimate PS1 Track 1 `.bin` (v1.4), or a retail US Track 1 in a
+  later phase.
+- Output: a ready-to-run SD card layout with `SOTN3DS.cia` / `SOTN3DS.3dsx`
+  and the game data, or a standalone `.cia` built from the repository.
+- Game on the top screen, full 3DS controls, audio, memory-card saves.
+- The game image is read **directly from the SD card** (`sdmc:/3ds/sotn/`), so
+  modded discs work without an extraction step.
+
+**Iteration 2 — 3DS-specific features**
+
+- Always-visible castle map on the bottom screen.
+- Stereoscopic 3D: the game's 2D layers get depth and are rendered for both
+  eyes.
+- Quality-of-life work: suspend/resume, configurable scaling, and a forwarder.
+
+## Foundation
+
+| Piece | Role |
+|---|---|
+| [`renanbianchi/sotn-ultimate`](https://github.com/renanbianchi/sotn-ultimate) | Game source: the Ultimate mod on top of sotn-decomp |
+| [`Xeeynamo/psyz`](https://github.com/Xeeynamo/psyz) | Native replacement for the PS1 runtime library |
+| devkitPro / libctru / citro3d / citro2d | New 3DS platform layer |
+| This repository | 3DS backend, ISO9660-on-SD reader, builder, packaging, mod features |
+
+The upstream trees are **not vendored**. [`upstream.lock`](upstream.lock) pins
+the exact revisions and `tools/bootstrap.py` recreates the build tree under
+`build/` (ignored by git).
+
+### Prior art
+
+There are existing SOTN ports worth studying:
+
+- **SymphonyRecomp-3DS** — a working New/Old 3DS port based on static
+  recompilation. It is **unlicensed**, so it is reference-only; we do not copy
+  its code.
+- **sotn-decomp `make pc`** — the upstream PsyZ target; our first baseline.
+- **sotn-esp32** — a PsyZ-based port with a software renderer and useful
+  hardware-abstraction notes.
+
+See [`docs/PROVENANCE.md`](docs/PROVENANCE.md) for licences and attribution.
+
+## Repository layout
+
+```
+docs/                 Architecture, roadmap, build instructions, controls, status
+tools/bootstrap.py    Fetch the pinned upstream tree and apply our patches
+tools/extract_disc.py Dependency-free ISO9660 extractor for Track 1 images
+tools/pc_baseline.py  Reproduce the vanilla PC PsyZ baseline
+patches/              Changes applied to sotn-ultimate and psyz
+port/                 3DS host, PsyZ 3DS backend, renderer, audio, map, stereo
+builder/              Python installer: validate .bin, stage SD card, package
+upstream.lock         Pinned upstream commits and known disc hashes
+```
+
+## Quick start (once the backend lands)
+
+```sh
+python tools/bootstrap.py          # build/upstream with patches applied
+python -m builder.sotn3ds_builder --bin "SOTN Ultimate (PS1 Version) v1.4.bin" --sd /media/SDCARD
+```
+
+Today the builder can already validate an image and stage the SD layout; the
+application binaries are not built yet.
+
+## Controls (planned, New 3DS)
+
+| 3DS | PlayStation |
+|---|---|
+| Circle Pad / D-Pad | D-Pad |
+| B | Cross (jump) |
+| A | Circle |
+| Y | Square |
+| X | Triangle |
+| L / R | L1 / R1 |
+| ZL / ZR | L2 / R2 |
+| START / SELECT | START / SELECT |
+| Bottom screen | Map (iteration 2) |
+
+## Licence
+
+The port is **AGPL-3.0-or-later**, matching sotn-ultimate. PsyZ is MIT. See
+[`LICENSE`](LICENSE), [`NOTICE.md`](NOTICE.md) and
+[`docs/PROVENANCE.md`](docs/PROVENANCE.md).

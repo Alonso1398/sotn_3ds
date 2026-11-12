@@ -1,0 +1,209 @@
+# Building
+
+There are two audiences: **players** who only need the builder, and
+**developers** who build the application. Neither path ever uploads or
+distributes game data.
+
+## A. Player: build an SD card from your own disc
+
+> The application binaries (`SOTN3DS.cia` / `SOTN3DS.3dsx`) are produced by the
+> developer build below. Until the first release, this section is the target
+> workflow.
+
+Requirements: Python 3.11+, your own SOTN Ultimate v1.4 Track 1 `.bin`, a
+mounted SD card.
+
+```sh
+python -m builder.sotn3ds_builder \
+    --bin "output/SOTN Ultimate (PS1 Version) v1.4.bin" \
+    --sd /media/$USER/3DS
+```
+
+The builder:
+
+1. checks the file size and computes its MD5,
+2. matches it against `upstream.lock` (Ultimate v1.4 is recognised; retail US
+   is recognised but not yet installable),
+3. creates `sdmc:/3ds/sotn/`, copies the `.bin`, writes `game.cue` and
+   `sotn3ds.cfg`,
+4. copies `dist/SOTN3DS.cia` (and `.3dsx` if present) to the card,
+5. prints whether to install the CIA with FBI or launch the 3DSX.
+
+Useful flags:
+
+```sh
+python -m builder.sotn3ds_builder --bin game.bin --out ./sd-staging   # no SD, just stage
+python -m builder.sotn3ds_builder --bin game.bin --verify            # hash only
+python -m builder.sotn3ds_builder --bin game.bin --sd /media/SD --no-copy-bin
+python -m builder.sotn3ds_builder --bin game.bin --sd /media/SD --dry-run
+```
+
+The `.bin` is **copied**, not moved or modified. You keep the original.
+
+## B. Developer: PC PsyZ baseline
+
+This is the correctness baseline. If a bug reproduces on the PC PsyZ build, it
+is not a 3DS backend bug.
+
+### Requirements
+
+- Linux, WSL or macOS recommended (Windows is possible but slower to set up).
+- A C/C++ toolchain, CMake ≥ 3.21, Ninja.
+- **Rust/cargo** (for `tools/sotn_str`).
+- **Go** (for `sotn-disk` and `sotn-assets`).
+- **Python 3.11+** with `venv` (the Ultimate generators use it).
+- **Node 22+** (the Ultimate builder's TypeScript generators use it).
+- Git.
+
+PsyZ bundles SDL3, so no system SDL3 package is required for the PC target.
+An external `7z` is optional; `tools/extract_disc.py` is dependency-free.
+
+### 1. Recreate the pinned tree
+
+```sh
+python tools/bootstrap.py
+# -> build/upstream (ignored by git)
+```
+
+The script fetches `renanbianchi/sotn-ultimate` at the pinned commit, checks out
+the pinned PsyZ submodule, applies `patches/sotn-ultimate/*.patch` and
+`patches/psyz/*.patch`, then copies `port/` and `builder/` into the tree.
+
+### 2. Extract the discs
+
+There are two different extraction jobs:
+
+| Job | Input | Tool | Output |
+|---|---|---|---|
+| Game files for the build | **Retail US** Track 1 | `sotn-disk` (the decomp's tool) | `disks/us` |
+| Reference tree for the Ultimate mod | **Ultimate v1.4** Track 1 | `tools/extract_disc.py` | any folder you like |
+
+The asset extractor is written against **retail** data. Running it against the
+Ultimate disc fails its sanity checks on purpose: Ultimate rewrites equipment,
+accessories and enemy definitions. Extract retail assets for the build, then
+let the Ultimate mod generators produce the modded assets.
+
+```sh
+cd build/upstream
+mkdir -p disks
+
+# Retail US Track 1: the decomp's sotn-disk works on this disc.
+ln -sf "/absolute/path/to/Castlevania - Symphony of the Night (USA) (Track 1).bin" disks/sotn.us.bin
+cat > disks/sotn.us.cue <<'EOF'
+FILE "sotn.us.bin" BINARY
+  TRACK 01 MODE2/2352
+    INDEX 01 00:00:00
+EOF
+make extract_disk          # -> disks/us
+
+# Optional: inspect/extract the Ultimate disc with our dependency-free tool.
+python3 ../../tools/extract_disc.py \
+    --bin "/absolute/path/to/SOTN Ultimate (PS1 Version) v1.4.bin" \
+    --out disks/us-ultimate
+```
+
+> **Known upstream bug:** `sotn-disk` panics on the Ultimate disc's larger
+directory (an invalid filename in the ISO tree). `tools/extract_disc.py` was
+written to handle it and is byte-identical to `7z` on a plain ISO conversion.
+> For retail, prefer `sotn-disk`: a retail Track 1 also lists `SD/CD1.DA`,
+> whose extent is in Track 2; our tool warns and skips it.
+
+### 3. Extract and build the retail assets
+
+```sh
+make extract_assets
+make build_assets
+```
+
+`extract_assets` reads the config-driven asset files; `build_assets`
+regenerates the C tables under `src/**/gen/us/`. Both succeed on the retail
+Track 1 dump.
+
+### 4. Build and run the vanilla PC target
+
+The pinned Ultimate tree predates the upstream `make pc` Makefile target, so
+use CMake directly. `tools/pc_baseline.py` does the whole baseline for you:
+
+```sh
+python tools/pc_baseline.py         # configures + builds build/upstream/build/pc-baseline
+cd build/upstream
+SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy \
+  ./build/pc-baseline/sotn --stage nz0 --player alu
+```
+
+The helper runs `psp_script.py --off` and creates empty stubs for the few
+mod-generated headers that are included unconditionally, then configures with
+`-DNO_MOD_ULTIMATE`. This is a **validation baseline**, not the Ultimate build.
+
+Manual equivalent:
+
+```sh
+cd build/upstream
+cmake -B build/pc-vanilla -GNinja \
+      -DCMAKE_BUILD_TYPE=RelWithDebInfo -DENABLE_ASAN=OFF \
+      -DCMAKE_C_FLAGS=-DNO_MOD_ULTIMATE
+cmake --build build/pc-vanilla --parallel 8
+```
+
+**Verified:** the vanilla build boots `nz0` (Alchemy Laboratory) with Alucard,
+loads the `nz0`, `w0_037` and `w1_008` overlays, reads the stage VAB banks, and
+runs until stopped.
+
+### 5. Ultimate PC build (next)
+
+The full Ultimate build needs the mod's generators and all three source discs:
+
+```
+build/upstream/disks/us/       retail PS1 Track 1 (+ Track 2 for CD audio)
+build/upstream/disks/saturn/   Saturn Track 1 files
+build/upstream/disks/psp/      PSP UMD's PSP_GAME/USRDIR/res/ps
+```
+
+Then the mod's own pipeline (`mods/sotn-ultimate/tools/build_disc.sh`) runs the
+Python/Node generators and produces the modded assets and overlays. This is the
+next integration task (M1/M4); it is not scripted by this repository yet.
+
+## C. Developer: 3DS build (once the backend lands)
+
+### Requirements
+
+- **devkitPro** with `devkitARM`, `libctru`, `citro2d`, `citro3d` and
+  `3dstools` (`3dsxtool`, `smdhtool`).
+- `makerom` and `bannertool` for the CIA.
+- The PC baseline above (same generated sources).
+
+Once the backend is implemented, the expected flow is:
+
+```sh
+# after tools/bootstrap.py and the asset steps above
+cmake -B build/3ds -G Ninja \
+      -DCMAKE_TOOLCHAIN_FILE=port/3ds/devkitarm.cmake \
+      -DPLATFORM_3DS=ON
+cmake --build build/3ds
+# -> build/3ds/SOTN3DS.3dsx
+```
+
+The `.cia` is produced by a packaging script that calls `makerom` with the New
+3DS memory mode (124 MB) and `bannertool` for the banner/icon.
+
+The exact commands will be filled in as M2/M5 land; the CMake target does not
+exist yet, and this document will be updated with it.
+
+## D. Emulator notes
+
+- **Azahar** is convenient for early bring-up and screenshots. It does not
+  model New 3DS CPU speed exactly, so always confirm performance on hardware.
+- For deterministic debugging, use the PC PsyZ build first; it is faster to
+  iterate and has the replay/spawn-point tools.
+- The release CIA should be tested on a real New 3DS with Luma3DS, including
+  suspend/resume and SD removal/reinsertion.
+
+## E. Troubleshooting
+
+| Symptom | Likely cause |
+|---|---|
+| Builder says "unknown disc" | Wrong file, a `.cue` instead of `.bin`, or a different Ultimate version |
+| Game starts but music is silent | `game.bin` missing/renamed; XA reader or audio FIFO underrun |
+| Save menu fails | `sdmc:/3ds/sotn/saves/` not writable or full |
+| Crash when entering a stage | Overlay not linked/registered, or duplicate-symbol renaming missed |
+| 3DSX out of memory | Use the CIA; the 3DSX must run in title mode and has a smaller budget |

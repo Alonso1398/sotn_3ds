@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sotn3ds-builder"
+version = "0.1.0"
+description = "SD-card builder for the native Castlevania: SOTN 3DS port"
+requires-python = ">=3.11"
+license = { text = "AGPL-3.0-or-later" }
+dependencies = []
+
+[project.scripts]
+sotn3ds-builder = "builder.sotn3ds_builder.cli:main"
+
+[tool.setuptools.packages.find]
+where = [".."]
+include = ["builder.sotn3ds_builder*"]

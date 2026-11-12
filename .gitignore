@@ -1,0 +1,88 @@
+# ---------------------------------------------------------------------------
+# Game data: NEVER commit disc images, extracted assets, saves or packages.
+# ---------------------------------------------------------------------------
+*.bin
+*.cue
+*.iso
+*.chd
+*.img
+*.mdf
+*.nrg
+*.gcm
+*.gba
+*.agb
+*.nds
+*.3ds
+*.cia
+*.cxi
+*.cci
+*.app
+*.tmd
+*.sav
+*.dsv
+*.pak
+*.rom
+*.sfc
+*.smc
+*.z64
+*.n64
+
+# Local copies of the upstream trees, extracted discs and build outputs.
+/build/
+/dist/
+/out/
+/output/
+/vendor/
+/upstream/
+/reference/
+/disks/
+/generated/
+
+# Compiler and linker outputs.
+*.3dsx
+*.smdh
+*.elf
+*.map
+*.o
+*.d
+*.a
+*.so
+*.dylib
+*.exe
+*.dll
+*.lib
+*.obj
+*.pdb
+*.wasm
+*.bin.c
+
+# Python.
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node / TypeScript (builder experiments).
+node_modules/
+*.tsbuildinfo
+builder/dist/
+
+# Local toolchain and editor state.
+local.mk
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.claude/
+.agents/
+session-*.md
+
+# The current Ultimate release page is a generated 12 MB artifact. Keep it
+# locally as a reference; it is not source code and is not tracked.
+/builder.html
