@@ -1,0 +1,17 @@
+diff --git a/src/st/sel/318CC.c b/src/st/sel/318CC.c
+index 0f88ab5..35350f0 100644
+--- a/src/st/sel/318CC.c
++++ b/src/st/sel/318CC.c
+@@ -195,7 +195,12 @@ void func_801B1FD8(char* str, s32 y) {
+     u8* chPix;
+ 
+ #ifdef VERSION_PC
++#if !defined(SOTN3DS)
++    // On the 3DS this function is called for every text glyph; writing to
++    // stderr (the bottom-screen console) every time makes the title screen
++    // unusably slow. Keep the PC diagnostic, stay silent on 3DS.
+     fputs("func_801B1FD8 not implemented", stderr);
++#endif
+     return;
+ #endif
+     y = func_801B1EF4(y);
