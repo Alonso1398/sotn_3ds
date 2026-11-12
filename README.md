@@ -5,12 +5,11 @@ A native, homebrew port of *Castlevania: Symphony of the Night* for the
 Ultimate** mod. No emulator runs on the console; the game's C is compiled for
 the ARM11.
 
-> **Status: Ultimate PC build + modded target validated.** The repository
-> layout, upstream pins, documentation, disc extractor and installer builder
-> are in place. The full Ultimate disc rebuilds bit-identically to v1.4, and
-> the modded PC PsyZ target boots NZ0. The PsyZ 3DS backend is the next
-> milestone. See [`docs/STATUS.md`](docs/STATUS.md) and
-> [`docs/ROADMAP.md`](docs/ROADMAP.md).
+> **Status: Ultimate PC build + first 3DS backend.** The full Ultimate disc
+> rebuilds bit-identically to v1.4, the modded PC PsyZ target boots NZ0, and
+> the first 3DS `.3dsx` (PsyZ software rasterizer + NDSP + input) builds.
+> Next: link the game and boot the title screen. See
+> [`docs/STATUS.md`](docs/STATUS.md) and [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 The repository contains **no game data**. You need your own legally obtained
 disc images. The builder reads your `.bin`, compares its MD5 and installs the
@@ -76,6 +75,7 @@ tools/bootstrap.py    Fetch the pinned upstream tree and apply our patches
 tools/extract_disc.py Dependency-free ISO9660 extractor for Track 1 images
 tools/pc_baseline.py  Reproduce the vanilla PC PsyZ baseline
 tools/ultimate_pipeline.sh  Full Ultimate disc + modded PC target (Docker)
+tools/build_3ds_test.sh     Build the first PsyZ 3DS test .3dsx
 patches/              Changes applied to sotn-ultimate and psyz
 port/                 3DS host, PsyZ 3DS backend, renderer, audio, map, stereo
 builder/              Python installer: validate .bin, stage SD card, package

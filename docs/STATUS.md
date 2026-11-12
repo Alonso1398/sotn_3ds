@@ -101,17 +101,42 @@ PC-specific patches added on top of the mod (all in
 | `0007-pc-mod-symbols.patch` | PC-specific `g_ModDub` and debug/palette code |
 | `0008-pc-lba-names.patch` | PC keeps the LBA overlay names (the mod zeroes them to save DRA space) |
 
+## 3DS backend (M2 skeleton)
+
+- [x] PsyZ `SOTN3DS` CMake/platform branch, patch
+      `patches/psyz/0001-3ds-platform.patch`.
+- [x] `3ds_compat.h`: handles devkitARM's `int32_t == long` vs PsyZ's `s32 ==
+      int` without changing PSY-Q prototypes.
+- [x] Software rasterizer vendored from PsyZ (MIT) and compiled for ARM11.
+- [x] Top-screen presentation (PS1 VRAM → 320×240 centered on 400×240).
+- [x] Bottom-screen console for logs.
+- [x] D-Pad + Circle Pad + face buttons + L/R + ZL/ZR → L2/R2.
+- [x] NDSP audio: 44.1 kHz stereo pulled from PsyZ's SPU mixer.
+- [x] File I/O shims and ISO9660 PVD check of `sdmc:/3ds/sotn/game.bin`.
+- [x] First `.3dsx` builds: `build/upstream/build/3ds-test/sotn3ds-test.3dsx`.
+- [x] Reproducible script: `tools/build_3ds_test.sh`.
+- [ ] Boot the game title screen / NZ0 (needs static overlays and the game
+      source lists in the 3DS target).
+- [ ] ISO9660-on-SD reader wired into the game loader.
+- [ ] `.cia` packaging and New 3DS 124 MB memory mode.
+- [ ] Bottom-screen map and stereoscopic 3D.
+
 ## Open issues
 
-1. **PsyZ 3DS backend.** Not started. First patch: `PLATFORM_3DS` + the
-   software rasterizer present path.
-2. **Static overlays.** Not started. Need `nm`-based duplicate-symbol renaming
-   and a registry replacement for `dlopen`.
-3. **New stages in the PC target.** The PC CMake overlay list still contains
+1. **Game code on 3DS.** The backend skeleton builds, but DRA/SEL/NZ0 and the
+   overlay modules are not linked into the 3DS target yet.
+2. **Static overlays.** Need `nm`-based duplicate-symbol renaming and a
+   registry replacement for `dlopen` before the game can load stages.
+3. **ISO9660-on-SD game loader.** The test only reads the PVD of `game.bin`;
+   the game loader still expects extracted files. Hook the reader into the
+   file/CD layer next.
+4. **`.cia` packaging.** The `.3dsx` builds; makerom/bannertool and the New
+   3DS 124 MB memory mode are still to wire up.
+5. **New stages in the PC target.** The PC CMake overlay list still contains
    only the retail stages. GDN/PRS/RGDN/RPRS need `add_overlay` entries and
    their PC `stage_*.c` wrappers before entering the new rooms on PC.
-4. **`sotn-disk` bug.** Reported here; upstream may want a fix. Until then,
+6. **`sotn-disk` bug.** Reported here; upstream may want a fix. Until then,
    `tools/extract_disc.py` is the Ultimate extractor.
-5. **Retail vs Ultimate.** The builder recognises retail Track 1 but refuses to
+7. **Retail vs Ultimate.** The builder recognises retail Track 1 but refuses to
    install it. Vanilla/retail support is a later phase; the first release is
    Ultimate-only.

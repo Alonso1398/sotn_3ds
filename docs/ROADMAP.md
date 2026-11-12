@@ -33,20 +33,24 @@ target before touching the 3DS.
 **Acceptance:** the PC build boots to the title screen from the Ultimate
 assets and reaches the Castle Entrance without missing-file errors.
 **Verified:** yes (NZ0, modded overlays and assets).
-## M2 — PsyZ 3DS backend skeleton
+## M2 — PsyZ 3DS backend skeleton (in progress)
 
 Goal: a `.3dsx` that initialises libctru, presents a test pattern at 60 Hz,
 plays a test tone, reads input, and mounts `sdmc:/3ds/sotn/game.bin`.
 
-- [ ] Add `PLATFORM_3DS` to PsyZ and a `src/platform/3ds/` backend.
-- [ ] Port the SDL3 software rasterizer to a 3DS present path (citro2d blit).
-- [ ] Implement `platform_3ds.c` (init, main loop, VSync, New 3DS speedup).
-- [ ] Implement `input_3ds.c` (hid keys, Circle Pad dead zone, ZL/ZR).
-- [ ] Implement `audio_3ds.c` (NDSP linear PCM, ring buffer).
-- [ ] Implement `disc_3ds.c` (ISO9660 reader over `game.bin`, file API).
+- [x] Add `PLATFORM_3DS`/`SOTN3DS` to PsyZ and a `src/platform/3ds/` backend.
+- [x] Vendor PsyZ's software rasterizer and present the PS1 VRAM on the top
+      screen.
+- [x] Implement `3ds_gpu.c` (VSync, display state, Draw_* wrappers).
+- [x] Implement `3ds_input.c` (hid keys, Circle Pad, ZL/ZR).
+- [x] Implement `3ds_audio.c` (NDSP linear PCM, ring buffer).
+- [x] Implement basic file I/O and a PVD check of `game.bin`.
+- [x] Build a `.3dsx` (`sotn3ds-test.3dsx`) with `tools/build_3ds_test.sh`.
+- [ ] Implement the full ISO9660-on-SD reader for the game loader.
 - [ ] Implement `save_3ds.c` (PS1 memory-card files on SD).
 - [ ] Implement the static overlay registry (`module_3ds.c`).
-- [ ] Build a `.3dsx` and a 124 MB New 3DS `.cia`.
+- [ ] Build a 124 MB New 3DS `.cia`.
+- [ ] Run on hardware/emulator and survive suspend/resume.
 
 **Acceptance:** the test application runs on hardware/emulator, reads a file
 from the game image, plays audio, and survives a suspend/resume.
