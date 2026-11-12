@@ -11,9 +11,10 @@ int main(int argc, char** argv) {
     (void)argv;
 
     gfxInitDefault();
+    osSetSpeedupEnable(true);
     consoleInit(GFX_BOTTOM, NULL);
     consoleClear();
-    printf("SOTN 3DS native port\n");
+    printf("SOTN 3DS native port (New 3DS speedup enabled)\n");
     printf("data: sdmc:/3ds/sotn/disks/us\n");
     printf("START + SELECT: quit when the game returns\n\n");
 

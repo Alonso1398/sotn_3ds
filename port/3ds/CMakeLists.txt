@@ -68,8 +68,11 @@ target_include_directories(sotn3ds-game PRIVATE
     "${UPSTREAM_DIR}/tools/psyz/psyz/src/platform/3ds"
 )
 
+target_compile_definitions(psyz PRIVATE PSYZ_LOG_LEVEL=LOG_LEVEL_W)
+
 target_compile_definitions(sotn3ds-game PRIVATE
     _USE_MATH_DEFINES
+    PSYZ_LOG_LEVEL=LOG_LEVEL_W
     VERSION_PC
     PERMUTER
     NON_MATCHING

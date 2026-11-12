@@ -56,6 +56,7 @@ int main(int argc, char** argv) {
     (void)argv;
 
     gfxInitDefault();
+    osSetSpeedupEnable(true);
     consoleInit(GFX_BOTTOM, NULL);
     consoleClear();
     printf("SOTN 3DS / PsyZ bring-up\n");
