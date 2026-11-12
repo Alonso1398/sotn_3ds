@@ -132,9 +132,9 @@ PC-specific patches added on top of the mod (all in
    overlay modules are not linked into the 3DS target yet.
 2. **Static overlays.** Need `nm`-based duplicate-symbol renaming and a
    registry replacement for `dlopen` before the game can load stages.
-3. **ISO9660-on-SD game loader.** The test only reads the PVD of `game.bin`;
-   the game loader still expects extracted files. Hook the reader into the
-   file/CD layer next.
+3. **Data layout for the game.** v1 will have the builder extract the `.bin`
+   to `sdmc:/3ds/sotn/disks/us` and reuse the PC file loader. Direct `.bin`
+   reading is an optional later mode.
 4. **`.cia` packaging.** The `.3dsx` builds; makerom/bannertool and the New
    3DS 124 MB memory mode are still to wire up.
 5. **New stages in the PC target.** The PC CMake overlay list still contains

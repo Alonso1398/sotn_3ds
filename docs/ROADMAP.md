@@ -46,7 +46,8 @@ plays a test tone, reads input, and mounts `sdmc:/3ds/sotn/game.bin`.
 - [x] Implement `3ds_audio.c` (NDSP linear PCM, ring buffer).
 - [x] Implement basic file I/O and a PVD check of `game.bin`.
 - [x] Build a `.3dsx` (`sotn3ds-test.3dsx`) with `tools/build_3ds_test.sh`.
-- [ ] Implement the full ISO9660-on-SD reader for the game loader.
+- [ ] Implement XA music from the extracted `SD/XA_STR1`/sector map.
+- [ ] (Later) direct `.bin` mode without extraction.
 - [ ] Implement `save_3ds.c` (PS1 memory-card files on SD).
 - [ ] Implement the static overlay registry (`module_3ds.c`).
 - [ ] Build a 124 MB New 3DS `.cia`.

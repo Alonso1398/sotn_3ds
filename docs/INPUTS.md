@@ -45,13 +45,17 @@ changes are not executed. We would need either:
 
 ## How we plan to handle it
 
+The builder extracts the user's `.bin` to the SD data tree and compares the
+**code overlay hashes** against the supported native build.
+
 1. Detect the **base** by MD5 (Ultimate v1.4, retail US, …).
-2. Extract the ISO9660 tree and compare the **code overlay hashes** against the
-   supported native build.
-3. If the code matches and only data differs, allow the disc (data-only mode).
-4. If the code differs, warn and refuse, or select a matching native variant
+2. Extract the ISO9660 tree to `sdmc:/3ds/sotn/disks/us`.
+3. Compare the code overlays (DRA, stage/boss/weapon files) against the native
+   build's expected hashes.
+4. If the code matches and only data differs, allow the disc (data-only mode).
+5. If the code differs, warn and refuse, or select a matching native variant
    if we ship one.
-5. Keep the builder's known-hash list extendable so new randomizer bases can be
+6. Keep the builder's known-hash list extendable so new randomizer bases can be
    added without changing the runtime.
 
 ## What we need to support a specific randomizer

@@ -70,27 +70,38 @@ shows the software path is the bottleneck.
 
 ## 4. Disc access
 
+**v1 uses an extracted data tree, not a runtime ISO reader.** The `.bin` is
+still the only input the user provides; the builder extracts it at install time.
+This is the same layout the PC PsyZ build uses, so the 3DS target can reuse the
+existing file loader and reach the title screen sooner.
+
 The builder installs:
 
 ```
 sdmc:/3ds/sotn/
   SOTN3DS.cia          (or .3dsx)
-  game.bin             the user's PS1 Track 1, unchanged
-  game.cue             generated single-track cue
-  sotn3ds.cfg          version, MD5, feature options
-  saves/card1.sav      PS1 memory-card image (created at runtime)
-  logs/                optional diagnostics
+  disks/us/            ISO9660 tree extracted from the user's Track 1
+    DRA.BIN
+    BIN/...
+    ST/NZ0/NZ0.BIN
+    SD/XA_STR1
+    ...
+  saves/card1.sav      created at runtime
+  sotn3ds.cfg          version, MD5, data mode
 ```
 
-`disc_3ds.c` implements a small **ISO9660 reader** over `game.bin`,
-including the raw 2352-byte sector layout and the 2048-byte user-data window.
-It presents the same file names the game already asks PsyZ for
-(`DRA.BIN`, `ST/NZ0/NZ0.BIN`, `BIN/RIC.BIN`, …) and keeps a sector cache.
+- The extraction is done by the dependency-free extractor in
+  `tools/extract_disc.py` (the same logic the builder will call).
+- The runtime `chdir`s to `sdmc:/3ds/sotn` and opens files with normal stdio, so
+  the PC `src/pc/io.c` path handling works unchanged.
+- XA music is streamed from the extracted `SD/XA_STR1` (or the optional
+  `game.bin`) through a small sector map; the exact mechanism is an M3/M4 item.
+- A direct `.bin` mode (read the ISO at runtime, no extraction) is a later
+  optimization. It is not required for the first playable build.
 
-The Ultimate disc is self-contained: its music is streamed XA inside Track 1,
-not a separate CD-DA track. Retail US Track 1 needs Track 2 for CD audio, but
-that is a later phase. `Psyz_CdSetDiskPath`-style XA streaming will read the
-same `game.bin`.
+Randomizers are easier in this model: the builder extracts the randomized tree
+and the runtime reads it; we can compare overlay hashes during install to decide
+whether the native build is compatible.
 
 ## 5. Video
 
