@@ -1,0 +1,28 @@
+diff --git a/src/config_us.h b/src/config_us.h
+index fdbb825..d3a4832 100644
+--- a/src/config_us.h
++++ b/src/config_us.h
+@@ -206,9 +206,12 @@ SpellDef g_SpellDefs[] = {
+     {"", _S(""), "", 0, 20, 8, 2, 129, 0, 16448, 45},
+ };
+ 
+-#if defined(MOD_SATURN) && defined(MOD_DRA_CONFIG)
++#if defined(MOD_SATURN) && defined(MOD_DRA_CONFIG) && !defined(VERSION_PC) && \
++    !defined(SOTN3DS)
+ // Saturn port: DRA's relic table moves to rodata, freeing its data bytes for
+-// the new item records (MOD_DATA_PAD keeps sound_data where it was)
++// the new item records (MOD_DATA_PAD keeps sound_data where it was). Native
++// targets must keep it writable: the mod's dub-text setup replaces the
++// table's string pointers at runtime.
+ const
+ #endif
+ RelicDesc g_RelicDefs[] = {
+@@ -284,7 +287,7 @@ const
+         999999,
+ };
+ 
+-#if defined(MOD_SATURN) && defined(MOD_DRA_CONFIG)
++#if defined(MOD_SATURN) && defined(MOD_DRA_CONFIG) && !defined(VERSION_PC)
+ // Saturn port: the System screen's "Ultimate settings" row and popup
+ // (mods/sotn-ultimate/src/menu/sysopt.c, in BIN/ARC_F2.BIN, loaded only
+ // in Alucard games): the three stubs menu.c calls instead of func_800F5E68 /
