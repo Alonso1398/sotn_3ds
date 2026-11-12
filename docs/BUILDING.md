@@ -204,31 +204,52 @@ generating, `us-ultimate` for the PC runtime. The 3DS build uses the same
 > First run cost: Docker base image ~15 minutes, emsdk download ~1 GB, FFmpeg
 > Wasm build ~10–20 minutes. Later runs reuse `build/mod-work` and the images.
 
-## C. Developer: 3DS build (once the backend lands)
+## C. Developer: 3DS build and outputs
+
+`./build_3ds.sh` is the one-command entry point (the same pattern as the other
+3DS ports):
+
+```sh
+./build_3ds.sh                 # 3DSX + SMDH, and CIA if the tools exist
+./build_3ds.sh --no-cia        # skip the CIA
+./build_3ds.sh --cia           # require the CIA step
+./build_3ds.sh clean           # remove build/upstream/build/3ds-test and dist/
+./build_3ds.sh -j8             # parallel jobs
+```
+
+Outputs are collected in `dist/`:
+
+```
+dist/SOTN3DS.3dsx
+dist/SOTN3DS.smdh
+dist/SOTN3DS.cia        (when makerom + bannertool are available)
+```
 
 ### Requirements
 
 - **devkitPro** with `devkitARM`, `libctru`, `citro2d`, `citro3d` and
   `3dstools` (`3dsxtool`, `smdhtool`).
-- `makerom` and `bannertool` for the CIA.
-- The PC baseline above (same generated sources).
+- Optional, for the `.cia`: `makerom` and `bannertool`. Put them in `PATH`,
+  `build/tools/`, or set `MAKEROM=` / `BANNERTOOL=`. `build_3ds.sh` searches
+  the common Linux/macOS/Windows subdirectories of `build/tools/`.
+- A bootstrapped tree (`python tools/bootstrap.py`) and the PsyZ 3DS patch;
+  the script applies the patch if the tree predates it.
 
-Once the backend is implemented, the expected flow is:
+### Home Menu metadata and artwork
 
-```sh
-# after tools/bootstrap.py and the asset steps above
-cmake -B build/3ds -G Ninja \
-      -DCMAKE_TOOLCHAIN_FILE=port/3ds/devkitarm.cmake \
-      -DPLATFORM_3DS=ON
-cmake --build build/3ds
-# -> build/3ds/SOTN3DS.3dsx
-```
+- `port/3ds/assets/icon.png`, `banner.png`, `banner.wav` are original generated
+  artwork (`tools/gen_3ds_assets.py`).
+- `port/3ds/cia/app.rsf` is the makerom spec. Its structure is based on the
+  MIT-licensed Emerald 3Ds Dual Screen forwarder RSF; the title and IDs are
+  this project's own. The current RSF uses conservative 64 MB / 268 MHz
+  settings for bring-up; the game target will raise them for New 3DS.
 
-The `.cia` is produced by a packaging script that calls `makerom` with the New
-3DS memory mode (124 MB) and `bannertool` for the banner/icon.
+### What the current target does
 
-The exact commands will be filled in as M2/M5 land; the CMake target does not
-exist yet, and this document will be updated with it.
+The target is still the **M2 bring-up harness** (`sotn3ds-test`): PsyZ
+software rasterizer, top-screen presentation, NDSP audio, input, and an
+ISO9660 PVD check. The game target replaces it in M3; `build_3ds.sh` already
+uses the same output/packaging path.
 
 ## D. Emulator notes
 

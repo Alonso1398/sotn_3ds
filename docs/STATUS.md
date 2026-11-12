@@ -114,11 +114,13 @@ PC-specific patches added on top of the mod (all in
 - [x] NDSP audio: 44.1 kHz stereo pulled from PsyZ's SPU mixer.
 - [x] File I/O shims and ISO9660 PVD check of `sdmc:/3ds/sotn/game.bin`.
 - [x] First `.3dsx` builds: `build/upstream/build/3ds-test/sotn3ds-test.3dsx`.
-- [x] Reproducible script: `tools/build_3ds_test.sh`.
+- [x] Reproducible one-command build: `./build_3ds.sh` → `dist/SOTN3DS.{3dsx,smdh,cia}`.
+- [x] Home Menu icon, banner, banner sound, and makerom RSF.
 - [ ] Boot the game title screen / NZ0 (needs static overlays and the game
       source lists in the 3DS target).
 - [ ] ISO9660-on-SD reader wired into the game loader.
-- [ ] `.cia` packaging and New 3DS 124 MB memory mode.
+- [x] `.cia` packaging works for the bring-up target (64 MB RSF).
+- [ ] Raise the RSF to New 3DS 124 MB / 804 MHz / core 2 for the game.
 - [ ] Bottom-screen map and stereoscopic 3D.
 
 ## Open issues

@@ -75,22 +75,27 @@ tools/bootstrap.py    Fetch the pinned upstream tree and apply our patches
 tools/extract_disc.py Dependency-free ISO9660 extractor for Track 1 images
 tools/pc_baseline.py  Reproduce the vanilla PC PsyZ baseline
 tools/ultimate_pipeline.sh  Full Ultimate disc + modded PC target (Docker)
-tools/build_3ds_test.sh     Build the first PsyZ 3DS test .3dsx
+build_3ds.sh                Build dist/SOTN3DS.3dsx, .smdh, .cia
+tools/build_3ds_test.sh     Build only the PsyZ 3DS test .3dsx
 patches/              Changes applied to sotn-ultimate and psyz
 port/                 3DS host, PsyZ 3DS backend, renderer, audio, map, stereo
 builder/              Python installer: validate .bin, stage SD card, package
 upstream.lock         Pinned upstream commits and known disc hashes
 ```
 
-## Quick start (once the backend lands)
+## Quick start
 
 ```sh
-python tools/bootstrap.py          # build/upstream with patches applied
-python -m builder.sotn3ds_builder --bin "SOTN Ultimate (PS1 Version) v1.4.bin" --sd /media/SDCARD
+./build_3ds.sh                     # dist/SOTN3DS.3dsx, .smdh, .cia
+python tools/bootstrap.py          # only needed if build/ is missing
+python -m builder.sotn3ds_builder \
+    --bin "SOTN Ultimate (PS1 Version) v1.4.bin" --sd /media/SDCARD
 ```
 
-Today the builder can already validate an image and stage the SD layout; the
-application binaries are not built yet.
+`./build_3ds.sh` builds the current 3DS target, generates the Home Menu
+metadata, and (if `makerom`/`bannertool` are available) the `.cia`. The builder
+then stages the app and the game data on the SD card. The current target is the
+bring-up harness; the game target replaces it in M3.
 
 ## Controls (planned, New 3DS)
 

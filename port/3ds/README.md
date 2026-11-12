@@ -22,11 +22,12 @@ This is the libctru side of the port. `tools/bootstrap.py` copies it into
 
 ```sh
 export DEVKITPRO=/opt/devkitpro
-python tools/bootstrap.py
-bash tools/build_3ds_test.sh
+./build_3ds.sh                 # dist/SOTN3DS.3dsx, .smdh, .cia
 ```
 
-Output: `build/upstream/build/3ds-test/sotn3ds-test.3dsx`.
+`./build_3ds.sh --no-cia` skips the CIA and only produces the 3DSX + SMDH. The
+Home Menu icon/banner and makerom RSF live in `assets/` and `cia/`.
+`tools/build_3ds_test.sh` is the lower-level build-only script.
 
 The test target initializes libctru, draws a moving band through PsyZ's GPU
 commands, presents the PS1 VRAM on the top screen, plays the SPU mixer through
