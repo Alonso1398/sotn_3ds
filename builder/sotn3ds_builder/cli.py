@@ -41,9 +41,19 @@ def _parser() -> argparse.ArgumentParser:
         help=f"directory containing SOTN3DS.cia/.3dsx (default: {DEFAULT_APP_DIR})",
     )
     p.add_argument(
+        "--copy-bin",
+        action="store_true",
+        help="also copy game.bin to the card (for direct-mode/XA use)",
+    )
+    p.add_argument(
+        "--no-extract",
+        action="store_true",
+        help="do not extract the ISO9660 tree (use existing disks/us data)",
+    )
+    p.add_argument(
         "--no-copy-bin",
         action="store_true",
-        help="do not copy game.bin (use when it is already on the card)",
+        help="compatibility no-op; game.bin is not copied by default",
     )
     p.add_argument("--dry-run", action="store_true", help="print actions without writing")
     p.add_argument("--verify", action="store_true", help="validate the image and exit")
@@ -105,7 +115,8 @@ def main(argv: list[str] | None = None) -> int:
             disc,
             target,
             args.app if args.app is not None else None,
-            copy_bin=not args.no_copy_bin,
+            extract_data=not args.no_extract,
+            copy_bin=args.copy_bin and not args.no_copy_bin,
             dry_run=args.dry_run,
             force=args.force,
         )
@@ -119,6 +130,7 @@ def main(argv: list[str] | None = None) -> int:
                 {
                     **summary,
                     "target": str(staged.root),
+                    "data_dir": str(staged.data_dir),
                     "app_files": [str(p) for p in staged.app_files],
                 },
                 indent=2,

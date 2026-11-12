@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Build the 3DS output files (3DSX, SMDH, optional CIA) in one command.
 #
-#   ./build_3ds.sh                 # 3DSX + SMDH, CIA if makerom/bannertool exist
+#   ./build_3ds.sh                 # game 3DSX + SMDH, CIA if tools exist
+#   ./build_3ds.sh --test          # build the bring-up test harness instead
 #   ./build_3ds.sh --no-cia        # 3DSX + SMDH only
 #   ./build_3ds.sh --cia           # require the CIA step
 #   ./build_3ds.sh clean           # remove build outputs and dist/
@@ -19,7 +20,7 @@ DEVKITARM=${DEVKITARM:-"$DEVKITPRO/devkitARM"}
 JOBS=${JOBS:-$(nproc 2>/dev/null || echo 4)}
 DIST="$ROOT/dist"
 BUILD="$UP/build/3ds-test"
-TARGET=${TARGET:-sotn3ds-test}
+TARGET=${TARGET:-sotn3ds-game}
 VERSION=${VERSION:-0.1.0}
 APP_NAME=${APP_NAME:-SOTN3DS}
 CIA_MODE=auto
@@ -37,6 +38,7 @@ while [ $# -gt 0 ]; do
         -j|--jobs) JOBS=$2; shift ;;
         -j*) JOBS=${1#-j} ;;
         --target) TARGET=$2; shift ;;
+        --test) TARGET=sotn3ds-test ;;
         --version) VERSION=$2; shift ;;
         -h|--help) usage; exit 0 ;;
         *) echo "unknown argument: $1" >&2; usage; exit 2 ;;
@@ -158,4 +160,4 @@ echo "output:"
 ls -lh "$DIST"
 echo
 echo "Install: sdmc:/cias/$APP_NAME.cia with FBI, or sdmc:/3ds/$APP_NAME.3dsx"
-echo "Game data: sdmc:/3ds/sotn/game.bin (Ultimate v1.4 Track 1)"
+echo "Game data: sdmc:/3ds/sotn/disks/us (builder extraction) or game.bin (direct mode)"

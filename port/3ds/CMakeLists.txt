@@ -11,6 +11,7 @@ add_subdirectory("${UPSTREAM_DIR}/tools/psyz/psyz" psyz)
 
 add_executable(sotn3ds-test
     source/main.c
+    "${UPSTREAM_DIR}/tools/psyz/psyz/src/platform/3ds/3ds_module.c"
 )
 
 target_include_directories(sotn3ds-test PRIVATE
@@ -18,7 +19,7 @@ target_include_directories(sotn3ds-test PRIVATE
     "${UPSTREAM_DIR}/tools/psyz/psyz/src/platform/3ds"
 )
 target_link_libraries(sotn3ds-test PRIVATE psyz)
-target_compile_options(sotn3ds-test PRIVATE -O2 -g)
+target_compile_options(sotn3ds-test PRIVATE -O2 -g -std=gnu17)
 
 set(SOTN3DS_TITLE "SOTN 3DS")
 set(SOTN3DS_DESCRIPTION "Castlevania: Symphony of the Night - native Ultimate port")
@@ -35,4 +36,107 @@ if(EXISTS "${SOTN3DS_ICON}")
     ctr_create_3dsx(sotn3ds-test SMDH "${CMAKE_CURRENT_BINARY_DIR}/SOTN3DS.smdh")
 else()
     ctr_create_3dsx(sotn3ds-test)
+endif()
+
+# ---------------------------------------------------------------------------
+# Native game target: DRA + RIC + SEL + NZ0 statically linked.
+# ---------------------------------------------------------------------------
+set(REPO "${UPSTREAM_DIR}")
+include("${CMAKE_CURRENT_SOURCE_DIR}/game_sources.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/stage_dup_syms.cmake")
+
+add_executable(sotn3ds-game
+    source/game_main.c
+    "${UPSTREAM_DIR}/tools/psyz/psyz/src/platform/3ds/3ds_module.c"
+    ${GAME_SOURCE_FILES_PC}
+    ${GAME_SOURCE_FILES_DRA}
+    ${GAME_SOURCE_FILES_RIC}
+    ${GAME_SOURCE_FILES_STAGE_SEL}
+    ${GAME_SOURCE_FILES_STAGE_NZ0}
+)
+
+target_include_directories(sotn3ds-game PRIVATE
+    "${UPSTREAM_DIR}/include"
+    "${UPSTREAM_DIR}/src/dra"
+    "${UPSTREAM_DIR}/src/pc"
+    "${UPSTREAM_DIR}/src/pc/3rd"
+    "${UPSTREAM_DIR}/src/st"
+    "${UPSTREAM_DIR}/src/st/sel"
+    "${UPSTREAM_DIR}/src/st/nz0"
+    "${UPSTREAM_DIR}/tools/psyz/psyz/include"
+    "${UPSTREAM_DIR}/tools/psyz/psyz/src"
+    "${UPSTREAM_DIR}/tools/psyz/psyz/src/platform/3ds"
+)
+
+target_compile_definitions(sotn3ds-game PRIVATE
+    _USE_MATH_DEFINES
+    VERSION_PC
+    PERMUTER
+    NON_MATCHING
+    HARD_LINK
+    _internal_version_us
+    __psyz
+    SOTN3DS_STATIC_MODULES
+)
+
+target_compile_options(sotn3ds-game PRIVATE
+    -O2 -g -std=gnu17 -funsigned-char -w
+    -ffunction-sections -fdata-sections
+    # GCC 16 promotes several C99/C23 diagnostics to errors. The PC target
+    # explicitly silences them; mirror that list for the decompiled sources.
+    -Wno-implicit-function-declaration
+    -Wno-incompatible-pointer-types
+    -Wno-int-conversion
+    -Wno-return-mismatch
+    -Wno-return-type
+    -Wno-builtin-declaration-mismatch
+    -Wno-discarded-qualifiers
+    -Wno-missing-braces
+    -Wno-unused-parameter
+    -Wno-unused-function
+    -Wno-unused-variable
+    -Wno-unused-but-set-variable
+    -Wno-stringop-overflow
+    -Wno-stringop-overread
+    -Wno-switch-outside-range
+    -Wno-switch-unreachable
+    -Wno-pointer-compare
+    -Wno-pointer-to-int-cast
+    -Wno-int-to-pointer-cast
+    -Wno-div-by-zero
+    -Wno-overflow
+    -Wno-shift-count-negative
+    -Wno-shift-count-overflow
+)
+target_link_libraries(sotn3ds-game PRIVATE psyz)
+target_link_options(sotn3ds-game PRIVATE -Wl,--gc-sections)
+
+# Rename every colliding stage global per stage. The wrappers also need their
+# module entry points renamed so one static registry can call both.
+foreach(src ${GAME_SOURCE_FILES_STAGE_SEL})
+    set(defs "")
+    foreach(sym ${STAGE_DUP_SYMS})
+        list(APPEND defs "${sym}=SEL_${sym}")
+    endforeach()
+    list(APPEND defs
+        "Psyz_ModuleStart=SEL_ModuleStart"
+        "Psyz_ModuleStop=SEL_ModuleStop")
+    set_property(SOURCE ${src} APPEND PROPERTY COMPILE_DEFINITIONS ${defs})
+endforeach()
+
+foreach(src ${GAME_SOURCE_FILES_STAGE_NZ0})
+    set(defs "")
+    foreach(sym ${STAGE_DUP_SYMS})
+        list(APPEND defs "${sym}=NZ0_${sym}")
+    endforeach()
+    list(APPEND defs
+        "Psyz_ModuleStart=NZ0_ModuleStart"
+        "Psyz_ModuleStop=NZ0_ModuleStop")
+    set_property(SOURCE ${src} APPEND PROPERTY COMPILE_DEFINITIONS ${defs})
+endforeach()
+
+if(EXISTS "${SOTN3DS_ICON}")
+    ctr_create_3dsx(sotn3ds-game SMDH "${CMAKE_CURRENT_BINARY_DIR}/SOTN3DS.smdh")
+else()
+    ctr_create_3dsx(sotn3ds-game)
 endif()

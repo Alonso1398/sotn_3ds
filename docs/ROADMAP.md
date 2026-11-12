@@ -56,10 +56,12 @@ plays a test tone, reads input, and mounts `sdmc:/3ds/sotn/game.bin`.
 **Acceptance:** the test application runs on hardware/emulator, reads a file
 from the game image, plays audio, and survives a suspend/resume.
 
-## M3 — Game boot on 3DS
+## M3 — Game boot on 3DS (in progress)
 
-- [ ] Link `DRA`, `RIC`, `SEL` and the first stage (`NP3`/`NZ0`) statically.
-- [ ] Boot to the title screen and start a new game.
+- [x] Link `DRA`, `RIC`, `SEL` and `NZ0` statically.
+- [x] Static overlay registry and per-stage duplicate-symbol renaming.
+- [x] Builder extraction of the `.bin` to the SD data tree.
+- [ ] Boot to the title screen and start a new game on hardware.
 - [ ] Fix memory, alignment and endianness issues found by the 3DS backend.
 - [ ] Profile: CPU per subsystem, rasterizer cost, audio underruns, frame
       pacing. Target 60 Hz logic and a stable 60 Hz presentation on New 3DS.

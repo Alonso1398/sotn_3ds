@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// 3DS entry point for the native SOTN game target.
+#include "3ds_compat.h"
+#include <stdio.h>
+#include <unistd.h>
+#include <psyz.h>
+#include "pc.h"
+
+int main(int argc, char** argv) {
+    (void)argc;
+    (void)argv;
+
+    gfxInitDefault();
+    consoleInit(GFX_BOTTOM, NULL);
+    consoleClear();
+    printf("SOTN 3DS native port\n");
+    printf("data: sdmc:/3ds/sotn/disks/us\n");
+    printf("START + SELECT: quit when the game returns\n\n");
+
+    if (chdir("sdmc:/3ds/sotn") != 0) {
+        printf("error: cannot chdir to sdmc:/3ds/sotn\n");
+        printf("stage the data with the builder first.\n");
+        gfxExit();
+        return 1;
+    }
+
+    struct InitGameParams params = {0};
+    params.stage = -1;
+    params.player = -1;
+    params.demo = -1;
+    params.scale = 1;
+    if (!InitGame(&params)) {
+        printf("error: InitGame failed\n");
+        gfxExit();
+        return 1;
+    }
+    MainGame();
+    ResetGame();
+    gfxExit();
+    return 0;
+}

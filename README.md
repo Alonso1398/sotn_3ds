@@ -5,11 +5,11 @@ A native, homebrew port of *Castlevania: Symphony of the Night* for the
 Ultimate** mod. No emulator runs on the console; the game's C is compiled for
 the ARM11.
 
-> **Status: Ultimate PC build + first 3DS backend.** The full Ultimate disc
-> rebuilds bit-identically to v1.4, the modded PC PsyZ target boots NZ0, and
-> the first 3DS `.3dsx` (PsyZ software rasterizer + NDSP + input) builds.
-> Next: link the game and boot the title screen. See
-> [`docs/STATUS.md`](docs/STATUS.md) and [`docs/ROADMAP.md`](docs/ROADMAP.md).
+> **Status: 3DS game target builds.** The full Ultimate disc rebuilds
+> bit-identically to v1.4, the modded PC target boots NZ0, and the 3DS target
+> now links DRA + RIC + SEL + NZ0 with a static overlay registry. Next: verify
+> the title screen on hardware. See [`docs/STATUS.md`](docs/STATUS.md) and
+> [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 The repository contains **no game data**. You need your own legally obtained
 disc images. The builder reads your `.bin`, compares its MD5 and installs the
@@ -29,10 +29,11 @@ v1 goal.
 - Input: a SOTN Ultimate PS1 Track 1 `.bin` (v1.4), or a retail US Track 1 in a
   later phase.
 - Output: a ready-to-run SD card layout with `SOTN3DS.cia` / `SOTN3DS.3dsx`
-  and the game data, or a standalone `.cia` built from the repository.
+  and the extracted game data, or a standalone `.cia` built from the repository.
 - Game on the top screen, full 3DS controls, audio, memory-card saves.
-- The game image is read **directly from the SD card** (`sdmc:/3ds/sotn/`), so
-  modded discs work without an extraction step.
+- The builder extracts the user's `.bin` to `sdmc:/3ds/sotn/disks/us` at
+  install time; the runtime reads normal files. A direct `.bin` mode is a
+  later optimization.
 
 ## Input compatibility
 

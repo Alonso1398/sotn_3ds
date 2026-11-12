@@ -110,7 +110,7 @@ class InstallTests(unittest.TestCase):
             app = root / "dist"
             app.mkdir()
             (app / "SOTN3DS.cia").write_bytes(b"cia")
-            staged = stage(disc, root / "sd", app)
+            staged = stage(disc, root / "sd", app, extract_data=False, copy_bin=True)
             self.assertTrue(staged.game_bin.is_file())
             self.assertTrue(staged.game_cue.is_file())
             self.assertTrue(staged.config.is_file())

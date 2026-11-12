@@ -210,7 +210,8 @@ generating, `us-ultimate` for the PC runtime. The 3DS build uses the same
 3DS ports):
 
 ```sh
-./build_3ds.sh                 # 3DSX + SMDH, and CIA if the tools exist
+./build_3ds.sh                 # game 3DSX + SMDH, and CIA if tools exist
+./build_3ds.sh --test          # bring-up test harness instead
 ./build_3ds.sh --no-cia        # skip the CIA
 ./build_3ds.sh --cia           # require the CIA step
 ./build_3ds.sh clean           # remove build/upstream/build/3ds-test and dist/
@@ -260,10 +261,10 @@ resulting `dspfirm.cdc` to `sdmc:/3ds/`.
 
 ### What the current target does
 
-The target is still the **M2 bring-up harness** (`sotn3ds-test`): PsyZ
-software rasterizer, top-screen presentation, NDSP audio, input, and an
-ISO9660 PVD check. The game target replaces it in M3; `build_3ds.sh` already
-uses the same output/packaging path.
+`build_3ds.sh` now defaults to the **game target** (`sotn3ds-game`): DRA +
+RIC + SEL + NZ0 statically linked, with the static overlay registry. The SD
+data tree is extracted by the builder to `sdmc:/3ds/sotn/disks/us`. Use
+`--test` for the M2 bring-up harness.
 
 ## D. Emulator notes
 

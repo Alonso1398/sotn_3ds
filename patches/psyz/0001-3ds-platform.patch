@@ -1,5 +1,5 @@
 diff --git a/psyz/CMakeLists.txt b/psyz/CMakeLists.txt
-index 106f2c5..1341a1f 100644
+index 106f2c5..88f9bfa 100644
 --- a/psyz/CMakeLists.txt
 +++ b/psyz/CMakeLists.txt
 @@ -12,7 +12,9 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/module.cmake)
@@ -13,7 +13,7 @@ index 106f2c5..1341a1f 100644
      set(SDL_SHARED OFF CACHE BOOL "" FORCE)
      set(SDL_STATIC ON CACHE BOOL "" FORCE)
      set(SDL_TEST OFF CACHE BOOL "" FORCE)
-@@ -264,6 +266,19 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+@@ -264,6 +266,18 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "iOS")
          message(FATAL_ERROR "UIKit framework not found for iOS target")
      endif()
      list(APPEND PSYZ_LIBS ${PSYZ_UIKIT_FRAMEWORK})
@@ -27,13 +27,12 @@ index 106f2c5..1341a1f 100644
 +    list(APPEND PSYZ_SOURCES src/platform/3ds/3ds_audio.c)
 +    list(APPEND PSYZ_SOURCES src/platform/3ds/3ds_log.c)
 +    list(APPEND PSYZ_SOURCES src/platform/3ds/3ds_file.c)
-+    list(APPEND PSYZ_SOURCES src/platform/3ds/3ds_module.c)
 +    list(APPEND PSYZ_SOURCES src/psyz/psyz_spu.c)
 +    list(APPEND PSYZ_LIBS ctru)
  elseif(PSP)
      # The pspdev toolchain provides the SDK include/link paths; the GE, the
      # display, the controller and the audio channel are driven directly, so
-@@ -310,7 +325,7 @@ if(PSYZ_IS_IOS)
+@@ -310,7 +324,7 @@ if(PSYZ_IS_IOS)
  endif()
  target_include_directories(psyz PUBLIC ${PSYZ_INC})
  set_property(TARGET psyz PROPERTY PSYZ_EXPORT_TO_MODULES 1)
@@ -769,10 +768,10 @@ index 0000000..3217059
 +}
 diff --git a/psyz/src/platform/3ds/3ds_misc.c b/psyz/src/platform/3ds/3ds_misc.c
 new file mode 100644
-index 0000000..0fb04a8
+index 0000000..59c5802
 --- /dev/null
 +++ b/psyz/src/platform/3ds/3ds_misc.c
-@@ -0,0 +1,22 @@
+@@ -0,0 +1,33 @@
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +#include "3ds_compat.h"
 +#include <psyz.h>
@@ -795,25 +794,78 @@ index 0000000..0fb04a8
 +int Psyz_QuitRequested(void) { return quit_requested; }
 +
 +void Sotn3dsRequestQuit(void) { quit_requested = true; }
++
++// Called by the game's InitGame. Audio is optional: missing DSP firmware is
++// reported and playback is disabled, but the game still boots.
++bool InitPlatform(void) {
++    if (Psyz_AudioInit() < 0) {
++        WARNF("audio unavailable; continuing without NDSP");
++    }
++    return true;
++}
++
++void ResetPlatform(void) {}
 diff --git a/psyz/src/platform/3ds/3ds_module.c b/psyz/src/platform/3ds/3ds_module.c
 new file mode 100644
-index 0000000..08424a1
+index 0000000..dbb0822
 --- /dev/null
 +++ b/psyz/src/platform/3ds/3ds_module.c
-@@ -0,0 +1,13 @@
+@@ -0,0 +1,55 @@
 +// SPDX-License-Identifier: AGPL-3.0-or-later
-+// Static overlay registry placeholder. The game integration replaces this
-+// with a table of statically linked stage/weapon/servant modules.
++// Static overlay registry for the 3DS. The game asks for "sel", "nz0", etc.
++// through Psyz_ModuleOpen; the matching stage objects are linked into the
++// executable and their module entry points are renamed at compile time.
 +#include <psyz/module.h>
 +#include <psyz/log.h>
++#include <string.h>
++
++#ifdef SOTN3DS_STATIC_MODULES
++extern void SEL_ModuleStart(void* param) __attribute__((weak));
++extern void SEL_ModuleStop(void) __attribute__((weak));
++extern void NZ0_ModuleStart(void* param) __attribute__((weak));
++extern void NZ0_ModuleStop(void) __attribute__((weak));
++
++static const struct {
++    const char* name;
++    void (*start)(void*);
++    void (*stop)(void);
++} static_modules[] = {
++    {"sel", SEL_ModuleStart, SEL_ModuleStop},
++    {"nz0", NZ0_ModuleStart, NZ0_ModuleStop},
++};
++#endif
 +
 +PsyzModule Psyz_ModuleOpen(const char* name, void* param) {
-+    (void)param;
++#ifdef SOTN3DS_STATIC_MODULES
++    const unsigned count = sizeof(static_modules) / sizeof(static_modules[0]);
++    for (unsigned i = 0; i < count; i++) {
++        if (strcmp(name, static_modules[i].name) == 0) {
++            if (!static_modules[i].start) {
++                WARNF("static overlay '%s' is not linked", name);
++                return 0;
++            }
++            INFOF("static overlay '%s'", name);
++            static_modules[i].start(param);
++            return i + 1;
++        }
++    }
++#endif
 +    WARNF("overlay '%s' is not available on the 3DS yet", name);
 +    return 0;
 +}
 +
-+void Psyz_ModuleClose(PsyzModule module) { (void)module; }
++void Psyz_ModuleClose(PsyzModule module) {
++#ifdef SOTN3DS_STATIC_MODULES
++    const unsigned count = sizeof(static_modules) / sizeof(static_modules[0]);
++    if (module >= 1 && module <= count) {
++        if (static_modules[module - 1].stop) {
++            static_modules[module - 1].stop();
++        }
++    }
++#else
++    (void)module;
++#endif
++}
 diff --git a/psyz/src/platform/3ds/rasterizer.h b/psyz/src/platform/3ds/rasterizer.h
 new file mode 100644
 index 0000000..4c9306f

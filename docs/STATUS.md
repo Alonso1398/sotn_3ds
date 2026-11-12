@@ -126,6 +126,24 @@ PC-specific patches added on top of the mod (all in
 - [ ] Raise the RSF to New 3DS 124 MB / 804 MHz / core 2 for the game.
 - [ ] Bottom-screen map and stereoscopic 3D.
 
+## M3 game target
+
+- [x] Generated `port/3ds/game_sources.cmake` from the pinned PC CMake lists.
+- [x] Statically linked DRA + RIC + SEL + NZ0 into `sotn3ds-game`.
+- [x] Static overlay registry (`3ds_module.c`) with SEL/NZ0 entry points.
+- [x] Per-stage duplicate-symbol renaming (`port/3ds/stage_dup_syms.cmake`),
+      including `g_Overlay`, `g_saveIconPal`, `g_ModJpSpill`, `g_ModPspSpill`.
+- [x] Builder extracts the Ultimate `.bin` to `sdmc:/3ds/sotn/disks/us` and
+      reuses the PC file loader.
+- [x] `build_3ds.sh` defaults to the game target; `--test` builds the harness.
+- [x] `dist/SOTN3DS.3dsx` (game) and `dist/SOTN3DS.cia` build; staged SD layout
+      in `build/test-sd/3ds/sotn` for verification.
+- [ ] Verify the title screen / first stage on hardware.
+- [ ] Add the remaining overlays (other stages, weapons, servants, bosses).
+- [ ] XA music from the extracted `XA_STR1`.
+- [ ] Direct `.bin` mode (optional).
+- [ ] `.cia` boot issue (the 3DSX is the development path for now).
+
 ## Open issues
 
 1. **Game code on 3DS.** The backend skeleton builds, but DRA/SEL/NZ0 and the

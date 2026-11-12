@@ -4,7 +4,8 @@
 The layout is intentionally small and stable:
 
     <sd>/3ds/sotn/
-        game.bin          the user's Track 1 image, copied unchanged
+        disks/us/         ISO9660 tree extracted from the user's Track 1
+        game.bin          optional copy of the Track 1 image
         game.cue          generated single-track cue
         sotn3ds.cfg       JSON metadata for the runtime
         saves/            PS1 memory-card images
@@ -22,6 +23,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .disc import DiscImage
+from . import iso
 
 APP_FILES = ("SOTN3DS.cia", "SOTN3DS.3dsx", "SOTN3DS.smdh")
 CONFIG_SCHEMA = 1
@@ -34,6 +36,7 @@ class InstallError(Exception):
 @dataclass(frozen=True)
 class StagedPaths:
     root: Path
+    data_dir: Path
     game_bin: Path
     game_cue: Path
     config: Path
@@ -62,6 +65,10 @@ def config_text(disc: DiscImage) -> str:
             "size": disc.size,
             "file": "game.bin",
             "cue": "game.cue",
+        },
+        "data": {
+            "mode": "extracted",
+            "path": "disks/us",
         },
         "features": {
             "bottom_screen_map": True,
@@ -103,12 +110,14 @@ def stage(
     sd_root: Path,
     app_dir: Path | None,
     *,
-    copy_bin: bool = True,
+    extract_data: bool = True,
+    copy_bin: bool = False,
     dry_run: bool = False,
     force: bool = False,
 ) -> StagedPaths:
     sd_root = sd_root.expanduser().resolve()
     root = sd_root / "3ds" / "sotn"
+    data_dir = root / "disks" / "us"
     game_bin = root / "game.bin"
     game_cue = root / "game.cue"
     config = root / "sotn3ds.cfg"
@@ -121,10 +130,31 @@ def stage(
         saves.mkdir(parents=True, exist_ok=True)
         logs.mkdir(parents=True, exist_ok=True)
 
+    if extract_data:
+        if dry_run:
+            print(f"  extract {disc.path} -> {data_dir} (dry run)")
+        elif (data_dir / "DRA.BIN").is_file() and not force:
+            print(f"  keep   {data_dir} (already extracted)")
+        else:
+            print(f"  extract {disc.path} -> {data_dir}")
+
+            def progress(done: int, total: int, rel: str) -> None:
+                if done % 50 == 0 or done == total:
+                    print(f"          {done}/{total} files", flush=True)
+
+            iso.extract(
+                disc.path,
+                data_dir,
+                force=force,
+                progress=progress,
+            )
+    else:
+        print("  skip   ISO extraction (--no-extract)")
+
     if copy_bin:
         _copy_file(disc.path, game_bin, dry_run=dry_run, force=force)
     else:
-        print("  skip   game.bin (--no-copy-bin)")
+        print("  skip   game.bin (use --copy-bin to keep the image on SD)")
 
     dspfirm = sd_root / "3ds" / "dspfirm.cdc"
     if not dspfirm.exists():
@@ -155,6 +185,7 @@ def stage(
 
     return StagedPaths(
         root=root,
+        data_dir=data_dir,
         game_bin=game_bin,
         game_cue=game_cue,
         config=config,
