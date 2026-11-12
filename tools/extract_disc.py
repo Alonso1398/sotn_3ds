@@ -52,12 +52,21 @@ class Record:
 def detect_layout(path: Path) -> Layout:
     size = path.stat().st_size
     if size % RAW_SECTOR == 0:
+        # PlayStation images are usually MODE2/2352 (user data at +24), while
+        # Saturn images are usually MODE1/2352 (user data at +16). Find the
+        # ISO9660 PVD instead of guessing.
+        with path.open("rb") as f:
+            for offset in (RAW_USER_OFFSET, 16, 0):
+                f.seek(PVD_LBA * RAW_SECTOR + offset)
+                probe = f.read(8)
+                if len(probe) >= 6 and probe[1:6] == b"CD001":
+                    return Layout(RAW_SECTOR, offset)
         return Layout(RAW_SECTOR, RAW_USER_OFFSET)
     if size % ISO_SECTOR == 0:
         return Layout(ISO_SECTOR, 0)
     raise ExtractError(
-        f"{path.name} is {size} bytes: not a raw MODE2/2352 image and not a "
-        "2048-byte ISO"
+        f"{path.name} is {size} bytes: not a raw MODE1/MODE2 2352 image and "
+        "not a 2048-byte ISO"
     )
 
 

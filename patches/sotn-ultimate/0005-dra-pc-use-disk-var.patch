@@ -1,0 +1,23 @@
+diff --git a/src/dra/dra.h b/src/dra/dra.h
+index b2ee764..1f6f353 100644
+--- a/src/dra/dra.h
++++ b/src/dra/dra.h
+@@ -1005,15 +1005,11 @@ int MemcardDetectSave(s32 nPort, u8* expectedSaveName, s32 block);
+ #define FntPrint(...) ((void)0)
+ #endif
+ 
+-#if defined(MOD_SATURN) && defined(VERSION_US)
++#if defined(MOD_SATURN) && defined(VERSION_US) && !defined(VERSION_PC)
+ // Saturn port: DRA code the US disc build can never run is dropped to free
+-// room for the mod (MOD_DRA_PAD). Each removal says why it is dead. No
+-// overlay calls DRA's code directly
+-// (only through g_api, a data table), so code may move.
++// room for the mod (MOD_DRA_PAD). The PC/PsyZ target keeps the full code and
++// the real g_UseDisk variable: its loader sets it from the runtime state.
+ #define MOD_DRA_STRIP
+-// main.c sets g_UseDisk = 1 whenever DRA.BIN came from the CD (0 and 2 mean
+-// the dev-kit "sim:" PC loader) and DRA never writes it, so every PC-file
+-// branch folds away.
+ #define g_UseDisk 1
+ #endif
+ 

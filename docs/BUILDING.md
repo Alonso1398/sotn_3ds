@@ -149,19 +149,60 @@ cmake --build build/pc-vanilla --parallel 8
 loads the `nz0`, `w0_037` and `w1_008` overlays, reads the stage VAB banks, and
 runs until stopped.
 
-### 5. Ultimate PC build (next)
+### 5. Ultimate PC build (validated)
 
-The full Ultimate build needs the mod's generators and all three source discs:
+The full Ultimate build needs Docker (for the MIPS toolchain) and the mod's
+Python/Node/emsdk toolchain. The host needs Docker, Python, CMake, Ninja and a
+C compiler. Put the three discs somewhere and either use the defaults in the
+script or pass them explicitly:
 
 ```
-build/upstream/disks/us/       retail PS1 Track 1 (+ Track 2 for CD audio)
-build/upstream/disks/saturn/   Saturn Track 1 files
-build/upstream/disks/psp/      PSP UMD's PSP_GAME/USRDIR/res/ps
+Castlevania - Symphony of the Night (USA) (Track 1).bin
+Akumajou Dracula X - Gekka no Yasoukyoku (Japan) (2M) (Track 1).bin
+psy-cvdp.iso
 ```
 
-Then the mod's own pipeline (`mods/sotn-ultimate/tools/build_disc.sh`) runs the
-Python/Node generators and produces the modded assets and overlays. This is the
-next integration task (M1/M4); it is not scripted by this repository yet.
+Then:
+
+```sh
+python tools/bootstrap.py
+bash tools/ultimate_pipeline.sh
+```
+
+The script:
+
+1. extracts retail PS1, Saturn and PSP trees under `build/upstream/disks/`
+   (`tools/extract_disc.py` for the raw images, the mod's `extract_psp.sh` for
+   the UMD);
+2. builds the base `sotn-build` image and the `sotn-build-tools` image (Node 22
+   + numpy) if they are missing;
+3. runs the vanilla PS1 build (`NO_MOD_ULTIMATE`) to produce the retail maps;
+4. extracts/builds the Saturn assets (`src/saturn/zero/gen/stgspr*.h`);
+5. builds the Wasm audio core on first run (emsdk 4.0.10 + FFmpeg 7.1.1) and
+   `bin/satxa`;
+6. runs `mods/sotn-ultimate/tools/build_disc.sh`;
+7. verifies the disc MD5 and extracts it to `disks/us-ultimate`;
+8. builds the modded PC target at `build/upstream/build/pc-ultimate/sotn`.
+
+**Verified result:** the disc is bit-identical to the v1.4 release
+(`901d74656aedbd8da3050d6a3716f32f`, 704,762,688 bytes), and the PC target
+boots NZ0 with the Ultimate assets.
+
+Useful flags:
+
+```sh
+bash tools/ultimate_pipeline.sh --run          # build, then run the PC target
+bash tools/ultimate_pipeline.sh --no-pc        # disc only
+bash tools/ultimate_pipeline.sh --force        # re-extract / rebuild from scratch
+bash tools/ultimate_pipeline.sh --ps1 <bin> --saturn <bin> --psp <iso>
+```
+
+The script switches `build/upstream/disks/us` to a symlink: `us-retail` while
+generating, `us-ultimate` for the PC runtime. The 3DS build uses the same
+`us-ultimate` tree (or reads the `.bin` directly, as designed).
+
+> First run cost: Docker base image ~15 minutes, emsdk download ~1 GB, FFmpeg
+> Wasm build ~10–20 minutes. Later runs reuse `build/mod-work` and the images.
 
 ## C. Developer: 3DS build (once the backend lands)
 

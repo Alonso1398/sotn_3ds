@@ -34,6 +34,22 @@ If you are the author of one of the unlicensed projects and want to grant a
 licence, please open an issue. Until then, the clean-room rule stands: read for
 understanding, write our own implementation.
 
+## Build toolchain
+
+The reproducible Ultimate build (`tools/ultimate_pipeline.sh`) uses the
+project's own Dockerfile as a base image and adds:
+
+| Component | Licence | Use |
+|---|---|---|
+| Ubuntu 24.04 base + apt packages | various free licences | MIPS cross toolchain, Go, Rust, Python |
+| [emsdk](https://github.com/emscripten-core/emsdk) 4.0.10 | MIT / LLVM | builds the WebAssembly audio core |
+| [FFmpeg](https://ffmpeg.org) 7.1.1 | LGPL-2.1-or-later | ATRAC3/PCM decoding in the audio core |
+| Node.js 22 | MIT | the mod's TypeScript generators |
+
+The Docker images are development tools and are not part of a game release.
+The FFmpeg configuration is in
+`mods/sotn-ultimate/tools/builder/native/build.sh` (from the upstream mod).
+
 ## Game data policy
 
 **No game data is included in this repository, in releases, or in CI

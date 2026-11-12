@@ -64,20 +64,52 @@ the next session does not have to rediscover the same build issues.
   - runs until the 12-second timeout
 - [x] `tools/pc_baseline.py` reproduces the vanilla build (PSP script off +
       missing-header stubs + CMake).
-- [ ] Ultimate PC build: blocked on the mod generator pipeline (needs Saturn
-      and PSP disc data, Python venv, Node). This is the next task.
+
+## Ultimate build and Ultimate PC target
+
+- [x] Retail PS1, Saturn and PSP trees extracted (`disks/us`, `disks/saturn`,
+      `disks/psp`).
+- [x] Saturn asset extraction/build (`extract_assets VERSION=saturn`,
+      `build_assets VERSION=saturn`) generates
+      `src/saturn/zero/gen/stgspr*.h`.
+- [x] Wasm audio core built with emsdk 4.0.10 + FFmpeg 7.1.1; native
+      `bin/satxa` built.
+- [x] The full `mods/sotn-ultimate/tools/build_disc.sh` pipeline succeeds
+      under Docker.
+- [x] The built disc is **bit-identical to the v1.4 release**:
+  - MD5 `901d74656aedbd8da3050d6a3716f32f`
+  - size 704,762,688 bytes
+- [x] The modded PC target builds with all generated headers:
+      `build/upstream/build/pc-ultimate/sotn`.
+- [x] It boots into NZ0 with the **Ultimate disc extracted to `disks/us`**,
+      loads the modded `nz0` overlay, Alucard sprites, stage VAB and weapon
+      overlays, and runs until stopped.
+- [x] The reproducible sequence is in `tools/ultimate_pipeline.sh` and
+      `tools/ultimate_build_container.sh`.
+
+PC-specific patches added on top of the mod (all in
+`patches/sotn-ultimate/`):
+
+| Patch | Why |
+|---|---|
+| `0001-assets-allow-modded-padding.patch` | The Ultimate disc rewrites item/accessory records; make the retail padding check advisory |
+| `0002-build-no-mod-flag.patch` | `NO_MOD_ULTIMATE` env var for the retail-map baseline |
+| `0003-assets-no-mod-stamp.patch` | Regenerate Ninja when switching `NO_MOD_ULTIMATE` |
+| `0004-wrp-const-warp-coords.patch` | GCC 16 `-Werror=discarded-qualifiers` in warp rooms |
+| `0005-dra-pc-use-disk-var.patch` | PC keeps the real `g_UseDisk` variable |
+| `0006-pc-menu-sysopt-stubs.patch` | PC forwarding stubs for the three PS1 menu trampolines |
+| `0007-pc-mod-symbols.patch` | PC-specific `g_ModDub` and debug/palette code |
+| `0008-pc-lba-names.patch` | PC keeps the LBA overlay names (the mod zeroes them to save DRA space) |
 
 ## Open issues
 
-1. **Ultimate asset pipeline.** Script the mod generators for the 3DS/PC build:
-   `gen_saturn_music.py`, `gen_saturn_enemies.py`, `gen_mod_layouts.py`,
-   `gen_mod_rooms.py`, `gen_no3_horse.py`, `gen_psp_sfx.py`, `psp_script.py`,
-   and the rest of `build_disc.sh`. Prefer running the existing scripts rather
-   than reimplementing them.
-2. **PsyZ 3DS backend.** Not started. First patch: `PLATFORM_3DS` + the
+1. **PsyZ 3DS backend.** Not started. First patch: `PLATFORM_3DS` + the
    software rasterizer present path.
-3. **Static overlays.** Not started. Need `nm`-based duplicate-symbol renaming
+2. **Static overlays.** Not started. Need `nm`-based duplicate-symbol renaming
    and a registry replacement for `dlopen`.
+3. **New stages in the PC target.** The PC CMake overlay list still contains
+   only the retail stages. GDN/PRS/RGDN/RPRS need `add_overlay` entries and
+   their PC `stage_*.c` wrappers before entering the new rooms on PC.
 4. **`sotn-disk` bug.** Reported here; upstream may want a fix. Until then,
    `tools/extract_disc.py` is the Ultimate extractor.
 5. **Retail vs Ultimate.** The builder recognises retail Track 1 but refuses to

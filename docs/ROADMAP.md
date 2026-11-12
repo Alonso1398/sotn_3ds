@@ -14,22 +14,25 @@ then the 3DS-only features.
 **Acceptance:** `python -m builder.sotn3ds_builder --bin <Ultimate.bin> --out <dir>`
 detects the image and writes the expected SD layout.
 
-## M1 — PC PsyZ baseline from the Ultimate source
+## M1 — PC PsyZ baseline from the Ultimate source (done)
 
 Goal: prove that the Ultimate tree compiles and runs on the existing PC PsyZ
 target before touching the 3DS.
 
-- [ ] Bootstrap `sotn-ultimate` at the pinned commit.
-- [ ] Extract the retail/Ultimate disc layout (`disks/us`) and assets.
-- [ ] Build `make pc` and run the title screen / a save / the first stage.
-- [ ] Record a deterministic replay or spawn-point command for regression.
-- [ ] Add the Ultimate-only stages (GDN/PRS/RGDN/RPRS) to the PC CMake target
-      or confirm the existing scripts are enough for asset generation.
-- [ ] Document the exact asset pipeline for a single Ultimate `.bin` input.
+- [x] Bootstrap `sotn-ultimate` at the pinned commit.
+- [x] Extract the retail/Ultimate disc layout (`disks/us`) and assets.
+- [x] Build the PC target (CMake; the pinned tree has no `make pc`) and run
+      the title screen and NZ0.
+- [x] Record the exact pipeline in `tools/ultimate_pipeline.sh`.
+- [x] Run the full mod generator pipeline and reproduce the v1.4 disc
+      bit-for-bit.
+- [ ] Add the Ultimate-only stages (GDN/PRS/RGDN/RPRS) to the PC CMake target.
+      The disc build already produces them; only the PC overlay wrappers are
+      missing.
 
 **Acceptance:** the PC build boots to the title screen from the Ultimate
 assets and reaches the Castle Entrance without missing-file errors.
-
+**Verified:** yes (NZ0, modded overlays and assets).
 ## M2 — PsyZ 3DS backend skeleton
 
 Goal: a `.3dsx` that initialises libctru, presents a test pattern at 60 Hz,

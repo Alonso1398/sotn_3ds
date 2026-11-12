@@ -1,0 +1,26 @@
+diff --git a/src/st/rwrp/warp.c b/src/st/rwrp/warp.c
+index 68e3115..8dd7af4 100644
+--- a/src/st/rwrp/warp.c
++++ b/src/st/rwrp/warp.c
+@@ -95,7 +95,7 @@ void EntityRWarpRoom(Entity* self) {
+     Primitive* prim;
+     s32 primIndex;
+     Entity* entity;
+-    Point16* warpCoords;
++    const Point16* warpCoords;
+     s32 i;
+     s32 angle;
+     s32 temp;
+diff --git a/src/st/wrp/warp.c b/src/st/wrp/warp.c
+index c2f9dcc..6f308ee 100644
+--- a/src/st/wrp/warp.c
++++ b/src/st/wrp/warp.c
+@@ -69,7 +69,7 @@ void EntityWarpRoom(Entity* self) {
+     s32 move_room;
+     s32 moveX;
+     s32 moveY;
+-    Point16* warpCoords;
++    const Point16* warpCoords;
+     s32 primIndex;
+ 
+     FntPrint("step %x\n", self->step);

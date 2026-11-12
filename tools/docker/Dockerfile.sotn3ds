@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Derived toolchain image for the SOTN Ultimate build.
+#
+# The base image is the project's own Dockerfile (build/upstream/Dockerfile),
+# built as sotn-build:latest. It provides the MIPS toolchain, Go, Rust, CMake,
+# Ninja and the Python venv. This layer adds the two things the mod pipeline
+# needs that the base image lacks: numpy in a venv that survives the source
+# bind-mount, and Node 22.
+#
+# Build from the repository root:
+#   docker build -t sotn-build:latest build/upstream
+#   docker build -f tools/docker/Dockerfile.sotn3ds -t sotn-build-tools:latest .
+FROM sotn-build:latest
+USER root
+# Keep the preinstalled Python toolchain available after /sotn is mounted.
+RUN cp -a /sotn/.venv /opt/sotn-venv && \
+    /opt/sotn-venv/bin/python -m pip install --no-cache-dir numpy && \
+    /opt/sotn-venv/bin/python -c 'import numpy, yaml, PIL; print("venv deps ok", numpy.__version__)'
+# Node 22+ for the mod's TypeScript generators.
+RUN curl -fsSL https://nodejs.org/dist/latest-v22.x/ -o /tmp/node-index.html && \
+    ver=$(grep -oE 'node-v22\.[0-9]+\.[0-9]+-linux-x64\.tar\.xz' /tmp/node-index.html | head -1) && \
+    curl -fsSL "https://nodejs.org/dist/latest-v22.x/$ver" -o /tmp/node.tar.xz && \
+    mkdir -p /opt/node22 && \
+    tar -xJf /tmp/node.tar.xz -C /opt/node22 --strip-components=1 && \
+    rm /tmp/node.tar.xz /tmp/node-index.html
+ENV PATH=/opt/node22/bin:$PATH
+USER ubuntu
+WORKDIR /sotn
