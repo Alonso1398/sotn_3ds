@@ -149,7 +149,8 @@ PC-specific patches added on top of the mod (all in
 - [x] Fixed native crashes found so far:
       `MOD_DUB_STATE` fixed PS1 address, `g_RelicDefs` rodata write,
       `MOD_MENU_STR` fixed PS1 address, `MOD_MEMCPY` PS1 BIOS pointer,
-      RIC2 fixed CD pointer, audio/CD recursive-lock deadlock.
+      SEL primitive-pool exhaustion, RIC2 fixed CD pointer,
+      audio/CD recursive-lock deadlock.
 - [ ] Verify the title screen/first stage after the single-bin + CD changes.
 - [ ] Performance/video: Konami logo/FMV is ~1 fps and garbled even with the
       single-bin CD path; investigate MDEC/video display and rasterizer.

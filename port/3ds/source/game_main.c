@@ -16,7 +16,7 @@ int main(int argc, char** argv) {
     consoleInit(GFX_BOTTOM, NULL);
     consoleClear();
     printf("SOTN 3DS native port (New 3DS speedup enabled)\n");
-    printf("data: sdmc:/3ds/sotn/disks/us\n");
+    printf("data: sdmc:/3ds/sotn/game.bin (ISO9660)\n");
     printf("START + SELECT: quit when the game returns\n\n");
 
     if (chdir("sdmc:/3ds/sotn") != 0) {

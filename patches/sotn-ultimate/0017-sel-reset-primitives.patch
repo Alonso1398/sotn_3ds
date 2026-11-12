@@ -1,0 +1,26 @@
+diff --git a/src/st/sel/2C048.c b/src/st/sel/2C048.c
+index fcabfe1..216fc14 100644
+--- a/src/st/sel/2C048.c
++++ b/src/st/sel/2C048.c
+@@ -1,5 +1,8 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ #include "sel.h"
++#if defined(VERSION_PC) || defined(SOTN3DS)
++extern void DestroyAllPrimitives(void);
++#endif
+ 
+ extern u8* D_8018C404; // unknown type
+ extern char g_AsciiSet[];
+@@ -1235,6 +1238,12 @@ void Update(void) {
+         g_GameEngineStep--;
+         break;
+     case Upd_Eng_MenuInit:
++#if defined(VERSION_PC) || defined(SOTN3DS)
++        // The logo/intro stage can leave primitives allocated; the
++        // AllocPrimitives() pool is only 0x400 entries and SEL does not
++        // check for -1. Clear it before the menu allocates its own.
++        DestroyAllPrimitives();
++#endif
+         g_api.PlaySfx(MU_PRAYER);
+         g_GameTimer = 0;
+         D_801BAF08 = 0;

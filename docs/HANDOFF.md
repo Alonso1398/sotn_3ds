@@ -68,6 +68,7 @@ it duplicates ~586 MB.
 | Crash in `ModDubTextCopy` | wrote into `g_RelicDefs`, which is `const`/rodata on native | keep the relic table writable on native |
 | Crash reading `0x800A8458` | `MOD_MENU_STR` fixed at PS1 `0x800A838C` | point it at native `g_MenuStr` |
 | Save/status conversion | `MOD_MEMCPY` called PS1 BIOS `0x800160C4` | use native `memcpy` on PC/3DS |
+| Crash writing `0x05224EF8` | `AllocPrimitives()` returned -1 (primitive pool exhausted); SEL wrote through `&g_PrimBuf[-1]`, corrupting `g_GpuUsage` | clear the primitive pool before the SEL menu allocates |
 | RIC2 path | fixed PS1 pointer `0x8013C000` | disabled the unused native CD overlay path |
 | Konami logo garbage | the game had no CD path, so CD-streamed FMV had no data | pass `game.cue`; builder copies `game.bin`; direct ISO reader |
 
