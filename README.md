@@ -31,9 +31,9 @@ v1 goal.
 - Output: a ready-to-run SD card layout with `SOTN3DS.cia` / `SOTN3DS.3dsx`
   and the extracted game data, or a standalone `.cia` built from the repository.
 - Game on the top screen, full 3DS controls, audio, memory-card saves.
-- The builder extracts the user's `.bin` to `sdmc:/3ds/sotn/disks/us` at
-  install time; the runtime reads normal files. A direct `.bin` mode is a
-  later optimization.
+- The builder extracts the user's `.bin` to `sdmc:/3ds/sotn/disks/us` for the
+  game's file loader **and** keeps `game.bin` + `game.cue` for CD/XA music and
+  FMV streaming. The `.bin` is needed on the SD for those streams.
 
 ## Input compatibility
 

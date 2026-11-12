@@ -26,6 +26,7 @@ int main(int argc, char** argv) {
     }
 
     struct InitGameParams params = {0};
+    params.diskPath = "sdmc:/3ds/sotn/game.cue";
     params.stage = -1;
     params.player = -1;
     params.demo = -1;

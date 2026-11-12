@@ -111,7 +111,7 @@ def stage(
     app_dir: Path | None,
     *,
     extract_data: bool = True,
-    copy_bin: bool = False,
+    copy_bin: bool = True,
     dry_run: bool = False,
     force: bool = False,
 ) -> StagedPaths:

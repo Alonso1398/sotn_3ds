@@ -160,4 +160,4 @@ echo "output:"
 ls -lh "$DIST"
 echo
 echo "Install: sdmc:/cias/$APP_NAME.cia with FBI, or sdmc:/3ds/$APP_NAME.3dsx"
-echo "Game data: sdmc:/3ds/sotn/disks/us (builder extraction) or game.bin (direct mode)"
+echo "Game data: sdmc:/3ds/sotn/disks/us + game.bin/game.cue (builder)"

@@ -43,7 +43,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--copy-bin",
         action="store_true",
-        help="also copy game.bin to the card (for direct-mode/XA use)",
+        help="compatibility no-op; game.bin is copied by default",
     )
     p.add_argument(
         "--no-extract",
@@ -53,7 +53,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--no-copy-bin",
         action="store_true",
-        help="compatibility no-op; game.bin is not copied by default",
+        help="do not copy game.bin (only if it is already on the card)",
     )
     p.add_argument("--dry-run", action="store_true", help="print actions without writing")
     p.add_argument("--verify", action="store_true", help="validate the image and exit")
@@ -116,7 +116,7 @@ def main(argv: list[str] | None = None) -> int:
             target,
             args.app if args.app is not None else None,
             extract_data=not args.no_extract,
-            copy_bin=args.copy_bin and not args.no_copy_bin,
+            copy_bin=not args.no_copy_bin,
             dry_run=args.dry_run,
             force=args.force,
         )

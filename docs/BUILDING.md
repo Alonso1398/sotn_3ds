@@ -25,7 +25,7 @@ The builder:
 2. matches it against `upstream.lock` (Ultimate v1.4 is recognised; retail US
    is recognised but not yet installable),
 3. creates `sdmc:/3ds/sotn/`, copies the `.bin`, writes `game.cue` and
-   `sotn3ds.cfg`,
+   `sotn3ds.cfg`, and extracts the ISO tree to `disks/us`,
 4. copies `dist/SOTN3DS.cia` (and `.3dsx` if present) to the card,
 5. prints whether to install the CIA with FBI or launch the 3DSX.
 
