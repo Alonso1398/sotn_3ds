@@ -43,7 +43,7 @@ index 106f2c5..88f9bfa 100644
      target_link_libraries(psyz PUBLIC SDL3::SDL3 ${PSYZ_LIBS})
 diff --git a/psyz/src/platform/3ds/3ds_audio.c b/psyz/src/platform/3ds/3ds_audio.c
 new file mode 100644
-index 0000000..286130f
+index 0000000..f4d1b30
 --- /dev/null
 +++ b/psyz/src/platform/3ds/3ds_audio.c
 @@ -0,0 +1,130 @@
@@ -64,7 +64,7 @@ index 0000000..286130f
 +static ndspWaveBuf wave[N_BUFFERS];
 +static s16 pcm[N_BUFFERS][BUF_FRAMES * N_CHANNELS] __attribute__((aligned(64)));
 +static Thread thread;
-+static LightLock lock;
++static RecursiveLock lock;
 +static volatile bool stop_requested;
 +static volatile bool paused;
 +static bool inited;
@@ -78,13 +78,13 @@ index 0000000..286130f
 +                wave[i].status != NDSP_WBUF_FREE) {
 +                continue;
 +            }
-+            LightLock_Lock(&lock);
++            RecursiveLock_Lock(&lock);
 +            if (paused) {
 +                memset(pcm[i], 0, sizeof(pcm[i]));
 +            } else {
 +                Psyz_SpuPullSamples(pcm[i], BUF_FRAMES);
 +            }
-+            LightLock_Unlock(&lock);
++            RecursiveLock_Unlock(&lock);
 +            DSP_FlushDataCache(pcm[i], sizeof(pcm[i]));
 +            ndspChnWaveBufAdd(0, &wave[i]);
 +        }
@@ -110,7 +110,7 @@ index 0000000..286130f
 +        return 0;
 +    }
 +    Psyz_SpuInit();
-+    LightLock_Init(&lock);
++    RecursiveLock_Init(&lock);
 +    if (!dsp_firmware_available()) {
 +        WARNF("sdmc:/3ds/dspfirm.cdc not found; audio disabled");
 +        inited = true;
@@ -172,8 +172,8 @@ index 0000000..286130f
 +    inited = false;
 +}
 +
-+void Psyz_AudioLock(void) { LightLock_Lock(&lock); }
-+void Psyz_AudioUnlock(void) { LightLock_Unlock(&lock); }
++void Psyz_AudioLock(void) { RecursiveLock_Lock(&lock); }
++void Psyz_AudioUnlock(void) { RecursiveLock_Unlock(&lock); }
 +void Psyz_AudioPause(void) { paused = true; }
 +void Psyz_AudioUnpause(void) { paused = false; }
 +int Psyz_AudioIsPaused(void) { return paused; }
