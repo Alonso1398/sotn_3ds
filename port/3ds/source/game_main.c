@@ -12,6 +12,7 @@ int main(int argc, char** argv) {
     (void)argv;
 
     gfxInitDefault();
+    gfxSet3D(false);
     osSetSpeedupEnable(true);
     consoleInit(GFX_BOTTOM, NULL);
     consoleClear();
