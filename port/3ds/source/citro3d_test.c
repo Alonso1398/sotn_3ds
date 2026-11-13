@@ -6,8 +6,11 @@
 #include <3ds.h>
 #include <citro2d.h>
 #include <stdio.h>
+#include "checker_t3x.h"
 
 static C3D_RenderTarget* top;
+static C3D_Tex checker_tex;
+static C2D_Image checker_img;
 
 static void draw_frame(int frame) {
     C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
@@ -26,6 +29,7 @@ static void draw_frame(int frame) {
     C2D_DrawTriangle(200, 40, C2D_Color32(0xFF, 0x00, 0x00, 0xFF), 360, 200,
                      C2D_Color32(0x00, 0xFF, 0x00, 0xFF), 40, 200,
                      C2D_Color32(0x00, 0x00, 0xFF, 0xFF), 0.0f);
+    C2D_DrawImageAt(checker_img, 100, 40, 0, NULL, 1.0f, 1.0f);
 
     C2D_Flush();
     C3D_FrameEnd(0);
@@ -49,6 +53,18 @@ int main(int argc, char** argv) {
     C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
     C2D_Prepare();
     top = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
+    {
+        Tex3DS_Texture t3x = Tex3DS_TextureImport(
+            checker_t3x, checker_t3x_size, &checker_tex, NULL, false);
+        if (!t3x) {
+            printf("texture import failed\n");
+            return 1;
+        }
+        checker_img.tex = &checker_tex;
+        checker_img.subtex = Tex3DS_GetSubTexture(t3x, 0);
+        printf("texture: %ux%u\n", checker_img.subtex->width,
+               checker_img.subtex->height);
+    }
 
     int frame = 0;
     while (aptMainLoop()) {
