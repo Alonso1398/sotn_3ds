@@ -1,0 +1,43 @@
+diff --git a/psyz/src/platform/3ds/3ds_gpu.c b/psyz/src/platform/3ds/3ds_gpu.c
+index 0b83155..4517660 100644
+--- a/psyz/src/platform/3ds/3ds_gpu.c
++++ b/psyz/src/platform/3ds/3ds_gpu.c
+@@ -6,6 +6,7 @@
+ #include <psyz/log.h>
+ #include <stdbool.h>
+ #include <string.h>
++#include <stdio.h>
+ 
+ #include "rasterizer.h"
+ #include "../../internal.h"
+@@ -129,6 +130,16 @@ void Sotn3dsPresent(void) {
+ 
+     const u16* vram = SoftwareRasterizer_GetVram();
+     const int x0 = (SCREEN_W - PRESENT_W) / 2;
++    {
++        static unsigned dbg_present;
++        if ((dbg_present++ & 0x3F) == 0) {
++            printf("present disp=%d,%d %dx%d v0=%04x vd=%04x\n",
++                   g_3ds_disp_x, g_3ds_disp_y, g_3ds_disp_w, g_3ds_disp_h,
++                   vram[0], vram[(g_3ds_disp_y & (VRAM_H - 1)) * VRAM_W +
++                                 (g_3ds_disp_x & (VRAM_W - 1))]);
++            fflush(stdout);
++        }
++    }
+     for (int y = 0; y < PRESENT_H; y++) {
+         const int sy =
+             (g_3ds_disp_y + (y * g_3ds_disp_h) / PRESENT_H) & (VRAM_H - 1);
+@@ -144,6 +155,13 @@ void Sotn3dsPresent(void) {
+             dst[x] = (u16)((r << 11) | (g << 6) | b);
+         }
+     }
++    // Debug marker so we can distinguish "presentation works" from
++    // "the PS1 framebuffer itself is wrong".
++    for (int yy = 0; yy < 16; yy++) {
++        for (int xx = 0; xx < 16; xx++) {
++            fb[yy * SCREEN_W + x0 + xx] = 0xF81F;
++        }
++    }
+     gfxFlushBuffers();
+     gfxSwapBuffers();
+     gspWaitForVBlank();
