@@ -43,10 +43,10 @@ index 106f2c5..88f9bfa 100644
      target_link_libraries(psyz PUBLIC SDL3::SDL3 ${PSYZ_LIBS})
 diff --git a/psyz/src/platform/3ds/3ds_audio.c b/psyz/src/platform/3ds/3ds_audio.c
 new file mode 100644
-index 0000000..d5050c5
+index 0000000..d307e8e
 --- /dev/null
 +++ b/psyz/src/platform/3ds/3ds_audio.c
-@@ -0,0 +1,189 @@
+@@ -0,0 +1,179 @@
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +// NDSP audio backend: PsyZ's SPU mixer -> 44.1 kHz stereo PCM -> NDSP.
 +#include "3ds_compat.h"
@@ -56,8 +56,8 @@ index 0000000..d5050c5
 +#include <stdio.h>
 +#include <string.h>
 +
-+#define BUF_FRAMES 512
-+#define N_BUFFERS 3
++#define BUF_FRAMES 1024
++#define N_BUFFERS 4
 +#define N_CHANNELS 2
 +#define SAMPLE_RATE 44100
 +
@@ -70,8 +70,6 @@ index 0000000..d5050c5
 +static volatile bool paused;
 +static bool inited;
 +static bool ndsp_started;
-+static int tone_left;
-+static unsigned tone_phase;
 +
 +static void AudioThread(void* arg) {
 +    (void)arg;
@@ -82,37 +80,13 @@ index 0000000..d5050c5
 +                continue;
 +            }
 +            RecursiveLock_Lock(&lock);
-+            if (tone_left > 0) {
-+                for (int f = 0; f < BUF_FRAMES; f++) {
-+                    int v = (tone_phase & 0x40) ? 6000 : -6000;
-+                    pcm[i][f * 2 + 0] = (s16)v;
-+                    pcm[i][f * 2 + 1] = (s16)v;
-+                    tone_phase++;
-+                }
-+                tone_left -= BUF_FRAMES;
-+                if (tone_left <= 0) {
-+                    printf("audio TONE done\n");
-+                }
-+            } else if (paused) {
-+                memset(pcm[i], 0, sizeof(pcm[i]));
++            if (paused) {
++                memset(pcm[i], 0, BUF_FRAMES * N_CHANNELS * sizeof(s16));
 +            } else {
 +                Psyz_SpuPullSamples(pcm[i], BUF_FRAMES);
 +            }
 +            RecursiveLock_Unlock(&lock);
-+            {
-+                static unsigned dbg_audio;
-+                int peak = 0;
-+                for (int s = 0; s < BUF_FRAMES * N_CHANNELS; s++) {
-+                    int v = pcm[i][s];
-+                    if (v < 0) v = -v;
-+                    if (v > peak) peak = v;
-+                }
-+                if ((dbg_audio++ & 0x3F) == 0) {
-+                    printf("audio peak=%d\n", peak);
-+                    fflush(stdout);
-+                }
-+            }
-+            DSP_FlushDataCache(pcm[i], sizeof(pcm[i]));
++            DSP_FlushDataCache(pcm[i], BUF_FRAMES * N_CHANNELS * sizeof(s16));
 +            ndspChnWaveBufAdd(0, &wave[i]);
 +        }
 +        svcSleepThread(3000000LL);
@@ -130,6 +104,24 @@ index 0000000..d5050c5
 +    long size = ftell(f);
 +    fclose(f);
 +    return size > 0;
++}
++
++static aptHookCookie apt_cookie;
++static void AudioAptHook(APT_HookType type, void* param) {
++    (void)param;
++    if (type == APTHOOK_ONSUSPEND || type == APTHOOK_ONSLEEP) {
++        paused = true;
++        if (ndsp_started) {
++            ndspChnSetPaused(0, true);
++        }
++    } else if (type == APTHOOK_ONRESTORE || type == APTHOOK_ONWAKEUP) {
++        if (ndsp_started) {
++            ndspChnSetPaused(0, false);
++        }
++        paused = false;
++    } else if (type == APTHOOK_ONEXIT) {
++        stop_requested = true;
++    }
 +}
 +
 +int Psyz_AudioInit(void) {
@@ -186,10 +178,7 @@ index 0000000..d5050c5
 +    }
 +    stop_requested = false;
 +    paused = false;
-+    tone_left = SAMPLE_RATE * 2;
-+    tone_phase = 0;
-+    printf("audio TONE start\n");
-+    thread = threadCreate(AudioThread, NULL, 32 * 1024, 0x30, -2, false);
++    thread = threadCreate(AudioThread, NULL, 32 * 1024, 0x2C, -2, false);
 +    if (!thread) {
 +        ERRORF("failed to create the audio thread");
 +        ndspExit();
@@ -197,6 +186,7 @@ index 0000000..d5050c5
 +        inited = true;
 +        return -1;
 +    }
++    aptHook(&apt_cookie, AudioAptHook, NULL);
 +    inited = true;
 +    printf("audio: NDSP ready (%d Hz, %d buffers)\n", SAMPLE_RATE, N_BUFFERS);
 +    fflush(stdout);
