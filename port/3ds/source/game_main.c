@@ -13,6 +13,7 @@ int main(int argc, char** argv) {
 
     gfxInitDefault();
     gfxSet3D(false);
+    gfxSetDoubleBuffering(GFX_TOP, false);
     osSetSpeedupEnable(true);
     consoleInit(GFX_BOTTOM, NULL);
     consoleClear();
