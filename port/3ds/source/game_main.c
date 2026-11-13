@@ -32,6 +32,10 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+    printf("audio backend: %s\n",
+           Psyz_AudioInit() == 0 ? "ready" : "unavailable");
+    fflush(stdout);
+
     struct InitGameParams params = {0};
     params.diskPath = "sdmc:/3ds/sotn/game.cue";
     params.stage = -1;

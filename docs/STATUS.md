@@ -156,6 +156,8 @@ PC-specific patches added on top of the mod (all in
       (`libpress`) is stubbed, so FMV playback is skipped. The per-glyph
       stderr spam from `func_801B1FD8` was removed from 3DS builds. Next:
       title-screen data/VRAM path, then MDEC or a pre-decoded video path.
+      The next diagnostic build prints `dbg f=... state=... cd=...` and the
+      audio init result on the bottom screen.
 - [ ] Sound: still silent in the reported run; check `dspfirm.cdc`, NDSP and
       the SPU/XA path.
 - [ ] Add remaining overlays (weapons, servants, other stages, bosses).

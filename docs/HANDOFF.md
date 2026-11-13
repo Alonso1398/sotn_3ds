@@ -71,6 +71,7 @@ it duplicates ~586 MB.
 | Crash writing `0x05224EF8` | `AllocPrimitives()` returned -1 (primitive pool exhausted); SEL wrote through `&g_PrimBuf[-1]`, which aliases `g_GpuUsage` | reset `g_GpuUsage` per SEL frame / at menu init, clear primitives, and return a dummy slot instead of -1 on native |
 | Intro video | PsyZ `libpress` MDEC functions are `NOT_IMPLEMENTED` stubs; `func_801B9C80` in `src/pc/stages/stage_sel.c` just ends the intro | FMV/MDEC is currently skipped/broken; the garbled "logo" is the title screen, not decoded video |
 | Title screen extremely slow | `func_801B1FD8` stubbed and `fputs()` to stderr for every glyph; the 3DS bottom console redraw dominates | keep the PC diagnostic but stay silent on 3DS |
+| Possible CPU starvation | audio thread priority `-2` (higher than main) running the software SPU mixer | lower to `0x3A` and print a once-per-second game-state line |
 | RIC2 path | fixed PS1 pointer `0x8013C000` | disabled the unused native CD overlay path |
 | Konami logo garbage | the game had no CD path, so CD-streamed FMV had no data | pass `game.cue`; builder copies `game.bin`; direct ISO reader |
 
