@@ -35,7 +35,9 @@ int main(int argc, char** argv) {
     (void)argc;
     (void)argv;
 
-    gfxInit(GSP_RGB565_OES, GSP_BGR8_OES, false);
+    // citro2d/citro3d expect the normal BGR8 framebuffer; the game
+    // presenter separately opts into RGB565.
+    gfxInitDefault();
     gfxSet3D(false);
     consoleInit(GFX_BOTTOM, NULL);
     consoleClear();
