@@ -49,6 +49,8 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/stage_dup_syms.cmake")
 add_executable(sotn3ds-game
     source/game_main.c
     source/iso_3ds.c
+    source/weapons/w0_037.c
+    source/weapons/w1_037.c
     "${UPSTREAM_DIR}/tools/psyz/psyz/src/platform/3ds/3ds_module.c"
     ${GAME_SOURCE_FILES_PC}
     ${GAME_SOURCE_FILES_DRA}
@@ -65,6 +67,7 @@ target_include_directories(sotn3ds-game PRIVATE
     "${UPSTREAM_DIR}/src/st"
     "${UPSTREAM_DIR}/src/st/sel"
     "${UPSTREAM_DIR}/src/st/nz0"
+    "${UPSTREAM_DIR}/src/weapon"
     "${UPSTREAM_DIR}/tools/psyz/psyz/include"
     "${UPSTREAM_DIR}/tools/psyz/psyz/src"
     "${UPSTREAM_DIR}/tools/psyz/psyz/src/platform/3ds"

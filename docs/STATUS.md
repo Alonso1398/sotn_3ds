@@ -153,6 +153,8 @@ PC-specific patches added on top of the mod (all in
       audio/CD recursive-lock deadlock.
 - [ ] Verify the title screen/first stage after the single-bin + CD changes.
 - [ ] Title-screen path is bypassed in the current debug build (direct NZ0).
+- [x] `w0_037`/`w1_037` static weapon overlays linked; other weapons are
+      still missing and will abort when equipped.
 - [ ] Performance/video: the title screen is garbled; PsyZ's MDEC
       (`libpress`) is stubbed, so FMV playback is skipped. The per-glyph
       stderr spam from `func_801B1FD8` was removed from 3DS builds. Next:

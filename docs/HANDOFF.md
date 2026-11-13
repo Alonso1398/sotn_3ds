@@ -11,6 +11,11 @@ build currently boots directly into **NZ0** (unless
 `sdmc:/3ds/sotn/title` exists). This is temporary; remove the direct-boot
 block in `src/st/sel/34048.c` when the title path is fixed.
 
+**Static weapon overlays:** NZ0 loads the starting short sword via
+`w0_037`/`w1_037`, so those two weapon modules are linked into the game
+and registered in `3ds_module.c`. Missing weapon overlays make
+`HandleWeaponPrg()` call `abort()`.
+
 - **Ultimate PC build:** validated. The full Ultimate v1.4 disc rebuilds
   bit-identically (`901d7465…`), and the modded PC PsyZ target boots NZ0.
 - **3DS backend:** builds. `sotn3ds-game` statically links DRA + RIC + SEL +
