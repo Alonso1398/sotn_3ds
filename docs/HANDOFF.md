@@ -13,7 +13,8 @@ block in `src/st/sel/34048.c` when the title path is fixed.
 
 **Static weapon overlays:** NZ0 loads the starting short sword via
 `w0_037`/`w1_037`, so those two weapon modules are linked into the game
-and registered in `3ds_module.c`. Missing weapon overlays make
+and registered in `3ds_module.c`. The wrappers rename the shared
+`func_107000_*` helpers per hand. Missing weapon overlays make
 `HandleWeaponPrg()` call `abort()`.
 
 - **Ultimate PC build:** validated. The full Ultimate v1.4 disc rebuilds
