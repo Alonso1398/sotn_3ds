@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Bring-up target for the citro3d/C2D path. This is not the game renderer:
+// it validates GPU initialization, top-screen render targets, colour output,
+// triangle/rect drawing and frame pacing before the PS1 primitive backend is
+// wired in.
+#include <3ds.h>
+#include <citro2d.h>
+#include <stdio.h>
+
+static C3D_RenderTarget* top;
+
+static void draw_frame(int frame) {
+    C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
+    C2D_TargetClear(top, C2D_Color32(0x10, 0x10, 0x20, 0xFF));
+    C2D_SceneBegin(top);
+
+    // Background bands.
+    for (int i = 0; i < 8; i++) {
+        C2D_DrawRectSolid(0, i * 30, 0, 400, 30,
+                          C2D_Color32(i * 24, 64, 255 - i * 24, 255));
+    }
+
+    // Moving quad.
+    int x = (frame * 3) % 360;
+    C2D_DrawRectSolid(x, 90, 0, 40, 40, C2D_Color32(0xF8, 0x1F, 0xF8, 0xFF));
+    C2D_DrawTriangle(200, 40, C2D_Color32(0xFF, 0x00, 0x00, 0xFF), 360, 200,
+                     C2D_Color32(0x00, 0xFF, 0x00, 0xFF), 40, 200,
+                     C2D_Color32(0x00, 0x00, 0xFF, 0xFF), 0.0f);
+
+    C2D_Flush();
+    C3D_FrameEnd(0);
+}
+
+int main(int argc, char** argv) {
+    (void)argc;
+    (void)argv;
+
+    gfxInit(GSP_RGB565_OES, GSP_BGR8_OES, false);
+    gfxSet3D(false);
+    consoleInit(GFX_BOTTOM, NULL);
+    consoleClear();
+    printf("SOTN3DS citro3d bring-up\n");
+    printf("Top: GPU rects + triangle\n");
+    printf("START: exit\n");
+
+    C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
+    C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
+    C2D_Prepare();
+    top = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
+
+    int frame = 0;
+    while (aptMainLoop()) {
+        hidScanInput();
+        if (hidKeysDown() & KEY_START) {
+            break;
+        }
+        draw_frame(frame++);
+    }
+
+    C2D_Fini();
+    C3D_Fini();
+    gfxExit();
+    return 0;
+}

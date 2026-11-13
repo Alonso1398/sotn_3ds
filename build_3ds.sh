@@ -161,3 +161,9 @@ ls -lh "$DIST"
 echo
 echo "Install: sdmc:/cias/$APP_NAME.cia with FBI, or sdmc:/3ds/$APP_NAME.3dsx"
 echo "Game data: sdmc:/3ds/sotn/disks/us + game.bin/game.cue (builder)"
+
+# GPU bring-up target (optional; not the game)
+if [ -f "$BUILD/sotn3ds-citro3d-test.3dsx" ]; then
+    cp "$BUILD/sotn3ds-citro3d-test.3dsx" "$ROOT/dist/SOTN3DSCitro3D.3dsx"
+    echo "GPU test: dist/SOTN3DSCitro3D.3dsx"
+fi

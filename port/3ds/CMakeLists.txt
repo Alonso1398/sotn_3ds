@@ -151,3 +151,13 @@ if(EXISTS "${SOTN3DS_ICON}")
 else()
     ctr_create_3dsx(sotn3ds-game)
 endif()
+
+# ---------------------------------------------------------------------------
+# citro3d bring-up target (not the game)
+# ---------------------------------------------------------------------------
+add_executable(sotn3ds-citro3d-test
+    source/citro3d_test.c
+)
+target_link_libraries(sotn3ds-citro3d-test PRIVATE citro2d citro3d)
+target_compile_options(sotn3ds-citro3d-test PRIVATE -O2 -g -std=gnu17)
+ctr_create_3dsx(sotn3ds-citro3d-test)
