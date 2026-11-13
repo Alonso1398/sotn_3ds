@@ -11,7 +11,10 @@ int main(int argc, char** argv) {
     (void)argc;
     (void)argv;
 
-    gfxInitDefault();
+    // The presenter writes RGB565. gfxInitDefault() uses BGR8, which made
+    // every frame look like scrambled columns. Keep the bottom screen in
+    // BGR8 for the libctru console.
+    gfxInit(GSP_RGB565_OES, GSP_BGR8_OES, false);
     gfxSet3D(false);
     gfxSetDoubleBuffering(GFX_TOP, false);
     osSetSpeedupEnable(true);
