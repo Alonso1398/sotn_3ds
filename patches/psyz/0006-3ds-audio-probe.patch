@@ -1,0 +1,33 @@
+diff --git a/psyz/src/platform/3ds/3ds_audio.c b/psyz/src/platform/3ds/3ds_audio.c
+index e88872b..fcacd7a 100644
+--- a/psyz/src/platform/3ds/3ds_audio.c
++++ b/psyz/src/platform/3ds/3ds_audio.c
+@@ -36,6 +36,19 @@ static void AudioThread(void* arg) {
+                 Psyz_SpuPullSamples(pcm[i], BUF_FRAMES);
+             }
+             RecursiveLock_Unlock(&lock);
++            {
++                static unsigned dbg_audio;
++                int peak = 0;
++                for (int s = 0; s < BUF_FRAMES * N_CHANNELS; s++) {
++                    int v = pcm[i][s];
++                    if (v < 0) v = -v;
++                    if (v > peak) peak = v;
++                }
++                if ((dbg_audio++ & 0x3F) == 0) {
++                    printf("audio peak=%d\n", peak);
++                    fflush(stdout);
++                }
++            }
+             DSP_FlushDataCache(pcm[i], sizeof(pcm[i]));
+             ndspChnWaveBufAdd(0, &wave[i]);
+         }
+@@ -88,7 +101,7 @@ int Psyz_AudioInit(void) {
+     }
+     stop_requested = false;
+     paused = false;
+-    thread = threadCreate(AudioThread, NULL, 32 * 1024, 0x3A, -2, false);
++    thread = threadCreate(AudioThread, NULL, 32 * 1024, 0x2F, -2, false);
+     if (!thread) {
+         ERRORF("failed to create the audio thread");
+         ndspExit();
