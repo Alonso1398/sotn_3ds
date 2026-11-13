@@ -75,6 +75,7 @@ target_include_directories(sotn3ds-game PRIVATE
 )
 
 target_compile_definitions(psyz PRIVATE PSYZ_LOG_LEVEL=LOG_LEVEL_W)
+target_compile_options(psyz PRIVATE -O3)
 
 target_compile_definitions(sotn3ds-game PRIVATE
     _USE_MATH_DEFINES
@@ -90,7 +91,7 @@ target_compile_definitions(sotn3ds-game PRIVATE
 )
 
 target_compile_options(sotn3ds-game PRIVATE
-    -O2 -g -std=gnu17 -funsigned-char -w
+    -O3 -g -std=gnu17 -funsigned-char -w
     -ffunction-sections -fdata-sections
     # GCC 16 promotes several C99/C23 diagnostics to errors. The PC target
     # explicitly silences them; mirror that list for the decompiled sources.

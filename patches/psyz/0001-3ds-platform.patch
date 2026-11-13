@@ -440,10 +440,10 @@ index 0000000..2e7d85e
 +}
 diff --git a/psyz/src/platform/3ds/3ds_gpu.c b/psyz/src/platform/3ds/3ds_gpu.c
 new file mode 100644
-index 0000000..576f73f
+index 0000000..307fc52
 --- /dev/null
 +++ b/psyz/src/platform/3ds/3ds_gpu.c
-@@ -0,0 +1,226 @@
+@@ -0,0 +1,241 @@
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +// Nintendo 3DS GPU backend: PsyZ's software rasterizer draws into the PS1
 +// VRAM; this file presents the active display area on the top screen.
@@ -453,6 +453,7 @@ index 0000000..576f73f
 +#include <stdbool.h>
 +#include <string.h>
 +#include <stdio.h>
++#include <3ds.h>
 +
 +#include "rasterizer.h"
 +extern void Sotn3dsRequestQuit(void);
@@ -562,8 +563,22 @@ index 0000000..576f73f
 +#define PRESENT_H 240
 +
 +void Sotn3dsPresent(void) {
++    static unsigned fps_frames;
++    static u64 fps_last;
 +    if (!aptMainLoop()) {
 +        Sotn3dsRequestQuit();
++    }
++    fps_frames++;
++    {
++        u64 now = osGetTime();
++        if (fps_last == 0) {
++            fps_last = now;
++        } else if (now - fps_last >= 1000) {
++            printf("fps=%u\n", fps_frames);
++            fflush(stdout);
++            fps_frames = 0;
++            fps_last = now;
++        }
 +    }
 +    u16 fw = 0, fh = 0;
 +    u16* fb = (u16*)gfxGetFramebuffer(GFX_TOP, GFX_LEFT, &fw, &fh);
