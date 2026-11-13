@@ -43,10 +43,10 @@ index 106f2c5..88f9bfa 100644
      target_link_libraries(psyz PUBLIC SDL3::SDL3 ${PSYZ_LIBS})
 diff --git a/psyz/src/platform/3ds/3ds_audio.c b/psyz/src/platform/3ds/3ds_audio.c
 new file mode 100644
-index 0000000..f4d1b30
+index 0000000..426d11a
 --- /dev/null
 +++ b/psyz/src/platform/3ds/3ds_audio.c
-@@ -0,0 +1,130 @@
+@@ -0,0 +1,154 @@
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +// NDSP audio backend: PsyZ's SPU mixer -> 44.1 kHz stereo PCM -> NDSP.
 +#include "3ds_compat.h"
@@ -85,10 +85,23 @@ index 0000000..f4d1b30
 +                Psyz_SpuPullSamples(pcm[i], BUF_FRAMES);
 +            }
 +            RecursiveLock_Unlock(&lock);
++            {
++                static unsigned dbg_audio;
++                int peak = 0;
++                for (int s = 0; s < BUF_FRAMES * N_CHANNELS; s++) {
++                    int v = pcm[i][s];
++                    if (v < 0) v = -v;
++                    if (v > peak) peak = v;
++                }
++                if ((dbg_audio++ & 0x3F) == 0) {
++                    printf("audio peak=%d\n", peak);
++                    fflush(stdout);
++                }
++            }
 +            DSP_FlushDataCache(pcm[i], sizeof(pcm[i]));
 +            ndspChnWaveBufAdd(0, &wave[i]);
 +        }
-+        svcSleepThread(2000000LL);
++        svcSleepThread(3000000LL);
 +    }
 +}
 +
@@ -113,19 +126,29 @@ index 0000000..f4d1b30
 +    RecursiveLock_Init(&lock);
 +    if (!dsp_firmware_available()) {
 +        WARNF("sdmc:/3ds/dspfirm.cdc not found; audio disabled");
++        printf("audio: sdmc:/3ds/dspfirm.cdc missing\n");
 +        inited = true;
 +        return -1;
 +    }
 +    if (R_FAILED(ndspInit())) {
 +        ERRORF("ndspInit failed (invalid DSP firmware?)");
++        printf("audio: ndspInit failed\n");
 +        inited = true;
 +        return -1;
 +    }
 +    ndsp_started = true;
 +    ndspSetOutputMode(NDSP_OUTPUT_STEREO);
++    ndspSetMasterVol(1.0f);
 +    ndspChnSetInterp(0, NDSP_INTERP_LINEAR);
 +    ndspChnSetRate(0, SAMPLE_RATE);
 +    ndspChnSetFormat(0, NDSP_FORMAT_STEREO_PCM16);
++    {
++        float mix[12] = {0};
++        mix[0] = 1.0f; // front left
++        mix[1] = 1.0f; // front right
++        ndspChnSetMix(0, mix);
++    }
++    ndspChnSetPaused(0, false);
 +    memset(wave, 0, sizeof(wave));
 +    for (int i = 0; i < N_BUFFERS; i++) {
 +        wave[i].data_vaddr = pcm[i];
@@ -144,7 +167,8 @@ index 0000000..f4d1b30
 +        return -1;
 +    }
 +    inited = true;
-+    DEBUGF("audio initialized");
++    printf("audio: NDSP ready (%d Hz, %d buffers)\n", SAMPLE_RATE, N_BUFFERS);
++    fflush(stdout);
 +    return 0;
 +}
 +
@@ -391,10 +415,10 @@ index 0000000..2e7d85e
 +}
 diff --git a/psyz/src/platform/3ds/3ds_gpu.c b/psyz/src/platform/3ds/3ds_gpu.c
 new file mode 100644
-index 0000000..0b83155
+index 0000000..d8f7cd0
 --- /dev/null
 +++ b/psyz/src/platform/3ds/3ds_gpu.c
-@@ -0,0 +1,216 @@
+@@ -0,0 +1,222 @@
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +// Nintendo 3DS GPU backend: PsyZ's software rasterizer draws into the PS1
 +// VRAM; this file presents the active display area on the top screen.
@@ -403,6 +427,7 @@ index 0000000..0b83155
 +#include <psyz/log.h>
 +#include <stdbool.h>
 +#include <string.h>
++#include <stdio.h>
 +
 +#include "rasterizer.h"
 +#include "../../internal.h"
@@ -511,10 +536,8 @@ index 0000000..0b83155
 +#define PRESENT_H 240
 +
 +void Sotn3dsPresent(void) {
-+    u16* fb = (u16*)gfxGetFramebuffer(GFX_TOP, GFX_LEFT, NULL, NULL);
-+    if (!fb) {
-+        return;
-+    }
++    u16 fw = 0, fh = 0;
++    u16* fb = (u16*)gfxGetFramebuffer(GFX_TOP, GFX_LEFT, &fw, &fh);
 +    memset(fb, 0, SCREEN_W * SCREEN_H * sizeof(u16));
 +    if (!g_3ds_disp_on || g_3ds_disp_w <= 0 || g_3ds_disp_h <= 0) {
 +        gfxFlushBuffers();
@@ -526,11 +549,11 @@ index 0000000..0b83155
 +
 +    const u16* vram = SoftwareRasterizer_GetVram();
 +    const int x0 = (SCREEN_W - PRESENT_W) / 2;
++    const int portrait = (fw < fh);
 +    for (int y = 0; y < PRESENT_H; y++) {
 +        const int sy =
 +            (g_3ds_disp_y + (y * g_3ds_disp_h) / PRESENT_H) & (VRAM_H - 1);
 +        const u16* src = &vram[sy * VRAM_W];
-+        u16* dst = &fb[y * SCREEN_W + x0];
 +        for (int x = 0; x < PRESENT_W; x++) {
 +            const int sx =
 +                (g_3ds_disp_x + (x * g_3ds_disp_w) / PRESENT_W) & (VRAM_W - 1);
@@ -538,7 +561,14 @@ index 0000000..0b83155
 +            const u16 r = c & 0x1F;
 +            const u16 g = (c >> 5) & 0x1F;
 +            const u16 b = (c >> 10) & 0x1F;
-+            dst[x] = (u16)((r << 11) | (g << 6) | b);
++            const u16 color = (u16)((r << 11) | (g << 6) | b);
++            const int dx = x0 + x;
++            if (portrait) {
++                // The top framebuffer is stored 240x400 in memory.
++                fb[(dx * fw) + (PRESENT_H - 1 - y)] = color;
++            } else {
++                fb[y * SCREEN_W + dx] = color;
++            }
 +        }
 +    }
 +    gfxFlushBuffers();
@@ -810,10 +840,10 @@ index 0000000..59c5802
 +void ResetPlatform(void) {}
 diff --git a/psyz/src/platform/3ds/3ds_module.c b/psyz/src/platform/3ds/3ds_module.c
 new file mode 100644
-index 0000000..dbb0822
+index 0000000..eea0f8c
 --- /dev/null
 +++ b/psyz/src/platform/3ds/3ds_module.c
-@@ -0,0 +1,55 @@
+@@ -0,0 +1,57 @@
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +// Static overlay registry for the 3DS. The game asks for "sel", "nz0", etc.
 +// through Psyz_ModuleOpen; the matching stage objects are linked into the
@@ -827,6 +857,7 @@ index 0000000..dbb0822
 +extern void SEL_ModuleStop(void) __attribute__((weak));
 +extern void NZ0_ModuleStart(void* param) __attribute__((weak));
 +extern void NZ0_ModuleStop(void) __attribute__((weak));
++#include "static_weapon_externs.inc"
 +
 +static const struct {
 +    const char* name;
@@ -835,6 +866,7 @@ index 0000000..dbb0822
 +} static_modules[] = {
 +    {"sel", SEL_ModuleStart, SEL_ModuleStop},
 +    {"nz0", NZ0_ModuleStart, NZ0_ModuleStop},
++#include "static_weapon_entries.inc"
 +};
 +#endif
 +
