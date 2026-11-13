@@ -43,7 +43,7 @@ index 106f2c5..88f9bfa 100644
      target_link_libraries(psyz PUBLIC SDL3::SDL3 ${PSYZ_LIBS})
 diff --git a/psyz/src/platform/3ds/3ds_audio.c b/psyz/src/platform/3ds/3ds_audio.c
 new file mode 100644
-index 0000000..0cdc2c9
+index 0000000..d358c09
 --- /dev/null
 +++ b/psyz/src/platform/3ds/3ds_audio.c
 @@ -0,0 +1,171 @@
@@ -166,7 +166,7 @@ index 0000000..0cdc2c9
 +    memset(wave, 0, sizeof(wave));
 +    for (int i = 0; i < N_BUFFERS; i++) {
 +        wave[i].data_vaddr = pcm[i];
-+        wave[i].nsamples = BUF_FRAMES * N_CHANNELS;
++        wave[i].nsamples = BUF_FRAMES;
 +        wave[i].looping = false;
 +        ndspChnWaveBufAdd(0, &wave[i]);
 +    }
