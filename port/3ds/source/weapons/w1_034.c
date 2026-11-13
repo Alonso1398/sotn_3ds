@@ -1,0 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Generated static hand-1 build of weapon overlay w_034.
+#define WEAPON1
+#define Psyz_ModuleStart W1_034_Psyz_ModuleStart
+#define Psyz_ModuleStop W1_034_Psyz_ModuleStop
+#include "../../../../build/upstream/src/weapon/w_034.c"

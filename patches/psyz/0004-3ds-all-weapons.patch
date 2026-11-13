@@ -1,0 +1,24 @@
+diff --git a/psyz/src/platform/3ds/3ds_module.c b/psyz/src/platform/3ds/3ds_module.c
+index e0240cf..eea0f8c 100644
+--- a/psyz/src/platform/3ds/3ds_module.c
++++ b/psyz/src/platform/3ds/3ds_module.c
+@@ -11,8 +11,7 @@ extern void SEL_ModuleStart(void* param) __attribute__((weak));
+ extern void SEL_ModuleStop(void) __attribute__((weak));
+ extern void NZ0_ModuleStart(void* param) __attribute__((weak));
+ extern void NZ0_ModuleStop(void) __attribute__((weak));
+-extern void W0_037_ModuleStart(void* param) __attribute__((weak));
+-extern void W1_037_ModuleStart(void* param) __attribute__((weak));
++#include "static_weapon_externs.inc"
+ 
+ static const struct {
+     const char* name;
+@@ -21,8 +20,7 @@ static const struct {
+ } static_modules[] = {
+     {"sel", SEL_ModuleStart, SEL_ModuleStop},
+     {"nz0", NZ0_ModuleStart, NZ0_ModuleStop},
+-    {"w0_037", W0_037_ModuleStart, NULL},
+-    {"w1_037", W1_037_ModuleStart, NULL},
++#include "static_weapon_entries.inc"
+ };
+ #endif
+ 

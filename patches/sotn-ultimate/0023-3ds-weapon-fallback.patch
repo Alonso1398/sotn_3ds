@@ -1,0 +1,15 @@
+diff --git a/src/pc/weapon_pc.c b/src/pc/weapon_pc.c
+index d7578e5..ea74d8d 100644
+--- a/src/pc/weapon_pc.c
++++ b/src/pc/weapon_pc.c
+@@ -55,8 +55,8 @@ void HandleWeaponPrg(unsigned handId, unsigned weaponId) {
+     }
+     snprintf(name, sizeof(name), "w%d_%03d", handId, weaponId);
+     if (!LoadWeaponOverlay(name, handId, handId ? &D_8017D000 : &D_8017A000)) {
+-        ERRORF("weapon '%s' was not loaded", name);
+-        abort();
++        ERRORF("weapon '%s' was not loaded; keeping the dummy weapon", name);
++        return;
+     }
+ }
+ 
