@@ -152,6 +152,7 @@ PC-specific patches added on top of the mod (all in
       SEL primitive-pool exhaustion, RIC2 fixed CD pointer,
       audio/CD recursive-lock deadlock.
 - [ ] Verify the title screen/first stage after the single-bin + CD changes.
+- [ ] Title-screen path is bypassed in the current debug build (direct NZ0).
 - [ ] Performance/video: the title screen is garbled; PsyZ's MDEC
       (`libpress`) is stubbed, so FMV playback is skipped. The per-glyph
       stderr spam from `func_801B1FD8` was removed from 3DS builds. Next:

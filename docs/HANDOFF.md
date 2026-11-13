@@ -6,6 +6,11 @@ for the exact commit.
 
 ## Current state
 
+**Debug boot:** the title/menu path is still stubbed/slow, so the 3DS
+build currently boots directly into **NZ0** (unless
+`sdmc:/3ds/sotn/title` exists). This is temporary; remove the direct-boot
+block in `src/st/sel/34048.c` when the title path is fixed.
+
 - **Ultimate PC build:** validated. The full Ultimate v1.4 disc rebuilds
   bit-identically (`901d7465…`), and the modded PC PsyZ target boots NZ0.
 - **3DS backend:** builds. `sotn3ds-game` statically links DRA + RIC + SEL +
