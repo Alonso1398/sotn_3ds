@@ -16,7 +16,6 @@ int main(int argc, char** argv) {
     // BGR8 for the libctru console.
     gfxInit(GSP_RGB565_OES, GSP_BGR8_OES, false);
     gfxSet3D(false);
-    gfxSetDoubleBuffering(GFX_TOP, false);
     osSetSpeedupEnable(true);
     consoleInit(GFX_BOTTOM, NULL);
     consoleClear();
