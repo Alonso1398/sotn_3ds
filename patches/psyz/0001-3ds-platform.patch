@@ -43,10 +43,10 @@ index 106f2c5..88f9bfa 100644
      target_link_libraries(psyz PUBLIC SDL3::SDL3 ${PSYZ_LIBS})
 diff --git a/psyz/src/platform/3ds/3ds_audio.c b/psyz/src/platform/3ds/3ds_audio.c
 new file mode 100644
-index 0000000..426d11a
+index 0000000..0cdc2c9
 --- /dev/null
 +++ b/psyz/src/platform/3ds/3ds_audio.c
-@@ -0,0 +1,154 @@
+@@ -0,0 +1,171 @@
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +// NDSP audio backend: PsyZ's SPU mixer -> 44.1 kHz stereo PCM -> NDSP.
 +#include "3ds_compat.h"
@@ -69,6 +69,8 @@ index 0000000..426d11a
 +static volatile bool paused;
 +static bool inited;
 +static bool ndsp_started;
++static int tone_left;
++static unsigned tone_phase;
 +
 +static void AudioThread(void* arg) {
 +    (void)arg;
@@ -79,7 +81,18 @@ index 0000000..426d11a
 +                continue;
 +            }
 +            RecursiveLock_Lock(&lock);
-+            if (paused) {
++            if (tone_left > 0) {
++                for (int f = 0; f < BUF_FRAMES; f++) {
++                    int v = (tone_phase & 0x40) ? 6000 : -6000;
++                    pcm[i][f * 2 + 0] = (s16)v;
++                    pcm[i][f * 2 + 1] = (s16)v;
++                    tone_phase++;
++                }
++                tone_left -= BUF_FRAMES;
++                if (tone_left <= 0) {
++                    printf("audio TONE done\n");
++                }
++            } else if (paused) {
 +                memset(pcm[i], 0, sizeof(pcm[i]));
 +            } else {
 +                Psyz_SpuPullSamples(pcm[i], BUF_FRAMES);
@@ -138,6 +151,7 @@ index 0000000..426d11a
 +    }
 +    ndsp_started = true;
 +    ndspSetOutputMode(NDSP_OUTPUT_STEREO);
++    ndspSetOutputCount(2);
 +    ndspSetMasterVol(1.0f);
 +    ndspChnSetInterp(0, NDSP_INTERP_LINEAR);
 +    ndspChnSetRate(0, SAMPLE_RATE);
@@ -158,6 +172,9 @@ index 0000000..426d11a
 +    }
 +    stop_requested = false;
 +    paused = false;
++    tone_left = SAMPLE_RATE * 2;
++    tone_phase = 0;
++    printf("audio TONE start\n");
 +    thread = threadCreate(AudioThread, NULL, 32 * 1024, 0x30, -2, false);
 +    if (!thread) {
 +        ERRORF("failed to create the audio thread");
