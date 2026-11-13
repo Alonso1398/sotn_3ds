@@ -43,10 +43,10 @@ index 106f2c5..88f9bfa 100644
      target_link_libraries(psyz PUBLIC SDL3::SDL3 ${PSYZ_LIBS})
 diff --git a/psyz/src/platform/3ds/3ds_audio.c b/psyz/src/platform/3ds/3ds_audio.c
 new file mode 100644
-index 0000000..d358c09
+index 0000000..d5050c5
 --- /dev/null
 +++ b/psyz/src/platform/3ds/3ds_audio.c
-@@ -0,0 +1,171 @@
+@@ -0,0 +1,189 @@
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +// NDSP audio backend: PsyZ's SPU mixer -> 44.1 kHz stereo PCM -> NDSP.
 +#include "3ds_compat.h"
@@ -62,7 +62,8 @@ index 0000000..d358c09
 +#define SAMPLE_RATE 44100
 +
 +static ndspWaveBuf wave[N_BUFFERS];
-+static s16 pcm[N_BUFFERS][BUF_FRAMES * N_CHANNELS] __attribute__((aligned(64)));
++static s16* pcm_data;
++static s16* pcm[N_BUFFERS];
 +static Thread thread;
 +static RecursiveLock lock;
 +static volatile bool stop_requested;
@@ -163,6 +164,19 @@ index 0000000..d358c09
 +        ndspChnSetMix(0, mix);
 +    }
 +    ndspChnSetPaused(0, false);
++    pcm_data = linearAlloc(
++        N_BUFFERS * BUF_FRAMES * N_CHANNELS * sizeof(s16));
++    if (!pcm_data) {
++        ERRORF("failed to allocate NDSP linear buffers");
++        ndspExit();
++        ndsp_started = false;
++        inited = true;
++        return -1;
++    }
++    for (int i = 0; i < N_BUFFERS; i++) {
++        pcm[i] = pcm_data + i * BUF_FRAMES * N_CHANNELS;
++        memset(pcm[i], 0, BUF_FRAMES * N_CHANNELS * sizeof(s16));
++    }
 +    memset(wave, 0, sizeof(wave));
 +    for (int i = 0; i < N_BUFFERS; i++) {
 +        wave[i].data_vaddr = pcm[i];
@@ -209,6 +223,10 @@ index 0000000..d358c09
 +    if (ndsp_started) {
 +        ndspExit();
 +        ndsp_started = false;
++    }
++    if (pcm_data) {
++        linearFree(pcm_data);
++        pcm_data = NULL;
 +    }
 +    inited = false;
 +}
@@ -432,10 +450,10 @@ index 0000000..2e7d85e
 +}
 diff --git a/psyz/src/platform/3ds/3ds_gpu.c b/psyz/src/platform/3ds/3ds_gpu.c
 new file mode 100644
-index 0000000..d8f7cd0
+index 0000000..576f73f
 --- /dev/null
 +++ b/psyz/src/platform/3ds/3ds_gpu.c
-@@ -0,0 +1,222 @@
+@@ -0,0 +1,226 @@
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +// Nintendo 3DS GPU backend: PsyZ's software rasterizer draws into the PS1
 +// VRAM; this file presents the active display area on the top screen.
@@ -447,6 +465,7 @@ index 0000000..d8f7cd0
 +#include <stdio.h>
 +
 +#include "rasterizer.h"
++extern void Sotn3dsRequestQuit(void);
 +#include "../../internal.h"
 +
 +int g_3ds_disp_x;
@@ -553,6 +572,9 @@ index 0000000..d8f7cd0
 +#define PRESENT_H 240
 +
 +void Sotn3dsPresent(void) {
++    if (!aptMainLoop()) {
++        Sotn3dsRequestQuit();
++    }
 +    u16 fw = 0, fh = 0;
 +    u16* fb = (u16*)gfxGetFramebuffer(GFX_TOP, GFX_LEFT, &fw, &fh);
 +    memset(fb, 0, SCREEN_W * SCREEN_H * sizeof(u16));
