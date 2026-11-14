@@ -137,6 +137,7 @@ static int get_texture(u16 tpage, u16 clut, int raw) {
     }
     tile_rgba8(tiled, page);
     if (!C3D_TexInit(&t->tex, 256, 256, GPU_RGBA8)) {
+        printf("gpu: tex init failed tp=%03x cl=%03x\n", tpage, clut);
         t->used = 0;
         return -1;
     }
@@ -444,6 +445,10 @@ void Sotn3dsGpuInit(void) {
 }
 
 void Sotn3dsGpuPresent(void) {
+    static unsigned dbg_frames;
+    if ((dbg_frames++ % 60) == 0) {
+        printf("gpu v=%d c=%d tex=%d\n", vcount, ccount, texture_count);
+    }
     C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
     C3D_FrameDrawOn(top);
     C3D_RenderTargetClear(top, C3D_CLEAR_ALL, 0xFF000000, 0);
