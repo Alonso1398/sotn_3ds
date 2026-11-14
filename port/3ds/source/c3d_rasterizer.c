@@ -64,6 +64,8 @@ static u16 cur_tpage;
 static unsigned grid_source = 1, grid_target = 1;
 static int mask_set, mask_preserve;
 static int texture_window[4] = {0, 0, 0, 0};
+static u8 twin_and_x = 0xff, twin_and_y = 0xff;
+static u8 twin_or_x, twin_or_y;
 
 extern const DrawBackend* g_draw_backend;
 extern bool g_sotn3ds_gpu;
@@ -92,6 +94,8 @@ static void tile_rgba8(u32* dst, const u32* src) {
 }
 
 static u16 sample_ps1(int u, int v, u16 tpage, u16 clut) {
+    u = ((u & twin_and_x) | twin_or_x) & 0xff;
+    v = ((v & twin_and_y) | twin_or_y) & 0xff;
     int tx = (tpage & 0xf) * 64;
     int ty = ((tpage >> 4) & 1) * 256 + v;
     int depth = (tpage >> 7) & 3;
@@ -285,6 +289,12 @@ static void C3D_SetTextureWindow(unsigned int mx, unsigned int my,
     texture_window[1] = my;
     texture_window[2] = ox;
     texture_window[3] = oy;
+    mx &= 31;
+    my &= 31;
+    twin_and_x = (u8) ~(mx * 8);
+    twin_and_y = (u8) ~(my * 8);
+    twin_or_x = (u8)((ox & mx) * 8);
+    twin_or_y = (u8)((oy & my) * 8);
 }
 
 static void C3D_SetAreaStart(int x, int y) { area_x0 = x; area_y0 = y; }
