@@ -70,6 +70,7 @@ extern bool g_sotn3ds_gpu;
 extern int g_GameState;
 extern int g_GameStep;
 extern int g_StageId;
+extern int g_3ds_disp_x;
 
 static int Sign11(int value) { value &= 0x7ff; return (value ^ 0x400) - 0x400; }
 static int Clamp5(int v) { return CLAMP(v, 0, 31); }
@@ -168,6 +169,11 @@ static void add_vertex(const SwVertex* v, int tex, int u, int vv, int r, int g,
     }
     int sx = v->x;
     int sy = v->y;
+    // The PS1 stage uses two side-by-side draw buffers (x=0 / x=256).
+    // The display offset identifies the other buffer; normalise the current
+    // draw buffer back to screen space so the two frames do not alternate
+    // between red and shifted content.
+    sx -= (g_3ds_disp_x == 0) ? 256 : 0;
     if (grid_source != grid_target) {
         sx = (sx * (int)grid_target) / (int)grid_source;
     }
@@ -485,9 +491,9 @@ void Sotn3dsGpuPresent(void) {
         int textured = 0;
         for (int i = 0; i < ccount; i++)
             if (cmds[i].tex >= 0) textured++;
-        printf("gpu v=%d c=%d tex=%d tc=%d st=%d sp=%d sg=%d tgt=%ux%u\n",
+        printf("gpu v=%d c=%d tex=%d tc=%d st=%d sp=%d sg=%d disp=%d tgt=%ux%u\n",
                vcount, ccount, texture_count, textured, g_GameState,
-               g_GameStep, g_StageId, top->frameBuf.width,
+               g_GameStep, g_StageId, g_3ds_disp_x, top->frameBuf.width,
                top->frameBuf.height);
     }
     C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
