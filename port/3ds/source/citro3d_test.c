@@ -48,7 +48,9 @@ static u32 ps1_to_abgr8(u16 c) {
     u8 g = (u8)(((c >> 5) & 31) << 3);
     u8 b = (u8)(((c >> 10) & 31) << 3);
     u8 a = (c & 0x8000) ? 0x00 : 0xFF;
-    return ((u32)a << 24) | ((u32)b << 16) | ((u32)g << 8) | r;
+    // C3D_RGBA8 expects bytes A,B,G,R in memory; on little-endian this is
+    // the u32 value R<<24 | G<<16 | B<<8 | A.
+    return ((u32)r << 24) | ((u32)g << 16) | ((u32)b << 8) | a;
 }
 
 // Convert a linear ABGR8 image into the PICA200 8x8-tile layout.
@@ -128,7 +130,8 @@ int main(int argc, char** argv) {
             u8 r = (x < 128) ? 0xFF : 0x00;
             u8 g = (y < 128) ? 0xFF : 0x00;
             u8 b = ((x + y) & 16) ? 0xFF : 0x00;
-            u32 abgr = 0xFF000000u | ((u32)b << 16) | ((u32)g << 8) | r;
+            u32 abgr = ((u32)r << 24) | ((u32)g << 16) |
+                       ((u32)b << 8) | 0xFFu;
             dyn_src[y * 256 + x] = abgr;
         }
     }
