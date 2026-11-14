@@ -1034,10 +1034,10 @@ index 0000000..4c9306f
 +#endif
 diff --git a/psyz/src/platform/3ds/software_rasterizer.c b/psyz/src/platform/3ds/software_rasterizer.c
 new file mode 100644
-index 0000000..7871550
+index 0000000..378300d
 --- /dev/null
 +++ b/psyz/src/platform/3ds/software_rasterizer.c
-@@ -0,0 +1,608 @@
+@@ -0,0 +1,675 @@
 +// SPDX-License-Identifier: MIT
 +// Vendored from PsyZ src/platform/sdl3_software.c (MIT) for the 3DS
 +// software rasterizer. See docs/PROVENANCE.md.
@@ -1324,6 +1324,69 @@ index 0000000..7871550
 +    RasterTriangle(q0, q2, q3, false, false, semi, true, tpage, 0, true);
 +}
 +
++
++// Fast path for screen-aligned PS1 quads (most SOTN tiles/backgrounds).
++// Returns false when the quad is not axis-aligned so the triangle path can
++// handle it.
++static bool RasterAxisQuad(const SwVertex v[4], bool textured, bool raw,
++                           bool semi, bool gouraud, u16 tpage, u16 clut) {
++    if (v[0].y != v[1].y || v[2].y != v[3].y || v[0].x != v[3].x ||
++        v[1].x != v[2].x) {
++        return false;
++    }
++    int x0 = v[0].x < v[1].x ? v[0].x : v[1].x;
++    int x1 = v[0].x > v[1].x ? v[0].x : v[1].x;
++    int y0 = v[0].y < v[2].y ? v[0].y : v[2].y;
++    int y1 = v[0].y > v[2].y ? v[0].y : v[2].y;
++    if (x0 == x1 || y0 == y1) {
++        return true;
++    }
++    int u0 = v[0].u, u1 = v[1].u;
++    int vt = v[0].v, vb = v[2].v;
++    int r0 = v[0].r, g0 = v[0].g, b0 = v[0].b;
++    int rx = v[1].r - r0, gx = v[1].g - g0, bx = v[1].b - b0;
++    int ry = v[2].r - r0, gy = v[2].g - g0, by = v[2].b - b0;
++    int abr = (tpage >> 5) & 3;
++    int min_x = CLAMP(x0, draw_area_start.x, draw_area_end.x);
++    int max_x = CLAMP(x1 - 1, draw_area_start.x, draw_area_end.x);
++    int min_y = CLAMP(y0, draw_area_start.y, draw_area_end.y);
++    int max_y = CLAMP(y1 - 1, draw_area_start.y, draw_area_end.y);
++    min_x = CLAMP(min_x, 0, VRAM_W - 1);
++    max_x = CLAMP(max_x, 0, VRAM_W - 1);
++    min_y = CLAMP(min_y, 0, VRAM_H - 1);
++    max_y = CLAMP(max_y, 0, VRAM_H - 1);
++    for (int y = min_y; y <= max_y; y++) {
++        int vv = vt + (y - y0) * (vb - vt) / (y1 - y0);
++        for (int x = min_x; x <= max_x; x++) {
++            int uu = u0 + (x - x0) * (u1 - u0) / (x1 - x0);
++            u16 color;
++            bool blend = semi;
++            int r = r0, g = g0, b = b0;
++            if (gouraud) {
++                int dx = x - x0, dy = y - y0;
++                r = r0 + (rx * dx + ry * dy) / (x1 - x0);
++                g = g0 + (gx * dx + gy * dy) / (x1 - x0);
++                b = b0 + (bx * dx + by * dy) / (x1 - x0);
++            }
++            if (textured) {
++                u16 texel = SampleTexture(uu, vv, tpage, clut);
++                if (texel == 0) {
++                    continue;
++                }
++                blend = semi && (texel & 0x8000);
++                color = ShadeTexel(texel, r, g, b, raw, x, y,
++                                   SoftwareDither() != 0 && !raw);
++            } else {
++                int d = SoftwareDither() && gouraud ? dither[y & 3][x & 3] : 0;
++                color = PackColor((r + d) >> 3, (g + d) >> 3, (b + d) >> 3,
++                                  false);
++            }
++            WritePixel(x, y, color, blend, abr);
++        }
++    }
++    return true;
++}
++
 +static void RasterSprite(
 +    const SwVertex* origin, int w, int source_w, int h, int u, int v,
 +    bool textured, bool raw_texture, bool semi, u16 clut) {
@@ -1532,6 +1595,10 @@ index 0000000..7871550
 +            if (gouraud && i + 1 < count && at < max_len) {
 +                color = words[at++];
 +            }
++        }
++        if (count == 4 && RasterAxisQuad(v, textured, raw_texture, semi,
++                                         gouraud, tpage, clut)) {
++            return at;
 +        }
 +        RasterTriangle(v[0], v[1], v[2], textured, raw_texture, semi, gouraud,
 +                       tpage, clut, false);
