@@ -461,9 +461,10 @@ void Sotn3dsGpuPresent(void) {
         int textured = 0;
         for (int i = 0; i < ccount; i++)
             if (cmds[i].tex >= 0) textured++;
-        printf("gpu v=%d c=%d tex=%d tc=%d state=%d step=%d stage=%d\n",
+        printf("gpu v=%d c=%d tex=%d tc=%d st=%d sp=%d sg=%d tgt=%ux%u\n",
                vcount, ccount, texture_count, textured, g_GameState,
-               g_GameStep, g_StageId);
+               g_GameStep, g_StageId, top->frameBuf.width,
+               top->frameBuf.height);
     }
     C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
     C3D_FrameDrawOn(top);
