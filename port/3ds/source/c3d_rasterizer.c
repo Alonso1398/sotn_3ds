@@ -267,13 +267,9 @@ static void C3D_SetMask(int bit0, int bit1) {
 }
 
 static void invalidate_textures(void) {
-    for (int i = 0; i < texture_count; i++) {
-        if (textures[i].used) {
-            C3D_TexDelete(&textures[i].tex);
-            textures[i].used = 0;
-        }
-    }
-    texture_count = 0;
+    // Keep page textures alive for the whole frame. The game uploads
+    // sprite sheets during rendering, and deleting textures here can free
+    // memory still referenced by queued C3D commands.
 }
 
 static void C3D_ClearImage(PS1_RECT* rect, u_char r, u_char g, u_char b) {
