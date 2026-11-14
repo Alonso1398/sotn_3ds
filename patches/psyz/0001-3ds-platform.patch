@@ -462,10 +462,10 @@ index 0000000..2e7d85e
 +}
 diff --git a/psyz/src/platform/3ds/3ds_gpu.c b/psyz/src/platform/3ds/3ds_gpu.c
 new file mode 100644
-index 0000000..4d30c08
+index 0000000..0975eed
 --- /dev/null
 +++ b/psyz/src/platform/3ds/3ds_gpu.c
-@@ -0,0 +1,278 @@
+@@ -0,0 +1,286 @@
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +// Nintendo 3DS GPU backend: PsyZ's software rasterizer draws into the PS1
 +// VRAM; this file presents the active display area on the top screen.
@@ -575,6 +575,9 @@ index 0000000..4d30c08
 +void Draw_ResetBuffer(void) { g_draw_backend->reset_buffer(); }
 +void Draw_FlushBuffer(void) { g_draw_backend->flush_buffer(); }
 +extern unsigned Psyz_SoftwareFastQuads;
++extern unsigned Psyz_SoftwareSprites;
++extern unsigned Psyz_SoftwareTris;
++extern unsigned Psyz_SoftwareLines;
 +int Draw_PushPrim(u_long* packets, int max_len) {
 +    static unsigned long long psx_last;
 +    static unsigned long long psx_total;
@@ -588,9 +591,14 @@ index 0000000..4d30c08
 +        psx_last = now;
 +    } else if (now - psx_last >= 1000) {
 +        double avg = psx_calls ? (double)psx_total / psx_calls : 0.0;
-+        printf("psx=%.2fms total calls=%u fastq=%u\n", avg, psx_calls,
-+               Psyz_SoftwareFastQuads);
-+               Psyz_SoftwareFastQuads = 0;
++        printf("psx=%.2fms calls=%u fq=%u q=%u tri=%u spr=%u ln=%u\n", avg,
++               psx_calls, Psyz_SoftwareFastQuads, Psyz_SoftwareFastQuads,
++               Psyz_SoftwareTris, Psyz_SoftwareSprites,
++               Psyz_SoftwareLines);
++        Psyz_SoftwareFastQuads = 0;
++        Psyz_SoftwareTris = 0;
++        Psyz_SoftwareSprites = 0;
++        Psyz_SoftwareLines = 0;
 +        fflush(stdout);
 +        psx_last = now;
 +        psx_total = 0;
@@ -1046,10 +1054,10 @@ index 0000000..4c9306f
 +#endif
 diff --git a/psyz/src/platform/3ds/software_rasterizer.c b/psyz/src/platform/3ds/software_rasterizer.c
 new file mode 100644
-index 0000000..9cf2d00
+index 0000000..41149df
 --- /dev/null
 +++ b/psyz/src/platform/3ds/software_rasterizer.c
-@@ -0,0 +1,678 @@
+@@ -0,0 +1,712 @@
 +// SPDX-License-Identifier: MIT
 +// Vendored from PsyZ src/platform/sdl3_software.c (MIT) for the 3DS
 +// software rasterizer. See docs/PROVENANCE.md.
@@ -1079,6 +1087,9 @@ index 0000000..9cf2d00
 +static u16 vram[VRAM_W * VRAM_H];
 +static bool dither_enabled;
 +unsigned Psyz_SoftwareFastQuads;
++unsigned Psyz_SoftwareSprites;
++unsigned Psyz_SoftwareTris;
++unsigned Psyz_SoftwareLines;
 +
 +static int SoftwareDither(void) {
 +    return dither_enabled && Psyz_VideoGetDitheringMode() != PSYZ_DITHER_OFF;
@@ -1210,9 +1221,9 @@ index 0000000..9cf2d00
 +    return PackColor(tr, tg, tb, (texel & 0x8000) != 0);
 +}
 +
-+static int64_t Edge(const SwVertex* a, const SwVertex* b, int px2, int py2) {
-+    return (int64_t)(px2 - a->x * 2) * (b->y - a->y) -
-+           (int64_t)(py2 - a->y * 2) * (b->x - a->x);
++static int Edge(const SwVertex* a, const SwVertex* b, int px2, int py2) {
++    return (px2 - a->x * 2) * (b->y - a->y) -
++           (py2 - a->y * 2) * (b->x - a->x);
 +}
 +
 +static bool IsTopLeft(const SwVertex* a, const SwVertex* b) {
@@ -1224,8 +1235,7 @@ index 0000000..9cf2d00
 +static void RasterTriangle(
 +    SwVertex a, SwVertex b, SwVertex c, bool textured, bool raw_texture,
 +    bool semi, bool gouraud, u16 tpage, u16 clut, bool centered) {
-+    int64_t area =
-+        (int64_t)(b.x - a.x) * (c.y - a.y) - (int64_t)(b.y - a.y) * (c.x - a.x);
++    int area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
 +    if (!area) {
 +        return;
 +    }
@@ -1244,47 +1254,76 @@ index 0000000..9cf2d00
 +    min_y = CLAMP(min_y, 0, VRAM_H - 1);
 +    max_y = CLAMP(max_y, 0, VRAM_H - 1);
 +    int abr = (tpage >> 5) & 3;
++    int denom = area * 2;
++    bool dither_px = SoftwareDither() != 0;
++    bool tl_bc = IsTopLeft(&b, &c);
++    bool tl_ca = IsTopLeft(&c, &a);
++    bool tl_ab = IsTopLeft(&a, &b);
++    // Per-pixel edge deltas.
++    int wa_dx = (b.y - c.y) * 2;
++    int wb_dx = (c.y - a.y) * 2;
++    int wc_dx = (a.y - b.y) * 2;
++    // Attribute deltas (per pixel in x).
++    int dr = gouraud ? (wa_dx * a.r + wb_dx * b.r + wc_dx * c.r) / denom : 0;
++    int dg = gouraud ? (wa_dx * a.g + wb_dx * b.g + wc_dx * c.g) / denom : 0;
++    int db = gouraud ? (wa_dx * a.b + wb_dx * b.b + wc_dx * c.b) / denom : 0;
++    int du = textured ? (wa_dx * a.u + wb_dx * b.u + wc_dx * c.u) / denom : 0;
++    int dv = textured ? (wa_dx * a.v + wb_dx * b.v + wc_dx * c.v) / denom : 0;
 +    for (int y = min_y; y <= max_y; y++) {
++        int y2 = y * 2 + centered;
++        int wa = Edge(&b, &c, min_x * 2 + centered, y2);
++        int wb = Edge(&c, &a, min_x * 2 + centered, y2);
++        int wc = Edge(&a, &b, min_x * 2 + centered, y2);
++        int swa = -wa, swb = -wb, swc = -wc;
++        int r = gouraud ? (swa * a.r + swb * b.r + swc * c.r) / denom : a.r;
++        int g = gouraud ? (swa * a.g + swb * b.g + swc * c.g) / denom : a.g;
++        int blue = gouraud ? (swa * a.b + swb * b.b + swc * c.b) / denom : a.b;
++        int u = textured ? (swa * a.u + swb * b.u + swc * c.u) / denom : 0;
++        int v = textured ? (swa * a.v + swb * b.v + swc * c.v) / denom : 0;
 +        for (int x = min_x; x <= max_x; x++) {
-+            int64_t wa = Edge(&b, &c, x * 2 + centered, y * 2 + centered);
-+            int64_t wb = Edge(&c, &a, x * 2 + centered, y * 2 + centered);
-+            int64_t wc = Edge(&a, &b, x * 2 + centered, y * 2 + centered);
-+            if (wa > 0 || (wa == 0 && !IsTopLeft(&b, &c)) || wb > 0 ||
-+                (wb == 0 && !IsTopLeft(&c, &a)) || wc > 0 ||
-+                (wc == 0 && !IsTopLeft(&a, &b))) {
-+                continue;
-+            }
-+            wa = -wa;
-+            wb = -wb;
-+            wc = -wc;
-+            int denom = (int)(area * 2);
-+            int r =
-+                gouraud ? (int)((wa * a.r + wb * b.r + wc * c.r) / denom) : a.r;
-+            int g =
-+                gouraud ? (int)((wa * a.g + wb * b.g + wc * c.g) / denom) : a.g;
-+            int blue =
-+                gouraud ? (int)((wa * a.b + wb * b.b + wc * c.b) / denom) : a.b;
-+            u16 color;
-+            bool blend = semi;
-+            if (textured) {
-+                int64_t ta = -Edge(&b, &c, x * 2 + centered, y * 2 + centered);
-+                int64_t tb = -Edge(&c, &a, x * 2 + centered, y * 2 + centered);
-+                int64_t tc = -Edge(&a, &b, x * 2 + centered, y * 2 + centered);
-+                int u = (int)((ta * a.u + tb * b.u + tc * c.u) / denom);
-+                int v = (int)((ta * a.v + tb * b.v + tc * c.v) / denom);
-+                u16 texel = SampleTexture(u, v, tpage, clut);
-+                if (texel == 0) {
-+                    continue;
++            if (!(wa > 0 || (wa == 0 && !tl_bc) || wb > 0 ||
++                  (wb == 0 && !tl_ca) || wc > 0 ||
++                  (wc == 0 && !tl_ab))) {
++                u16 color;
++                bool blend = semi;
++                if (textured) {
++                    u16 texel = SampleTexture(u, v, tpage, clut);
++                    if (texel != 0) {
++                        blend = semi && (texel & 0x8000);
++                        color = ShadeTexel(texel, r, g, blue, raw_texture, x, y,
++                                           dither_px && !raw_texture);
++                    } else {
++                        texel = 0;
++                    }
++                    if (texel) {
++                        if (!blend && !preserve_masked) {
++                            vram[y * VRAM_W + x] = color;
++                        } else {
++                            WritePixel(x, y, color, blend, abr);
++                        }
++                    }
++                } else {
++                    int d = dither_px && gouraud ? dither[y & 3][x & 3] : 0;
++                    color = PackColor((r + d) >> 3, (g + d) >> 3,
++                                      (blue + d) >> 3, false);
++                    if (!blend && !preserve_masked) {
++                        vram[y * VRAM_W + x] = color;
++                    } else {
++                        WritePixel(x, y, color, blend, abr);
++                    }
 +                }
-+                blend = semi && (texel & 0x8000);
-+                color = ShadeTexel(texel, r, g, blue, raw_texture, x, y,
-+                                   SoftwareDither() != 0 && !raw_texture);
-+            } else {
-+                int d = SoftwareDither() && gouraud ? dither[y & 3][x & 3] : 0;
-+                color = PackColor(
-+                    (r + d) >> 3, (g + d) >> 3, (blue + d) >> 3, false);
 +            }
-+            WritePixel(x, y, color, blend, abr);
++            wa += wa_dx;
++            wb += wb_dx;
++            wc += wc_dx;
++            swa -= wa_dx;
++            swb -= wb_dx;
++            swc -= wc_dx;
++            r += dr;
++            g += dg;
++            blue += db;
++            u += du;
++            v += dv;
 +        }
 +    }
 +}
@@ -1586,6 +1625,7 @@ index 0000000..9cf2d00
 +    bool line = (code & 0x40) && !(code & 0x20);
 +    int at = 1;
 +    if (polygon && (code & TRIANGLE)) {
++        Psyz_SoftwareTris++;
 +        int count = (code & EXTRA_VERTEX) ? 4 : 3;
 +        int required = 1 + count * (1 + textured) + (count - 1) * gouraud;
 +        if (max_len < required) {
@@ -1624,6 +1664,7 @@ index 0000000..9cf2d00
 +        return at;
 +    }
 +    if (line) {
++        Psyz_SoftwareLines++;
 +        int points = ((code >> 2) & 3) + 1;
 +        bool padding = points != 1;
 +        if (points == 1) {
@@ -1651,6 +1692,7 @@ index 0000000..9cf2d00
 +        return at;
 +    }
 +    if ((code & 0x60) == 0x60) {
++        Psyz_SoftwareSprites++;
 +        int required = 2 + textured + ((code & 0x18) == 0);
 +        if (max_len < required) {
 +            return max_len;
