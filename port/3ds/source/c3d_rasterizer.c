@@ -169,7 +169,7 @@ static void add_vertex(const SwVertex* v, int tex, int u, int vv, int r, int g,
     GpuVertex* out = &vertices[vcount++];
     if (tw < th) {
         // Portrait framebuffer: target x = screen y, target y = screen x.
-        out->x = py / (th * 0.5f) - 1.0f;
+        out->x = 1.0f - py / (th * 0.5f);
         out->y = 1.0f - px / (tw * 0.5f);
     } else {
         out->x = px / (tw * 0.5f) - 1.0f;
