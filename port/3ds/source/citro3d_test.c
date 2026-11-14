@@ -11,6 +11,25 @@
 static C3D_RenderTarget* top;
 static C3D_Tex checker_tex;
 static C2D_Image checker_img;
+static C3D_Tex dyn_tex;
+static C2D_Image dyn_img;
+static Tex3DS_SubTexture dyn_sub;
+static u32 dyn_src[256 * 256];
+static u32 dyn_tiled[256 * 256];
+
+// Convert a linear ABGR8 image into the PICA200 8x8-tile layout.
+static void tile_abgr8(u32* dst, const u32* src, int w, int h) {
+    int out = 0;
+    for (int ty = 0; ty < h; ty += 8) {
+        for (int tx = 0; tx < w; tx += 8) {
+            for (int y = 0; y < 8; y++) {
+                for (int x = 0; x < 8; x++) {
+                    dst[out++] = src[(ty + y) * w + tx + x];
+                }
+            }
+        }
+    }
+}
 
 static void draw_frame(int frame) {
     C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
@@ -30,6 +49,7 @@ static void draw_frame(int frame) {
                      C2D_Color32(0x00, 0xFF, 0x00, 0xFF), 40, 200,
                      C2D_Color32(0x00, 0x00, 0xFF, 0xFF), 0.0f);
     C2D_DrawImageAt(checker_img, 100, 40, 0, NULL, 1.0f, 1.0f);
+    C2D_DrawImageAt(dyn_img, 20, 100, 0, NULL, 0.5f, 0.5f);
 
     C2D_Flush();
     C3D_FrameEnd(0);
@@ -65,6 +85,26 @@ int main(int argc, char** argv) {
         printf("texture: %ux%u\n", checker_img.subtex->width,
                checker_img.subtex->height);
     }
+
+    // Dynamic CPU texture: ABGR8, 8x8 tiled. Four quadrants plus a
+    // diagonal should make any layout error immediately obvious.
+    for (int y = 0; y < 256; y++) {
+        for (int x = 0; x < 256; x++) {
+            u8 r = (x < 128) ? 0xFF : 0x00;
+            u8 g = (y < 128) ? 0xFF : 0x00;
+            u8 b = ((x + y) & 16) ? 0xFF : 0x00;
+            u32 abgr = 0xFF000000u | ((u32)b << 16) | ((u32)g << 8) | r;
+            dyn_src[y * 256 + x] = abgr;
+        }
+    }
+    tile_abgr8(dyn_tiled, dyn_src, 256, 256);
+    C3D_TexInit(&dyn_tex, 256, 256, GPU_RGBA8);
+    C3D_TexUpload(&dyn_tex, dyn_tiled);
+    C3D_TexSetFilter(&dyn_tex, GPU_NEAREST, GPU_NEAREST);
+    dyn_sub = (Tex3DS_SubTexture){256, 256, 0.0f, 0.0f, 1.0f, 1.0f};
+    dyn_img.tex = &dyn_tex;
+    dyn_img.subtex = &dyn_sub;
+    printf("dynamic texture: 256x256 tiled\n");
 
     int frame = 0;
     while (aptMainLoop()) {
