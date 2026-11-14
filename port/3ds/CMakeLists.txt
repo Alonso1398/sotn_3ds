@@ -4,6 +4,8 @@ project(sotn3ds C)
 
 include(${DEVKITPRO}/cmake/3DS.cmake)
 
+option(SOTN3DS_GPU "Build the C3D game renderer" OFF)
+
 set(UPSTREAM_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../.." CACHE PATH "bootstrapped sotn-ultimate tree")
 set(SOTN3DS ON CACHE BOOL "" FORCE)
 
@@ -145,6 +147,12 @@ foreach(src ${GAME_SOURCE_FILES_STAGE_NZ0})
         "Psyz_ModuleStop=NZ0_ModuleStop")
     set_property(SOURCE ${src} APPEND PROPERTY COMPILE_DEFINITIONS ${defs})
 endforeach()
+
+if(SOTN3DS_GPU)
+    target_sources(sotn3ds-game PRIVATE source/c3d_rasterizer.c)
+    target_compile_definitions(sotn3ds-game PRIVATE SOTN3DS_GPU)
+    target_link_libraries(sotn3ds-game PRIVATE citro3d citro2d)
+endif()
 
 if(EXISTS "${SOTN3DS_ICON}")
     ctr_create_3dsx(sotn3ds-game SMDH "${CMAKE_CURRENT_BINARY_DIR}/SOTN3DS.smdh")

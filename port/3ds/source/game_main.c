@@ -11,11 +11,16 @@ int main(int argc, char** argv) {
     (void)argc;
     (void)argv;
 
-    // The presenter writes RGB565. gfxInitDefault() uses BGR8, which made
-    // every frame look like scrambled columns. Keep the bottom screen in
-    // BGR8 for the libctru console.
+#if defined(SOTN3DS_GPU)
+    // C3D/citro2d render targets expect the normal BGR8 framebuffer.
+    gfxInitDefault();
+    gfxSet3D(false);
+#else
+    // The software presenter writes RGB565; keep the bottom BGR8 for the
+    // libctru console.
     gfxInit(GSP_RGB565_OES, GSP_BGR8_OES, false);
     gfxSet3D(false);
+#endif
     osSetSpeedupEnable(true);
     consoleInit(GFX_BOTTOM, NULL);
     consoleClear();
@@ -36,6 +41,10 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+#if defined(SOTN3DS_GPU)
+    extern void Sotn3dsGpuInit(void);
+    Sotn3dsGpuInit();
+#endif
     printf("audio backend: %s\n",
            Psyz_AudioInit() == 0 ? "ready" : "unavailable");
     fflush(stdout);

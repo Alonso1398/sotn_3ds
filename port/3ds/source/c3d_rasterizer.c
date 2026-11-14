@@ -1,0 +1,467 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// C3D-only PS1 primitive renderer: CPU VRAM/pages, GPU triangles/quads.
+#include "3ds_compat.h"
+#include <psyz.h>
+#include <citro3d.h>
+#include <citro2d.h>
+#include <stdio.h>
+#include <string.h>
+#include "rasterizer.h"
+#include "vshader_shbin.h"
+
+#define VRAM_W 1024
+#define VRAM_H 512
+#define MAX_VTX 65536
+#define MAX_CMD 8192
+#define MAX_TEX 48
+
+typedef struct {
+    int x, y;
+    int u, v;
+    int r, g, b;
+} SwVertex;
+
+typedef struct {
+    float x, y, z, w;
+    float u, v;
+    float r, g, b, a;
+} GpuVertex;
+
+typedef struct {
+    int tex;
+    int first;
+    int count;
+} GpuCmd;
+
+typedef struct {
+    u16 tpage, clut;
+    C3D_Tex tex;
+    int used;
+} TexCache;
+
+static u16 vram[VRAM_W * VRAM_H];
+static GpuVertex* vertices;
+static GpuCmd cmds[MAX_CMD];
+static int vcount, ccount;
+static C3D_RenderTarget* top;
+static DVLB_s* dvlb;
+static shaderProgram_s program;
+static C3D_AttrInfo attr;
+static C3D_BufInfo buf;
+static TexCache textures[MAX_TEX];
+static int texture_count;
+static C3D_Tex white_tex;
+
+static int draw_offset_x, draw_offset_y;
+static int area_x0, area_y0 = 0, area_x1 = VRAM_W - 1, area_y1 = VRAM_H - 1;
+static u16 cur_tpage;
+static unsigned grid_source = 1, grid_target = 1;
+static int mask_set, mask_preserve;
+static int texture_window[4] = {0, 0, 0, 0};
+
+extern const DrawBackend* g_draw_backend;
+extern bool g_sotn3ds_gpu;
+
+static int Sign11(int value) { value &= 0x7ff; return (value ^ 0x400) - 0x400; }
+static int Clamp5(int v) { return CLAMP(v, 0, 31); }
+static u16 PackColor(int r, int g, int b) {
+    return (u16)(Clamp5(r) | (Clamp5(g) << 5) | (Clamp5(b) << 10));
+}
+
+static void tile_rgba8(u32* dst, const u32* src) {
+    int out = 0;
+    for (int ty = 0; ty < 256; ty += 8) {
+        for (int tx = 0; tx < 256; tx += 8) {
+            for (int y = 0; y < 8; y++) {
+                for (int x = 0; x < 8; x++) {
+                    dst[out++] = src[(ty + y) * 256 + tx + x];
+                }
+            }
+        }
+    }
+}
+
+static u16 sample_ps1(int u, int v, u16 tpage, u16 clut) {
+    int tx = (tpage & 0xf) * 64;
+    int ty = ((tpage >> 4) & 1) * 256 + v;
+    int depth = (tpage >> 7) & 3;
+    if (depth == 0) {
+        u16 packed = vram[ty * VRAM_W + ((tx + u / 4) & 1023)];
+        int index = (packed >> ((u & 3) * 4)) & 15;
+        return vram[(((clut >> 6) & 511) * VRAM_W) +
+                    (((clut & 0x3f) * 16 + index) & 1023)];
+    }
+    if (depth == 1) {
+        u16 packed = vram[ty * VRAM_W + ((tx + u / 2) & 1023)];
+        int index = (packed >> ((u & 1) * 8)) & 255;
+        return vram[(((clut >> 6) & 511) * VRAM_W) +
+                    (((clut & 0x3f) * 16 + index) & 1023)];
+    }
+    return vram[ty * VRAM_W + ((tx + u) & 1023)];
+}
+
+static u32 ps1_to_rgba8(u16 c) {
+    u8 r = (u8)((c & 31) << 3);
+    u8 g = (u8)(((c >> 5) & 31) << 3);
+    u8 b = (u8)(((c >> 10) & 31) << 3);
+    u8 a = (c & 0x8000) ? 0x00 : 0xFF;
+    return ((u32)r << 24) | ((u32)g << 16) | ((u32)b << 8) | a;
+}
+
+static int get_texture(u16 tpage, u16 clut, int raw) {
+    (void)raw;
+    for (int i = 0; i < texture_count; i++) {
+        if (textures[i].used && textures[i].tpage == tpage &&
+            textures[i].clut == clut) {
+            return i;
+        }
+    }
+    if (texture_count >= MAX_TEX) {
+        return 0;
+    }
+    int id = texture_count++;
+    TexCache* t = &textures[id];
+    t->tpage = tpage;
+    t->clut = clut;
+    t->used = 1;
+    static u32 page[256 * 256];
+    static u32 tiled[256 * 256];
+    for (int v = 0; v < 256; v++) {
+        for (int u = 0; u < 256; u++) {
+            page[v * 256 + u] = ps1_to_rgba8(sample_ps1(u, v, tpage, clut));
+        }
+    }
+    tile_rgba8(tiled, page);
+    if (!C3D_TexInit(&t->tex, 256, 256, GPU_RGBA8)) {
+        t->used = 0;
+        return -1;
+    }
+    C3D_TexUpload(&t->tex, tiled);
+    C3D_TexSetFilter(&t->tex, GPU_NEAREST, GPU_NEAREST);
+    C3D_TexSetWrap(&t->tex, GPU_REPEAT, GPU_REPEAT);
+    return id;
+}
+
+static void add_vertex(const SwVertex* v, int tex, int u, int vv, int r, int g,
+                       int b, int a) {
+    if (vcount >= MAX_VTX) {
+        return;
+    }
+    int sx = v->x;
+    int sy = v->y;
+    if (grid_source != grid_target) {
+        sx = (sx * (int)grid_target) / (int)grid_source;
+    }
+    // PS1 256x240 -> centered 320x240 area of the 400x240 top target.
+    float px = 40.0f + (float)sx * 320.0f / 256.0f;
+    float py = (float)sy;
+    GpuVertex* out = &vertices[vcount++];
+    out->x = px / 200.0f - 1.0f;
+    out->y = 1.0f - py / 120.0f;
+    out->z = 0.0f;
+    out->w = 1.0f;
+    out->u = (float)u / 256.0f;
+    out->v = (float)vv / 256.0f;
+    out->r = (float)r / 255.0f;
+    out->g = (float)g / 255.0f;
+    out->b = (float)b / 255.0f;
+    out->a = (float)a / 255.0f;
+    if (ccount == 0 || cmds[ccount - 1].tex != tex) {
+        if (ccount >= MAX_CMD) {
+            return;
+        }
+        cmds[ccount].tex = tex;
+        cmds[ccount].first = vcount - 1;
+        cmds[ccount].count = 1;
+        ccount++;
+    } else {
+        cmds[ccount - 1].count++;
+    }
+}
+
+static void add_triangle(SwVertex a, SwVertex b, SwVertex c, int tex, int raw,
+                         int textured, int ua, int va, int ub, int vb, int uc,
+                         int vc, int semi) {
+    (void)raw;
+    int alpha = semi ? 0x80 : 0xff;
+    add_vertex(&a, tex, textured ? ua : 0, textured ? va : 0, a.r, a.g, a.b,
+               alpha);
+    add_vertex(&b, tex, textured ? ub : 0, textured ? vb : 0, b.r, b.g, b.b,
+               alpha);
+    add_vertex(&c, tex, textured ? uc : 0, textured ? vc : 0, c.r, c.g, c.b,
+               alpha);
+}
+
+static SwVertex vertex_xy(u32 word, u32 color) {
+    SwVertex v = {0};
+    v.x = Sign11(word) + draw_offset_x;
+    v.y = Sign11(word >> 16) + draw_offset_y;
+    v.r = color & 0xff;
+    v.g = (color >> 8) & 0xff;
+    v.b = (color >> 16) & 0xff;
+    return v;
+}
+
+static void add_sprite(SwVertex o, int w, int h, int u, int v, int tex, int raw,
+                       int textured, int semi) {
+    (void)raw;
+    SwVertex a = o;
+    SwVertex b = {o.x + w, o.y, 0, 0, o.r, o.g, o.b};
+    SwVertex c = {o.x + w, o.y + h, 0, 0, o.r, o.g, o.b};
+    SwVertex d = {o.x, o.y + h, 0, 0, o.r, o.g, o.b};
+    int alpha = semi ? 0x80 : 0xff;
+    int t = textured ? tex : -1;
+    add_vertex(&a, t, u, v, a.r, a.g, a.b, alpha);
+    add_vertex(&b, t, u + w, v, b.r, b.g, b.b, alpha);
+    add_vertex(&c, t, u + w, v + h, c.r, c.g, c.b, alpha);
+    add_vertex(&a, t, u, v, a.r, a.g, a.b, alpha);
+    add_vertex(&c, t, u + w, v + h, c.r, c.g, c.b, alpha);
+    add_vertex(&d, t, u, v + h, d.r, d.g, d.b, alpha);
+}
+
+static void C3D_Reset(void) {
+    cur_tpage = 0;
+    draw_offset_x = draw_offset_y = 0;
+    area_x0 = area_y0 = 0;
+    area_x1 = VRAM_W - 1;
+    area_y1 = VRAM_H - 1;
+    grid_source = grid_target = 1;
+    mask_set = mask_preserve = 0;
+}
+
+static void C3D_SetTexpageMode(ParamDrawTexpageMode* p) {
+    cur_tpage = (*(u16*)p) & 0x1ff;
+}
+
+static void C3D_SetTextureWindow(unsigned int mx, unsigned int my,
+                                 unsigned int ox, unsigned int oy) {
+    texture_window[0] = mx;
+    texture_window[1] = my;
+    texture_window[2] = ox;
+    texture_window[3] = oy;
+}
+
+static void C3D_SetAreaStart(int x, int y) { area_x0 = x; area_y0 = y; }
+static void C3D_SetAreaEnd(int x, int y) { area_x1 = x; area_y1 = y; }
+static void C3D_SetOffset(int x, int y) {
+    draw_offset_x = Sign11(x);
+    draw_offset_y = Sign11(y);
+}
+static int C3D_SetHorizontalGrid(unsigned int source, unsigned int target) {
+    if (!source || !target) return -1;
+    grid_source = source;
+    grid_target = target;
+    return 0;
+}
+static void C3D_SetMask(int bit0, int bit1) {
+    mask_set = bit0 != 0;
+    mask_preserve = bit1 != 0;
+}
+
+static void invalidate_textures(void) {
+    for (int i = 0; i < texture_count; i++) {
+        if (textures[i].used) {
+            C3D_TexDelete(&textures[i].tex);
+            textures[i].used = 0;
+        }
+    }
+    texture_count = 0;
+}
+
+static void C3D_ClearImage(PS1_RECT* rect, u_char r, u_char g, u_char b) {
+    u16 color = PackColor(r >> 3, g >> 3, b >> 3);
+    int x0 = CLAMP(rect->x, 0, VRAM_W);
+    int y0 = CLAMP(rect->y, 0, VRAM_H);
+    int x1 = CLAMP(rect->x + rect->w, 0, VRAM_W);
+    int y1 = CLAMP(rect->y + rect->h, 0, VRAM_H);
+    for (int y = y0; y < y1; y++)
+        for (int x = x0; x < x1; x++) vram[y * VRAM_W + x] = color;
+    invalidate_textures();
+}
+
+static void C3D_LoadImage(PS1_RECT* rect, u_long* data) {
+    const u16* src = (const u16*)data;
+    for (int y = 0; y < rect->h; y++)
+        for (int x = 0; x < rect->w; x++) {
+            int vx = rect->x + x, vy = rect->y + y;
+            if ((unsigned)vx < VRAM_W && (unsigned)vy < VRAM_H)
+                vram[vy * VRAM_W + vx] = src[y * rect->w + x];
+        }
+    invalidate_textures();
+}
+static void C3D_StoreImage(PS1_RECT* rect, u_long* data) {
+    u16* dst = (u16*)data;
+    for (int y = 0; y < rect->h; y++)
+        for (int x = 0; x < rect->w; x++) {
+            int vx = rect->x + x, vy = rect->y + y;
+            dst[y * rect->w + x] =
+                ((unsigned)vx < VRAM_W && (unsigned)vy < VRAM_H)
+                    ? vram[vy * VRAM_W + vx]
+                    : 0;
+        }
+}
+static void C3D_MoveImage(PS1_RECT* rect, unsigned int x, unsigned int y) {
+    for (int row = 0; row < rect->h; row++)
+        memmove(&vram[(y + row) * VRAM_W + x],
+                &vram[(rect->y + row) * VRAM_W + rect->x],
+                (size_t)rect->w * sizeof(u16));
+    invalidate_textures();
+}
+
+static int C3D_PushPrim(u_long* words, int max_len) {
+    if (max_len <= 0) return 0;
+    int code = (int)(words[0] >> 24);
+    int textured = (code & 0x04) != 0;
+    int gouraud = (code & 0x10) != 0;
+    int semi = (code & 0x02) != 0;
+    int raw = textured && (code & 1);
+    int polygon = !(code & 0x40);
+    int line = (code & 0x40) && !(code & 0x20);
+    int at = 1;
+    if (polygon && (code & 0x20)) {
+        int count = (code & 0x08) ? 4 : 3;
+        int required = 1 + count * (1 + textured) + (count - 1) * gouraud;
+        if (max_len < required) return max_len;
+        SwVertex v[4] = {0};
+        u16 clut = 0, tpage = cur_tpage;
+        u32 color = words[0];
+        for (int i = 0; i < count && at < max_len; i++) {
+            v[i] = vertex_xy(words[at++], color);
+            if (textured && at < max_len) {
+                u32 uv = words[at++];
+                v[i].u = uv & 0xff;
+                v[i].v = (uv >> 8) & 0xff;
+                if (i == 0) clut = uv >> 16;
+                else if (i == 1) tpage = uv >> 16;
+            }
+            if (gouraud && i + 1 < count && at < max_len) color = words[at++];
+        }
+        int tex = textured ? get_texture(tpage, clut, raw) : -1;
+        add_triangle(v[0], v[1], v[2], tex, raw, textured, v[0].u, v[0].v,
+                     v[1].u, v[1].v, v[2].u, v[2].v, semi);
+        if (count == 4)
+            add_triangle(v[1], v[3], v[2], tex, raw, textured, v[1].u, v[1].v,
+                         v[3].u, v[3].v, v[2].u, v[2].v, semi);
+        return at;
+    }
+    if (line) {
+        int points = ((code >> 2) & 3) + 1;
+        if (points == 1) points = 2;
+        int required = 1 + points + (points - 1) * gouraud + (points != 1);
+        if (max_len < required) return max_len;
+        at = required; // lines are not drawn yet
+        return at;
+    }
+    if ((code & 0x60) == 0x60) {
+        int required = 2 + textured + ((code & 0x18) == 0);
+        if (max_len < required) return max_len;
+        SwVertex origin = vertex_xy(words[at++], words[0]);
+        u16 clut = 0;
+        int u = 0, v = 0;
+        if (textured && at < max_len) {
+            u32 uv = words[at++];
+            u = uv & 0xff;
+            v = (uv >> 8) & 0xff;
+            clut = uv >> 16;
+        }
+        int w, h;
+        switch (code & ~3) {
+        case 0x60:
+        case 0x64:
+            w = (short)(words[at] & 0xffff);
+            h = (short)(words[at++] >> 16);
+            break;
+        case 0x68:
+        case 0x6c:
+            w = h = 1;
+            break;
+        case 0x70:
+        case 0x74:
+            w = h = 8;
+            break;
+        default:
+            w = h = 16;
+            break;
+        }
+        int tex = textured ? get_texture(cur_tpage, clut, raw) : -1;
+        add_sprite(origin, w, h, u, v, tex, raw, textured, semi);
+        return at;
+    }
+    return 1;
+}
+
+static void C3D_ResetBuffer(void) {}
+static void C3D_FlushBuffer(void) {}
+static int C3D_ExequeSync(void) { return 0; }
+static void C3D_FrameReset(void) {
+    vcount = 0;
+    ccount = 0;
+}
+
+void Sotn3dsGpuInit(void) {
+    C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
+    C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
+    top = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
+    dvlb = DVLB_ParseFile((u32*)vshader_shbin, vshader_shbin_size);
+    shaderProgramInit(&program);
+    shaderProgramSetVsh(&program, &dvlb->DVLE[0]);
+    AttrInfo_Init(&attr);
+    AttrInfo_AddLoader(&attr, 0, GPU_FLOAT, 4);
+    AttrInfo_AddLoader(&attr, 1, GPU_FLOAT, 2);
+    AttrInfo_AddLoader(&attr, 2, GPU_FLOAT, 4);
+    vertices = linearAlloc(MAX_VTX * sizeof(GpuVertex));
+    BufInfo_Init(&buf);
+    BufInfo_Add(&buf, vertices, sizeof(GpuVertex), 3, 0x210);
+    C3D_TexInit(&white_tex, 1, 1, GPU_RGBA8);
+    u32 white = 0xFFFFFFFF;
+    C3D_TexUpload(&white_tex, &white);
+    C3D_TexSetFilter(&white_tex, GPU_NEAREST, GPU_NEAREST);
+    static const DrawBackend backend = {
+        .reset = C3D_Reset,
+        .texpage_mode = C3D_SetTexpageMode,
+        .texture_window = C3D_SetTextureWindow,
+        .area_start = C3D_SetAreaStart,
+        .area_end = C3D_SetAreaEnd,
+        .offset = C3D_SetOffset,
+        .horizontal_grid = C3D_SetHorizontalGrid,
+        .mask = C3D_SetMask,
+        .clear_image = C3D_ClearImage,
+        .load_image = C3D_LoadImage,
+        .store_image = C3D_StoreImage,
+        .move_image = C3D_MoveImage,
+        .reset_buffer = C3D_ResetBuffer,
+        .flush_buffer = C3D_FlushBuffer,
+        .push_prim = C3D_PushPrim,
+        .exeque_sync = C3D_ExequeSync,
+    };
+    g_draw_backend = &backend;
+    g_sotn3ds_gpu = true;
+}
+
+void Sotn3dsGpuPresent(void) {
+    C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
+    C3D_FrameDrawOn(top);
+    C3D_RenderTargetClear(top, C3D_CLEAR_ALL, 0xFF000000, 0);
+    C3D_BindProgram(&program);
+    C3D_SetAttrInfo(&attr);
+    C3D_SetBufInfo(&buf);
+    C3D_TexEnv* env = C3D_GetTexEnv(0);
+    C3D_TexEnvInit(env);
+    C3D_TexEnvSrc(env, C3D_Both, GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
+    C3D_TexEnvFunc(env, C3D_Both, GPU_MODULATE);
+    C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA,
+                   GPU_ONE_MINUS_SRC_ALPHA, GPU_SRC_ALPHA,
+                   GPU_ONE_MINUS_SRC_ALPHA);
+    C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
+    C3D_CullFace(GPU_CULL_NONE);
+    DSP_FlushDataCache(vertices, vcount * sizeof(GpuVertex));
+    for (int i = 0; i < ccount; i++) {
+        if (cmds[i].tex < 0)
+            C3D_TexBind(0, &white_tex);
+        else
+            C3D_TexBind(0, &textures[cmds[i].tex].tex);
+        C3D_DrawArrays(GPU_TRIANGLES, cmds[i].first, cmds[i].count);
+    }
+    C3D_FrameEnd(0);
+    C3D_FrameReset();
+}
