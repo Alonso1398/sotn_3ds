@@ -532,6 +532,18 @@ void Sotn3dsGpuInit(void) {
 
 void Sotn3dsGpuPresent(void) {
     static unsigned dbg_frames;
+    static unsigned fps_frames;
+    static unsigned long long fps_last;
+    fps_frames++;
+    unsigned long long now_ms = osGetTime();
+    if (fps_last == 0) {
+        fps_last = now_ms;
+    } else if (now_ms - fps_last >= 1000) {
+        printf("gpu_fps=%u\n", fps_frames);
+        fflush(stdout);
+        fps_frames = 0;
+        fps_last = now_ms;
+    }
     if ((dbg_frames++ % 60) == 0) {
         int textured = 0;
         for (int i = 0; i < ccount; i++)
