@@ -9,6 +9,10 @@
 #include "rasterizer.h"
 #include "vshader_shbin.h"
 
+#ifndef CLAMP
+#define CLAMP(v, lo, hi) ((v) < (lo) ? (lo) : ((v) > (hi) ? (hi) : (v)))
+#endif
+
 #define VRAM_W 1024
 #define VRAM_H 512
 #define MAX_VTX 65536

@@ -151,7 +151,7 @@ endforeach()
 if(SOTN3DS_GPU)
     target_sources(sotn3ds-game PRIVATE source/c3d_rasterizer.c)
     target_compile_definitions(sotn3ds-game PRIVATE SOTN3DS_GPU)
-    target_link_libraries(sotn3ds-game PRIVATE citro3d citro2d)
+    target_link_libraries(sotn3ds-game PRIVATE citro2d citro3d)
 endif()
 
 if(EXISTS "${SOTN3DS_ICON}")
