@@ -288,9 +288,13 @@ static void C3D_SetMask(int bit0, int bit1) {
 }
 
 static void invalidate_textures(void) {
-    // Keep page textures alive for the whole frame. The game uploads
-    // sprite sheets during rendering, and deleting textures here can free
-    // memory still referenced by queued C3D commands.
+    for (int i = 0; i < texture_count; i++) {
+        if (textures[i].used) {
+            C3D_TexDelete(&textures[i].tex);
+            textures[i].used = 0;
+        }
+    }
+    texture_count = 0;
 }
 
 static void C3D_ClearImage(PS1_RECT* rect, u_char r, u_char g, u_char b) {
@@ -500,4 +504,7 @@ void Sotn3dsGpuPresent(void) {
     }
     C3D_FrameEnd(0);
     C3D_FrameReset();
+    // All queued commands have been consumed. The next frame may upload
+    // different sprite pages, so do not keep stale page textures.
+    invalidate_textures();
 }
