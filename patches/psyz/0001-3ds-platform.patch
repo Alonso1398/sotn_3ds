@@ -440,10 +440,10 @@ index 0000000..2e7d85e
 +}
 diff --git a/psyz/src/platform/3ds/3ds_gpu.c b/psyz/src/platform/3ds/3ds_gpu.c
 new file mode 100644
-index 0000000..307fc52
+index 0000000..dd8b585
 --- /dev/null
 +++ b/psyz/src/platform/3ds/3ds_gpu.c
-@@ -0,0 +1,241 @@
+@@ -0,0 +1,248 @@
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +// Nintendo 3DS GPU backend: PsyZ's software rasterizer draws into the PS1
 +// VRAM; this file presents the active display area on the top screen.
@@ -472,6 +472,9 @@ index 0000000..307fc52
 +static PsyzVsyncMode vsync_mode = PSYZ_VSYNC_AUTO;
 +static PsyzRect draw_area_rect;
 +static unsigned long long total_frames;
++const DrawBackend* g_draw_backend = &software_rasterizer;
++bool g_sotn3ds_gpu;
++extern void Sotn3dsGpuPresent(void) __attribute__((weak));
 +
 +void Draw_Reset(void) { SoftwareRasterizer_Reset(); }
 +
@@ -516,43 +519,43 @@ index 0000000..307fc52
 +}
 +
 +void Draw_SetTexpageMode(ParamDrawTexpageMode* p) {
-+    software_rasterizer.texpage_mode(p);
++    g_draw_backend->texpage_mode(p);
 +}
 +
 +void Draw_SetTextureWindow(
 +    unsigned int mx, unsigned int my, unsigned int ox, unsigned int oy) {
-+    software_rasterizer.texture_window(mx, my, ox, oy);
++    g_draw_backend->texture_window(mx, my, ox, oy);
 +}
 +
-+void Draw_SetAreaStart(int x, int y) { software_rasterizer.area_start(x, y); }
-+void Draw_SetAreaEnd(int x, int y) { software_rasterizer.area_end(x, y); }
-+void Draw_SetOffset(int x, int y) { software_rasterizer.offset(x, y); }
++void Draw_SetAreaStart(int x, int y) { g_draw_backend->area_start(x, y); }
++void Draw_SetAreaEnd(int x, int y) { g_draw_backend->area_end(x, y); }
++void Draw_SetOffset(int x, int y) { g_draw_backend->offset(x, y); }
 +void Draw_SetMask(int bit0, int bit1) {
-+    software_rasterizer.mask(bit0, bit1);
++    g_draw_backend->mask(bit0, bit1);
 +}
 +int Draw_SetHorizontalGrid(unsigned int source, unsigned int target) {
-+    return software_rasterizer.horizontal_grid(source, target);
++    return g_draw_backend->horizontal_grid(source, target);
 +}
 +
 +void Draw_ClearImage(PS1_RECT* rect, u_char r, u_char g, u_char b) {
-+    software_rasterizer.clear_image(rect, r, g, b);
++    g_draw_backend->clear_image(rect, r, g, b);
 +}
 +void Draw_LoadImage(PS1_RECT* rect, u_long* p) {
-+    software_rasterizer.load_image(rect, p);
++    g_draw_backend->load_image(rect, p);
 +}
 +void Draw_StoreImage(PS1_RECT* rect, u_long* p) {
-+    software_rasterizer.store_image(rect, p);
++    g_draw_backend->store_image(rect, p);
 +}
 +void Draw_MoveImage(PS1_RECT* rect, unsigned int x, unsigned int y) {
-+    software_rasterizer.move_image(rect, x, y);
++    g_draw_backend->move_image(rect, x, y);
 +}
 +
-+void Draw_ResetBuffer(void) { software_rasterizer.reset_buffer(); }
-+void Draw_FlushBuffer(void) { software_rasterizer.flush_buffer(); }
++void Draw_ResetBuffer(void) { g_draw_backend->reset_buffer(); }
++void Draw_FlushBuffer(void) { g_draw_backend->flush_buffer(); }
 +int Draw_PushPrim(u_long* packets, int max_len) {
-+    return software_rasterizer.push_prim(packets, max_len);
++    return g_draw_backend->push_prim(packets, max_len);
 +}
-+int Draw_ExequeSync(void) { return software_rasterizer.exeque_sync(); }
++int Draw_ExequeSync(void) { return g_draw_backend->exeque_sync(); }
 +
 +// ---------------------------------------------------------------------------
 +// Presentation
@@ -567,6 +570,10 @@ index 0000000..307fc52
 +    static u64 fps_last;
 +    if (!aptMainLoop()) {
 +        Sotn3dsRequestQuit();
++    }
++    if (g_sotn3ds_gpu && Sotn3dsGpuPresent) {
++        Sotn3dsGpuPresent();
++        return;
 +    }
 +    fps_frames++;
 +    {
