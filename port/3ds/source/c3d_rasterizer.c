@@ -56,6 +56,8 @@ static C3D_BufInfo buf;
 static TexCache textures[MAX_TEX];
 static int texture_count;
 static C3D_Tex white_tex;
+static C3D_Tex perf_tex;
+static int perf_tex_ready;
 static unsigned vram_gen = 1;
 
 static int draw_offset_x, draw_offset_y;
@@ -124,6 +126,34 @@ static u32 ps1_to_rgba8(u16 c) {
 
 static int get_texture(u16 tpage, u16 clut, int raw) {
     (void)raw;
+#if defined(SOTN3DS_GPU_PERF)
+    if (!perf_tex_ready) {
+        static u32 page[256 * 256];
+        static u32 tiled[256 * 256];
+        for (int v = 0; v < 256; v++) {
+            for (int u = 0; u < 256; u++) {
+                u8 r = ((u ^ v) & 16) ? 255 : 0;
+                u8 g = (u & 32) ? 255 : 0;
+                u8 b = (v & 32) ? 255 : 0;
+                page[v * 256 + u] = ((u32)r << 24) | ((u32)g << 16) |
+                                    ((u32)b << 8) | 0xFF;
+            }
+        }
+        tile_rgba8(tiled, page);
+        C3D_TexInit(&perf_tex, 256, 256, GPU_RGBA8);
+        C3D_TexUpload(&perf_tex, tiled);
+        C3D_TexSetFilter(&perf_tex, GPU_NEAREST, GPU_NEAREST);
+        C3D_TexSetWrap(&perf_tex, GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
+        textures[0].tpage = 0;
+        textures[0].clut = 0;
+        textures[0].tex = perf_tex;
+        textures[0].used = 1;
+        textures[0].gen = vram_gen;
+        texture_count = 1;
+        perf_tex_ready = 1;
+    }
+    return 0;
+#else
     int id = -1;
     for (int i = 0; i < texture_count; i++) {
         if (textures[i].used && textures[i].tpage == tpage &&
@@ -164,6 +194,7 @@ static int get_texture(u16 tpage, u16 clut, int raw) {
         t->gen = vram_gen;
     }
     return id;
+#endif
 }
 
 static void add_vertex(const SwVertex* v, int tex, int u, int vv, int r, int g,
@@ -315,6 +346,10 @@ static void C3D_SetMask(int bit0, int bit1) {
 }
 
 static void invalidate_textures(void) {
+#if defined(SOTN3DS_GPU_PERF)
+    // The performance spike uses a single permanent placeholder texture.
+    return;
+#endif
     for (int i = 0; i < texture_count; i++) {
         if (textures[i].used) {
             C3D_TexDelete(&textures[i].tex);

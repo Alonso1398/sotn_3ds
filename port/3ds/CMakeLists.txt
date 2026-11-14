@@ -5,6 +5,7 @@ project(sotn3ds C)
 include(${DEVKITPRO}/cmake/3DS.cmake)
 
 option(SOTN3DS_GPU "Build the C3D game renderer" OFF)
+option(SOTN3DS_GPU_PERF "C3D performance spike: one placeholder texture" OFF)
 
 set(UPSTREAM_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../.." CACHE PATH "bootstrapped sotn-ultimate tree")
 set(SOTN3DS ON CACHE BOOL "" FORCE)
@@ -151,6 +152,9 @@ endforeach()
 if(SOTN3DS_GPU)
     target_sources(sotn3ds-game PRIVATE source/c3d_rasterizer.c)
     target_compile_definitions(sotn3ds-game PRIVATE SOTN3DS_GPU)
+    if(SOTN3DS_GPU_PERF)
+        target_compile_definitions(sotn3ds-game PRIVATE SOTN3DS_GPU_PERF)
+    endif()
     target_link_libraries(sotn3ds-game PRIVATE citro2d citro3d)
 endif()
 
