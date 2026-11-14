@@ -41,6 +41,7 @@ typedef struct {
     u16 tpage, clut;
     C3D_Tex tex;
     int used;
+    unsigned gen;
 } TexCache;
 
 static u16 vram[VRAM_W * VRAM_H];
@@ -55,6 +56,7 @@ static C3D_BufInfo buf;
 static TexCache textures[MAX_TEX];
 static int texture_count;
 static C3D_Tex white_tex;
+static unsigned vram_gen = 1;
 
 static int draw_offset_x, draw_offset_y;
 static int area_x0, area_y0 = 0, area_x1 = VRAM_W - 1, area_y1 = VRAM_H - 1;
@@ -111,42 +113,51 @@ static u32 ps1_to_rgba8(u16 c) {
     u8 r = (u8)((c & 31) << 3);
     u8 g = (u8)(((c >> 5) & 31) << 3);
     u8 b = (u8)(((c >> 10) & 31) << 3);
-    u8 a = (c & 0x8000) ? 0x00 : 0xFF;
+    u8 a = (c == 0) ? 0x00 : 0xFF;
     return ((u32)r << 24) | ((u32)g << 16) | ((u32)b << 8) | a;
 }
 
 static int get_texture(u16 tpage, u16 clut, int raw) {
     (void)raw;
+    int id = -1;
     for (int i = 0; i < texture_count; i++) {
         if (textures[i].used && textures[i].tpage == tpage &&
             textures[i].clut == clut) {
-            return i;
+            id = i;
+            break;
         }
     }
-    if (texture_count >= MAX_TEX) {
-        return 0;
+    if (id < 0) {
+        if (texture_count >= MAX_TEX) {
+            return 0;
+        }
+        id = texture_count++;
+        TexCache* t = &textures[id];
+        t->tpage = tpage;
+        t->clut = clut;
+        t->used = 1;
+        t->gen = 0;
+        if (!C3D_TexInit(&t->tex, 256, 256, GPU_RGBA8)) {
+            printf("gpu: tex init failed tp=%03x cl=%03x\n", tpage, clut);
+            t->used = 0;
+            return -1;
+        }
+        C3D_TexSetFilter(&t->tex, GPU_NEAREST, GPU_NEAREST);
+        C3D_TexSetWrap(&t->tex, GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
     }
-    int id = texture_count++;
     TexCache* t = &textures[id];
-    t->tpage = tpage;
-    t->clut = clut;
-    t->used = 1;
-    static u32 page[256 * 256];
-    static u32 tiled[256 * 256];
-    for (int v = 0; v < 256; v++) {
-        for (int u = 0; u < 256; u++) {
-            page[v * 256 + u] = ps1_to_rgba8(sample_ps1(u, v, tpage, clut));
+    if (t->gen != vram_gen) {
+        static u32 page[256 * 256];
+        static u32 tiled[256 * 256];
+        for (int v = 0; v < 256; v++) {
+            for (int u = 0; u < 256; u++) {
+                page[v * 256 + u] = ps1_to_rgba8(sample_ps1(u, v, tpage, clut));
+            }
         }
+        tile_rgba8(tiled, page);
+        C3D_TexUpload(&t->tex, tiled);
+        t->gen = vram_gen;
     }
-    tile_rgba8(tiled, page);
-    if (!C3D_TexInit(&t->tex, 256, 256, GPU_RGBA8)) {
-        printf("gpu: tex init failed tp=%03x cl=%03x\n", tpage, clut);
-        t->used = 0;
-        return -1;
-    }
-    C3D_TexUpload(&t->tex, tiled);
-    C3D_TexSetFilter(&t->tex, GPU_NEAREST, GPU_NEAREST);
-    C3D_TexSetWrap(&t->tex, GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
     return id;
 }
 
@@ -305,7 +316,7 @@ static void C3D_ClearImage(PS1_RECT* rect, u_char r, u_char g, u_char b) {
     int y1 = CLAMP(rect->y + rect->h, 0, VRAM_H);
     for (int y = y0; y < y1; y++)
         for (int x = x0; x < x1; x++) vram[y * VRAM_W + x] = color;
-    invalidate_textures();
+    vram_gen++;
 }
 
 static void C3D_LoadImage(PS1_RECT* rect, u_long* data) {
@@ -316,7 +327,7 @@ static void C3D_LoadImage(PS1_RECT* rect, u_long* data) {
             if ((unsigned)vx < VRAM_W && (unsigned)vy < VRAM_H)
                 vram[vy * VRAM_W + vx] = src[y * rect->w + x];
         }
-    invalidate_textures();
+    vram_gen++;
 }
 static void C3D_StoreImage(PS1_RECT* rect, u_long* data) {
     u16* dst = (u16*)data;
@@ -334,7 +345,7 @@ static void C3D_MoveImage(PS1_RECT* rect, unsigned int x, unsigned int y) {
         memmove(&vram[(y + row) * VRAM_W + x],
                 &vram[(rect->y + row) * VRAM_W + rect->x],
                 (size_t)rect->w * sizeof(u16));
-    invalidate_textures();
+    vram_gen++;
 }
 
 static int C3D_PushPrim(u_long* words, int max_len) {
@@ -495,6 +506,19 @@ void Sotn3dsGpuPresent(void) {
     C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
     C3D_CullFace(GPU_CULL_NONE);
     DSP_FlushDataCache(vertices, vcount * sizeof(GpuVertex));
+    if (top->frameBuf.width < top->frameBuf.height) {
+        int tw = top->frameBuf.width;
+        int th = top->frameBuf.height;
+        int px0 = 40 + area_x0 * 320 / 256;
+        int px1 = 40 + area_x1 * 320 / 256;
+        int py0 = area_y0;
+        int py1 = area_y1;
+        int left = tw - py1;
+        int right = tw - py0;
+        int top_ = th - px1;
+        int bottom = th - px0;
+        C3D_SetScissor(GPU_SCISSOR_NORMAL, left, top_, right, bottom);
+    }
     for (int i = 0; i < ccount; i++) {
         if (cmds[i].tex < 0)
             C3D_TexBind(0, &white_tex);
@@ -506,5 +530,4 @@ void Sotn3dsGpuPresent(void) {
     C3D_FrameReset();
     // All queued commands have been consumed. The next frame may upload
     // different sprite pages, so do not keep stale page textures.
-    invalidate_textures();
 }
