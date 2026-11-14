@@ -7,8 +7,19 @@
 #include <citro2d.h>
 #include <stdio.h>
 #include "checker_t3x.h"
+#include "vshader_shbin.h"
 
 static C3D_RenderTarget* top;
+static DVLB_s* shader_dvlb;
+static shaderProgram_s shader_program;
+static C3D_AttrInfo shader_attr;
+static C3D_BufInfo shader_buf;
+typedef struct {
+    float x, y, z, w;
+    float u, v;
+    float r, g, b, a;
+} ShaderVertex;
+static ShaderVertex* shader_vertices;
 static C3D_Tex checker_tex;
 static C2D_Image checker_img;
 static C3D_Tex dyn_tex;
@@ -122,6 +133,40 @@ static void draw_frame(int frame) {
                   &(C2D_DrawParams){{300, 8, 96, 96}, {0, 0}, 0.0f, 0.0f},
                   NULL);
 
+    // Arbitrary PS1-style textured quad through the PICA200 shader.
+    // Positions are screen pixels converted to clip space; UVs are normalized.
+    for (int i = 0; i < 6; i++) {
+        static const int idx[6] = {0, 1, 2, 0, 2, 3};
+        static const float px[4] = {210, 330, 330, 210};
+        static const float py[4] = {120, 120, 220, 220};
+        static const float uu[4] = {0.0f, 0.5f, 0.5f, 0.0f};
+        static const float vv[4] = {0.0f, 0.0f, 0.5f, 0.5f};
+        int k = idx[i];
+        ShaderVertex* v = &shader_vertices[i];
+        v->x = px[k] / 200.0f - 1.0f;
+        v->y = 1.0f - py[k] / 120.0f;
+        v->z = 0.0f;
+        v->w = 1.0f;
+        v->u = uu[k];
+        v->v = vv[k];
+        v->r = v->g = v->b = v->a = 1.0f;
+    }
+    DSP_FlushDataCache(shader_vertices, 6 * sizeof(ShaderVertex));
+    C3D_BindProgram(&shader_program);
+    C3D_SetAttrInfo(&shader_attr);
+    C3D_SetBufInfo(&shader_buf);
+    C3D_TexBind(0, &ps1_tex);
+    C3D_TexEnv* env = C3D_GetTexEnv(0);
+    C3D_TexEnvInit(env);
+    C3D_TexEnvSrc(env, C3D_Both, GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
+    C3D_TexEnvFunc(env, C3D_Both, GPU_MODULATE);
+    C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA,
+                   GPU_ONE_MINUS_SRC_ALPHA, GPU_SRC_ALPHA,
+                   GPU_ONE_MINUS_SRC_ALPHA);
+    C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_ALL);
+    C3D_CullFace(GPU_CULL_NONE);
+    C3D_DrawArrays(GPU_TRIANGLES, 0, 6);
+
     C2D_Flush();
     C3D_FrameEnd(0);
 }
@@ -141,6 +186,24 @@ int main(int argc, char** argv) {
     printf("START: exit\n");
 
     C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
+    shader_dvlb = DVLB_ParseFile((u32*)vshader_shbin, vshader_shbin_size);
+    if (!shader_dvlb) {
+        printf("shader parse failed\n");
+        return 1;
+    }
+    shaderProgramInit(&shader_program);
+    shaderProgramSetVsh(&shader_program, &shader_dvlb->DVLE[0]);
+    AttrInfo_Init(&shader_attr);
+    AttrInfo_AddLoader(&shader_attr, 0, GPU_FLOAT, 4);
+    AttrInfo_AddLoader(&shader_attr, 1, GPU_FLOAT, 2);
+    AttrInfo_AddLoader(&shader_attr, 2, GPU_FLOAT, 4);
+    shader_vertices = linearAlloc(6 * sizeof(ShaderVertex));
+    if (!shader_vertices) {
+        printf("vertex alloc failed\n");
+        return 1;
+    }
+    BufInfo_Init(&shader_buf);
+    BufInfo_Add(&shader_buf, shader_vertices, sizeof(ShaderVertex), 3, 0x210);
     C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
     C2D_Prepare();
     top = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
