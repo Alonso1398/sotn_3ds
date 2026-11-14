@@ -146,7 +146,7 @@ static int get_texture(u16 tpage, u16 clut, int raw) {
     }
     C3D_TexUpload(&t->tex, tiled);
     C3D_TexSetFilter(&t->tex, GPU_NEAREST, GPU_NEAREST);
-    C3D_TexSetWrap(&t->tex, GPU_REPEAT, GPU_REPEAT);
+    C3D_TexSetWrap(&t->tex, GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
     return id;
 }
 
