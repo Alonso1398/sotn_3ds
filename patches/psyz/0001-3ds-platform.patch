@@ -43,10 +43,10 @@ index 106f2c5..88f9bfa 100644
      target_link_libraries(psyz PUBLIC SDL3::SDL3 ${PSYZ_LIBS})
 diff --git a/psyz/src/platform/3ds/3ds_audio.c b/psyz/src/platform/3ds/3ds_audio.c
 new file mode 100644
-index 0000000..d307e8e
+index 0000000..f4115c9
 --- /dev/null
 +++ b/psyz/src/platform/3ds/3ds_audio.c
-@@ -0,0 +1,179 @@
+@@ -0,0 +1,192 @@
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +// NDSP audio backend: PsyZ's SPU mixer -> 44.1 kHz stereo PCM -> NDSP.
 +#include "3ds_compat.h"
@@ -83,7 +83,20 @@ index 0000000..d307e8e
 +            if (paused) {
 +                memset(pcm[i], 0, BUF_FRAMES * N_CHANNELS * sizeof(s16));
 +            } else {
++                unsigned long long t0 = osGetTime();
 +                Psyz_SpuPullSamples(pcm[i], BUF_FRAMES);
++                unsigned long long dt = osGetTime() - t0;
++                static unsigned long long audio_total;
++                static unsigned audio_calls;
++                audio_total += dt;
++                audio_calls++;
++                if (audio_calls >= 32) {
++                    printf("audio=%.2fms/call\n",
++                           (double)audio_total / audio_calls);
++                    fflush(stdout);
++                    audio_total = 0;
++                    audio_calls = 0;
++                }
 +            }
 +            RecursiveLock_Unlock(&lock);
 +            DSP_FlushDataCache(pcm[i], BUF_FRAMES * N_CHANNELS * sizeof(s16));
@@ -440,10 +453,10 @@ index 0000000..2e7d85e
 +}
 diff --git a/psyz/src/platform/3ds/3ds_gpu.c b/psyz/src/platform/3ds/3ds_gpu.c
 new file mode 100644
-index 0000000..a3f7229
+index 0000000..becaec5
 --- /dev/null
 +++ b/psyz/src/platform/3ds/3ds_gpu.c
-@@ -0,0 +1,257 @@
+@@ -0,0 +1,275 @@
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +// Nintendo 3DS GPU backend: PsyZ's software rasterizer draws into the PS1
 +// VRAM; this file presents the active display area on the top screen.
@@ -553,7 +566,25 @@ index 0000000..a3f7229
 +void Draw_ResetBuffer(void) { g_draw_backend->reset_buffer(); }
 +void Draw_FlushBuffer(void) { g_draw_backend->flush_buffer(); }
 +int Draw_PushPrim(u_long* packets, int max_len) {
-+    return g_draw_backend->push_prim(packets, max_len);
++    static unsigned long long psx_last;
++    static unsigned long long psx_total;
++    static unsigned psx_calls;
++    unsigned long long t0 = osGetTime();
++    int r = g_draw_backend->push_prim(packets, max_len);
++    unsigned long long now = osGetTime();
++    psx_total += now - t0;
++    psx_calls++;
++    if (psx_last == 0) {
++        psx_last = now;
++    } else if (now - psx_last >= 1000) {
++        double avg = psx_calls ? (double)psx_total / psx_calls : 0.0;
++        printf("psx=%.2fms total calls=%u\n", avg, psx_calls);
++        fflush(stdout);
++        psx_last = now;
++        psx_total = 0;
++        psx_calls = 0;
++    }
++    return r;
 +}
 +int Draw_ExequeSync(void) { return g_draw_backend->exeque_sync(); }
 +
