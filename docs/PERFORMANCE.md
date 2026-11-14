@@ -122,3 +122,11 @@ Interpretation:
   optimizing the game loop/GTE/audio.
 
 Audio still chops at 30 fps; CPU load remains the limiting factor.
+
+The simple CD/load room reaches **50+ fps** under the same placeholder GPU
+build, while the Alchemy Lab is ~30 fps. This confirms room/game-logic
+complexity is a major part of the remaining cost, not just rendering.
+
+The placeholder GPU build is useful as a **playability/performance
+reference**: its psychedelic textures are easier to navigate than the
+archived prototype's garbled sprites, but it is not a release renderer.
