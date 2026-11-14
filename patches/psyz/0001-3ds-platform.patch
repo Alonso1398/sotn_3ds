@@ -43,10 +43,10 @@ index 106f2c5..88f9bfa 100644
      target_link_libraries(psyz PUBLIC SDL3::SDL3 ${PSYZ_LIBS})
 diff --git a/psyz/src/platform/3ds/3ds_audio.c b/psyz/src/platform/3ds/3ds_audio.c
 new file mode 100644
-index 0000000..f4115c9
+index 0000000..006b13c
 --- /dev/null
 +++ b/psyz/src/platform/3ds/3ds_audio.c
-@@ -0,0 +1,192 @@
+@@ -0,0 +1,201 @@
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +// NDSP audio backend: PsyZ's SPU mixer -> 44.1 kHz stereo PCM -> NDSP.
 +#include "3ds_compat.h"
@@ -140,6 +140,15 @@ index 0000000..f4115c9
 +int Psyz_AudioInit(void) {
 +    if (inited) {
 +        return 0;
++    }
++    {
++        FILE* f = fopen("sdmc:/3ds/sotn/noaudio", "rb");
++        if (f) {
++            fclose(f);
++            printf("audio disabled by sdmc:/3ds/sotn/noaudio\n");
++            inited = true;
++            return -1;
++        }
 +    }
 +    Psyz_SpuInit();
 +    RecursiveLock_Init(&lock);
@@ -453,10 +462,10 @@ index 0000000..2e7d85e
 +}
 diff --git a/psyz/src/platform/3ds/3ds_gpu.c b/psyz/src/platform/3ds/3ds_gpu.c
 new file mode 100644
-index 0000000..becaec5
+index 0000000..4d30c08
 --- /dev/null
 +++ b/psyz/src/platform/3ds/3ds_gpu.c
-@@ -0,0 +1,275 @@
+@@ -0,0 +1,278 @@
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +// Nintendo 3DS GPU backend: PsyZ's software rasterizer draws into the PS1
 +// VRAM; this file presents the active display area on the top screen.
@@ -565,6 +574,7 @@ index 0000000..becaec5
 +
 +void Draw_ResetBuffer(void) { g_draw_backend->reset_buffer(); }
 +void Draw_FlushBuffer(void) { g_draw_backend->flush_buffer(); }
++extern unsigned Psyz_SoftwareFastQuads;
 +int Draw_PushPrim(u_long* packets, int max_len) {
 +    static unsigned long long psx_last;
 +    static unsigned long long psx_total;
@@ -578,7 +588,9 @@ index 0000000..becaec5
 +        psx_last = now;
 +    } else if (now - psx_last >= 1000) {
 +        double avg = psx_calls ? (double)psx_total / psx_calls : 0.0;
-+        printf("psx=%.2fms total calls=%u\n", avg, psx_calls);
++        printf("psx=%.2fms total calls=%u fastq=%u\n", avg, psx_calls,
++               Psyz_SoftwareFastQuads);
++               Psyz_SoftwareFastQuads = 0;
 +        fflush(stdout);
 +        psx_last = now;
 +        psx_total = 0;
@@ -1034,10 +1046,10 @@ index 0000000..4c9306f
 +#endif
 diff --git a/psyz/src/platform/3ds/software_rasterizer.c b/psyz/src/platform/3ds/software_rasterizer.c
 new file mode 100644
-index 0000000..378300d
+index 0000000..9cf2d00
 --- /dev/null
 +++ b/psyz/src/platform/3ds/software_rasterizer.c
-@@ -0,0 +1,675 @@
+@@ -0,0 +1,678 @@
 +// SPDX-License-Identifier: MIT
 +// Vendored from PsyZ src/platform/sdl3_software.c (MIT) for the 3DS
 +// software rasterizer. See docs/PROVENANCE.md.
@@ -1066,6 +1078,7 @@ index 0000000..378300d
 +
 +static u16 vram[VRAM_W * VRAM_H];
 +static bool dither_enabled;
++unsigned Psyz_SoftwareFastQuads;
 +
 +static int SoftwareDither(void) {
 +    return dither_enabled && Psyz_VideoGetDitheringMode() != PSYZ_DITHER_OFF;
@@ -1339,8 +1352,10 @@ index 0000000..378300d
 +    int y0 = v[0].y < v[2].y ? v[0].y : v[2].y;
 +    int y1 = v[0].y > v[2].y ? v[0].y : v[2].y;
 +    if (x0 == x1 || y0 == y1) {
++        Psyz_SoftwareFastQuads++;
 +        return true;
 +    }
++    Psyz_SoftwareFastQuads++;
 +    int u0 = v[0].u, u1 = v[1].u;
 +    int vt = v[0].v, vb = v[2].v;
 +    int r0 = v[0].r, g0 = v[0].g, b0 = v[0].b;
