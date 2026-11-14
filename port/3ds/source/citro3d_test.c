@@ -143,7 +143,8 @@ int main(int argc, char** argv) {
 
     // PS1 4-bit page at VRAM (256,0), 16-colour CLUT at (0,0).
     for (int i = 0; i < 16; i++) {
-        ps1_vram[i] = (u16)((i * 2) | ((15 - i) << 5) | ((i * 4) << 10));
+        ps1_vram[i] = (u16)(((i * 2) & 31) | (((i * 3) & 31) << 5) |
+                            (((i * 5) & 31) << 10));
     }
     for (int v = 0; v < 256; v++) {
         for (int u = 0; u < 256; u++) {
