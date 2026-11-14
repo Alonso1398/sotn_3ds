@@ -81,8 +81,10 @@ software triangle rasterizer is restored.
 texture, alternating between one batched draw and 1000 separate draw
 calls.
 
-Hardware result: **60 fps**, including the many-draw-call mode. The test
-image is intentionally dense/overlapping, so it is not a visual reference.
+Hardware result: **batch = 60 fps**, **many (1000 separate draw calls) =
+45 fps**. The game only issues on the order of tens of draw calls per
+frame, so draw-call overhead should not be a blocker. The test image is
+intentionally dense/overlapping, so it is not a visual reference.
 
 This confirms that the 3DS GPU can handle game-scale primitive counts.
 The archived C3D game prototype was slow because of CPU page decoding and
