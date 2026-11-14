@@ -100,3 +100,25 @@ Conclusion: a proper GPU backend is viable if it uses:
 
 The next renderer work should follow that architecture; further software
 rasterizer micro-optimizations are lower value.
+
+## C3D performance spike (placeholder textures)
+
+`dist/SOTN3DSGPUPerf.3dsx` keeps the game loop/parser/draw path but replaces
+every textured page with one permanent GPU texture, removing all CPU page
+decoding/upload work.
+
+Result: **~29–30 fps**. The image is placeholder/psychedelic but the player,
+enemies and spirit positions are recognizable.
+
+Interpretation:
+
+- Removing CPU page decode/uploads raises the GPU game build from the
+  prototype's worse-than-software result to ~30 fps.
+- The GPU stress benchmark already showed 60 fps for 1000 quads, so the
+  remaining ~30 fps ceiling is not GPU geometry throughput. It is game
+  logic / CPU work (and audio), or C3D state/draw overhead.
+- A proper VRAM+CLUT shader should preserve roughly this 30 fps level while
+  fixing the visuals; it will not magically reach 60 without also
+  optimizing the game loop/GTE/audio.
+
+Audio still chops at 30 fps; CPU load remains the limiting factor.
