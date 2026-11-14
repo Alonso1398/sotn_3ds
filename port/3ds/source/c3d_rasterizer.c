@@ -160,12 +160,21 @@ static void add_vertex(const SwVertex* v, int tex, int u, int vv, int r, int g,
     if (grid_source != grid_target) {
         sx = (sx * (int)grid_target) / (int)grid_source;
     }
-    // PS1 256x240 -> centered 320x240 area of the 400x240 top target.
+    // PS1 256x240 -> centered 320x240 landscape area, then rotated into
+    // the top render target (240x400 in memory).
     float px = 40.0f + (float)sx * 320.0f / 256.0f;
     float py = (float)sy;
+    int tw = top ? top->frameBuf.width : 240;
+    int th = top ? top->frameBuf.height : 400;
     GpuVertex* out = &vertices[vcount++];
-    out->x = px / 200.0f - 1.0f;
-    out->y = 1.0f - py / 120.0f;
+    if (tw < th) {
+        // Portrait framebuffer: target x = screen y, target y = screen x.
+        out->x = py / (th * 0.5f) - 1.0f;
+        out->y = 1.0f - px / (tw * 0.5f);
+    } else {
+        out->x = px / (tw * 0.5f) - 1.0f;
+        out->y = 1.0f - py / (th * 0.5f);
+    }
     out->z = 0.0f;
     out->w = 1.0f;
     out->u = (float)u / 256.0f;
