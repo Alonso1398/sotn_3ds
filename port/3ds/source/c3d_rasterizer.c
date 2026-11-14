@@ -65,6 +65,9 @@ static int texture_window[4] = {0, 0, 0, 0};
 
 extern const DrawBackend* g_draw_backend;
 extern bool g_sotn3ds_gpu;
+extern int g_GameState;
+extern int g_GameStep;
+extern int g_StageId;
 
 static int Sign11(int value) { value &= 0x7ff; return (value ^ 0x400) - 0x400; }
 static int Clamp5(int v) { return CLAMP(v, 0, 31); }
@@ -447,7 +450,12 @@ void Sotn3dsGpuInit(void) {
 void Sotn3dsGpuPresent(void) {
     static unsigned dbg_frames;
     if ((dbg_frames++ % 60) == 0) {
-        printf("gpu v=%d c=%d tex=%d\n", vcount, ccount, texture_count);
+        int textured = 0;
+        for (int i = 0; i < ccount; i++)
+            if (cmds[i].tex >= 0) textured++;
+        printf("gpu v=%d c=%d tex=%d tc=%d state=%d step=%d stage=%d\n",
+               vcount, ccount, texture_count, textured, g_GameState,
+               g_GameStep, g_StageId);
     }
     C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
     C3D_FrameDrawOn(top);
