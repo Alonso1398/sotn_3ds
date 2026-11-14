@@ -51,6 +51,25 @@ static void tile_rgba8(u32* dst, const u32* src) {
     }
 }
 
+
+typedef struct { int x, y, u, v; } Ps1V;
+static int sign11(u32 v) { return ((int)(v & 0x7ff) << 21) >> 21; }
+static bool parse_ps1_quad(const u32* w, int words, Ps1V v[4], u16* tp,
+                           u16* cl) {
+    if (words < 9 || (w[0] >> 24) != 0x2C) return false;
+    for (int i = 0; i < 4; i++) {
+        u32 xy = w[1 + i * 2];
+        u32 uv = w[2 + i * 2];
+        v[i].x = sign11(xy);
+        v[i].y = sign11(xy >> 16);
+        v[i].u = uv & 0xff;
+        v[i].v = (uv >> 8) & 0xff;
+        if (i == 0) *cl = uv >> 16;
+        else if (i == 1) *tp = uv >> 16;
+    }
+    return true;
+}
+
 typedef struct {
     float x, y, z, w;
     float u, v;
@@ -147,20 +166,35 @@ int main(int argc, char** argv) {
     BufInfo_Init(&buf);
     BufInfo_Add(&buf, verts, sizeof(Vtx), 3, 0x210);
 
-    static const float px[4] = {40, 360, 360, 40};
-    static const float py[4] = {40, 40, 200, 200};
-    static const float uu[4] = {0.0f, 1.0f, 1.0f, 0.0f};
-    static const float vv[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+    const u32 packet[] = {
+        0x2C000000,
+        (u32)(sign11(40) & 0x7ff) | ((u32)(sign11(40) & 0x7ff) << 16),
+        0 | (0 << 8) | (0 << 16),
+        (u32)(sign11(360) & 0x7ff) | ((u32)(sign11(40) & 0x7ff) << 16),
+        127 | (0 << 8) | (4 << 16),
+        (u32)(sign11(360) & 0x7ff) | ((u32)(sign11(200) & 0x7ff) << 16),
+        127 | (127 << 8),
+        (u32)(sign11(40) & 0x7ff) | ((u32)(sign11(200) & 0x7ff) << 16),
+        0 | (127 << 8),
+    };
+    Ps1V pv[4];
+    u16 tpage = 0, clut = 0;
+    if (!parse_ps1_quad(packet, 9, pv, &tpage, &clut)) {
+        printf("PS1 quad parse failed\n");
+        return 1;
+    }
+    printf("PS1 quad tpage=%u clut=%u\n", tpage, clut);
+
     static const int idx[6] = {0, 1, 2, 0, 2, 3};
     for (int i = 0; i < 6; i++) {
         int k = idx[i];
         Vtx* v = &verts[i];
-        v->x = px[k] / 200.0f - 1.0f;
-        v->y = 1.0f - py[k] / 120.0f;
+        v->x = pv[k].x / 200.0f - 1.0f;
+        v->y = 1.0f - pv[k].y / 120.0f;
         v->z = 0.0f;
         v->w = 1.0f;
-        v->u = uu[k];
-        v->v = vv[k];
+        v->u = pv[k].u / 256.0f;
+        v->v = pv[k].v / 256.0f;
         v->r = v->g = v->b = v->a = 1.0f;
     }
     DSP_FlushDataCache(verts, 6 * sizeof(Vtx));
