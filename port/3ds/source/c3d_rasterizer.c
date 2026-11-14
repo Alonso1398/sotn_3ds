@@ -192,11 +192,20 @@ static void add_triangle(SwVertex a, SwVertex b, SwVertex c, int tex, int raw,
                          int vc, int semi) {
     (void)raw;
     int alpha = semi ? 0x80 : 0xff;
-    add_vertex(&a, tex, textured ? ua : 0, textured ? va : 0, a.r, a.g, a.b,
+    int cr = textured ? 255 : a.r;
+    int cg = textured ? 255 : a.g;
+    int cb = textured ? 255 : a.b;
+    add_vertex(&a, tex, textured ? ua : 0, textured ? va : 0, cr, cg, cb,
                alpha);
-    add_vertex(&b, tex, textured ? ub : 0, textured ? vb : 0, b.r, b.g, b.b,
+    cr = textured ? 255 : b.r;
+    cg = textured ? 255 : b.g;
+    cb = textured ? 255 : b.b;
+    add_vertex(&b, tex, textured ? ub : 0, textured ? vb : 0, cr, cg, cb,
                alpha);
-    add_vertex(&c, tex, textured ? uc : 0, textured ? vc : 0, c.r, c.g, c.b,
+    cr = textured ? 255 : c.r;
+    cg = textured ? 255 : c.g;
+    cb = textured ? 255 : c.b;
+    add_vertex(&c, tex, textured ? uc : 0, textured ? vc : 0, cr, cg, cb,
                alpha);
 }
 
@@ -219,12 +228,15 @@ static void add_sprite(SwVertex o, int w, int h, int u, int v, int tex, int raw,
     SwVertex d = {o.x, o.y + h, 0, 0, o.r, o.g, o.b};
     int alpha = semi ? 0x80 : 0xff;
     int t = textured ? tex : -1;
-    add_vertex(&a, t, u, v, a.r, a.g, a.b, alpha);
-    add_vertex(&b, t, u + w, v, b.r, b.g, b.b, alpha);
-    add_vertex(&c, t, u + w, v + h, c.r, c.g, c.b, alpha);
-    add_vertex(&a, t, u, v, a.r, a.g, a.b, alpha);
-    add_vertex(&c, t, u + w, v + h, c.r, c.g, c.b, alpha);
-    add_vertex(&d, t, u, v + h, d.r, d.g, d.b, alpha);
+    int cr = textured ? 255 : a.r;
+    int cg = textured ? 255 : a.g;
+    int cb = textured ? 255 : a.b;
+    add_vertex(&a, t, u, v, cr, cg, cb, alpha);
+    add_vertex(&b, t, u + w, v, cr, cg, cb, alpha);
+    add_vertex(&c, t, u + w, v + h, cr, cg, cb, alpha);
+    add_vertex(&a, t, u, v, cr, cg, cb, alpha);
+    add_vertex(&c, t, u + w, v + h, cr, cg, cb, alpha);
+    add_vertex(&d, t, u, v + h, cr, cg, cb, alpha);
 }
 
 static void C3D_Reset(void) {
