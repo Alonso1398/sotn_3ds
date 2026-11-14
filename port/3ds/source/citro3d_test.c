@@ -21,6 +21,37 @@ static u32 ps1_page[256 * 256];
 static C3D_Tex ps1_tex;
 static C2D_Image ps1_img;
 static Tex3DS_SubTexture ps1_sub;
+static C2D_Image ps1_quad_img;
+static Tex3DS_SubTexture ps1_quad_sub;
+
+typedef struct {
+    int x, y, u, v;
+} Ps1QuadVertex;
+
+static int sign11(u32 v) { return ((int)(v & 0x7ff) << 21) >> 21; }
+
+// Minimal GP0 0x2C textured quad (flat colour) parser. Returns false for
+// anything not matching the subset we are validating here.
+static bool parse_ps1_textured_quad(
+    const u32* w, int words, Ps1QuadVertex v[4], u16* tpage, u16* clut) {
+    if (words < 9 || (w[0] >> 24) != 0x2C) {
+        return false;
+    }
+    for (int i = 0; i < 4; i++) {
+        u32 xy = w[1 + i * 2];
+        u32 uv = w[2 + i * 2];
+        v[i].x = sign11(xy);
+        v[i].y = sign11(xy >> 16);
+        v[i].u = uv & 0xff;
+        v[i].v = (uv >> 8) & 0xff;
+        if (i == 0) {
+            *clut = uv >> 16;
+        } else if (i == 1) {
+            *tpage = uv >> 16;
+        }
+    }
+    return true;
+}
 
 static u16 ps1_sample(int u, int v, u16 tpage, u16 clut) {
     int tx = (tpage & 0xf) * 64;
@@ -87,6 +118,9 @@ static void draw_frame(int frame) {
     C2D_DrawImageAt(checker_img, 100, 40, 0, NULL, 1.0f, 1.0f);
     C2D_DrawImageAt(dyn_img, 20, 100, 0, NULL, 0.5f, 0.5f);
     C2D_DrawImageAt(ps1_img, 270, 100, 0, NULL, 0.5f, 0.5f);
+    C2D_DrawImage(ps1_quad_img,
+                  &(C2D_DrawParams){{300, 8, 96, 96}, {0, 0}, 0.0f, 0.0f},
+                  NULL);
 
     C2D_Flush();
     C3D_FrameEnd(0);
@@ -171,6 +205,34 @@ int main(int argc, char** argv) {
     ps1_img.tex = &ps1_tex;
     ps1_img.subtex = &ps1_sub;
     printf("PS1 4-bit CLUT page: 256x256\n");
+    ps1_quad_img.tex = &ps1_tex;
+    ps1_quad_img.subtex = &ps1_quad_sub;
+    {
+        // GP0 0x2C textured quad, flat colour. Source rectangle (0,0)-(127,127)
+        // of the PS1 page, drawn to a 96x96 destination.
+        const u32 packet[] = {
+            0x2C000000,
+            (u32)(sign11(300) & 0x7ff) | ((u32)(sign11(8) & 0x7ff) << 16),
+            0 | (0 << 8) | (0 << 16),
+            (u32)(sign11(396) & 0x7ff) | ((u32)(sign11(8) & 0x7ff) << 16),
+            127 | (0 << 8) | (4 << 16),
+            (u32)(sign11(396) & 0x7ff) | ((u32)(sign11(104) & 0x7ff) << 16),
+            127 | (127 << 8),
+            (u32)(sign11(300) & 0x7ff) | ((u32)(sign11(104) & 0x7ff) << 16),
+            0 | (127 << 8),
+        };
+        Ps1QuadVertex v[4];
+        u16 tpage, clut;
+        if (parse_ps1_textured_quad(packet, 9, v, &tpage, &clut)) {
+            int u0 = v[0].u, v0 = v[0].v;
+            int u1 = v[2].u, v1 = v[2].v;
+            ps1_quad_sub = (Tex3DS_SubTexture){
+                (u16)(u1 - u0), (u16)(v1 - v0),
+                u0 / 256.0f, v0 / 256.0f, u1 / 256.0f, v1 / 256.0f};
+            printf("PS1 quad: tpage=%u clut=%u uv=%d,%d..%d,%d\n",
+                   tpage, clut, u0, v0, u1, v1);
+        }
+    }
 
     int frame = 0;
     while (aptMainLoop()) {
