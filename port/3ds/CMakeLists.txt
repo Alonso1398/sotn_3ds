@@ -176,3 +176,10 @@ add_executable(sotn3ds-c3d-quad-test
 target_link_libraries(sotn3ds-c3d-quad-test PRIVATE citro2d citro3d)
 target_compile_options(sotn3ds-c3d-quad-test PRIVATE -O2 -g -std=gnu17)
 ctr_create_3dsx(sotn3ds-c3d-quad-test)
+
+add_executable(sotn3ds-c3d-stress-test
+    source/c3d_stress_test.c
+)
+target_link_libraries(sotn3ds-c3d-stress-test PRIVATE citro2d citro3d)
+target_compile_options(sotn3ds-c3d-stress-test PRIVATE -O2 -g -std=gnu17)
+ctr_create_3dsx(sotn3ds-c3d-stress-test)
