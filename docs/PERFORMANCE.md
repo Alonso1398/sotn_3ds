@@ -74,3 +74,27 @@ software triangle rasterizer is restored.
 - Create `sdmc:/3ds/sotn/noaudio` to disable audio for profiling.
 - `dist/SOTN3DS.3dsx` — software build (default).
 - `dist/SOTN3DSGPU.3dsx` — archived C3D experiment, not recommended.
+
+## GPU stress benchmark result
+
+`dist/SOTN3DSC3DStress.3dsx` draws 1000 textured quads with one GPU
+texture, alternating between one batched draw and 1000 separate draw
+calls.
+
+Hardware result: **60 fps**, including the many-draw-call mode. The test
+image is intentionally dense/overlapping, so it is not a visual reference.
+
+This confirms that the 3DS GPU can handle game-scale primitive counts.
+The archived C3D game prototype was slow because of CPU page decoding and
+RGBA8 uploads, not because of GPU draw throughput.
+
+Conclusion: a proper GPU backend is viable if it uses:
+
+- one PS1 VRAM texture on the GPU
+- CLUT/index decoding in the fragment shader
+- dirty-region VRAM uploads
+- batched primitives
+- a 1024x512 PS1-style render target
+
+The next renderer work should follow that architecture; further software
+rasterizer micro-optimizations are lower value.
