@@ -316,7 +316,6 @@ static void C3D_ClearImage(PS1_RECT* rect, u_char r, u_char g, u_char b) {
     int y1 = CLAMP(rect->y + rect->h, 0, VRAM_H);
     for (int y = y0; y < y1; y++)
         for (int x = x0; x < x1; x++) vram[y * VRAM_W + x] = color;
-    vram_gen++;
 }
 
 static void C3D_LoadImage(PS1_RECT* rect, u_long* data) {
@@ -453,9 +452,10 @@ void Sotn3dsGpuInit(void) {
     vertices = linearAlloc(MAX_VTX * sizeof(GpuVertex));
     BufInfo_Init(&buf);
     BufInfo_Add(&buf, vertices, sizeof(GpuVertex), 3, 0x210);
-    C3D_TexInit(&white_tex, 1, 1, GPU_RGBA8);
-    u32 white = 0xFFFFFFFF;
-    C3D_TexUpload(&white_tex, &white);
+    C3D_TexInit(&white_tex, 8, 8, GPU_RGBA8);
+    static u32 white8[64];
+    for (int i = 0; i < 64; i++) white8[i] = 0xFFFFFFFF;
+    C3D_TexUpload(&white_tex, white8);
     C3D_TexSetFilter(&white_tex, GPU_NEAREST, GPU_NEAREST);
     static const DrawBackend backend = {
         .reset = C3D_Reset,
@@ -506,7 +506,7 @@ void Sotn3dsGpuPresent(void) {
     C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
     C3D_CullFace(GPU_CULL_NONE);
     DSP_FlushDataCache(vertices, vcount * sizeof(GpuVertex));
-    if (top->frameBuf.width < top->frameBuf.height) {
+    if (0 && top->frameBuf.width < top->frameBuf.height) {
         int tw = top->frameBuf.width;
         int th = top->frameBuf.height;
         int px0 = 40 + area_x0 * 320 / 256;
