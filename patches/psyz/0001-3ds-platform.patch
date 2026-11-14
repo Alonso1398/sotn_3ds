@@ -440,10 +440,10 @@ index 0000000..2e7d85e
 +}
 diff --git a/psyz/src/platform/3ds/3ds_gpu.c b/psyz/src/platform/3ds/3ds_gpu.c
 new file mode 100644
-index 0000000..dd8b585
+index 0000000..a3f7229
 --- /dev/null
 +++ b/psyz/src/platform/3ds/3ds_gpu.c
-@@ -0,0 +1,248 @@
+@@ -0,0 +1,257 @@
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +// Nintendo 3DS GPU backend: PsyZ's software rasterizer draws into the PS1
 +// VRAM; this file presents the active display area on the top screen.
@@ -568,6 +568,9 @@ index 0000000..dd8b585
 +void Sotn3dsPresent(void) {
 +    static unsigned fps_frames;
 +    static u64 fps_last;
++    static unsigned present_frames;
++    static u64 present_total;
++    u64 present_start = osGetTime();
 +    if (!aptMainLoop()) {
 +        Sotn3dsRequestQuit();
 +    }
@@ -581,9 +584,13 @@ index 0000000..dd8b585
 +        if (fps_last == 0) {
 +            fps_last = now;
 +        } else if (now - fps_last >= 1000) {
-+            printf("fps=%u\n", fps_frames);
++            double avg = present_frames ? (double)present_total / present_frames
++                                        : 0.0;
++            printf("fps=%u present=%.2fms\n", fps_frames, avg);
 +            fflush(stdout);
 +            fps_frames = 0;
++            present_frames = 0;
++            present_total = 0;
 +            fps_last = now;
 +        }
 +    }
@@ -625,6 +632,8 @@ index 0000000..dd8b585
 +    gfxFlushBuffers();
 +    gfxSwapBuffers();
 +    gspWaitForVBlank();
++    present_total += osGetTime() - present_start;
++    present_frames++;
 +    total_frames++;
 +}
 +
@@ -1606,3 +1615,53 @@ index 0000000..7871550
 +    .push_prim = Software_PushPrim,
 +    .exeque_sync = Software_ExequeSync,
 +};
+diff --git a/psyz/src/psyz/libgpu.c b/psyz/src/psyz/libgpu.c
+index 758b192..b8ee37f 100644
+--- a/psyz/src/psyz/libgpu.c
++++ b/psyz/src/psyz/libgpu.c
+@@ -1,4 +1,8 @@
+ #include <psyz.h>
++#include <stdio.h>
++#if defined(__3DS__)
++extern unsigned long long osGetTime(void);
++#endif
+ #include <libgpu.h>
+ #include "../../../decomp/src/libgpu/libgpu_private.h"
+ #include <psyz/log.h>
+@@ -135,6 +139,9 @@ static void DispatchPackets(u_long* buf, int len) {
+ }
+ 
+ int Psyz_GpuExeque() {
++#if defined(__3DS__)
++    unsigned long long prof_start = osGetTime();
++#endif
+     Draw_ResetBuffer();
+     if (queue_len > 0) {
+         DispatchPackets(queue_buf, queue_len);
+@@ -142,6 +149,26 @@ int Psyz_GpuExeque() {
+     }
+     Draw_ExequeSync();
+     queue_len = 0;
++#if defined(__3DS__)
++    {
++        static unsigned long long prof_last;
++        static unsigned long long prof_total;
++        static unsigned prof_frames;
++        unsigned long long now = osGetTime();
++        prof_total += now - prof_start;
++        prof_frames++;
++        if (prof_last == 0) {
++            prof_last = now;
++        } else if (now - prof_last >= 1000) {
++            double avg = prof_frames ? (double)prof_total / prof_frames : 0.0;
++            printf("raster=%.2fms/frame calls=%u\n", avg, prof_frames);
++            fflush(stdout);
++            prof_last = now;
++            prof_total = 0;
++            prof_frames = 0;
++        }
++    }
++#endif
+     return queue_len;
+ }
+ 

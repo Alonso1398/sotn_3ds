@@ -77,7 +77,7 @@ target_include_directories(sotn3ds-game PRIVATE
 )
 
 target_compile_definitions(psyz PRIVATE PSYZ_LOG_LEVEL=LOG_LEVEL_W)
-target_compile_options(psyz PRIVATE -O3)
+target_compile_options(psyz PRIVATE -O3 -flto -g0)
 
 target_compile_definitions(sotn3ds-game PRIVATE
     _USE_MATH_DEFINES
@@ -93,7 +93,7 @@ target_compile_definitions(sotn3ds-game PRIVATE
 )
 
 target_compile_options(sotn3ds-game PRIVATE
-    -O3 -g -std=gnu17 -funsigned-char -w
+    -O3 -flto -g0 -std=gnu17 -funsigned-char -w
     -ffunction-sections -fdata-sections
     # GCC 16 promotes several C99/C23 diagnostics to errors. The PC target
     # explicitly silences them; mirror that list for the decompiled sources.
@@ -122,7 +122,7 @@ target_compile_options(sotn3ds-game PRIVATE
     -Wno-shift-count-overflow
 )
 target_link_libraries(sotn3ds-game PRIVATE psyz)
-target_link_options(sotn3ds-game PRIVATE -Wl,--gc-sections)
+target_link_options(sotn3ds-game PRIVATE -Wl,--gc-sections -flto)
 
 # Rename every colliding stage global per stage. The wrappers also need their
 # module entry points renamed so one static registry can call both.
