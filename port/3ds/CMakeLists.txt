@@ -161,3 +161,10 @@ add_executable(sotn3ds-citro3d-test
 target_link_libraries(sotn3ds-citro3d-test PRIVATE citro2d citro3d)
 target_compile_options(sotn3ds-citro3d-test PRIVATE -O2 -g -std=gnu17)
 ctr_create_3dsx(sotn3ds-citro3d-test)
+
+add_executable(sotn3ds-c3d-quad-test
+    source/c3d_quad_test.c
+)
+target_link_libraries(sotn3ds-c3d-quad-test PRIVATE citro2d citro3d)
+target_compile_options(sotn3ds-c3d-quad-test PRIVATE -O2 -g -std=gnu17)
+ctr_create_3dsx(sotn3ds-c3d-quad-test)
