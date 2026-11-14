@@ -133,6 +133,8 @@ static void draw_frame(int frame) {
                   &(C2D_DrawParams){{300, 8, 96, 96}, {0, 0}, 0.0f, 0.0f},
                   NULL);
 
+    C2D_Flush();
+
     // Arbitrary PS1-style textured quad through the PICA200 shader.
     // Positions are screen pixels converted to clip space; UVs are normalized.
     for (int i = 0; i < 6; i++) {
@@ -167,7 +169,6 @@ static void draw_frame(int frame) {
     C3D_CullFace(GPU_CULL_NONE);
     C3D_DrawArrays(GPU_TRIANGLES, 0, 6);
 
-    C2D_Flush();
     C3D_FrameEnd(0);
 }
 
