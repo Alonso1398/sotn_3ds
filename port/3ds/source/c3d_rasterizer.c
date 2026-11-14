@@ -403,6 +403,7 @@ static void C3D_FrameReset(void) {
 }
 
 void Sotn3dsGpuInit(void) {
+    printf("renderer: C3D GPU\n");
     C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
     C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
     top = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
