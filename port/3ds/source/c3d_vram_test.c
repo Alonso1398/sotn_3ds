@@ -20,6 +20,9 @@ static C3D_RenderTarget* target;
 static C3D_Tex vram_tex;
 static C3D_Tex small_tex;
 static int vram_ok;
+static int small_ok;
+static C3D_BufInfo small_buf;
+static Vtx small_verts[6];
 static DVLB_s* dvlb;
 static shaderProgram_s program;
 static C3D_AttrInfo attr;
@@ -55,6 +58,12 @@ static void draw(void) {
     C3D_CullFace(GPU_CULL_NONE);
     if (vram_ok) {
         C3D_TexBind(0, &vram_tex);
+        C3D_SetBufInfo(&buf);
+        C3D_DrawArrays(GPU_TRIANGLES, 0, 6);
+    }
+    if (small_ok) {
+        C3D_TexBind(0, &small_tex);
+        C3D_SetBufInfo(&small_buf);
         C3D_DrawArrays(GPU_TRIANGLES, 0, 6);
     }
     C3D_FrameEnd(0);
@@ -107,7 +116,7 @@ int main(int argc, char** argv) {
         for (int x = 0; x < 256; x++)
             small_linear[y * 256 + x] = linear[y * VRAM_W + x];
     ps1_tile_rgba8(small_tiled, small_linear, 256, 256);
-    int small_ok = C3D_TexInit(&small_tex, 256, 256, GPU_RGBA8);
+    small_ok = C3D_TexInit(&small_tex, 256, 256, GPU_RGBA8);
     printf("small tex init=%d\n", small_ok);
     if (small_ok) {
         C3D_TexUpload(&small_tex, small_tiled);
@@ -125,6 +134,25 @@ int main(int argc, char** argv) {
     verts = linearAlloc(6 * sizeof(Vtx));
     BufInfo_Init(&buf);
     BufInfo_Add(&buf, verts, sizeof(Vtx), 3, 0x210);
+    BufInfo_Init(&small_buf);
+    BufInfo_Add(&small_buf, small_verts, sizeof(Vtx), 3, 0x210);
+    {
+        float sx[4] = {300, 380, 380, 300};
+        float sy[4] = {10, 10, 90, 90};
+        float su[4] = {0, 1, 1, 0};
+        float sv[4] = {0, 0, 1, 1};
+        int idx[6] = {0, 1, 2, 0, 2, 3};
+        for (int i = 0; i < 6; i++) {
+            int k = idx[i];
+            Vtx* v = &small_verts[i];
+            v->x = sx[k] / 200.0f - 1.0f;
+            v->y = 1.0f - sy[k] / 120.0f;
+            v->z = 0; v->w = 1;
+            v->u = su[k]; v->v = sv[k];
+            v->r = v->g = v->b = v->a = 1.0f;
+        }
+        DSP_FlushDataCache(small_verts, sizeof(small_verts));
+    }
 
     // Draw the 256x240 PS1 display area as a centered 320x240 quad.
     float px[4] = {40, 360, 360, 40};
