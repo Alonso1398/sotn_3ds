@@ -18,6 +18,8 @@ typedef struct {
 
 static C3D_RenderTarget* target;
 static C3D_Tex vram_tex;
+static C3D_Tex small_tex;
+static int vram_ok;
 static DVLB_s* dvlb;
 static shaderProgram_s program;
 static C3D_AttrInfo attr;
@@ -42,7 +44,6 @@ static void draw(void) {
     C3D_BindProgram(&program);
     C3D_SetAttrInfo(&attr);
     C3D_SetBufInfo(&buf);
-    C3D_TexBind(0, &vram_tex);
     C3D_TexEnv* env = C3D_GetTexEnv(0);
     C3D_TexEnvInit(env);
     C3D_TexEnvSrc(env, C3D_Both, GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
@@ -52,7 +53,10 @@ static void draw(void) {
                    GPU_ONE_MINUS_SRC_ALPHA);
     C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
     C3D_CullFace(GPU_CULL_NONE);
-    C3D_DrawArrays(GPU_TRIANGLES, 0, 6);
+    if (vram_ok) {
+        C3D_TexBind(0, &vram_tex);
+        C3D_DrawArrays(GPU_TRIANGLES, 0, 6);
+    }
     C3D_FrameEnd(0);
 }
 
@@ -89,10 +93,27 @@ int main(int argc, char** argv) {
         linear[i] = ps1_rgba8(vram[i]);
     }
     ps1_tile_rgba8(tiled, linear, VRAM_W, VRAM_H);
-    C3D_TexInit(&vram_tex, VRAM_W, VRAM_H, GPU_RGBA8);
-    C3D_TexUpload(&vram_tex, tiled);
-    C3D_TexSetFilter(&vram_tex, GPU_NEAREST, GPU_NEAREST);
-    C3D_TexSetWrap(&vram_tex, GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
+    vram_ok = C3D_TexInit(&vram_tex, VRAM_W, VRAM_H, GPU_RGBA8);
+    printf("vram tex init=%d (%dx%d)\n", vram_ok, VRAM_W, VRAM_H);
+    if (vram_ok) {
+        C3D_TexUpload(&vram_tex, tiled);
+        C3D_TexSetFilter(&vram_tex, GPU_NEAREST, GPU_NEAREST);
+        C3D_TexSetWrap(&vram_tex, GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
+    }
+    // Also upload the same top-left 256x256 region as a small reference.
+    static u32 small_linear[256 * 256];
+    static u32 small_tiled[256 * 256];
+    for (int y = 0; y < 256; y++)
+        for (int x = 0; x < 256; x++)
+            small_linear[y * 256 + x] = linear[y * VRAM_W + x];
+    ps1_tile_rgba8(small_tiled, small_linear, 256, 256);
+    int small_ok = C3D_TexInit(&small_tex, 256, 256, GPU_RGBA8);
+    printf("small tex init=%d\n", small_ok);
+    if (small_ok) {
+        C3D_TexUpload(&small_tex, small_tiled);
+        C3D_TexSetFilter(&small_tex, GPU_NEAREST, GPU_NEAREST);
+        C3D_TexSetWrap(&small_tex, GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
+    }
 
     dvlb = DVLB_ParseFile((u32*)vshader_shbin, vshader_shbin_size);
     shaderProgramInit(&program);
