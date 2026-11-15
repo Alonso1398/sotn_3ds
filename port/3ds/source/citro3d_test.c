@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include "checker_t3x.h"
 #include "vshader_shbin.h"
+#include "ps1_tile.h"
 
 static C3D_RenderTarget* top;
 static DVLB_s* shader_dvlb;
@@ -96,19 +97,6 @@ static u32 ps1_to_abgr8(u16 c) {
 }
 
 // Convert a linear ABGR8 image into the PICA200 8x8-tile layout.
-static void tile_abgr8(u32* dst, const u32* src, int w, int h) {
-    int out = 0;
-    for (int ty = 0; ty < h; ty += 8) {
-        for (int tx = 0; tx < w; tx += 8) {
-            for (int y = 0; y < 8; y++) {
-                for (int x = 0; x < 8; x++) {
-                    dst[out++] = src[(ty + y) * w + tx + x];
-                }
-            }
-        }
-    }
-}
-
 static void draw_frame(int frame) {
     C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
     C2D_TargetClear(top, C2D_Color32(0x10, 0x10, 0x20, 0xFF));
@@ -181,7 +169,7 @@ int main(int argc, char** argv) {
             dyn_src[y * 256 + x] = abgr;
         }
     }
-    tile_abgr8(dyn_tiled, dyn_src, 256, 256);
+    ps1_tile_rgba8(dyn_tiled, dyn_src, 256, 256);
     C3D_TexInit(&dyn_tex, 256, 256, GPU_RGBA8);
     C3D_TexUpload(&dyn_tex, dyn_tiled);
     C3D_TexSetFilter(&dyn_tex, GPU_NEAREST, GPU_NEAREST);
@@ -209,7 +197,7 @@ int main(int argc, char** argv) {
                 ps1_to_abgr8(ps1_sample(u, v, 4, 0));
         }
     }
-    tile_abgr8(dyn_tiled, ps1_page, 256, 256);
+    ps1_tile_rgba8(dyn_tiled, ps1_page, 256, 256);
     C3D_TexInit(&ps1_tex, 256, 256, GPU_RGBA8);
     C3D_TexUpload(&ps1_tex, dyn_tiled);
     C3D_TexSetFilter(&ps1_tex, GPU_NEAREST, GPU_NEAREST);

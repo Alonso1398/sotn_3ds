@@ -8,6 +8,7 @@
 #include <string.h>
 #include "rasterizer.h"
 #include "vshader_shbin.h"
+#include "ps1_tile.h"
 
 #ifndef CLAMP
 #define CLAMP(v, lo, hi) ((v) < (lo) ? (lo) : ((v) > (hi) ? (hi) : (v)))
@@ -82,19 +83,6 @@ static u16 PackColor(int r, int g, int b) {
     return (u16)(Clamp5(r) | (Clamp5(g) << 5) | (Clamp5(b) << 10));
 }
 
-static void tile_rgba8(u32* dst, const u32* src) {
-    int out = 0;
-    for (int ty = 0; ty < 256; ty += 8) {
-        for (int tx = 0; tx < 256; tx += 8) {
-            for (int y = 0; y < 8; y++) {
-                for (int x = 0; x < 8; x++) {
-                    dst[out++] = src[(ty + y) * 256 + tx + x];
-                }
-            }
-        }
-    }
-}
-
 static u16 sample_ps1(int u, int v, u16 tpage, u16 clut) {
     u = ((u & twin_and_x) | twin_or_x) & 0xff;
     v = ((v & twin_and_y) | twin_or_y) & 0xff;
@@ -139,7 +127,7 @@ static int get_texture(u16 tpage, u16 clut, int raw) {
                                     ((u32)b << 8) | 0xFF;
             }
         }
-        tile_rgba8(tiled, page);
+        ps1_tile_rgba8(tiled, page, 256, 256);
         C3D_TexInit(&perf_tex, 256, 256, GPU_RGBA8);
         C3D_TexUpload(&perf_tex, tiled);
         C3D_TexSetFilter(&perf_tex, GPU_NEAREST, GPU_NEAREST);
@@ -189,7 +177,7 @@ static int get_texture(u16 tpage, u16 clut, int raw) {
                 page[v * 256 + u] = ps1_to_rgba8(sample_ps1(u, v, tpage, clut));
             }
         }
-        tile_rgba8(tiled, page);
+        ps1_tile_rgba8(tiled, page, 256, 256);
         C3D_TexUpload(&t->tex, tiled);
         t->gen = vram_gen;
     }

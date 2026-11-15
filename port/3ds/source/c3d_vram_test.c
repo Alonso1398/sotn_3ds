@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "vshader_shbin.h"
+#include "ps1_tile.h"
 
 #define VRAM_W 1024
 #define VRAM_H 512
@@ -32,19 +33,6 @@ static u32 ps1_rgba8(u16 c) {
     u8 g = (u8)(((c >> 5) & 31) << 3);
     u8 b = (u8)(((c >> 10) & 31) << 3);
     return ((u32)r << 24) | ((u32)g << 16) | ((u32)b << 8) | 0xFF;
-}
-
-static void tile_rgba8(u32* dst, const u32* src, int w, int h) {
-    int out = 0;
-    for (int ty = 0; ty < h; ty += 8) {
-        for (int tx = 0; tx < w; tx += 8) {
-            for (int y = 0; y < 8; y++) {
-                for (int x = 0; x < 8; x++) {
-                    dst[out++] = src[(ty + y) * w + tx + x];
-                }
-            }
-        }
-    }
 }
 
 static void draw(void) {
@@ -100,7 +88,7 @@ int main(int argc, char** argv) {
     for (int i = 0; i < VRAM_W * VRAM_H; i++) {
         linear[i] = ps1_rgba8(vram[i]);
     }
-    tile_rgba8(tiled, linear, VRAM_W, VRAM_H);
+    ps1_tile_rgba8(tiled, linear, VRAM_W, VRAM_H);
     C3D_TexInit(&vram_tex, VRAM_W, VRAM_H, GPU_RGBA8);
     C3D_TexUpload(&vram_tex, tiled);
     C3D_TexSetFilter(&vram_tex, GPU_NEAREST, GPU_NEAREST);
