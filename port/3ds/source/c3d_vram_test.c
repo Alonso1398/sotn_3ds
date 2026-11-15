@@ -22,7 +22,7 @@ static C3D_Tex small_tex;
 static int vram_ok;
 static int small_ok;
 static C3D_BufInfo small_buf;
-static Vtx small_verts[6];
+static Vtx* small_verts;
 static DVLB_s* dvlb;
 static shaderProgram_s program;
 static C3D_AttrInfo attr;
@@ -134,6 +134,7 @@ int main(int argc, char** argv) {
     verts = linearAlloc(6 * sizeof(Vtx));
     BufInfo_Init(&buf);
     BufInfo_Add(&buf, verts, sizeof(Vtx), 3, 0x210);
+    small_verts = linearAlloc(6 * sizeof(Vtx));
     BufInfo_Init(&small_buf);
     BufInfo_Add(&small_buf, small_verts, sizeof(Vtx), 3, 0x210);
     {
