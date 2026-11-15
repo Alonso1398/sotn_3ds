@@ -79,6 +79,10 @@ int main(int argc, char** argv) {
     printf("1024x512 PS1 VRAM\n");
     printf("START: exit\n");
 
+    C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
+    C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
+    target = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
+
     // Fill a recognisable 16-bit PS1 VRAM pattern.
     for (int y = 0; y < VRAM_H; y++) {
         for (int x = 0; x < VRAM_W; x++) {
@@ -101,10 +105,6 @@ int main(int argc, char** argv) {
     C3D_TexUpload(&vram_tex, tiled);
     C3D_TexSetFilter(&vram_tex, GPU_NEAREST, GPU_NEAREST);
     C3D_TexSetWrap(&vram_tex, GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
-
-    C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
-    C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
-    target = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
 
     dvlb = DVLB_ParseFile((u32*)vshader_shbin, vshader_shbin_size);
     shaderProgramInit(&program);
