@@ -20,8 +20,7 @@ static u32 linear[256 * 256];
 static u32 tiled[256 * 256];
 
 static u32 abgr(u8 r, u8 g, u8 b, u8 a) {
-    // C3D GPU_RGBA8 stores bytes R,G,B,A.
-    return ((u32)a << 24) | ((u32)b << 16) | ((u32)g << 8) | r;
+    return ((u32)r << 24) | ((u32)g << 16) | ((u32)b << 8) | a;
 }
 
 int main(void) {

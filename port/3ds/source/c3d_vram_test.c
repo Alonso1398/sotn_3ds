@@ -37,7 +37,7 @@ static u32 ps1_rgba8(u16 c) {
     u8 r = (u8)((c & 31) << 3);
     u8 g = (u8)(((c >> 5) & 31) << 3);
     u8 b = (u8)(((c >> 10) & 31) << 3);
-    return (0xFFu << 24) | ((u32)b << 16) | ((u32)g << 8) | r;
+    return ((u32)r << 24) | ((u32)g << 16) | ((u32)b << 8) | 0xFF;
 }
 
 static void draw(void) {
