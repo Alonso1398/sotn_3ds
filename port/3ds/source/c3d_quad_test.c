@@ -36,7 +36,7 @@ static u32 ps1_to_rgba8(u16 c) {
     u8 g = (u8)(((c >> 5) & 31) << 3);
     u8 b = (u8)(((c >> 10) & 31) << 3);
     u8 a = (c & 0x8000) ? 0x00 : 0xFF;
-    return ((u32)r << 24) | ((u32)g << 16) | ((u32)b << 8) | a;
+    return ((u32)a << 24) | ((u32)b << 16) | ((u32)g << 8) | r;
 }
 
 typedef struct { int x, y, u, v; } Ps1V;
