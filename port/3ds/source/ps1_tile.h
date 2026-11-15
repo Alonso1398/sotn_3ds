@@ -36,7 +36,7 @@ static inline void ps1_tile_rgba8(
                     p[y * 8 + x] = src[(ty + y) * w + tx + x];
                 }
             }
-            ps1_swizzle_tile8(p);
+            // PICA/C3D upload accepts row-major pixels inside each 8x8 tile.
             for (int i = 0; i < 64; i++) {
                 dst[out++] = p[i];
             }
