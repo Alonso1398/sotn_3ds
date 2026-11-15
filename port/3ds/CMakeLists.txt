@@ -208,3 +208,10 @@ add_executable(sotn3ds-c3d-compare-test
 target_link_libraries(sotn3ds-c3d-compare-test PRIVATE citro2d citro3d)
 target_compile_options(sotn3ds-c3d-compare-test PRIVATE -O2 -g -std=gnu17)
 ctr_create_3dsx(sotn3ds-c3d-compare-test)
+
+add_executable(sotn3ds-c2d-compare-test
+    source/c2d_compare_test.c
+)
+target_link_libraries(sotn3ds-c2d-compare-test PRIVATE citro2d citro3d)
+target_compile_options(sotn3ds-c2d-compare-test PRIVATE -O2 -g -std=gnu17)
+ctr_create_3dsx(sotn3ds-c2d-compare-test)
