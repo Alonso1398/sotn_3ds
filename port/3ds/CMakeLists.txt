@@ -201,3 +201,10 @@ add_executable(sotn3ds-c3d-checker-test
 target_link_libraries(sotn3ds-c3d-checker-test PRIVATE citro2d citro3d)
 target_compile_options(sotn3ds-c3d-checker-test PRIVATE -O2 -g -std=gnu17)
 ctr_create_3dsx(sotn3ds-c3d-checker-test)
+
+add_executable(sotn3ds-c3d-compare-test
+    source/c3d_compare_test.c
+)
+target_link_libraries(sotn3ds-c3d-compare-test PRIVATE citro2d citro3d)
+target_compile_options(sotn3ds-c3d-compare-test PRIVATE -O2 -g -std=gnu17)
+ctr_create_3dsx(sotn3ds-c3d-compare-test)
