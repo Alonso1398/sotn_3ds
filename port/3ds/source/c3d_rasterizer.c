@@ -49,6 +49,7 @@ typedef struct {
     int dx0, dy0, dx1, dy1;
     int page_x, page_y;
     int clut_x, clut_y;
+    int updates;
 } TexCache;
 
 static u16 vram[VRAM_W * VRAM_H];
@@ -134,7 +135,11 @@ static void decode_texture_full(TexCache* t) {
 }
 
 static void decode_texture_rect(TexCache* t) {
-    if (!t->initialized || t->dirty == 2) {
+    // Pages updated repeatedly are dynamic (player animation, effects).
+    // The partial tiled write path can leave stale tiles for these, so use a
+    // full decode once a page has been touched more than once. Static pages
+    // keep the cheaper partial update.
+    if (!t->initialized || t->dirty == 2 || t->updates > 2) {
         decode_texture_full(t);
         return;
     }
@@ -218,6 +223,7 @@ static int get_texture(u16 tpage, u16 clut, int raw) {
         t->used = 1;
         t->initialized = 0;
         t->dirty = 2;
+        t->updates = 0;
         t->dx0 = t->dy0 = 0;
         t->dx1 = t->dy1 = 256;
         t->page_x = (tpage & 0xf) * 64;
@@ -439,6 +445,7 @@ static void mark_textures_dirty(PS1_RECT* rect) {
         int hit_page = rect_intersects(rect->x, rect->y, rect->w, rect->h,
                                        t->page_x, t->page_y, 256, 256);
         if (!hit_clut && !hit_page) continue;
+        t->updates++;
         dbg_dirty++;
         if (hit_clut) {
             t->dirty = 2;
