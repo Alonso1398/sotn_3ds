@@ -76,8 +76,15 @@ int main(void) {
     for (int i = 0; i < 6; i++) {
         int k = idx[i];
         Vtx* v = &verts[i];
-        v->x = px[k] / 200.0f - 1.0f;
-        v->y = 1.0f - py[k] / 120.0f;
+        int tw = target->frameBuf.width;
+        int th = target->frameBuf.height;
+        if (tw < th) {
+            v->x = 1.0f - py[k] / (tw * 0.5f);
+            v->y = 1.0f - px[k] / (th * 0.5f);
+        } else {
+            v->x = px[k] / (tw * 0.5f) - 1.0f;
+            v->y = 1.0f - py[k] / (th * 0.5f);
+        }
         v->z = 0; v->w = 1;
         v->u = uu[k]; v->v = vv[k];
         v->r = v->g = v->b = v->a = 1.0f;

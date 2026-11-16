@@ -46,8 +46,15 @@ static void quad(Vtx* v, float x, float y, float w, float h) {
     for (int i = 0; i < 6; i++) {
         int k = idx[i];
         Vtx* o = &v[i];
-        o->x = px[k] / 200.0f - 1.0f;
-        o->y = 1.0f - py[k] / 120.0f;
+        int tw = target->frameBuf.width;
+        int th = target->frameBuf.height;
+        if (tw < th) {
+            o->x = 1.0f - py[k] / (tw * 0.5f);
+            o->y = 1.0f - px[k] / (th * 0.5f);
+        } else {
+            o->x = px[k] / (tw * 0.5f) - 1.0f;
+            o->y = 1.0f - py[k] / (th * 0.5f);
+        }
         o->z = 0; o->w = 1;
         o->u = uu[k]; o->v = vv[k];
         o->r = o->g = o->b = o->a = 1.0f;
