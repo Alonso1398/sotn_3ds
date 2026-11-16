@@ -18,8 +18,8 @@ static u32 pack(u8 r, u8 g, u8 b, u8 a) {
 static void fill(u32* dst) {
     for (int y = 0; y < 128; y++) {
         for (int x = 0; x < 128; x++) {
-            u8 r = 255, g = 0, b = 0;
-            if (((x / 16) + (y / 16)) & 1) { r = 0; g = 255; b = 0; }
+            u8 r = 0, g = 255, b = 0;
+            if (((x / 16) + (y / 16)) & 1) { r = 255; g = 0; b = 0; }
             if (x < 16 && y < 16) { r = 0; g = 0; b = 255; }
             if (x >= 112 && y < 16) { r = 255; g = 0; b = 255; }
             if (x < 16 && y >= 112) { r = 0; g = 255; b = 255; }
