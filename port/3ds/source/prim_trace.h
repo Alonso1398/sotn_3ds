@@ -9,6 +9,7 @@
 
 static FILE* g_prim_trace_fp;
 static int g_prim_trace_count;
+static int g_prim_trace_vram_last = -1;
 
 static void PrimTraceOpen(const char* backend) {
     if (g_prim_trace_fp) return;
@@ -39,6 +40,8 @@ static void PrimTraceVram(const char* backend, const unsigned short* v, int w,
         g_prim_trace_count != 320) {
         return;
     }
+    if (g_prim_trace_vram_last == g_prim_trace_count) return;
+    g_prim_trace_vram_last = g_prim_trace_count;
     PrimTraceOpen(backend);
     if (!g_prim_trace_fp) return;
     fprintf(g_prim_trace_fp, "V %d %016llx\n", g_prim_trace_count,

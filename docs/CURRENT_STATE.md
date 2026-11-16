@@ -103,3 +103,11 @@ the direct C3D build continues to run (with the known patchwork graphics).
 `main` remains on the stable direct renderer. Do not continue with this
 render-target-texture API without a different design (for example, rendering to
 a C3D-owned color target and transferring it to a linear source texture).
+
+### VRAM checksum trace note
+
+The trace's `V 1` and `V 160` hashes match between software and C3D. The
+`V 320` hash differs because the software rasterizer writes framebuffer pixels
+into CPU VRAM while the direct C3D path does not. That is expected and is not a
+page-data mismatch. The trace was also slowed by logging the 1 MB hash on every
+primitive after index 320; that is fixed.
