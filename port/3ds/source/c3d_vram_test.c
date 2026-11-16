@@ -159,7 +159,7 @@ int main(int argc, char** argv) {
     float px[4] = {40, 360, 360, 40};
     float py[4] = {0, 0, 240, 240};
     float uu[4] = {0, 256.0f / VRAM_W, 256.0f / VRAM_W, 0};
-    float vv[4] = {0, 0, 240.0f / VRAM_H, 240.0f / VRAM_H};
+    float vv[4] = {240.0f / VRAM_H, 240.0f / VRAM_H, 0, 0};
     int idx[6] = {0, 1, 2, 0, 2, 3};
     for (int i = 0; i < 6; i++) {
         int k = idx[i];

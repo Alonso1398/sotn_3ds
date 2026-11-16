@@ -71,7 +71,7 @@ int main(void) {
     float px[4] = {40, 360, 360, 40};
     float py[4] = {0, 0, 240, 240};
     float uu[4] = {0, 1, 1, 0};
-    float vv[4] = {0, 0, 1, 1};
+    float vv[4] = {1, 1, 0, 0};
     int idx[6] = {0, 1, 2, 0, 2, 3};
     for (int i = 0; i < 6; i++) {
         int k = idx[i];

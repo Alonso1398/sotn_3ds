@@ -41,7 +41,7 @@ static void quad(Vtx* v, float x, float y, float w, float h) {
     float px[4] = {x, x + w, x + w, x};
     float py[4] = {y, y, y + h, y + h};
     float uu[4] = {0, 1, 1, 0};
-    float vv[4] = {0, 0, 1, 1};
+    float vv[4] = {1, 1, 0, 0};
     int idx[6] = {0, 1, 2, 0, 2, 3};
     for (int i = 0; i < 6; i++) {
         int k = idx[i];
