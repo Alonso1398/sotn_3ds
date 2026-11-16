@@ -93,3 +93,13 @@ attempt. Results on hardware:
 (`dist/SOTN3DSGPUOffscreenTwoFrame.3dsx`) is the last isolated test for the
 render-target-texture approach; if it also freezes, do not continue with this
 API without a different render-target design.
+
+### Final result: off-screen path abandoned
+
+The two-frame variant also freezes on hardware. Both off-screen variants
+therefore fail on the `C3D_RenderTargetCreateFromTex`/VRAM-texture path, while
+the direct C3D build continues to run (with the known patchwork graphics).
+
+`main` remains on the stable direct renderer. Do not continue with this
+render-target-texture API without a different design (for example, rendering to
+a C3D-owned color target and transferring it to a linear source texture).
