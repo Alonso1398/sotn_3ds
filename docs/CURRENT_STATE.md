@@ -111,3 +111,18 @@ The trace's `V 1` and `V 160` hashes match between software and C3D. The
 into CPU VRAM while the direct C3D path does not. That is expected and is not a
 page-data mismatch. The trace was also slowed by logging the 1 MB hash on every
 primitive after index 320; that is fixed.
+
+### Render-target-to-linear-transfer: also freezes
+
+The alternative design (render into a `C3D_RenderTargetCreate` color target, end
+the frame, copy it with `C3D_SyncDisplayTransfer` into a linear tiled texture,
+then present) **also freezes on hardware**.
+
+Conclusion: stop pursuing citro3d render-target textures for this renderer.
+`main` stays on the stable direct C3D path. Do not build further VRAM
+render-target experiments without a fundamentally different presentation
+strategy.
+
+The scissor build (`dist/SOTN3DSGPUScissor.3dsx`) correctly restricts the
+image to the PS1 draw area, but the direct path still cannot reproduce PS1
+framebuffer composition, so it remains visually garbled.
