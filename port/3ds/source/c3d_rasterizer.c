@@ -42,7 +42,10 @@ typedef struct {
     u16 tpage, clut;
     C3D_Tex tex;
     int used;
+    int initialized;
+    // dirty: 0 = clean, 1 = rectangle, 2 = whole 256x256 page.
     int dirty;
+    int dx0, dy0, dx1, dy1;
     int page_x, page_y;
     int clut_x, clut_y;
 } TexCache;
@@ -114,7 +117,7 @@ static u32 ps1_to_rgba8(u16 c) {
     return ((u32)r << 24) | ((u32)g << 16) | ((u32)b << 8) | a;
 }
 
-static void decode_texture(TexCache* t) {
+static void decode_texture_full(TexCache* t) {
     static u32 page[256 * 256];
     static u32 tiled[256 * 256];
     for (int v = 0; v < 256; v++) {
@@ -125,6 +128,41 @@ static void decode_texture(TexCache* t) {
     }
     ps1_tile_rgba8(tiled, page, 256, 256);
     C3D_TexUpload(&t->tex, tiled);
+    t->initialized = 1;
+    t->dirty = 0;
+}
+
+static void decode_texture_rect(TexCache* t) {
+    if (!t->initialized || t->dirty == 2) {
+        decode_texture_full(t);
+        return;
+    }
+    int x0 = CLAMP(t->dx0, 0, 256);
+    int y0 = CLAMP(t->dy0, 0, 256);
+    int x1 = CLAMP(t->dx1, 0, 256);
+    int y1 = CLAMP(t->dy1, 0, 256);
+    if (x0 >= x1 || y0 >= y1) {
+        t->dirty = 0;
+        return;
+    }
+    int tx0 = x0 / 8, ty0 = y0 / 8;
+    int tx1 = (x1 + 7) / 8, ty1 = (y1 + 7) / 8;
+    u32* base = (u32*)t->tex.data;
+    for (int ty = ty0; ty < ty1; ty++) {
+        for (int tx = tx0; tx < tx1; tx++) {
+            u32 p[64];
+            for (int py = 0; py < 8; py++) {
+                for (int px = 0; px < 8; px++) {
+                    p[py * 8 + px] = ps1_to_rgba8(sample_ps1(
+                        tx * 8 + px, ty * 8 + py, t->tpage, t->clut));
+                }
+            }
+            ps1_swizzle_tile8(p);
+            u32* dst = base + (ty * 32 + tx) * 64;
+            memcpy(dst, p, sizeof(p));
+            DSP_FlushDataCache(dst, sizeof(p));
+        }
+    }
     t->dirty = 0;
 }
 
@@ -177,7 +215,10 @@ static int get_texture(u16 tpage, u16 clut, int raw) {
         t->tpage = tpage;
         t->clut = clut;
         t->used = 1;
-        t->dirty = 1;
+        t->initialized = 0;
+        t->dirty = 2;
+        t->dx0 = t->dy0 = 0;
+        t->dx1 = t->dy1 = 256;
         t->page_x = (tpage & 0xf) * 64;
         t->page_y = ((tpage >> 4) & 1) * 256;
         t->clut_x = (clut & 0x3f) * 16;
@@ -190,9 +231,6 @@ static int get_texture(u16 tpage, u16 clut, int raw) {
         C3D_TexSetFilter(&t->tex, GPU_NEAREST, GPU_NEAREST);
         C3D_TexSetWrap(&t->tex, GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
     }
-    TexCache* t = &textures[id];
-    // Decoding is deferred until Sotn3dsGpuPresent, after all LoadImage
-    // calls for the frame have completed.
     return id;
 #endif
 }
@@ -326,7 +364,7 @@ static void C3D_SetTextureWindow(unsigned int mx, unsigned int my,
     twin_and_y = (u8) ~(my * 8);
     twin_or_x = (u8)((ox & mx) * 8);
     twin_or_y = (u8)((oy & my) * 8);
-    for (int i = 0; i < texture_count; i++) textures[i].dirty = 1;
+    for (int i = 0; i < texture_count; i++) textures[i].dirty = 2;
 }
 
 static void C3D_SetAreaStart(int x, int y) { area_x0 = x; area_y0 = y; }
@@ -368,13 +406,32 @@ static int rect_intersects(int ax, int ay, int aw, int ah, int bx, int by,
 static void mark_textures_dirty(PS1_RECT* rect) {
     for (int i = 0; i < texture_count; i++) {
         TexCache* t = &textures[i];
-        if (!t->used) continue;
-        if (rect_intersects(rect->x, rect->y, rect->w, rect->h, t->page_x,
-                            t->page_y, 256, 256) ||
-            rect_intersects(rect->x, rect->y, rect->w, rect->h, t->clut_x,
-                            t->clut_y, 256, 2)) {
+        if (!t->used || t->dirty == 2) continue;
+        int hit_clut = rect_intersects(rect->x, rect->y, rect->w, rect->h,
+                                       t->clut_x, t->clut_y, 256, 2);
+        int hit_page = rect_intersects(rect->x, rect->y, rect->w, rect->h,
+                                       t->page_x, t->page_y, 256, 256);
+        if (!hit_clut && !hit_page) continue;
+        dbg_dirty++;
+        if (hit_clut) {
+            t->dirty = 2;
+            continue;
+        }
+        int x0 = CLAMP(rect->x - t->page_x, 0, 256);
+        int y0 = CLAMP(rect->y - t->page_y, 0, 256);
+        int x1 = CLAMP(rect->x + rect->w - t->page_x, 0, 256);
+        int y1 = CLAMP(rect->y + rect->h - t->page_y, 0, 256);
+        if (t->dirty == 0) {
+            t->dx0 = x0;
+            t->dy0 = y0;
+            t->dx1 = x1;
+            t->dy1 = y1;
             t->dirty = 1;
-            dbg_dirty++;
+        } else {
+            if (x0 < t->dx0) t->dx0 = x0;
+            if (y0 < t->dy0) t->dy0 = y0;
+            if (x1 > t->dx1) t->dx1 = x1;
+            if (y1 > t->dy1) t->dy1 = y1;
         }
     }
 }
@@ -566,7 +623,7 @@ void Sotn3dsGpuPresent(void) {
     for (int i = 0; i < texture_count; i++) {
         if (textures[i].used && textures[i].dirty) {
             dbg_decodes++;
-            decode_texture(&textures[i]);
+            decode_texture_rect(&textures[i]);
             dbg_uploads++;
         }
     }
