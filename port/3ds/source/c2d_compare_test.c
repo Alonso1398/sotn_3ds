@@ -57,9 +57,12 @@ int main(void) {
         C3D_TexUpload(&dynamic_tex, tiled);
         C3D_TexSetFilter(&dynamic_tex, GPU_NEAREST, GPU_NEAREST);
         C3D_TexSetWrap(&dynamic_tex, GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
-        dynamic_sub = (Tex3DS_SubTexture){128, 128, 0.0f, 0.0f, 1.0f, 1.0f};
+        dynamic_sub = *static_img.subtex;
         dynamic_img.tex = &dynamic_tex;
         dynamic_img.subtex = &dynamic_sub;
+        printf("static sub: %u,%u uv=(%.2f,%.2f)-(%.2f,%.2f)\n",
+               dynamic_sub.width, dynamic_sub.height, dynamic_sub.left,
+               dynamic_sub.top, dynamic_sub.right, dynamic_sub.bottom);
     }
 
     while (aptMainLoop()) {
