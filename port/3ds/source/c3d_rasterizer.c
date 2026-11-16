@@ -692,18 +692,29 @@ void Sotn3dsGpuPresent(void) {
     C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
     C3D_CullFace(GPU_CULL_NONE);
     DSP_FlushDataCache(vertices, vcount * sizeof(GpuVertex));
-    if (0 && top->frameBuf.width < top->frameBuf.height) {
-        int tw = top->frameBuf.width;
-        int th = top->frameBuf.height;
-        int px0 = 40 + area_x0 * 320 / 256;
-        int px1 = 40 + area_x1 * 320 / 256;
-        int py0 = area_y0;
-        int py1 = area_y1;
-        int left = tw - py1;
-        int right = tw - py0;
-        int top_ = th - px1;
-        int bottom = th - px0;
-        C3D_SetScissor(GPU_SCISSOR_NORMAL, left, top_, right, bottom);
+    // Match Software's draw-area clipping. The draw area and vertices use PS1
+    // buffer coordinates; normalize the current draw buffer, then map the area
+    // through the same portrait transform as the vertices.
+    if (top->frameBuf.width < top->frameBuf.height) {
+        int origin = (g_3ds_disp_x == 0) ? 256 : 0;
+        int ax0 = CLAMP(area_x0 - origin, 0, 255);
+        int ax1 = CLAMP(area_x1 - origin, 0, 255);
+        int ay0 = CLAMP(area_y0, 0, 239);
+        int ay1 = CLAMP(area_y1, 0, 239);
+        if (ax0 <= ax1 && ay0 <= ay1) {
+            int tw = top->frameBuf.width;
+            int th = top->frameBuf.height;
+            int px0 = 40 + ax0 * 320 / 256;
+            int px1 = 40 + ax1 * 320 / 256;
+            int py0 = ay0;
+            int py1 = ay1;
+            // Portrait target: screen x maps to framebuffer -y, screen y to -x.
+            int left = CLAMP(tw - py1, 0, tw);
+            int right = CLAMP(tw - py0, 0, tw);
+            int top_ = CLAMP(th - px1, 0, th);
+            int bottom = CLAMP(th - px0, 0, th);
+            C3D_SetScissor(GPU_SCISSOR_NORMAL, left, top_, right, bottom);
+        }
     }
     for (int i = 0; i < ccount; i++) {
         if (cmds[i].tex < 0)
