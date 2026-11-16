@@ -404,6 +404,9 @@ static int rect_intersects(int ax, int ay, int aw, int ah, int bx, int by,
 }
 
 static void mark_textures_dirty(PS1_RECT* rect) {
+#if defined(SOTN3DS_GPU_NO_DIRTY)
+    return;
+#endif
     for (int i = 0; i < texture_count; i++) {
         TexCache* t = &textures[i];
         if (!t->used || t->dirty == 2) continue;
