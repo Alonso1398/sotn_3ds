@@ -42,7 +42,9 @@ typedef struct {
     u16 tpage, clut;
     C3D_Tex tex;
     int used;
-    unsigned gen;
+    int dirty;
+    int page_x, page_y;
+    int clut_x, clut_y;
 } TexCache;
 
 static u16 vram[VRAM_W * VRAM_H];
@@ -59,7 +61,6 @@ static int texture_count;
 static C3D_Tex white_tex;
 static C3D_Tex perf_tex;
 static int perf_tex_ready;
-static unsigned vram_gen = 1;
 
 static int draw_offset_x, draw_offset_y;
 static int area_x0, area_y0 = 0, area_x1 = VRAM_W - 1, area_y1 = VRAM_H - 1;
@@ -112,6 +113,20 @@ static u32 ps1_to_rgba8(u16 c) {
     return ((u32)r << 24) | ((u32)g << 16) | ((u32)b << 8) | a;
 }
 
+static void decode_texture(TexCache* t) {
+    static u32 page[256 * 256];
+    static u32 tiled[256 * 256];
+    for (int v = 0; v < 256; v++) {
+        for (int u = 0; u < 256; u++) {
+            page[v * 256 + u] =
+                ps1_to_rgba8(sample_ps1(u, v, t->tpage, t->clut));
+        }
+    }
+    ps1_tile_rgba8(tiled, page, 256, 256);
+    C3D_TexUpload(&t->tex, tiled);
+    t->dirty = 0;
+}
+
 static int get_texture(u16 tpage, u16 clut, int raw) {
     (void)raw;
 #if defined(SOTN3DS_GPU_PERF)
@@ -136,7 +151,7 @@ static int get_texture(u16 tpage, u16 clut, int raw) {
         textures[0].clut = 0;
         textures[0].tex = perf_tex;
         textures[0].used = 1;
-        textures[0].gen = vram_gen;
+        textures[0].dirty = 0;
         texture_count = 1;
         perf_tex_ready = 1;
     }
@@ -159,7 +174,11 @@ static int get_texture(u16 tpage, u16 clut, int raw) {
         t->tpage = tpage;
         t->clut = clut;
         t->used = 1;
-        t->gen = 0;
+        t->dirty = 1;
+        t->page_x = (tpage & 0xf) * 64;
+        t->page_y = ((tpage >> 4) & 1) * 256;
+        t->clut_x = (clut & 0x3f) * 16;
+        t->clut_y = (clut >> 6) & 511;
         if (!C3D_TexInit(&t->tex, 256, 256, GPU_RGBA8)) {
             printf("gpu: tex init failed tp=%03x cl=%03x\n", tpage, clut);
             t->used = 0;
@@ -169,17 +188,8 @@ static int get_texture(u16 tpage, u16 clut, int raw) {
         C3D_TexSetWrap(&t->tex, GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
     }
     TexCache* t = &textures[id];
-    if (t->gen != vram_gen) {
-        static u32 page[256 * 256];
-        static u32 tiled[256 * 256];
-        for (int v = 0; v < 256; v++) {
-            for (int u = 0; u < 256; u++) {
-                page[v * 256 + u] = ps1_to_rgba8(sample_ps1(u, v, tpage, clut));
-            }
-        }
-        ps1_tile_rgba8(tiled, page, 256, 256);
-        C3D_TexUpload(&t->tex, tiled);
-        t->gen = vram_gen;
+    if (t->dirty) {
+        decode_texture(t);
     }
     return id;
 #endif
@@ -314,6 +324,7 @@ static void C3D_SetTextureWindow(unsigned int mx, unsigned int my,
     twin_and_y = (u8) ~(my * 8);
     twin_or_x = (u8)((ox & mx) * 8);
     twin_or_y = (u8)((oy & my) * 8);
+    for (int i = 0; i < texture_count; i++) textures[i].dirty = 1;
 }
 
 static void C3D_SetAreaStart(int x, int y) { area_x0 = x; area_y0 = y; }
@@ -347,6 +358,24 @@ static void invalidate_textures(void) {
     texture_count = 0;
 }
 
+static int rect_intersects(int ax, int ay, int aw, int ah, int bx, int by,
+                           int bw, int bh) {
+    return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+}
+
+static void mark_textures_dirty(PS1_RECT* rect) {
+    for (int i = 0; i < texture_count; i++) {
+        TexCache* t = &textures[i];
+        if (!t->used) continue;
+        if (rect_intersects(rect->x, rect->y, rect->w, rect->h, t->page_x,
+                            t->page_y, 256, 256) ||
+            rect_intersects(rect->x, rect->y, rect->w, rect->h, t->clut_x,
+                            t->clut_y, 256, 2)) {
+            t->dirty = 1;
+        }
+    }
+}
+
 static void C3D_ClearImage(PS1_RECT* rect, u_char r, u_char g, u_char b) {
     u16 color = PackColor(r >> 3, g >> 3, b >> 3);
     int x0 = CLAMP(rect->x, 0, VRAM_W);
@@ -355,6 +384,7 @@ static void C3D_ClearImage(PS1_RECT* rect, u_char r, u_char g, u_char b) {
     int y1 = CLAMP(rect->y + rect->h, 0, VRAM_H);
     for (int y = y0; y < y1; y++)
         for (int x = x0; x < x1; x++) vram[y * VRAM_W + x] = color;
+    mark_textures_dirty(rect);
 }
 
 static void C3D_LoadImage(PS1_RECT* rect, u_long* data) {
@@ -365,7 +395,7 @@ static void C3D_LoadImage(PS1_RECT* rect, u_long* data) {
             if ((unsigned)vx < VRAM_W && (unsigned)vy < VRAM_H)
                 vram[vy * VRAM_W + vx] = src[y * rect->w + x];
         }
-    vram_gen++;
+    mark_textures_dirty(rect);
 }
 static void C3D_StoreImage(PS1_RECT* rect, u_long* data) {
     u16* dst = (u16*)data;
@@ -383,7 +413,7 @@ static void C3D_MoveImage(PS1_RECT* rect, unsigned int x, unsigned int y) {
         memmove(&vram[(y + row) * VRAM_W + x],
                 &vram[(rect->y + row) * VRAM_W + rect->x],
                 (size_t)rect->w * sizeof(u16));
-    vram_gen++;
+    mark_textures_dirty(rect);
 }
 
 static int C3D_PushPrim(u_long* words, int max_len) {
