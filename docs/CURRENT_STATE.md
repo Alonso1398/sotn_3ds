@@ -78,3 +78,18 @@ top screen.
 The next implementation step is the documented architecture: render primitives
 into a PS1-style off-screen framebuffer, clip to the draw area, then present the
 selected display buffer. Do not change tpage/clut/UV parsing.
+
+## Off-screen render-target experiment (paused)
+
+`experiment/c3d-offscreen` contains the 512x256 PS1-style off-screen target
+attempt. Results on hardware:
+
+- target creation with a linear-RAM texture fails (`C3D_RenderTargetCreateFromTex`
+  requires VRAM)
+- after switching to `C3D_TexInitVRAM`, the app freezes before input/present
+- removing `C3D_FrameSplit` does not change the freeze
+
+`main` is back on the stable direct C3D renderer. A two-frame variant
+(`dist/SOTN3DSGPUOffscreenTwoFrame.3dsx`) is the last isolated test for the
+render-target-texture approach; if it also freezes, do not continue with this
+API without a different render-target design.
