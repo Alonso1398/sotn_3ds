@@ -78,15 +78,30 @@ The static PNG and the dynamic C array must have the same checker phase.
 A mismatch (`red at 0,0` vs `green at 0,0`) made the two textures look
 inverted even though the tiler and sampler were correct.
 
-## Next milestone
+## Critical limitation discovered
 
-Implement the PICA fragment shader for:
+The PICA200 on the 3DS **does not expose a programmable fragment shader**
+through citro3d. `shaderProgram_s` only has `vertexShader` and
+`geometryShader`; the fragment stage is fixed-function/TEV.
 
-- PS1 VRAM as a GPU texture
-- 4-bit and 8-bit CLUT/index decode
-- 16-bit direct textures
-- texture window
-- modulation and semi-transparency basics
+Therefore the originally planned **VRAM + CLUT fragment shader** is not
+possible on this hardware. Palette/index decoding cannot be done in a
+fragment shader.
 
-The RGB texture path, tiling, byte order, and screen mapping are now
-established and should not be changed while adding CLUT support.
+## Viable alternatives
+
+1. **CPU decode + page cache**
+   - decode PS1 pages/CLUTs to RGBA8 only when a page/CLUT is first used
+   - invalidate by dirty VRAM ranges, not every frame
+   - batch primitives by texture
+   - still avoids per-pixel software rasterization
+
+2. **Offline/predecoded textures**
+   - preconvert static pages at build/install time
+   - animated sprite pages still need runtime decode
+
+3. **Stay with the software rasterizer**
+   - correct output and already at ~19 fps with the current fast paths
+
+The RGB texture path, tiling, byte order, and screen mapping are
+validated and should not be changed while adding palette support.

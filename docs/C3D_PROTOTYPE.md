@@ -29,7 +29,7 @@ not as the recommended renderer.
 
 - One GPU texture for PS1 VRAM (1024x512, 16-bit).
 - Upload only dirty VRAM regions.
-- A PICA fragment shader that decodes PS1 CLUT/index textures and applies
-  the texture window directly from VRAM.
+- NOTE: PICA200/citro3d has no programmable fragment shader. CLUT/index
+  decoding must be done on the CPU (cached page textures) or offline.
 - Batched primitives instead of one page per draw.
 - A 1024x512 PS1-style render target plus a display-area present pass.
