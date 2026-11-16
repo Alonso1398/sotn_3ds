@@ -191,11 +191,8 @@ static int get_texture(u16 tpage, u16 clut, int raw) {
         C3D_TexSetWrap(&t->tex, GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
     }
     TexCache* t = &textures[id];
-    if (t->dirty) {
-        dbg_decodes++;
-        decode_texture(t);
-        dbg_uploads++;
-    }
+    // Decoding is deferred until Sotn3dsGpuPresent, after all LoadImage
+    // calls for the frame have completed.
     return id;
 #endif
 }
@@ -566,6 +563,13 @@ void Sotn3dsGpuInit(void) {
 }
 
 void Sotn3dsGpuPresent(void) {
+    for (int i = 0; i < texture_count; i++) {
+        if (textures[i].used && textures[i].dirty) {
+            dbg_decodes++;
+            decode_texture(&textures[i]);
+            dbg_uploads++;
+        }
+    }
     static unsigned dbg_frames;
     static unsigned fps_frames;
     static unsigned long long fps_last;
