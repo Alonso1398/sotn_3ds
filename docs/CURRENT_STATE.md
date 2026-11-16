@@ -55,3 +55,26 @@ Current GPU bottleneck/next issues:
 - `port/3ds/source/c3d_*test.c` — GPU tests
 - `patches/psyz/0001-3ds-platform.patch` — consolidated PsyZ backend
 - `docs/C3D_MILESTONE1.md`, `docs/PERFORMANCE.md`
+
+## Primitive trace result (2026-11-16)
+
+`prim_soft.log` and `prim_c3d.log` match for all 320 logged primitives;
+the only difference is the `# backend=` header.
+
+This proves the C3D parser is decoding the same:
+
+- primitive order
+- `tpage`
+- `clut`
+- UV coordinates
+- vertex positions
+- draw area, offset, grid and texture window
+
+Therefore the visual patchwork is **not** a tile-selection or vertex-parsing
+bug. It is a renderer-semantics problem: software composites into PS1 VRAM and
+presents the selected display area, while C3D draws primitives directly to the
+top screen.
+
+The next implementation step is the documented architecture: render primitives
+into a PS1-style off-screen framebuffer, clip to the draw area, then present the
+selected display buffer. Do not change tpage/clut/UV parsing.
