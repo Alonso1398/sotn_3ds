@@ -81,9 +81,9 @@ target_include_directories(sotn3ds-game PRIVATE
 
 target_compile_definitions(psyz PRIVATE PSYZ_LOG_LEVEL=LOG_LEVEL_W)
 target_compile_options(psyz PRIVATE -O3 -flto -g0)
+target_include_directories(psyz PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/source")
 if(SOTN3DS_TRACE_PRIMS)
     target_compile_definitions(psyz PRIVATE SOTN3DS_TRACE_PRIMS)
-    target_include_directories(psyz PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/source")
     target_compile_definitions(sotn3ds-game PRIVATE SOTN3DS_TRACE_PRIMS)
 endif()
 
