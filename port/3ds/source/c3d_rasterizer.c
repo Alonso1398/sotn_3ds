@@ -247,7 +247,8 @@ static void add_vertex(const SwVertex* v, int tex, int u, int vv, int r, int g,
     // The display offset identifies the other buffer; normalise the current
     // draw buffer back to screen space so the two frames do not alternate
     // between red and shifted content.
-    sx -= (g_3ds_disp_x == 0) ? 256 : 0;
+    int buffer_origin = (area_x0 >= 256) ? 256 : 0;
+    sx -= buffer_origin;
     if (grid_source != grid_target) {
         sx = (sx * (int)grid_target) / (int)grid_source;
     }
@@ -269,7 +270,9 @@ static void add_vertex(const SwVertex* v, int tex, int u, int vv, int r, int g,
     out->z = 0.0f;
     out->w = 1.0f;
     out->u = (float)u / 256.0f;
-    out->v = (float)vv / 256.0f;
+    // C3D texture V=0 is the bottom of the texture; PS1 pages decode with
+    // row 0 at the top. Flip V when sampling page textures.
+    out->v = 1.0f - (float)vv / 256.0f;
     out->r = (float)r / 255.0f;
     out->g = (float)g / 255.0f;
     out->b = (float)b / 255.0f;
@@ -697,7 +700,7 @@ void Sotn3dsGpuPresent(void) {
     // buffer coordinates; normalize the current draw buffer, then map the area
     // through the same portrait transform as the vertices.
     if (top->frameBuf.width < top->frameBuf.height) {
-        int origin = (g_3ds_disp_x == 0) ? 256 : 0;
+        int origin = (area_x0 >= 256) ? 256 : 0;
         int ax0 = CLAMP(area_x0 - origin, 0, 255);
         int ax1 = CLAMP(area_x1 - origin, 0, 255);
         int ay0 = CLAMP(area_y0, 0, 239);

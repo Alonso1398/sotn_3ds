@@ -147,3 +147,13 @@ The next major issue is visual correctness: background tiles are individually
 correct but assembled as a patchwork, and sprites/HUD are incomplete. The next
 step is per-primitive `tpage`/`clut`/UV instrumentation compared against the
 software parser.
+
+## Texture V orientation fix
+
+The background patchwork was caused by texture V orientation, not by primitive
+selection or buffer swapping. C3D samples page textures with V=0 at the bottom,
+while the PS1 page decoder stores row 0 at the top. Flipping V when building the
+GPU vertices makes the background correct.
+
+This is now part of the stable direct C3D build. Remaining issues are sprite
+artifacts and the red backdrop; those are separate.
