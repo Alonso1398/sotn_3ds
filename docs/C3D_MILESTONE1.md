@@ -105,3 +105,23 @@ fragment shader.
 
 The RGB texture path, tiling, byte order, and screen mapping are
 validated and should not be changed while adding palette support.
+
+## Cached page/CLUT result
+
+`dist/SOTN3DSGPU.3dsx` now caches decoded page/CLUT textures and
+invalidates by dirty VRAM rectangles.
+
+Hardware result (Alchemy Lab):
+
+- background tiles individually look correct
+- arrangement/page selection is wrong: a patchwork of correct tiles
+- sprites and HUD are not rendered correctly
+- ~9–10 fps, worse than the software renderer (~19 fps)
+
+This means the cache removed repeated CPU decode, but the remaining GPU
+game path still has a **primitive/page/UV selection problem**, not a
+throughput problem. The patched cache path is not yet usable.
+
+The software build remains the recommended playable version. Further GPU
+work must first dump per-primitive `tpage`/`clut`/UVs and compare them
+against the software parser before changing more rendering code.
