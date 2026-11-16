@@ -24,6 +24,28 @@ static void PrimTraceOpen(const char* backend) {
     }
 }
 
+static unsigned long long PrimTraceHashVram(const unsigned short* v, int n) {
+    unsigned long long h = 1469598103934665603ULL;
+    for (int i = 0; i < n; i++) {
+        h ^= v[i];
+        h *= 1099511628211ULL;
+    }
+    return h;
+}
+
+static void PrimTraceVram(const char* backend, const unsigned short* v, int w,
+                          int h) {
+    if (g_prim_trace_count != 1 && g_prim_trace_count != 160 &&
+        g_prim_trace_count != 320) {
+        return;
+    }
+    PrimTraceOpen(backend);
+    if (!g_prim_trace_fp) return;
+    fprintf(g_prim_trace_fp, "V %d %016llx\n", g_prim_trace_count,
+            PrimTraceHashVram(v, w * h));
+    fflush(g_prim_trace_fp);
+}
+
 static void PrimTracePrim(const char* backend, int code, char kind,
                           unsigned tpage, unsigned clut, int n, const int* xy,
                           const int* uv, int w, int h, int area_x0,
@@ -50,6 +72,7 @@ static void PrimTracePrim(const char* backend, int code, char kind,
 
 #define PrimTraceOpen(backend) ((void)0)
 #define PrimTracePrim(...) ((void)0)
+#define PrimTraceVram(...) ((void)0)
 
 #endif
 #endif

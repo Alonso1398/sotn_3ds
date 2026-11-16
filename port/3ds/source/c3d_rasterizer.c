@@ -352,6 +352,7 @@ static void C3D_TracePoly(const char* kind, int code, u16 tpage, u16 clut,
                   area_x0, area_y0, area_x1, area_y1, draw_offset_x,
                   draw_offset_y, (int)grid_source, (int)grid_target,
                   texture_window);
+    PrimTraceVram("c3d", vram, VRAM_W, VRAM_H);
 }
 
 static void C3D_Reset(void) {
