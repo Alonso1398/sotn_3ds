@@ -1,0 +1,68 @@
+--- a/psyz/src/platform/3ds/software_rasterizer.c
++++ b/psyz/src/platform/3ds/software_rasterizer.c
+@@ -7,6 +7,7 @@
+ #include <string.h>
+ #include "../../internal.h"
+ #include "rasterizer.h"
++#include "prim_trace.h"
+ 
+ typedef struct {
+     int x, y;
+@@ -26,6 +27,7 @@
+ 
+ static u16 vram[VRAM_W * VRAM_H];
+ static bool dither_enabled;
++static int prim_window[4];
+ unsigned Psyz_SoftwareFastQuads;
+ unsigned Psyz_SoftwareSprites;
+ unsigned Psyz_SoftwareTris;
+@@ -394,6 +396,21 @@
+     }
+ }
+ 
++static void Software_Trace(const char* kind, int code, u16 tpage, u16 clut,
++                          const SwVertex* v, int n, int w, int h) {
++    int xy[8], uv[8];
++    for (int i = 0; i < n; i++) {
++        xy[i * 2] = v[i].x;
++        xy[i * 2 + 1] = v[i].y;
++        uv[i * 2] = v[i].u;
++        uv[i * 2 + 1] = v[i].v;
++    }
++    PrimTracePrim("soft", code, kind[0], tpage, clut, n, xy, uv, w, h,
++                  draw_area_start.x, draw_area_start.y, draw_area_end.x,
++                  draw_area_end.y, draw_offset.x, draw_offset.y,
++                  (int)grid_source, (int)grid_target, prim_window);
++}
++
+ static void Software_Reset(void) {
+     cur_tpage = 0;
+     draw_offset = (Point){0, 0};
+@@ -410,6 +427,10 @@
+ 
+ static void Software_SetTextureWindow(unsigned int mask_x, unsigned int mask_y,
+                                       unsigned int off_x, unsigned int off_y) {
++    prim_window[0] = (int)mask_x;
++    prim_window[1] = (int)mask_y;
++    prim_window[2] = (int)off_x;
++    prim_window[3] = (int)off_y;
+     mask_x &= 31;
+     mask_y &= 31;
+     twin_and_x = (u8) ~(mask_x * 8);
+@@ -567,6 +588,8 @@
+                 color = words[at++];
+             }
+         }
++        Software_Trace(count == 4 ? "Q" : "T", code, tpage, clut, v, count,
++                       0, 0);
+         if (count == 4 && RasterAxisQuad(v, textured, raw_texture, semi,
+                                          gouraud, tpage, clut)) {
+             return at;
+@@ -641,6 +664,7 @@
+             w = h = 16;
+             break;
+         }
++        Software_Trace("S", code, cur_tpage, clut, &origin, 1, w, h);
+         int source_w = w;
+         if (grid_source != grid_target) {
+             w = w * (int)grid_target / (int)grid_source;

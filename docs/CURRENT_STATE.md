@@ -13,6 +13,8 @@
 - `dist/SOTN3DSGPUPerf.3dsx` — placeholder-texture performance reference
   (~30 fps, psychedelic but playable reference)
 - `dist/SOTN3DSGPUNoDirty.3dsx` — diagnostic, decode once/no invalidation
+- `dist/SOTN3DSTrace.3dsx` / `dist/SOTN3DSGPUTrace.3dsx` — debug-only
+  primitive trace builds; see `docs/PRIM_TRACE.md`
 - GPU tests: `SOTN3DSC3DChecker/Compare/VRAM`, `SOTN3DS2DCompare`,
   `SOTN3DSC3DStress`.
 
@@ -36,8 +38,11 @@ Current GPU bottleneck/next issues:
 
 ## Next work
 
-- Instrument first N textured primitives with `tpage`, `clut`, UVs,
-  vertices in both software and C3D parsers; diff them.
+- **Trace builds are ready.** Run `SOTN3DSTrace.3dsx` and
+  `SOTN3DSGPUTrace.3dsx` in the same room and diff `prim_soft.log` against
+  `prim_c3d.log`. See `docs/PRIM_TRACE.md`.
+- Use the diff to classify the bug as tile selection (`tpage`/`clut`/UV)
+  or placement/order (positions/area/offset) before changing the renderer.
 - Fix page/UV/primitive ordering, then sprites/HUD.
 - Reduce remaining dirty/decode churn (partial tile updates are in place).
 - Address audio thread starvation after visuals.

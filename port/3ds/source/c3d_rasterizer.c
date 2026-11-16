@@ -9,6 +9,7 @@
 #include "rasterizer.h"
 #include "vshader_shbin.h"
 #include "ps1_tile.h"
+#include "prim_trace.h"
 
 #ifndef CLAMP
 #define CLAMP(v, lo, hi) ((v) < (lo) ? (lo) : ((v) > (hi) ? (hi) : (v)))
@@ -338,6 +339,21 @@ static void add_sprite(SwVertex o, int w, int h, int u, int v, int tex, int raw,
     add_vertex(&d, t, u, v + h, cr, cg, cb, alpha);
 }
 
+static void C3D_TracePoly(const char* kind, int code, u16 tpage, u16 clut,
+                         const SwVertex* v, int n, int w, int h) {
+    int xy[8], uv[8];
+    for (int i = 0; i < n; i++) {
+        xy[i * 2] = v[i].x;
+        xy[i * 2 + 1] = v[i].y;
+        uv[i * 2] = v[i].u;
+        uv[i * 2 + 1] = v[i].v;
+    }
+    PrimTracePrim("c3d", code, kind[0], tpage, clut, n, xy, uv, w, h,
+                  area_x0, area_y0, area_x1, area_y1, draw_offset_x,
+                  draw_offset_y, (int)grid_source, (int)grid_target,
+                  texture_window);
+}
+
 static void C3D_Reset(void) {
     cur_tpage = 0;
     draw_offset_x = draw_offset_y = 0;
@@ -522,6 +538,8 @@ static int C3D_PushPrim(u_long* words, int max_len) {
             }
             if (gouraud && i + 1 < count && at < max_len) color = words[at++];
         }
+        C3D_TracePoly(count == 4 ? "Q" : "T", code, tpage, clut, v, count,
+                      0, 0);
         int tex = textured ? get_texture(tpage, clut, raw) : -1;
         add_triangle(v[0], v[1], v[2], tex, raw, textured, v[0].u, v[0].v,
                      v[1].u, v[1].v, v[2].u, v[2].v, semi);
@@ -569,6 +587,7 @@ static int C3D_PushPrim(u_long* words, int max_len) {
             w = h = 16;
             break;
         }
+        C3D_TracePoly("S", code, cur_tpage, clut, &origin, 1, w, h);
         int tex = textured ? get_texture(cur_tpage, clut, raw) : -1;
         add_sprite(origin, w, h, u, v, tex, raw, textured, semi);
         return at;

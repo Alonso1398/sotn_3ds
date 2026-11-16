@@ -7,6 +7,7 @@ include(${DEVKITPRO}/cmake/3DS.cmake)
 option(SOTN3DS_GPU "Build the C3D game renderer" OFF)
 option(SOTN3DS_GPU_PERF "C3D performance spike: one placeholder texture" OFF)
 option(SOTN3DS_GPU_NO_DIRTY "C3D diagnostic: decode each page once" OFF)
+option(SOTN3DS_TRACE_PRIMS "Debug trace of the first primitives to SD" OFF)
 
 set(UPSTREAM_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../.." CACHE PATH "bootstrapped sotn-ultimate tree")
 set(SOTN3DS ON CACHE BOOL "" FORCE)
@@ -80,6 +81,11 @@ target_include_directories(sotn3ds-game PRIVATE
 
 target_compile_definitions(psyz PRIVATE PSYZ_LOG_LEVEL=LOG_LEVEL_W)
 target_compile_options(psyz PRIVATE -O3 -flto -g0)
+if(SOTN3DS_TRACE_PRIMS)
+    target_compile_definitions(psyz PRIVATE SOTN3DS_TRACE_PRIMS)
+    target_include_directories(psyz PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/source")
+    target_compile_definitions(sotn3ds-game PRIVATE SOTN3DS_TRACE_PRIMS)
+endif()
 
 target_compile_definitions(sotn3ds-game PRIVATE
     _USE_MATH_DEFINES
