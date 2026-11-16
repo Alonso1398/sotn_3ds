@@ -19,7 +19,7 @@
 #define VRAM_H 512
 #define MAX_VTX 65536
 #define MAX_CMD 8192
-#define MAX_TEX 48
+#define MAX_TEX 96
 
 typedef struct {
     int x, y;
