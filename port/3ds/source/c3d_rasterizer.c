@@ -354,6 +354,10 @@ static void C3D_SetTexpageMode(ParamDrawTexpageMode* p) {
 
 static void C3D_SetTextureWindow(unsigned int mx, unsigned int my,
                                  unsigned int ox, unsigned int oy) {
+    if (texture_window[0] == (int)mx && texture_window[1] == (int)my &&
+        texture_window[2] == (int)ox && texture_window[3] == (int)oy) {
+        return;
+    }
     texture_window[0] = mx;
     texture_window[1] = my;
     texture_window[2] = ox;
