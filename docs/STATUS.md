@@ -1,5 +1,10 @@
 # Status and validation log
 
+> **C3D milestone 1 validated:** full dynamic PICA tiling (8x8 row-major
+> blocks + forward Morton inside each tile), RGBA byte order, and the
+> 240x400 portrait screen mapping now match `tex3ds`/C2D. See
+> [`C3D_MILESTONE1.md`](C3D_MILESTONE1.md). Next: CLUT fragment shader.
+
 > **3DS player data is single-copy:** the builder copies only `game.bin` +
 > `game.cue`; the runtime reads ISO9660 files and CD/XA/FMV sectors from that
 > image. The extraction sections below describe the **PC baseline/developer**
