@@ -58,6 +58,7 @@ static C3D_AttrInfo attr;
 static C3D_BufInfo buf;
 static TexCache textures[MAX_TEX];
 static int texture_count;
+static unsigned dbg_hits, dbg_misses, dbg_decodes, dbg_uploads, dbg_dirty;
 static C3D_Tex white_tex;
 static C3D_Tex perf_tex;
 static int perf_tex_ready;
@@ -162,10 +163,12 @@ static int get_texture(u16 tpage, u16 clut, int raw) {
         if (textures[i].used && textures[i].tpage == tpage &&
             textures[i].clut == clut) {
             id = i;
+            dbg_hits++;
             break;
         }
     }
     if (id < 0) {
+        dbg_misses++;
         if (texture_count >= MAX_TEX) {
             return 0;
         }
@@ -189,7 +192,9 @@ static int get_texture(u16 tpage, u16 clut, int raw) {
     }
     TexCache* t = &textures[id];
     if (t->dirty) {
+        dbg_decodes++;
         decode_texture(t);
+        dbg_uploads++;
     }
     return id;
 #endif
@@ -372,6 +377,7 @@ static void mark_textures_dirty(PS1_RECT* rect) {
             rect_intersects(rect->x, rect->y, rect->w, rect->h, t->clut_x,
                             t->clut_y, 256, 2)) {
             t->dirty = 1;
+            dbg_dirty++;
         }
     }
 }
@@ -382,20 +388,31 @@ static void C3D_ClearImage(PS1_RECT* rect, u_char r, u_char g, u_char b) {
     int y0 = CLAMP(rect->y, 0, VRAM_H);
     int x1 = CLAMP(rect->x + rect->w, 0, VRAM_W);
     int y1 = CLAMP(rect->y + rect->h, 0, VRAM_H);
+    int changed = 0;
     for (int y = y0; y < y1; y++)
-        for (int x = x0; x < x1; x++) vram[y * VRAM_W + x] = color;
-    mark_textures_dirty(rect);
+        for (int x = x0; x < x1; x++) {
+            u16* p = &vram[y * VRAM_W + x];
+            if (*p != color) { *p = color; changed = 1; }
+        }
+    if (changed) mark_textures_dirty(rect);
 }
 
 static void C3D_LoadImage(PS1_RECT* rect, u_long* data) {
     const u16* src = (const u16*)data;
+    int changed = 0;
     for (int y = 0; y < rect->h; y++)
         for (int x = 0; x < rect->w; x++) {
             int vx = rect->x + x, vy = rect->y + y;
-            if ((unsigned)vx < VRAM_W && (unsigned)vy < VRAM_H)
-                vram[vy * VRAM_W + vx] = src[y * rect->w + x];
+            if ((unsigned)vx < VRAM_W && (unsigned)vy < VRAM_H) {
+                u16 v = src[y * rect->w + x];
+                u16* dst = &vram[vy * VRAM_W + vx];
+                if (*dst != v) {
+                    *dst = v;
+                    changed = 1;
+                }
+            }
         }
-    mark_textures_dirty(rect);
+    if (changed) mark_textures_dirty(rect);
 }
 static void C3D_StoreImage(PS1_RECT* rect, u_long* data) {
     u16* dst = (u16*)data;
@@ -566,10 +583,11 @@ void Sotn3dsGpuPresent(void) {
         int textured = 0;
         for (int i = 0; i < ccount; i++)
             if (cmds[i].tex >= 0) textured++;
-        printf("gpu v=%d c=%d tex=%d tc=%d st=%d sp=%d sg=%d disp=%d tgt=%ux%u\n",
-               vcount, ccount, texture_count, textured, g_GameState,
-               g_GameStep, g_StageId, g_3ds_disp_x, top->frameBuf.width,
-               top->frameBuf.height);
+        printf("gpu v=%d c=%d tex=%d tc=%d dec=%u up=%u hit=%u miss=%u dirty=%u st=%d sp=%d sg=%d disp=%d\n",
+               vcount, ccount, texture_count, textured, dbg_decodes,
+               dbg_uploads, dbg_hits, dbg_misses, dbg_dirty, g_GameState,
+               g_GameStep, g_StageId, g_3ds_disp_x);
+        dbg_decodes = dbg_uploads = dbg_hits = dbg_misses = dbg_dirty = 0;
     }
     C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
     C3D_FrameDrawOn(top);
