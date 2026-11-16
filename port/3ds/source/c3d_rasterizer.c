@@ -682,7 +682,7 @@ void Sotn3dsGpuPresent(void) {
     }
     C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
     C3D_FrameDrawOn(top);
-    C3D_RenderTargetClear(top, C3D_CLEAR_ALL, 0xFF000000, 0);
+    C3D_RenderTargetClear(top, C3D_CLEAR_ALL, 0x000000FF, 0);
     C3D_BindProgram(&program);
     C3D_SetAttrInfo(&attr);
     C3D_SetBufInfo(&buf);
