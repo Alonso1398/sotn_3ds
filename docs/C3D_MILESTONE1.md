@@ -125,3 +125,25 @@ throughput problem. The patched cache path is not yet usable.
 The software build remains the recommended playable version. Further GPU
 work must first dump per-primitive `tpage`/`clut`/UVs and compare them
 against the software parser before changing more rendering code.
+
+## Cached + texture-window fix (current GPU state)
+
+After making `C3D_SetTextureWindow()` a no-op when the window is unchanged,
+the GPU build improved substantially:
+
+- Alchemy Lab/first room: **~21–23 fps**
+- CD/load room: **~30 fps**
+- software renderer for comparison: **~19 fps**
+
+This is the first GPU build that is performance-competitive with software.
+
+Remaining measured costs:
+
+- `dec/up` still ~900 per diagnostic window (~15 page updates/frame)
+- `dirty` ~1700
+- audio thread ~76–81 ms/call (starved/contended)
+
+The next major issue is visual correctness: background tiles are individually
+correct but assembled as a patchwork, and sprites/HUD are incomplete. The next
+step is per-primitive `tpage`/`clut`/UV instrumentation compared against the
+software parser.
