@@ -159,3 +159,20 @@ first-frame hitch and some steady-state decodes.
 
 - `SOTN3DSGPUTileExpand.3dsx` — geometry expand, UVs unchanged: lines
   persisted (consistent with H1, since expand increases past-rect sampling)
+
+## RGBA5551 experiment result (failed)
+
+`dist/SOTN3DSGPU5551.3dsx` produced an overall purple/wrong-color image.
+The source was reverted and the stable RGBA8 build rebuilt.
+
+Likely causes, in order:
+
+1. the 16-bit PICA tiling/swizzle order is not the same pixel-index permutation
+   used for RGBA8 (the u16 tiler must be validated against `tex3ds -f rgba5551`)
+2. C3D's `GPU_RGBA5551` channel/alpha bit ordering differs from the raw PS1
+   5-5-5 + STP packing
+3. 1-bit alpha representation changes blending semantics
+
+Do not retry 5551 without a static/dynamic comparison test analogous to
+`SOTN3DSC2DCompare`/`SOTN3DSC3DCompare`, built for `tex3ds` rgba5551 output.
+The current RGBA8 path remains the validated default.
