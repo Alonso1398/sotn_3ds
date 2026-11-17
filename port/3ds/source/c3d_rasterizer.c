@@ -563,6 +563,22 @@ static void C3D_ClearImage(PS1_RECT* rect, u_char r, u_char g, u_char b) {
 
 static void C3D_LoadImage(PS1_RECT* rect, u_long* data) {
     const u16* src = (const u16*)data;
+    // Fast path for page/sprite writes: row memcmp + memcpy instead of a
+    // per-pixel diff. This is the hot path for player/afterimage reloads.
+    if (rect->h > 2 && rect->w > 0 && rect->x >= 0 && rect->y >= 0 &&
+        rect->x + rect->w <= VRAM_W && rect->y + rect->h <= VRAM_H) {
+        int changed = 0;
+        for (int y = 0; y < rect->h; y++) {
+            u16* dst = &vram[(rect->y + y) * VRAM_W + rect->x];
+            const u16* srcrow = &src[y * rect->w];
+            if (memcmp(dst, srcrow, (size_t)rect->w * sizeof(u16)) != 0) {
+                memcpy(dst, srcrow, (size_t)rect->w * sizeof(u16));
+                changed = 1;
+            }
+        }
+        if (changed) mark_textures_dirty(rect, NULL);
+        return;
+    }
     int changed = 0;
     u64 changed_cols[16] = {0};
     for (int y = 0; y < rect->h; y++)
