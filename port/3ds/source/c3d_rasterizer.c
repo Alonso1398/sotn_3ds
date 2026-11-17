@@ -342,21 +342,21 @@ static void add_vertex(const SwVertex* v, int tex, int u, int vv, int r, int g,
 static void add_triangle(SwVertex a, SwVertex b, SwVertex c, int tex, int raw,
                          int textured, int ua, int va, int ub, int vb, int uc,
                          int vc, int semi) {
-    (void)raw;
     int alpha = semi ? 0x80 : 0xff;
-    int cr = textured ? 255 : a.r;
-    int cg = textured ? 255 : a.g;
-    int cb = textured ? 255 : a.b;
+    int modulate = !(textured && raw);
+    int cr = modulate ? a.r : 255;
+    int cg = modulate ? a.g : 255;
+    int cb = modulate ? a.b : 255;
     add_vertex(&a, tex, textured ? ua : 0, textured ? va : 0, cr, cg, cb,
                alpha);
-    cr = textured ? 255 : b.r;
-    cg = textured ? 255 : b.g;
-    cb = textured ? 255 : b.b;
+    cr = modulate ? b.r : 255;
+    cg = modulate ? b.g : 255;
+    cb = modulate ? b.b : 255;
     add_vertex(&b, tex, textured ? ub : 0, textured ? vb : 0, cr, cg, cb,
                alpha);
-    cr = textured ? 255 : c.r;
-    cg = textured ? 255 : c.g;
-    cb = textured ? 255 : c.b;
+    cr = modulate ? c.r : 255;
+    cg = modulate ? c.g : 255;
+    cb = modulate ? c.b : 255;
     add_vertex(&c, tex, textured ? uc : 0, textured ? vc : 0, cr, cg, cb,
                alpha);
 }
@@ -373,16 +373,16 @@ static SwVertex vertex_xy(u32 word, u32 color) {
 
 static void add_sprite(SwVertex o, int w, int h, int u, int v, int tex, int raw,
                        int textured, int semi) {
-    (void)raw;
     SwVertex a = o;
     SwVertex b = {o.x + w, o.y, 0, 0, o.r, o.g, o.b};
     SwVertex c = {o.x + w, o.y + h, 0, 0, o.r, o.g, o.b};
     SwVertex d = {o.x, o.y + h, 0, 0, o.r, o.g, o.b};
     int alpha = semi ? 0x80 : 0xff;
     int t = textured ? tex : -1;
-    int cr = textured ? 255 : a.r;
-    int cg = textured ? 255 : a.g;
-    int cb = textured ? 255 : a.b;
+    int modulate = !(textured && raw);
+    int cr = modulate ? a.r : 255;
+    int cg = modulate ? a.g : 255;
+    int cb = modulate ? a.b : 255;
     add_vertex(&a, t, u, v, cr, cg, cb, alpha);
     add_vertex(&b, t, u + w, v, cr, cg, cb, alpha);
     add_vertex(&c, t, u + w, v + h, cr, cg, cb, alpha);
