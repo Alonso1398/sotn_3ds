@@ -51,6 +51,7 @@ typedef struct {
     int clut_x, clut_y;
     int updates;
     int texel_scale;
+    int referenced;
 } TexCache;
 
 static u16 vram[VRAM_W * VRAM_H];
@@ -256,6 +257,7 @@ static int get_texture(u16 tpage, u16 clut, int raw) {
         t->initialized = 0;
         t->dirty = 2;
         t->updates = 0;
+        t->referenced = 0;
         t->dx0 = t->dy0 = 0;
         t->dx1 = t->dy1 = 256;
         t->page_x = (tpage & 0xf) * 64;
@@ -319,6 +321,7 @@ static void add_vertex(const SwVertex* v, int tex, int u, int vv, int r, int g,
     out->g = (float)g / 255.0f;
     out->b = (float)b / 255.0f;
     out->a = (float)a / 255.0f;
+    if (tex >= 0) textures[tex].referenced = 1;
     if (ccount == 0 || cmds[ccount - 1].tex != tex) {
         if (ccount >= MAX_CMD) {
             return;
@@ -653,6 +656,7 @@ static int C3D_ExequeSync(void) { return 0; }
 static void C3D_FrameReset(void) {
     vcount = 0;
     ccount = 0;
+    for (int i = 0; i < texture_count; i++) textures[i].referenced = 0;
 }
 
 void Sotn3dsGpuInit(void) {
@@ -699,7 +703,8 @@ void Sotn3dsGpuInit(void) {
 
 void Sotn3dsGpuPresent(void) {
     for (int i = 0; i < texture_count; i++) {
-        if (textures[i].used && textures[i].dirty) {
+        if (textures[i].used && textures[i].dirty &&
+            textures[i].referenced) {
             dbg_decodes++;
             decode_texture_rect(&textures[i]);
             dbg_uploads++;
