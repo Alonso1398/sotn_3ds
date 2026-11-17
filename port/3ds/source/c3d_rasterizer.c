@@ -120,6 +120,8 @@ static u32 ps1_to_rgba8(u16 c) {
     return ((u32)r << 24) | ((u32)g << 16) | ((u32)b << 8) | a;
 }
 
+static void decode_tile_fast(TexCache* t, int tex_x, int tex_y, u32 p[64]);
+
 static void decode_texture_full(TexCache* t) {
     static u32 page[256 * 256];
     static u32 tiled[256 * 256];
@@ -154,19 +156,52 @@ static void decode_texture_rect(TexCache* t) {
     for (int ty = ty0; ty < ty1; ty++) {
         for (int tx = tx0; tx < tx1; tx++) {
             u32 p[64];
-            for (int py = 0; py < 8; py++) {
-                for (int px = 0; px < 8; px++) {
-                    p[py * 8 + px] = ps1_to_rgba8(sample_ps1(
-                        tx * 8 + px, ty * 8 + py, t->tpage, t->clut));
-                }
-            }
-            ps1_swizzle_tile8(p);
+            decode_tile_fast(t, tx * 8, ty * 8, p);
             u32* dst = base + (ty * 32 + tx) * 64;
             memcpy(dst, p, sizeof(p));
             DSP_FlushDataCache(dst, sizeof(p));
         }
     }
     t->dirty = 0;
+}
+
+static void decode_tile_fast(TexCache* t, int tex_x, int tex_y, u32 p[64]) {
+    if (twin_and_x != 0xff || twin_and_y != 0xff || twin_or_x != 0 ||
+        twin_or_y != 0) {
+        for (int py = 0; py < 8; py++)
+            for (int px = 0; px < 8; px++)
+                p[py * 8 + px] = ps1_to_rgba8(sample_ps1(
+                    tex_x + px, tex_y + py, t->tpage, t->clut));
+        ps1_swizzle_tile8(p);
+        return;
+    }
+    int depth = (t->tpage >> 7) & 3;
+    int page_y = ((t->tpage >> 4) & 1) * 256;
+    int page_x = (t->tpage & 0xf) * 64;
+    int clut_x = (t->clut & 0x3f) * 16;
+    int clut_y = (t->clut >> 6) & 511;
+    const u16* clut = &vram[clut_y * VRAM_W];
+    for (int py = 0; py < 8; py++) {
+        int v = tex_y + py;
+        const u16* row = &vram[(page_y + v) * VRAM_W + page_x];
+        for (int px = 0; px < 8; px++) {
+            int u = tex_x + px;
+            u16 c;
+            if (depth == 0) {
+                u16 packed = row[(u >> 2) & 63];
+                int index = (packed >> ((u & 3) * 4)) & 15;
+                c = clut[(clut_x + index) & 1023];
+            } else if (depth == 1) {
+                u16 packed = row[(u >> 1) & 127];
+                int index = (packed >> ((u & 1) * 8)) & 255;
+                c = clut[(clut_x + index) & 1023];
+            } else {
+                c = row[u & 255];
+            }
+            p[py * 8 + px] = ps1_to_rgba8(c);
+        }
+    }
+    ps1_swizzle_tile8(p);
 }
 
 static int get_texture(u16 tpage, u16 clut, int raw) {
