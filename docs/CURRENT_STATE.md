@@ -146,3 +146,15 @@ when entered immediately after boot. Likely cache/state accumulation (texture
 pages, palette-animation state, linear texture allocations). Deferred until the
 30 fps target is reached; investigate with per-second `tex/cmds/full/part`
 logging before adding cache eviction/predecode.
+
+## Temporary HUD palette workaround
+
+Page `0x1F` is the HUD page (`DrawHud`/HP/MP bars). In the direct-boot path
+most HUD graphics are not loaded, yet palette animations still invalidated the
+page and forced ~16–21 full decodes/second. Palette-only invalidation for page
+`0x1F` is now skipped, which improves FPS with no visible regression because
+the HUD is mostly absent.
+
+**TODO when HUD loading is fixed:** remove this skip or replace it with
+per-index/per-tile HUD updates; otherwise HUD palette animations (MP shimmer,
+glow) will be stale.
