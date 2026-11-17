@@ -50,6 +50,7 @@ typedef struct {
     int page_x, page_y;
     int clut_x, clut_y;
     int updates;
+    int texel_scale;
 } TexCache;
 
 static u16 vram[VRAM_W * VRAM_H];
@@ -135,11 +136,7 @@ static void decode_texture_full(TexCache* t) {
 }
 
 static void decode_texture_rect(TexCache* t) {
-    // Pages updated repeatedly are dynamic (player animation, effects).
-    // The partial tiled write path can leave stale tiles for these, so use a
-    // full decode once a page has been touched more than once. Static pages
-    // keep the cheaper partial update.
-    if (!t->initialized || t->dirty == 2 || t->updates > 2) {
+    if (!t->initialized || t->dirty == 2) {
         decode_texture_full(t);
         return;
     }
@@ -230,6 +227,10 @@ static int get_texture(u16 tpage, u16 clut, int raw) {
         t->page_y = ((tpage >> 4) & 1) * 256;
         t->clut_x = (clut & 0x3f) * 16;
         t->clut_y = (clut >> 6) & 511;
+        // PS1 RECTs are halfword-based. 4bpp pages have 64 halfwords,
+        // 8bpp 128, 16bpp 256. Convert dirty rects into texel space.
+        int depth = (tpage >> 7) & 3;
+        t->texel_scale = depth == 0 ? 4 : (depth == 1 ? 2 : 1);
         if (!C3D_TexInit(&t->tex, 256, 256, GPU_RGBA8)) {
             printf("gpu: tex init failed tp=%03x cl=%03x\n", tpage, clut);
             t->used = 0;
@@ -440,10 +441,15 @@ static void mark_textures_dirty(PS1_RECT* rect) {
     for (int i = 0; i < texture_count; i++) {
         TexCache* t = &textures[i];
         if (!t->used || t->dirty == 2) continue;
-        int hit_clut = rect_intersects(rect->x, rect->y, rect->w, rect->h,
+        int scale = t->texel_scale;
+        int page_w = 256 / scale;
+        // Only a palette-sized write can be a real CLUT change; page data can
+        // overlap the CLUT row in VRAM, so do not invalidate every page for it.
+        int hit_clut = rect->h <= 2 &&
+                       rect_intersects(rect->x, rect->y, rect->w, rect->h,
                                        t->clut_x, t->clut_y, 256, 2);
         int hit_page = rect_intersects(rect->x, rect->y, rect->w, rect->h,
-                                       t->page_x, t->page_y, 256, 256);
+                                       t->page_x, t->page_y, page_w, 256);
         if (!hit_clut && !hit_page) continue;
         t->updates++;
         dbg_dirty++;
@@ -451,9 +457,9 @@ static void mark_textures_dirty(PS1_RECT* rect) {
             t->dirty = 2;
             continue;
         }
-        int x0 = CLAMP(rect->x - t->page_x, 0, 256);
+        int x0 = CLAMP((rect->x - t->page_x) * scale, 0, 256);
         int y0 = CLAMP(rect->y - t->page_y, 0, 256);
-        int x1 = CLAMP(rect->x + rect->w - t->page_x, 0, 256);
+        int x1 = CLAMP((rect->x + rect->w - t->page_x) * scale, 0, 256);
         int y1 = CLAMP(rect->y + rect->h - t->page_y, 0, 256);
         if (t->dirty == 0) {
             t->dx0 = x0;
