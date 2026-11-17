@@ -96,3 +96,87 @@ from the SD card after a session.
   same "don't redecode what didn't change / isn't used" principle.
 - PICA200 has no paletted-texture support in citro3d, so the mask approach is
   the practical equivalent on this GPU.
+
+---
+
+## Update 2026-11-17 (evening): mechanism CONFIRMED with instrumented data
+
+Measured (`dumps/stats3_2026-11-17_15-36-49.txt`, Stats3 build):
+
+```
+gpu_fps=25 full=16..21 part=132..138 dec_ms=124..142
+f0..f3 = tpage 0x1f with cluts 0x3d8d / 0x3dc2 / 0x3d82 / 0x3d8d
+```
+
+- The full decodes are **one page: tpage 0x1F**, in 3–4 clut variants,
+  ~16–21 times per second, idle or attacking alike.
+- Decode time is ~5–6 ms per frame — the entire gap to the 30 fps no-decode
+  ceiling.
+
+### Identification
+
+- tpage 0x1F = the **HUD page**: `src/dra/5F60C.c` `DrawHud()` sets
+  `prim->tpage = 0x1F` for the HUD sprites; `src/dra/62DEC.c` uses it for the
+  HP bar/numbers too. Page region: VRAM x 960–1023, y 256–511 (verified from
+  tpage bits). `DrawHudSubweapon` even loads the subweapon icon there:
+  `func_800EB4F8(..., 0x3C0, 0x120)` = exactly this region.
+- The three clut keys decode to **the animated palette banks**:
+  0x3d8d → (x 208, y 246), 0x3d82 → (x 32, y 246), 0x3dc2 → (x 32, y 247)
+  — rows 0xF0–0xFF, the `g_ClutIds` palette-bank rows that `LoadClut`
+  re-uploads every frame while palette ops run (Alucard's always-on op 0x17,
+  the MP-bar blue shimmer the user can see, glow anims).
+- So the chain is: **palette glow tick → `LoadClut` (16×1 write) →
+  hit_clut → used-index mask says "indices used" (the MP bar texels DO use
+  the animated entries — that's why they visibly shimmer) → dirty=2 → full
+  65 536-texel redecode of page 0x1F, × 3–4 clut entries, every tick.**
+
+The Phase-1 entry-level mask correctly refuses to *skip* here — the changed
+entries really are used. The granularity is the problem: a 16-entry palette
+change costs 4 × 1024 tiles instead of the handful of tiles that contain
+MP-bar texels.
+
+### User observation that corroborates
+
+The user reports most HUD elements are **invisible even in the software
+build** (only the full-MP blue shimmer shows; no partial MP, HP numbers, or
+decoration). This means the HUD page is mostly **empty in VRAM** — the HUD
+graphics bank is not being loaded by our direct-NZ0 debug boot. Two
+consequences:
+
+1. an empty page is all index-0 texels; only the loaded bits (MP bar region,
+   subweapon icon) carry animated indices;
+2. **HUD visibility is a separate correctness TODO** (which LoadGfxAsync /
+   gfx bank supplies the HUD sprites, and why the debug boot skips it) —
+   independent of performance.
+
+### Phase 2 design: per-index tile maps (the fix to implement)
+
+Replace "CLUT hit → full redecode" with tile-precise updates:
+
+- `TexCache` gains, for 4bpp entries: `u64 idx_tiles[16][8]` — for each of
+  the 16 palette indices, a 512-bit map of the page's 8×8 tiles that contain
+  a texel of that index (1 KiB per entry; ~96 KiB total).
+- `decode_tile_fast` already extracts the index per texel; while decoding it
+  fills `idx_tiles[index][tile >> 6] |= 1ULL << (tile & 63)`. Full decodes
+  rebuild the maps (clear first). 8bpp entries keep the Phase-1 behavior
+  (full redecode on palette change) initially — 8bpp pages are rare in SOTN.
+- `mark_textures_dirty` CLUT path: compute the changed indices for this entry
+  (from `changed_cols` at `clut_x + index`); OR the `idx_tiles` of changed
+  indices into a per-entry `u64 dirty_tiles[8]` and set a new dirty mode
+  "tile-mask". If a page-data write arrives while tile-mask mode is pending,
+  upgrade to full (rare, keeps correctness).
+- `decode_texture_rect` gains a tile-mask mode: iterate the 512 bits and
+  decode only set tiles (reuse `decode_tile_fast` + direct tiled writes,
+  identical to the existing partial path).
+- 16bpp entries never enter the CLUT path (guard on depth).
+
+Expected effect: an MP-shimmer tick costs (tiles containing MP-bar texels)
+× 64 texels per entry instead of 65 536 — roughly a 60–70× reduction of the
+measured 5–6 ms/frame → FPS should approach the 28–30 ceiling. `full` should
+collapse to ~0–2/s (new entries only).
+
+### Also note for later
+
+- `part=132–138/s` partial decodes are working as intended (cheap).
+- The history-dependent slowdown (Alchemy Lab → CD room) stays a separate
+  TODO; per-tile maps may shrink it too (fewer full sweeps).

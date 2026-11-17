@@ -51,6 +51,7 @@ typedef struct {
     int clut_x, clut_y;
     int updates;
     int texel_scale;
+    u64 used_mask[4]; // CLUT indices referenced by this page (4bpp/8bpp)
 } TexCache;
 
 static u16 vram[VRAM_W * VRAM_H];
@@ -189,10 +190,12 @@ static void decode_tile_fast(TexCache* t, int tex_x, int tex_y, u32 p[64]) {
             if (depth == 0) {
                 u16 packed = row[(u >> 2) & 63];
                 int index = (packed >> ((u & 3) * 4)) & 15;
+                t->used_mask[index >> 6] |= 1ULL << (index & 63);
                 c = clut[(clut_x + index) & 1023];
             } else if (depth == 1) {
                 u16 packed = row[(u >> 1) & 127];
                 int index = (packed >> ((u & 1) * 8)) & 255;
+                t->used_mask[index >> 6] |= 1ULL << (index & 63);
                 c = clut[(clut_x + index) & 1023];
             } else {
                 c = row[u & 255];
@@ -473,7 +476,7 @@ static int rect_intersects(int ax, int ay, int aw, int ah, int bx, int by,
     return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
 }
 
-static void mark_textures_dirty(PS1_RECT* rect) {
+static void mark_textures_dirty(PS1_RECT* rect, const u64* changed_cols) {
 #if defined(SOTN3DS_GPU_NO_DIRTY)
     return;
 #endif
@@ -493,9 +496,27 @@ static void mark_textures_dirty(PS1_RECT* rect) {
         t->updates++;
         dbg_dirty++;
         if (hit_clut) {
-            t->dirty = 2;
-            continue;
+            int palette_used = 0;
+            if (t->initialized && changed_cols) {
+                for (int index = 0; index < 256; index++) {
+                    if (!(t->used_mask[index >> 6] & (1ULL << (index & 63))))
+                        continue;
+                    int vx = t->clut_x + index;
+                    if (vx < 0 || vx >= VRAM_W) continue;
+                    if (changed_cols[vx >> 6] & (1ULL << (vx & 63))) {
+                        palette_used = 1;
+                        break;
+                    }
+                }
+            } else {
+                palette_used = 1;
+            }
+            if (palette_used) {
+                t->dirty = 2;
+                continue;
+            }
         }
+        if (!hit_page) continue;
         int x0 = CLAMP((rect->x - t->page_x) * scale, 0, 256);
         int y0 = CLAMP(rect->y - t->page_y, 0, 256);
         int x1 = CLAMP((rect->x + rect->w - t->page_x) * scale, 0, 256);
@@ -522,17 +543,24 @@ static void C3D_ClearImage(PS1_RECT* rect, u_char r, u_char g, u_char b) {
     int x1 = CLAMP(rect->x + rect->w, 0, VRAM_W);
     int y1 = CLAMP(rect->y + rect->h, 0, VRAM_H);
     int changed = 0;
+    u64 changed_cols[16] = {0};
     for (int y = y0; y < y1; y++)
         for (int x = x0; x < x1; x++) {
             u16* p = &vram[y * VRAM_W + x];
-            if (*p != color) { *p = color; changed = 1; }
+            if (*p != color) {
+                *p = color;
+                changed = 1;
+                if (x >= 0 && x < VRAM_W)
+                    changed_cols[x >> 6] |= 1ULL << (x & 63);
+            }
         }
-    if (changed) mark_textures_dirty(rect);
+    if (changed) mark_textures_dirty(rect, changed_cols);
 }
 
 static void C3D_LoadImage(PS1_RECT* rect, u_long* data) {
     const u16* src = (const u16*)data;
     int changed = 0;
+    u64 changed_cols[16] = {0};
     for (int y = 0; y < rect->h; y++)
         for (int x = 0; x < rect->w; x++) {
             int vx = rect->x + x, vy = rect->y + y;
@@ -542,10 +570,11 @@ static void C3D_LoadImage(PS1_RECT* rect, u_long* data) {
                 if (*dst != v) {
                     *dst = v;
                     changed = 1;
+                    changed_cols[vx >> 6] |= 1ULL << (vx & 63);
                 }
             }
         }
-    if (changed) mark_textures_dirty(rect);
+    if (changed) mark_textures_dirty(rect, changed_cols);
 }
 static void C3D_StoreImage(PS1_RECT* rect, u_long* data) {
     u16* dst = (u16*)data;
@@ -563,7 +592,7 @@ static void C3D_MoveImage(PS1_RECT* rect, unsigned int x, unsigned int y) {
         memmove(&vram[(y + row) * VRAM_W + x],
                 &vram[(rect->y + row) * VRAM_W + rect->x],
                 (size_t)rect->w * sizeof(u16));
-    mark_textures_dirty(rect);
+    mark_textures_dirty(rect, NULL);
 }
 
 static int bounds_intersects_area(int min_x, int min_y, int max_x,
