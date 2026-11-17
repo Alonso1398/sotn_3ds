@@ -176,3 +176,23 @@ Likely causes, in order:
 Do not retry 5551 without a static/dynamic comparison test analogous to
 `SOTN3DSC2DCompare`/`SOTN3DSC3DCompare`, built for `tex3ds` rgba5551 output.
 The current RGBA8 path remains the validated default.
+
+## Tile seam result: fractional 256→320 scaling is the cause
+
+Test `SOTN3DSGPU1to1.3dsx` (native 256-wide centered, no ×1.25) made the
+moving vertical seams disappear. UV inset and geometry expansion did not.
+
+So the seams are **not** texture bleed or raster fill rules; they come from
+rasterizing independently-positioned tile quads at fractional horizontal
+positions under the ×1.25 scale.
+
+Options:
+
+1. **Pixel-perfect 1:1** — 256-wide centered in the 320-wide area, black bars.
+   Candidate: `SOTN3DSGPU1to1Center.3dsx` (with matching scissor). No seams.
+2. Keep the 320-wide stretched image and accept occasional seams.
+3. Future: integer-scaled modes (1×, maybe 2× with cropping) selectable in the
+   config, with the current 1.25× as a compatibility option.
+
+The user prefers the pixel-perfect look but wants the aspect/mode decision
+deferred; do not make it the default until confirmed.
