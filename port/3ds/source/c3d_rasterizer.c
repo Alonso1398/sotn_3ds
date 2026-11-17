@@ -123,15 +123,14 @@ static u32 ps1_to_rgba8(u16 c) {
 static void decode_tile_fast(TexCache* t, int tex_x, int tex_y, u32 p[64]);
 
 static void decode_texture_full(TexCache* t) {
-    static u32 page[256 * 256];
     static u32 tiled[256 * 256];
-    for (int v = 0; v < 256; v++) {
-        for (int u = 0; u < 256; u++) {
-            page[v * 256 + u] =
-                ps1_to_rgba8(sample_ps1(u, v, t->tpage, t->clut));
+    for (int ty = 0; ty < 32; ty++) {
+        for (int tx = 0; tx < 32; tx++) {
+            u32 p[64];
+            decode_tile_fast(t, tx * 8, ty * 8, p);
+            memcpy(&tiled[(ty * 32 + tx) * 64], p, sizeof(p));
         }
     }
-    ps1_tile_rgba8(tiled, page, 256, 256);
     C3D_TexUpload(&t->tex, tiled);
     t->initialized = 1;
     t->dirty = 0;
