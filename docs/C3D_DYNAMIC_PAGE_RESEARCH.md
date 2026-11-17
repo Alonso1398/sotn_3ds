@@ -128,7 +128,13 @@ Border clears are 4/16 texels wide — nearly free. Expected cost drops from
 7. **Batching**: primitives are already batched per texture (`cmds[]`), and the
    stress test showed draw-call overhead is not the bottleneck.
 
-## 5. Open questions (Alucard "shaking" with full decode)
+## 5. Open questions (Alucard "shaking" with full decode) — RESOLVED
+
+> **Resolution (2026-11-17):** the shake is a one-frame texture-content skew,
+> not a UV or draw-offset bug. The C3D path decodes at present time and draws
+> frame N's primitives with frame N+1's page content. See
+> `C3D_TEMPORAL_SKEW_RESEARCH.md` for the evidence and the decode-on-use fix.
+> The hypotheses below are retained for history only.
 
 With full decode the stale parts disappeared but the sprite *shakes / struggles
 to find its center* during animations. Candidates, in order of plausibility:
