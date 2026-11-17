@@ -138,3 +138,11 @@ Removed the obsolete periodic profiling spam from the 3DS backend:
 
 Kept error messages and `gpu_fps=` for performance checks. The PsyZ-side
 removals are captured in `patches/psyz/0003-quiet-3ds-logs.patch`.
+
+## TODO: history-dependent performance
+
+Observed: the same CD/load room feels slower after exploring Alchemy Lab than
+when entered immediately after boot. Likely cache/state accumulation (texture
+pages, palette-animation state, linear texture allocations). Deferred until the
+30 fps target is reached; investigate with per-second `tex/cmds/full/part`
+logging before adding cache eviction/predecode.
