@@ -566,6 +566,12 @@ static void C3D_MoveImage(PS1_RECT* rect, unsigned int x, unsigned int y) {
     mark_textures_dirty(rect);
 }
 
+static int bounds_intersects_area(int min_x, int min_y, int max_x,
+                                  int max_y) {
+    return max_x >= area_x0 && min_x <= area_x1 && max_y >= area_y0 &&
+           min_y <= area_y1;
+}
+
 static int C3D_PushPrim(u_long* words, int max_len) {
     if (max_len <= 0) return 0;
     int code = (int)(words[0] >> 24);
@@ -594,6 +600,15 @@ static int C3D_PushPrim(u_long* words, int max_len) {
             }
             if (gouraud && i + 1 < count && at < max_len) color = words[at++];
         }
+        int min_x = v[0].x, max_x = v[0].x;
+        int min_y = v[0].y, max_y = v[0].y;
+        for (int i = 1; i < count; i++) {
+            if (v[i].x < min_x) min_x = v[i].x;
+            if (v[i].x > max_x) max_x = v[i].x;
+            if (v[i].y < min_y) min_y = v[i].y;
+            if (v[i].y > max_y) max_y = v[i].y;
+        }
+        if (!bounds_intersects_area(min_x, min_y, max_x, max_y)) return at;
         C3D_TracePoly(count == 4 ? "Q" : "T", code, tpage, clut, v, count,
                       0, 0);
         int tex = textured ? get_texture(tpage, clut, raw) : -1;
@@ -643,6 +658,9 @@ static int C3D_PushPrim(u_long* words, int max_len) {
             w = h = 16;
             break;
         }
+        if (!bounds_intersects_area(origin.x, origin.y, origin.x + w,
+                                    origin.y + h))
+            return at;
         C3D_TracePoly("S", code, cur_tpage, clut, &origin, 1, w, h);
         int tex = textured ? get_texture(cur_tpage, clut, raw) : -1;
         add_sprite(origin, w, h, u, v, tex, raw, textured, semi);
