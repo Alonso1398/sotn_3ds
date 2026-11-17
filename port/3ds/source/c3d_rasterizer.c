@@ -710,7 +710,6 @@ void Sotn3dsGpuPresent(void) {
             dbg_uploads++;
         }
     }
-    static unsigned dbg_frames;
     static unsigned fps_frames;
     static unsigned long long fps_last;
     fps_frames++;
@@ -722,16 +721,6 @@ void Sotn3dsGpuPresent(void) {
         fflush(stdout);
         fps_frames = 0;
         fps_last = now_ms;
-    }
-    if ((dbg_frames++ % 60) == 0) {
-        int textured = 0;
-        for (int i = 0; i < ccount; i++)
-            if (cmds[i].tex >= 0) textured++;
-        printf("gpu v=%d c=%d tex=%d tc=%d dec=%u up=%u hit=%u miss=%u dirty=%u st=%d sp=%d sg=%d disp=%d\n",
-               vcount, ccount, texture_count, textured, dbg_decodes,
-               dbg_uploads, dbg_hits, dbg_misses, dbg_dirty, g_GameState,
-               g_GameStep, g_StageId, g_3ds_disp_x);
-        dbg_decodes = dbg_uploads = dbg_hits = dbg_misses = dbg_dirty = 0;
     }
     C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
     C3D_FrameDrawOn(top);

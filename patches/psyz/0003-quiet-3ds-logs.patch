@@ -1,0 +1,98 @@
+--- a/psyz/src/platform/3ds/3ds_gpu.c
++++ b/psyz/src/platform/3ds/3ds_gpu.c
+@@ -111,32 +111,7 @@
+ extern unsigned Psyz_SoftwareTris;
+ extern unsigned Psyz_SoftwareLines;
+ int Draw_PushPrim(u_long* packets, int max_len) {
+-    static unsigned long long psx_last;
+-    static unsigned long long psx_total;
+-    static unsigned psx_calls;
+-    unsigned long long t0 = osGetTime();
+-    int r = g_draw_backend->push_prim(packets, max_len);
+-    unsigned long long now = osGetTime();
+-    psx_total += now - t0;
+-    psx_calls++;
+-    if (psx_last == 0) {
+-        psx_last = now;
+-    } else if (now - psx_last >= 1000) {
+-        double avg = psx_calls ? (double)psx_total / psx_calls : 0.0;
+-        printf("psx=%.2fms calls=%u fq=%u q=%u tri=%u spr=%u ln=%u\n", avg,
+-               psx_calls, Psyz_SoftwareFastQuads, Psyz_SoftwareFastQuads,
+-               Psyz_SoftwareTris, Psyz_SoftwareSprites,
+-               Psyz_SoftwareLines);
+-        Psyz_SoftwareFastQuads = 0;
+-        Psyz_SoftwareTris = 0;
+-        Psyz_SoftwareSprites = 0;
+-        Psyz_SoftwareLines = 0;
+-        fflush(stdout);
+-        psx_last = now;
+-        psx_total = 0;
+-        psx_calls = 0;
+-    }
+-    return r;
++    return g_draw_backend->push_prim(packets, max_len);
+ }
+ int Draw_ExequeSync(void) { return g_draw_backend->exeque_sync(); }
+ 
+--- a/psyz/src/platform/3ds/3ds_audio.c
++++ b/psyz/src/platform/3ds/3ds_audio.c
+@@ -34,20 +34,7 @@
+             if (paused) {
+                 memset(pcm[i], 0, BUF_FRAMES * N_CHANNELS * sizeof(s16));
+             } else {
+-                unsigned long long t0 = osGetTime();
+                 Psyz_SpuPullSamples(pcm[i], BUF_FRAMES);
+-                unsigned long long dt = osGetTime() - t0;
+-                static unsigned long long audio_total;
+-                static unsigned audio_calls;
+-                audio_total += dt;
+-                audio_calls++;
+-                if (audio_calls >= 32) {
+-                    printf("audio=%.2fms/call\n",
+-                           (double)audio_total / audio_calls);
+-                    fflush(stdout);
+-                    audio_total = 0;
+-                    audio_calls = 0;
+-                }
+             }
+             RecursiveLock_Unlock(&lock);
+             DSP_FlushDataCache(pcm[i], BUF_FRAMES * N_CHANNELS * sizeof(s16));
+--- a/psyz/src/psyz/libgpu.c
++++ b/psyz/src/psyz/libgpu.c
+@@ -139,9 +139,6 @@
+ }
+ 
+ int Psyz_GpuExeque() {
+-#if defined(__3DS__)
+-    unsigned long long prof_start = osGetTime();
+-#endif
+     Draw_ResetBuffer();
+     if (queue_len > 0) {
+         DispatchPackets(queue_buf, queue_len);
+@@ -149,26 +146,6 @@
+     }
+     Draw_ExequeSync();
+     queue_len = 0;
+-#if defined(__3DS__)
+-    {
+-        static unsigned long long prof_last;
+-        static unsigned long long prof_total;
+-        static unsigned prof_frames;
+-        unsigned long long now = osGetTime();
+-        prof_total += now - prof_start;
+-        prof_frames++;
+-        if (prof_last == 0) {
+-            prof_last = now;
+-        } else if (now - prof_last >= 1000) {
+-            double avg = prof_frames ? (double)prof_total / prof_frames : 0.0;
+-            printf("raster=%.2fms/frame calls=%u\n", avg, prof_frames);
+-            fflush(stdout);
+-            prof_last = now;
+-            prof_total = 0;
+-            prof_frames = 0;
+-        }
+-    }
+-#endif
+     return queue_len;
+ }
+ 

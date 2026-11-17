@@ -126,3 +126,15 @@ strategy.
 The scissor build (`dist/SOTN3DSGPUScissor.3dsx`) correctly restricts the
 image to the PS1 draw area, but the direct path still cannot reproduce PS1
 framebuffer composition, so it remains visually garbled.
+
+## Log cleanup (2026-11-17)
+
+Removed the obsolete periodic profiling spam from the 3DS backend:
+
+- `psx=…` primitive timing
+- `raster=…` frame timing
+- `audio=…` mixer timing
+- the large per-frame `gpu v=…` cache diagnostic
+
+Kept error messages and `gpu_fps=` for performance checks. The PsyZ-side
+removals are captured in `patches/psyz/0003-quiet-3ds-logs.patch`.
