@@ -498,7 +498,7 @@ static void mark_textures_dirty(PS1_RECT* rect, const u64* changed_cols) {
         if (hit_clut) {
             int palette_used = 0;
             if (t->initialized && changed_cols) {
-                for (int index = 0; index < 256; index++) {
+                for (int index = 1; index < 256; index++) {
                     if (!(t->used_mask[index >> 6] & (1ULL << (index & 63))))
                         continue;
                     int vx = t->clut_x + index;
