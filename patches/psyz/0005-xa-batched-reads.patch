@@ -1,0 +1,60 @@
+--- a/psyz/src/psyz/libcd.c
++++ b/psyz/src/psyz/libcd.c
+@@ -392,18 +392,46 @@
+ #define N_CHANNELS 2
+ #define SAMPLE_SIZE sizeof(short)
+ #define SECTOR_SIZE 2352
+-#define BUFFER_SECTORS 8 // Read 8 sectors at a time
++#define BUFFER_SECTORS 64 // Read 64 sectors at a time (150 KB)
+ #define CD_BUF_FRAMES                                                          \
+     (SECTOR_SIZE * BUFFER_SECTORS / (N_CHANNELS * SAMPLE_SIZE))
+ static FILE* track_file;
+ static const TrackEntry* track_file_track;
+ 
++// XA music is read in 64-sector batches so the audio thread does not issue
++// one synchronous FS read per 2352-byte sector. The interleaved channels are
++// filtered while scanning this RAM buffer.
++#define XA_BATCH_SECTORS 64
++static unsigned char xa_batch[XA_BATCH_SECTORS * SECTOR_SIZE];
++static size_t xa_batch_pos;
++static size_t xa_batch_count;
++
++static void xa_batch_reset(void) {
++    xa_batch_pos = 0;
++    xa_batch_count = 0;
++}
++
++static int xa_read_batch_sector(unsigned char* out) {
++    if (xa_batch_pos >= xa_batch_count) {
++        size_t n = fread(xa_batch, 1, sizeof(xa_batch), track_file);
++        xa_batch_count = n / SECTOR_SIZE;
++        xa_batch_pos = 0;
++        if (xa_batch_count == 0) {
++            return 0;
++        }
++    }
++    memcpy(out, xa_batch + xa_batch_pos * SECTOR_SIZE, SECTOR_SIZE);
++    xa_batch_pos++;
++    return 1;
++}
++
+ static void close_track_file(void) {
+     if (track_file) {
+         fclose(track_file);
+         track_file = NULL;
+     }
+     track_file_track = NULL;
++    xa_batch_reset();
+ }
+ static s16 cd_buf[CD_BUF_FRAMES * N_CHANNELS];
+ static size_t cd_buf_pos = 0;   // current read position (in frames)
+@@ -558,8 +586,7 @@
+ static int xa_read_and_decode_sector(void) {
+     unsigned char sector[SECTOR_SIZE];
+     while (1) {
+-        const size_t n = fread(sector, 1, SECTOR_SIZE, track_file);
+-        if (n != SECTOR_SIZE) {
++        if (!xa_read_batch_sector(sector)) {
+             return 0; // EOF or short read
+         }
+         xa.cur_abs_sector++;

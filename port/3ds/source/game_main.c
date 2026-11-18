@@ -23,9 +23,10 @@ int main(int argc, char** argv) {
 #endif
     osSetSpeedupEnable(true);
     // Reserve CPU time on the system core so the audio thread can live on
-    // core 1 instead of competing with the game on core 0. Without this,
-    // threadCreate(..., core_id=1) silently falls back to core 0.
-    if (R_FAILED(APT_SetAppCpuTimeLimit(30))) {
+    // core 1 instead of competing with the game on core 0. The mixer alone
+    // needs ~34%, and it runs continuously; 30% starved it even with no
+    // music. Without this, threadCreate(..., core_id=1) falls back to core 0.
+    if (R_FAILED(APT_SetAppCpuTimeLimit(80))) {
         printf("warning: APT_SetAppCpuTimeLimit failed; audio stays on core 0\n");
     }
     consoleInit(GFX_BOTTOM, NULL);
