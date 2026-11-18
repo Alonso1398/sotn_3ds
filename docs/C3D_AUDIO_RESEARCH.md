@@ -58,13 +58,28 @@ Extracted game files are irrelevant; the trace is the stream read/decode path.
 - **SD I/O stalls** (small XA sector reads contending with game ISO reads), vs
 - **XA decode CPU** on the audio thread.
 
-Diagnostic build `dist/SOTN3DSGPUAudioStatsNoDecode.3dsx` (decode frozen,
-audio core fix on) prints once per second:
+First stats run (decode frozen, music playing) measured:
 
-- `amix=%.1fms/s max=%llums calls=%u` — audio-thread time inside
-  `Psyz_SpuPullSamples` (mixing + XA pull)
-- `cdio=%.1fKB/s reads=%llu pulls=%llu` — music bytes and `fread` count
-  per second
+```
+gpu_fps=29..32
+amix=946..1258ms/s  max=242..484ms  calls=9..12
+```
+
+`amix` is wall time inside `Psyz_SpuPullSamples` **per second** — the audio
+thread is blocked/slow for essentially the whole second, and only completes
+~12 of the ~43 buffers needed per second (hence chopped audio). This is not
+normal mixer cost; it is dominated by the CD pull inside the mix. `cdio`
+did not print because it was guarded by `SOTN3DS` (not defined for PsyZ);
+the correct macro is `__3DS__`.
+
+Updated diagnostic build `dist/SOTN3DSGPUAudioStatsNoDecode.3dsx` prints:
+
+- `amix=%.1fms/s max=%llums calls=%u` — audio-thread time in
+  `Psyz_SpuPullSamples`
+- `cdio=%.1fKB/s reads=%llu pulls=%llu cdms=%llums max=%llums` — music
+  bytes, `fread` count, and **time spent in `Psyz_CdPullSamples`**
+
+This splits CD I/O/decode (`cdms`) from voice mixing (`amix - cdms`).
 
 Interpretation:
 
