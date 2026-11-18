@@ -137,3 +137,39 @@ via a small fragment shader:
 3. B (VRAM pool) — after validating VRAM textures with a standalone test.
 4. Re-evaluate: if ≥55 and stable, polish; otherwise commit to D
    (shader CLUT model) as the final architecture.
+
+## Hardware results and reinterpretation (2026-11-18 night)
+
+### NONBLOCK: FAILED on hardware (twice)
+
+`SOTN3DSGPUNonBlock.3dsx` / `NonBlock2`: ~3 s of correct overlap
+(sync fell 12.6 → 4.5 ms), then a hard freeze (black screen, system
+unresponsive, power-off required). A 512 KB command ring made no
+difference, so it is not ring exhaustion. Both C2D screen targets with
+NONBLOCK and offscreen render targets freeze on this setup — any citro3d
+in-flight overlap beyond SYNCDRAW is off the table. Reverted to
+SYNCDRAW; double-buffered vertices kept (harmless).
+
+### Reinterpretation of the budget: the "sync" is VBlank pacing
+
+With SYNCDRAW, GPU work and the display flip complete at the next
+VBlank; a `C3D_FrameBegin(SYNCDRAW)` wait of 12.6 ms is mostly **waiting
+for the vblank flip**, not raw GPU execution. The 30 fps loop of 34 ms is
+CPU(~20 ms) > 16.6 ms — the frame misses its vblank and lands on the
+next one (2-vblank frames). This reframes the whole plan:
+
+- 60 fps requires **CPU ≤ 16.6 ms** (GPU 13 ms is already hidden by the
+  vblank).
+- Known CPU items: game logic ~15.5 ms (no-decode+noaudio loop 18.5
+  includes ~3 ms present) and **audio contention +4.5 ms/frame**.
+- Priority order becomes: (1) audio contention, (2) VRAM textures for
+  GPU headroom (only needed at 60 to keep GPU < 16.6 — already true),
+  (3) game-logic profiling for the final ms.
+
+### Audio contention experiments (next)
+
+1. `APT_SetAppCpuTimeLimit`: try 60 (80 was rejected; 30 accepted). The
+   mixer needs ~34%; a higher quota may cut FCRAM/FS contention effects.
+2. NDSP `BUF_FRAMES` 1024 → 2048: halves wakeups and wavebuf svc calls;
+   latency ~186 ms, acceptable for SOTN.
+3. Then re-measure the no-decode+audio loop: target ≤ 16.6 ms.
