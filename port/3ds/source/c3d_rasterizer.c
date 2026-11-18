@@ -52,6 +52,7 @@ typedef struct {
     int updates;
     int texel_scale;
     u64 used_mask[4]; // CLUT indices referenced by this page (4bpp/8bpp)
+    u8 tile_groups[1024]; // per 8x8 tile: bit g = uses a CLUT index in [g*32,g*32+32)
     u64 pending_tiles[16]; // 32x32 page tiles needing decode (1024 tiles)
     int tile_pending;
     unsigned last_used_frame;
@@ -194,6 +195,8 @@ static void decode_tile_fast(TexCache* t, int tex_x, int tex_y, u32 p[64]) {
                 p[py * 8 + px] = ps1_to_rgba8(sample_ps1(
                     tex_x + px, tex_y + py, t->tpage, t->clut));
         ps1_swizzle_tile8(p);
+        // Windowed sampling may pull any index; assume all groups.
+        t->tile_groups[(tex_y >> 3) * 32 + (tex_x >> 3)] = 0xFF;
         return;
     }
     int depth = (t->tpage >> 7) & 3;
@@ -202,6 +205,7 @@ static void decode_tile_fast(TexCache* t, int tex_x, int tex_y, u32 p[64]) {
     int clut_x = (t->clut & 0x3f) * 16;
     int clut_y = (t->clut >> 6) & 511;
     const u16* clut = &vram[clut_y * VRAM_W];
+    u8 groups = 0;
     for (int py = 0; py < 8; py++) {
         int v = tex_y + py;
         const u16* row = &vram[(page_y + v) * VRAM_W + page_x];
@@ -212,11 +216,13 @@ static void decode_tile_fast(TexCache* t, int tex_x, int tex_y, u32 p[64]) {
                 u16 packed = row[(u >> 2) & 63];
                 int index = (packed >> ((u & 3) * 4)) & 15;
                 t->used_mask[index >> 6] |= 1ULL << (index & 63);
+                groups |= 1 << (index >> 5);
                 c = clut[(clut_x + index) & 1023];
             } else if (depth == 1) {
                 u16 packed = row[(u >> 1) & 127];
                 int index = (packed >> ((u & 1) * 8)) & 255;
                 t->used_mask[index >> 6] |= 1ULL << (index & 63);
+                groups |= 1 << (index >> 5);
                 c = clut[(clut_x + index) & 1023];
             } else {
                 c = row[u & 255];
@@ -224,6 +230,7 @@ static void decode_tile_fast(TexCache* t, int tex_x, int tex_y, u32 p[64]) {
             p[py * 8 + px] = ps1_to_rgba8(c);
         }
     }
+    t->tile_groups[(tex_y >> 3) * 32 + (tex_x >> 3)] = groups;
     ps1_swizzle_tile8(p);
 }
 
@@ -301,6 +308,7 @@ static int get_texture(u16 tpage, u16 clut, int raw) {
         t->tile_pending = 0;
         for (int i = 0; i < 16; i++) t->pending_tiles[i] = 0;
         for (int i = 0; i < 4; i++) t->used_mask[i] = 0;
+        memset(t->tile_groups, 0, sizeof(t->tile_groups));
         t->dx0 = t->dy0 = 0;
         t->dx1 = t->dy1 = 256;
         t->page_x = (tpage & 0xf) * 64;
@@ -559,6 +567,39 @@ static void mark_textures_dirty(PS1_RECT* rect, const u64* changed_cols) {
                 palette_used = 1;
             }
             if (palette_used) {
+                if (t->initialized && changed_cols) {
+                    // Partial palette update: only tiles that use one of the
+                    // changed indices need re-expansion. A full redecode here
+                    // was the main decode cost at 30 fps.
+                    u8 changed_groups = 0;
+                    for (int gi = 0; gi < 8; gi++) {
+                        for (int k = 0; k < 32; k++) {
+                            int vx = t->clut_x + gi * 32 + k;
+                            if (vx < 0 || vx >= VRAM_W) continue;
+                            if (changed_cols[vx >> 6] &
+                                (1ULL << (vx & 63))) {
+                                changed_groups |= 1 << gi;
+                                break;
+                            }
+                        }
+                    }
+                    if (changed_groups) {
+                        int any = 0;
+                        for (int tile = 0; tile < 1024; tile++) {
+                            if (!(t->tile_groups[tile] & changed_groups))
+                                continue;
+                            t->pending_tiles[tile >> 6] |=
+                                1ULL << (tile & 63);
+                            any = 1;
+                        }
+                        if (any) {
+                            t->tile_pending = 1;
+                            t->dirty = 1;
+                        }
+                        continue;
+                    }
+                    continue; // no visible palette change on this page
+                }
                 t->dirty = 2;
                 continue;
             }
