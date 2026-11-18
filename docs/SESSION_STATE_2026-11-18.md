@@ -1,0 +1,120 @@
+# SESSION STATE — READ THIS FIRST after compaction (2026-11-18)
+
+> **If you are resuming after compaction: read this file, then
+> `docs/C3D_60FPS_RESEARCH.md` (the active plan), then `docs/CURRENT_STATE.md`.**
+
+## What we are working on RIGHT NOW
+
+**Goal: 60 fps on the GPU renderer.** Current state ~30 fps everywhere.
+The user wants performance work prioritized (HUD fix postponed, they don't
+mind it missing; aspect/seam polish postponed).
+
+The measured matrix that defines the problem:
+
+| config | FPS |
+|---|---|
+| latest stable, audio ON | ~30 |
+| latest stable, `noaudio` | ~30–34 |
+| no-decode diagnostic (pages decode once, then frozen), audio ON | ~30 in music rooms, high in no-music rooms |
+| no-decode diagnostic + `noaudio` | **near 60** |
+
+So: **decode fixed costs + audio contention are the two blockers, roughly
+additive.** The full plan with evidence is
+**`docs/C3D_60FPS_RESEARCH.md`** (commit `0ffe55d`) — this is the roadmap.
+
+## AGREED NEXT STEPS (user approved: "sounds good")
+
+1. **Audio thread fix (one-liner, do FIRST)**: `3ds_audio.c`
+   `threadCreate(AudioThread, NULL, 32*1024, 0x2C, -2, false)` — priority
+   0x2C is HIGHER than the game thread and affinity -2 lets it run on core 0
+   preempting the game. Fix: pin to core 1 (requires calling
+   `APT_SetAppCpuTimeLimit` at boot, e.g. in `game_main.c`) and/or lower
+   priority (0x2F+). Then: increase XA prebuffering (CD ring refill in
+   bigger chunks), make the CD ring SPSC lock-free (audio mixer and ~20
+   `libcd.c` call sites contend on one `RecursiveLock` today).
+2. **Texture cache indexing (SECOND)**: `get_texture()` and
+   `mark_textures_dirty()` linearly scan all ~160 `TexCache` entries on
+   EVERY VRAM write (dozens per frame: 4 player/afterimage slot
+   `LoadImage`s + border `ClearImage`s + palette `LoadClut` ticks).
+   Entries are now fat (~160 bytes: used_mask[4], pending_tiles[16]).
+   Fix: hash/index by (tpage, clut) so writes touch only hit entries; skip
+   dirty-marking entirely when a write's memcmp shows no change; memcmp-gate
+   palette writes.
+3. Measure after each; update `docs/PERFORMANCE.md`.
+
+## Stable build / state
+
+- `dist/SOTN3DSGPU.3dsx` — current stable GPU build, rebuilt at commit
+  `b0ea7ce` (includes everything below). **~30 fps, visually good.**
+- `dist/SOTN3DS.3dsx` — software renderer fallback (~19 fps), still builds.
+- Latest commits: `0ffe55d` (60fps research) > `b0ea7ce` (popup crash fix) >
+  `f81d531` (frame pacing analysis) > `f35a5c4` (HUD boot research) >
+  `105a434` (afterimage tile mask).
+
+## What is FIXED and working (do not regress)
+
+GPU renderer pipeline, all hardware-verified:
+- decode-on-use in `get_texture()` (fixed the one-frame texture skew =
+  Alucard "shake" — this timing must be preserved)
+- 512→**1024-bit pending tile mask** (`u64 pending_tiles[16]`), fixed
+  intermittent black-square afterimages
+- one-tile dilation of pending masks; LRU eviction on cache overflow
+- vertex-color passthrough for textured prims (blue afterimages; some
+  previously invisible enemies became visible — KEEP)
+- depth-scaled dirty rects (halfwords→texels, ×4/×2/×1 by tpage depth)
+- row memcmp/memcpy fast path in `C3D_LoadImage`
+- area rejection before `get_texture()` (off-screen prims don't decode)
+- hoisted `decode_tile_fast()` (page/CLUT/depth outside pixel loop)
+- temporary HUD palette-skip (`if (t->tpage == 0x1F) continue;` in
+  `mark_textures_dirty` CLUT path — remove when HUD loading is fixed)
+- opaque black clear (0x000000FF), V-flip (1 - v/256), draw-area scissor
+- quiet logs (only `gpu_fps=` per second + errors); PsyZ-side cleanups in
+  `patches/psyz/0003-quiet-3ds-logs.patch`
+- popup crash: `patches/sotn-ultimate/0027-popup-text-bounds.patch`
+  (BottomCornerText buffer overflow with plain C-string enemy names —
+  HD names aren't 0xFF-0 terminated; hardware-verified fix)
+
+## Key facts (learned the hard way)
+
+- **SOTN is a 60 Hz game** (`VSync(0)`); our 30 is CPU-bound, NOT
+  SYNCDRAW/GPU: perf stats showed `sync=0 draw=0 frame=18ms`, dec≈2–3ms.
+- The 3DS direct boot (NZ0, in `src/dra/game_handlers.c` `Play_Init`
+  `#if defined(SOTN3DS)`) skips `LoadGfxAsync(ANIMSET_DRA(1))` etc. —
+  that's why the HUD page is empty (researched; fix postponed by user).
+- Afterimages: 3 entities via `g_PlayerDraw[1..3]`, tpage 0x18, per-frame
+  `LoadImage` per slot — cost is now handled by pending tile masks.
+- Palette engine (`src/dra/4A538.c`) runs always (op 0x17); `LoadClut`
+  writes rows 0xF0–0xFF which overlap tpages — the CLUT `h<=2` gate and
+  used-index masks handle most; HUD page gated as above.
+- Failed approaches (do NOT retry): citro3d render-target-texture
+  offscreen paths (freeze: `C3D_RenderTargetCreateFromTex` needs VRAM tex;
+  VRAM target + transfer both froze); RGBA5551 textures (purple image,
+  needs tex3ds validation first); per-tile `DSP_FlushDataCache` (slower);
+  half-texel V (rugged look); geometry 1px expansion; per-index tile maps
+  for palette path (index 0 used by every tile → whole page dirty).
+- `MAX_TEX 160` × 256 KiB = 40 MiB linear (heap is ~24–32 MiB) — LRU
+  eviction exists but has never triggered (`ovf=0`).
+- Diagnostic techniques: `sdmc:/3ds/sotn/noaudio` file disables audio;
+  stats builds print `gpu_fps/full/part/dec/sync/draw/frame`; the user
+  photographs the bottom screen (model can't reliably read photos — ask for
+  transcriptions of counter lines, or SD-log them).
+
+## Postponed TODOs (documented, not urgent)
+
+- HUD loading fix (`docs/C3D_HUD_BOOT_RESEARCH.md`) + remove 0x1F skip
+- MP-recovery outline: PS1 blend equations (tpage bits 5–6) unimplemented
+- Pixel-perfect 1:1 aspect option (seam-free; stretched mode has tile seams
+  from fractional ×1.25 scale — `SOTN3DSGPU1to1Center.3dsx` proved it)
+- History-dependent slowdown after exploring (cache growth)
+- Bottom-screen map, stereoscopic 3D (later, per ROADMAP)
+
+## Build/test loop
+
+- Build: `cd build/upstream && export DEVKITPRO=/opt/devkitpro && cmake
+  --build build/3ds-gpu --parallel 8`; copy result to `dist/<NAME>.3dsx`.
+- **PsyZ 3DS backend source lives in `build/upstream/tools/psyz/psyz/...`
+  (patched tree); permanent changes there must be captured as
+  `patches/psyz/*.patch`** (see 0002 trace, 0003 quiet-logs patterns).
+  Same for game source: `patches/sotn-ultimate/*.patch` (0027 pattern).
+- User copies a `.3dsx` to `sdmc:/3ds/sotn/`, plays, reports FPS/photos of
+  the `gpu_fps=...` console line.
