@@ -97,3 +97,24 @@ Design choice documented, not yet implemented (research mode).
 4. At 60 fps, loop timing equals PS1 exactly; at ~34 fps loops occur at
    ~1.76× wall time — acceptable, and the 64-sector auto-rewind keeps music
    continuous meanwhile.
+
+## Implementation (work mode)
+
+Implemented `patches/psyz/0011-vsync-clock.patch`:
+
+- `3ds_gpu.c` keeps `g_vblank_count`, incremented at the top of
+  `Sotn3dsPresent` (once per presented frame).
+- `Psyz_VideoVSync(-1)` returns it; `VSync(-1)` therefore advances at the
+  port's real presentation rate.
+- `VSync(0)` behavior is unchanged (presents, returns 0).
+
+Builds:
+
+- `dist/SOTN3DSGPUVSyncClock.3dsx` — normal
+- `dist/SOTN3DSGPUClockDebug.3dsx` — same + `xa4`/`xa6` loop-command logs
+
+Expected now: the game's loop timer advances, `CdSoundStartXaPlayback`
+queues the loop command, and `CdSoundCommand6` re-seeks to the configured
+loop point. At 30–34 fps the loop period is stretched by 60/actual_fps
+(frames, not wall time), which matches PS1 timer semantics; the auto-rewind
+safety net remains for any gap before the command.
