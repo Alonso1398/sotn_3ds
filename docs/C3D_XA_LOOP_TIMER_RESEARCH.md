@@ -185,3 +185,49 @@ Note: `SOTN3DSGPULoopTrace.3dsx` prints `xa4` (start), `cdloop target`
 (loop address at start), `xarewind cur/target` (auto-rewind), `xa6` (game
 loop command). The transcription of a single loop cycle will identify the
 failure mode conclusively.
+
+## Trace result (2026-11-18): loop target is cleared before playback
+
+`SOTN3DSGPULoopTrace.3dsx`, Alchemy Lab:
+
+Start:
+
+```
+cdloop target=208509
+xa4 id=46 addr=192869 loop=208509 curpos=52588 len=6256 mode=1
+```
+
+After the stream ran out:
+
+```
+xarewind cur=223448 target=192719
+```
+
+`target=192719` is the **stream start**, not the `208509` loop address. Cause
+is ordering, not address math:
+
+1. `CdSoundCommand4` case 4 calls `Psyz_CdSetXaLoop(loop)` → sets
+   `xa_loop_valid=1`, `xa_loop_sector=208509`.
+2. case 6 issues `CdlReadN`.
+3. `psyz_xa_read()` → `open_track_at_cd_pos()` → `close_track_file()`,
+   and **`close_track_file()` clears `xa_loop_valid=0`**.
+4. Playback starts with a valid stream but no loop target; `xarewind` falls
+   back to `xa_stream_start_sector` (the intro start, 192719 after the
+   pregap adjustment).
+
+That is exactly the observed "restarts before the intended loop point".
+
+### Fix (one-line ordering bug)
+
+- Do **not** clear `xa_loop_valid` in `close_track_file()`. A track close
+  happens on every `CdlReadN` (including the loop command's own read), so
+  the target must survive it.
+- Clear the loop target only in `psyz_stop()` (explicit stop/new track);
+  `Psyz_CdSetXaLoop()` is called before every XA start/loop anyway.
+- Keep the `xarewind` fallback to stream start only when no target was ever
+  supplied.
+
+Expected after fix: `xarewind target=208509`, matching the game's configured
+LOOP_POINT, and the loop lands on the intended musical point. `xa6` may or
+may not appear depending on the timer, but it is no longer needed for
+correctness—the safety net uses the same target as the game would.
