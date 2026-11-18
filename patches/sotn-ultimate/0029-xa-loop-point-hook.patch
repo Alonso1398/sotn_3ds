@@ -1,22 +1,21 @@
 --- a/src/dra/sound.c
 +++ b/src/dra/sound.c
-@@ -544,7 +544,9 @@
+@@ -540,13 +540,17 @@
+         }
+         address += g_CurCdPos;
+ #ifdef SOTN3DS
+-        {
++        // Only looping music (mode 1) has a paired loop region next;
++        // one-shot streams (mode 2: voices/SFX) must stop at their end.
++        if (XA_CONFIG(g_CurrentXaConfigId).unk230 == 1) {
              unsigned int loop = XA_CONFIG(g_CurrentXaConfigId + 1).filter_channel_id +
                                  XA_CONFIG(g_CurrentXaConfigId + 1).cd_addr + 150 +
                                  g_CurCdPos;
--            Psyz_CdSetXaLoop(loop);
-+            // The config address includes the 150-sector pregap that
-+            // MakeCdLoc/CdPosToInt strip; the stream cursor is in LBAs.
-+            Psyz_CdSetXaLoop(loop - 150);
+             // The config address includes the 150-sector pregap that
+             // MakeCdLoc/CdPosToInt strip; the stream cursor is in LBAs.
+             Psyz_CdSetXaLoop(loop - 150);
++        } else {
++            Psyz_CdSetXaLoop(0);
          }
  #endif
          MakeCdLoc(address, &D_8013B640);
-@@ -598,7 +600,7 @@
-                  XA_CONFIG(g_QueuedXaBgmId + 1).cd_addr;
-         cd_pos += CD_PREGAP_BLOCKS + g_CurCdPos;
- #ifdef SOTN3DS
--        Psyz_CdSetXaLoop(cd_pos);
-+        Psyz_CdSetXaLoop(cd_pos - 150);
- #endif
-         MakeCdLoc(cd_pos, &D_8013B640);
-         g_CdSoundCommandStep++;

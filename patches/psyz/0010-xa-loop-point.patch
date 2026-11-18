@@ -1,6 +1,6 @@
 --- a/psyz/src/psyz/libcd.c
 +++ b/psyz/src/psyz/libcd.c
-@@ -409,6 +409,15 @@
+@@ -409,6 +409,17 @@
  // Start of the current XA stream, for the auto-rewind safety net.
  static long xa_stream_offset = -1;
  static int xa_stream_start_sector;
@@ -8,15 +8,17 @@
 +static unsigned int xa_loop_sector;
 +
 +void Psyz_CdSetXaLoop(unsigned int sector) {
++    // sector == 0 invalidates: one-shot (mode 2) tracks must not rewind,
++    // or the reader would livelock scanning a region that never matches.
 +    Psyz_AudioLock();
 +    xa_loop_sector = sector;
-+    xa_loop_valid = 1;
++    xa_loop_valid = sector != 0;
 +    Psyz_AudioUnlock();
 +}
  
  // CdlDataEnd is detected on the audio thread but must be delivered to the
  // game on the main thread: the callback can mutate the CD load state machine.
-@@ -449,6 +458,8 @@
+@@ -449,6 +460,8 @@
      }
      track_file_track = NULL;
      xa_stream_offset = -1;
@@ -25,25 +27,28 @@
      xa_batch_reset();
  }
  static s16 cd_buf[CD_BUF_FRAMES * N_CHANNELS];
-@@ -606,16 +617,23 @@
+@@ -606,16 +619,23 @@
  static int xa_read_and_decode_sector(void) {
      unsigned char sector[SECTOR_SIZE];
      while (1) {
 -        if (xa.scan_miss > 512) {
-+        if (xa.scan_miss > 64) {
-             // No matching XA sector for ~1.2 MB. Rewind to the start of the
-             // current stream instead of scanning the rest of the disc: the
-             // game's loop timer may be late, and silence would result.
+-            // No matching XA sector for ~1.2 MB. Rewind to the start of the
+-            // current stream instead of scanning the rest of the disc: the
+-            // game's loop timer may be late, and silence would result.
 -            if (xa_stream_offset >= 0 && track_file &&
 -                fseek(track_file, xa_stream_offset, SEEK_SET) == 0) {
 -                xa_batch_reset();
 -                xa_reset_stream();
 -                xa.cur_abs_sector = xa_stream_start_sector - 1;
 -                continue;
-+            if (xa_stream_offset >= 0 && track_file) {
-+                unsigned int target = xa_loop_valid
-+                                          ? xa_loop_sector
-+                                          : (unsigned)xa_stream_start_sector;
++        if (xa.scan_miss > 64) {
++            // No matching XA sector for a sustained run. Music (mode 1)
++            // has a configured loop target: rewind there so playback is
++            // continuous while the game's own (frame-rate delayed) loop
++            // command catches up. One-shot streams (voices, SFX) have no
++            // target: stop instead of scanning the rest of the disc.
++            if (xa_loop_valid && xa_stream_offset >= 0 && track_file) {
++                unsigned int target = xa_loop_sector;
 +                long off = xa_stream_offset +
 +                           (long)((int)target - xa_stream_start_sector) *
 +                               SECTOR_SIZE;
@@ -56,7 +61,7 @@
              }
              return 0;
          }
-@@ -900,6 +918,7 @@
+@@ -900,6 +920,7 @@
  static void psyz_stop() {
      need_cdda_rewind = 1;
      Psyz_AudioLock();

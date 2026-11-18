@@ -246,3 +246,17 @@ The trace's fallback target (192719) vs printed address (192869) showed the
 but `xa_stream_start_sector`/`file offset` are LBAs after
 `CdPosToInt` strips it. The loop target therefore landed 150 sectors
 (~2 s) late. Both loop hooks now subtract 150 before storing the target.
+
+## Review pass fixes (LoopFix4)
+
+1. Verified by source arithmetic: `CdPosToInt` subtracts 150 (sys.c), so the
+   `-150` on loop targets is correct.
+2. Mode-2 tracks (506 one-shot voice/SFX entries) must NOT get a loop
+   target from `config[id+1]` (wrong file/channel → reader livelock at
+   region end). The hook now sets the target only for mode-1 music and
+   invalidates it (`Psyz_CdSetXaLoop(0)`) otherwise.
+3. `xarewind` now stops the stream (EOF-silence + deferred DataEnd) when
+   no valid loop target exists, instead of rewinding to the stream start.
+4. Residual, deferred: the game's own loop timer advances at presentation
+   fps, so its re-seek fires ~1.8x late and occasionally restarts the loop
+   section mid-way. Follow-up: wall-clock-based `VSync(-1)`.
