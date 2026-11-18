@@ -27,7 +27,7 @@
      xa_batch_reset();
  }
  static s16 cd_buf[CD_BUF_FRAMES * N_CHANNELS];
-@@ -606,16 +619,23 @@
+@@ -606,16 +619,26 @@
  static int xa_read_and_decode_sector(void) {
      unsigned char sector[SECTOR_SIZE];
      while (1) {
@@ -41,7 +41,10 @@
 -                xa_reset_stream();
 -                xa.cur_abs_sector = xa_stream_start_sector - 1;
 -                continue;
-+        if (xa.scan_miss > 64) {
++        // XA interleaves up to 8 channels: 7 non-matching sectors between
++        // two matches is normal. Eight consecutive misses therefore means
++        // the region ended; waiting longer adds audible silence at the loop.
++        if (xa.scan_miss > 8) {
 +            // No matching XA sector for a sustained run. Music (mode 1)
 +            // has a configured loop target: rewind there so playback is
 +            // continuous while the game's own (frame-rate delayed) loop
@@ -61,7 +64,7 @@
              }
              return 0;
          }
-@@ -900,6 +920,7 @@
+@@ -900,6 +923,7 @@
  static void psyz_stop() {
      need_cdda_rewind = 1;
      Psyz_AudioLock();

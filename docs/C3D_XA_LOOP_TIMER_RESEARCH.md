@@ -260,3 +260,17 @@ but `xa_stream_start_sector`/`file offset` are LBAs after
 4. Residual, deferred: the game's own loop timer advances at presentation
    fps, so its re-seek fires ~1.8x late and occasionally restarts the loop
    section mid-way. Follow-up: wall-clock-based `VSync(-1)`.
+
+## Phase trace result and final threshold
+
+```
+xarewind cur=208358 target=208359
+xamatch first=208359
+```
+
+Target and first matched sector are identical: the loop address is exact
+and there is zero channel-phase error. The perceived ~0.5 s lateness was
+the **scan threshold**: after the loop region, the reader waited for 64
+non-matching sectors (~0.85 s of silence) before rewinding. XA interleaves
+at most 8 channels, so 7 misses between matches is normal; the threshold is
+now **8 consecutive misses** (~0.1 s worst case). LoopFix5.
