@@ -158,3 +158,12 @@ the HUD is mostly absent.
 **TODO when HUD loading is fixed:** remove this skip or replace it with
 per-index/per-tile HUD updates; otherwise HUD palette animations (MP shimmer,
 glow) will be stale.
+
+## Afterimage black squares — resolved
+
+The pending tile mask originally used 512 bits, but a 256×256 page has
+**1024** 8×8 tiles. Tiles in the lower half of afterimage slots were never
+decoded, and writes past bit 511 were out of bounds. The mask is now
+`u64[16]` and decode iterates all 1024 tiles. Result on hardware: afterimages
+correct **and** stable ~30 fps while moving. The one-tile mask dilation and
+LRU eviction remain as safety measures.

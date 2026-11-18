@@ -822,7 +822,7 @@ void Sotn3dsGpuPresent(void) {
     if (fps_last == 0) {
         fps_last = now_ms;
     } else if (now_ms - fps_last >= 1000) {
-        printf("gpu_fps=%u ovf=%u\n", fps_frames, dbg_ovf);
+        printf("gpu_fps=%u\n", fps_frames);
         fflush(stdout);
         fps_frames = 0;
         fps_last = now_ms;
