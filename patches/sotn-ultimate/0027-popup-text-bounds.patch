@@ -1,0 +1,37 @@
+diff --git a/src/st/popup.h b/src/st/popup.h
+index 1fc9487..1e1441b 100644
+--- a/src/st/popup.h
++++ b/src/st/popup.h
+@@ -22,8 +22,12 @@ void BottomCornerText(u8* str, u8 leftAlign) {
+     chIdx = (u8*)&toPrint;
+ 
+     while (true) {
+-        // Copy values from the incoming arg0 array to the local array, until we
+-        // get a 0xFF followed by a 0
++        // Hard bound: the local buffer is 64 bytes. HD/PC enemy names are
++        // plain NUL-terminated C strings, unlike the PS1 0xFF-0 format, so
++        // never walk past the buffer.
++        if (chIdx >= toPrint + 63) {
++            break;
++        }
+         ch = *str++;
+         if (ch == 0xFF) {
+             ch = *str++;
+@@ -31,6 +35,9 @@ void BottomCornerText(u8* str, u8 leftAlign) {
+                 break;
+             }
+         }
++        if (ch == 0) {
++            break;
++        }
+         *chIdx++ = ch;
+ #if defined(VERSION_US) && !defined(VERSION_BETA)
+         if (ch) {
+@@ -68,6 +75,7 @@ void BottomCornerText(u8* str, u8 leftAlign) {
+ #endif
+     }
+ 
++    *chIdx = 0;
+     g_unkGraphicsStruct.BottomCornerTextPrims =
+         g_api.AllocPrimitives(PRIM_SPRT, xPos + 4);
+ 
