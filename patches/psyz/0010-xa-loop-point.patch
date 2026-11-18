@@ -1,11 +1,29 @@
 --- a/psyz/src/psyz/libcd.c
 +++ b/psyz/src/psyz/libcd.c
-@@ -409,6 +409,17 @@
+@@ -409,6 +409,35 @@
  // Start of the current XA stream, for the auto-rewind safety net.
  static long xa_stream_offset = -1;
  static int xa_stream_start_sector;
 +static int xa_loop_valid;
 +static unsigned int xa_loop_sector;
++// Loop calibration in sectors (negative = earlier). Hardware listening
++// against the retail loop point calibrated -256; sdmc:/3ds/sotn/loopshift
++// (decimal integer) overrides it per install, read once at first loop.
++static int xa_loop_shift = -256;
++static int xa_loop_shift_loaded;
++static int xa_load_loop_shift(void) {
++    if (!xa_loop_shift_loaded) {
++        xa_loop_shift_loaded = 1;
++        FILE* f = fopen("sdmc:/3ds/sotn/loopshift", "r");
++        if (f) {
++            fscanf(f, "%d", &xa_loop_shift);
++            fclose(f);
++            printf("loopshift=%d\n", xa_loop_shift);
++            fflush(stdout);
++        }
++    }
++    return xa_loop_shift;
++}
 +
 +void Psyz_CdSetXaLoop(unsigned int sector) {
 +    // sector == 0 invalidates: one-shot (mode 2) tracks must not rewind,
@@ -18,7 +36,7 @@
  
  // CdlDataEnd is detected on the audio thread but must be delivered to the
  // game on the main thread: the callback can mutate the CD load state machine.
-@@ -449,6 +460,8 @@
+@@ -449,6 +478,8 @@
      }
      track_file_track = NULL;
      xa_stream_offset = -1;
@@ -27,7 +45,7 @@
      xa_batch_reset();
  }
  static s16 cd_buf[CD_BUF_FRAMES * N_CHANNELS];
-@@ -606,16 +619,26 @@
+@@ -606,16 +637,30 @@
  static int xa_read_and_decode_sector(void) {
      unsigned char sector[SECTOR_SIZE];
      while (1) {
@@ -51,7 +69,11 @@
 +            // command catches up. One-shot streams (voices, SFX) have no
 +            // target: stop instead of scanning the rest of the disc.
 +            if (xa_loop_valid && xa_stream_offset >= 0 && track_file) {
-+                unsigned int target = xa_loop_sector;
++                int tune = xa_load_loop_shift();
++                unsigned int target =
++                    (int)xa_loop_sector + tune >= 0
++                        ? xa_loop_sector + (unsigned)tune
++                        : 0;
 +                long off = xa_stream_offset +
 +                           (long)((int)target - xa_stream_start_sector) *
 +                               SECTOR_SIZE;
@@ -64,7 +86,7 @@
              }
              return 0;
          }
-@@ -900,6 +923,7 @@
+@@ -900,6 +945,7 @@
  static void psyz_stop() {
      need_cdda_rewind = 1;
      Psyz_AudioLock();

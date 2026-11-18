@@ -284,3 +284,16 @@ asset reads on the FS. A cold read over 93 ms drained the ring exactly at
 the loop transition, swallowing the loop's first note. The ring is now
 16384 frames (372 ms) with a 4096-frame low-water mark (64 KB extra static
 memory). `SOTN3DSGPURingHeadroom.3dsx`.
+
+## Loop calibrated: -256 sectors
+
+By-ear calibration with the loopshift file (vs. retail loop point): the
+correct auto-rewind target is the configured loop address **minus 256
+sectors** (~3.4 s). The value is suspiciously round (0x100) — likely how
+the mod's XA loop regions were authored relative to the game's loop
+address formula. `-256` is now the built-in default; the
+`sdmc:/3ds/sotn/loopshift` file remains as a per-install override.
+
+TODO: verify the shift is universal by listening to a second looping
+track (e.g., another stage or a boss room). If per-track shifts are ever
+needed, the hook in `sound.c` can key on `g_CurrentXaConfigId`.
