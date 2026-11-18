@@ -231,3 +231,10 @@ Expected after fix: `xarewind target=208509`, matching the game's configured
 LOOP_POINT, and the loop lands on the intended musical point. `xa6` may or
 may not appear depending on the timer, but it is no longer needed for
 correctness—the safety net uses the same target as the game would.
+
+## Fix applied
+
+`patches/psyz/0010-xa-loop-point.patch` now also preserves `xa_loop_valid`
+across `close_track_file()` (moving the clear to `psyz_stop()`), so the
+`CdlReadN` issued right after `Psyz_CdSetXaLoop()` no longer erases the
+target. Expected xarewind target: `208509` for Alchemy Lab.

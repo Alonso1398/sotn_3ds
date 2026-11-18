@@ -16,15 +16,16 @@
  
  // CdlDataEnd is detected on the audio thread but must be delivered to the
  // game on the main thread: the callback can mutate the CD load state machine.
-@@ -449,6 +458,7 @@
+@@ -449,6 +458,8 @@
      }
      track_file_track = NULL;
      xa_stream_offset = -1;
-+    xa_loop_valid = 0;
++    // The loop target must survive CdlReadN: it is set before the game
++    // issues the read, and close_track_file runs as part of that read.
      xa_batch_reset();
  }
  static s16 cd_buf[CD_BUF_FRAMES * N_CHANNELS];
-@@ -606,16 +616,23 @@
+@@ -606,16 +617,23 @@
  static int xa_read_and_decode_sector(void) {
      unsigned char sector[SECTOR_SIZE];
      while (1) {
@@ -55,3 +56,11 @@
              }
              return 0;
          }
+@@ -900,6 +918,7 @@
+ static void psyz_stop() {
+     need_cdda_rewind = 1;
+     Psyz_AudioLock();
++    xa_loop_valid = 0;
+     is_playing = 0;
+     xa.active = 0;
+     data_read_active = 0;
