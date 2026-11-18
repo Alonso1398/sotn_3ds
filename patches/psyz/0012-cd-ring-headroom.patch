@@ -1,0 +1,17 @@
+--- a/psyz/src/psyz/psyz_spu.c
++++ b/psyz/src/psyz/psyz_spu.c
+@@ -28,9 +28,12 @@
+ #endif
+ 
+ #define N_CHANNELS 2                      // stereo interleaved
+-#define CD_RING_FRAMES 4096               // must be power of 2
++// 372 ms of CD audio headroom: absorbs SD hiccups (music batch reads
++// colliding with game asset reads) and the fseek+read at XA loop rewinds,
++// which previously drained the old 93 ms ring and cut the loop's first note.
++#define CD_RING_FRAMES 16384              // must be power of 2
+ #define CD_RING_MASK (CD_RING_FRAMES - 1) // ring wrapper
+-#define CD_RING_LOW_WATER 1024            // refill when short of N frames
++#define CD_RING_LOW_WATER 4096            // refill when short of N frames
+ 
+ // Full SPU state
+ static struct {

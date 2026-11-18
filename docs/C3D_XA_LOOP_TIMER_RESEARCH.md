@@ -274,3 +274,13 @@ the **scan threshold**: after the loop region, the reader waited for 64
 non-matching sectors (~0.85 s of silence) before rewinding. XA interleaves
 at most 8 channels, so 7 misses between matches is normal; the threshold is
 now **8 consecutive misses** (~0.1 s worst case). LoopFix5.
+
+## Ring headroom (micro-stutters + loop first note)
+
+Micro-stutters and the "loop starts at the second note" share a cause: the
+CD audio ring held only 93 ms (4096 frames), while each rewind does an
+fseek + 150 KB SD read and each music batch read can collide with game
+asset reads on the FS. A cold read over 93 ms drained the ring exactly at
+the loop transition, swallowing the loop's first note. The ring is now
+16384 frames (372 ms) with a 4096-frame low-water mark (64 KB extra static
+memory). `SOTN3DSGPURingHeadroom.3dsx`.
