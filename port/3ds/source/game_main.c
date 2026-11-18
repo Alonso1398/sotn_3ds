@@ -7,6 +7,21 @@
 #include "pc.h"
 #include "iso_3ds.h"
 
+// The HOME menu close path: the game loop does not poll the quit flag,
+// so the PsyZ presenter calls this when APT says the app must close.
+void Sotn3dsQuit(void) {
+    static int quitting;
+    if (quitting) {
+        return;
+    }
+    quitting = 1;
+    printf("closing...\n");
+    fflush(stdout);
+    Psyz_AudioDestroy();
+    gfxExit();
+    exit(0);
+}
+
 int main(int argc, char** argv) {
     (void)argc;
     (void)argv;
@@ -70,6 +85,7 @@ int main(int argc, char** argv) {
     }
     MainGame();
     ResetGame();
+    Psyz_AudioDestroy();
     gfxExit();
     return 0;
 }

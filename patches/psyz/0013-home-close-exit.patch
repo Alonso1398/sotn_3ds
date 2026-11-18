@@ -1,0 +1,65 @@
+--- a/psyz/src/platform/3ds/3ds_gpu.c
++++ b/psyz/src/platform/3ds/3ds_gpu.c
+@@ -11,6 +11,7 @@
+ 
+ #include "rasterizer.h"
+ extern void Sotn3dsRequestQuit(void);
++extern void Sotn3dsQuit(void) __attribute__((weak));
+ #include "../../internal.h"
+ 
+ int g_3ds_disp_x;
+@@ -136,6 +137,12 @@
+     static u64 present_total;
+     u64 present_start = osGetTime();
+     if (!aptMainLoop()) {
++        // The HOME menu asked the app to close. The game loop does not poll
++        // Psyz_QuitRequested, so shut the process down right here instead
++        // of leaving the system waiting on an app that never exits.
++        if (Sotn3dsQuit) {
++            Sotn3dsQuit();
++        }
+         Sotn3dsRequestQuit();
+     }
+     if (g_sotn3ds_gpu && Sotn3dsGpuPresent) {
+--- a/psyz/src/platform/3ds/3ds_audio.c
++++ b/psyz/src/platform/3ds/3ds_audio.c
+@@ -36,9 +36,12 @@
+             } else {
+                 Psyz_SpuPullSamples(pcm[i], BUF_FRAMES);
+             }
+-            RecursiveLock_Unlock(&lock);
++            // Keep NDSP calls inside the critical section: during shutdown
++            // the main thread parks this thread at the lock, guaranteeing
++            // no NDSP service call happens after ndspExit.
+             DSP_FlushDataCache(pcm[i], BUF_FRAMES * N_CHANNELS * sizeof(s16));
+             ndspChnWaveBufAdd(0, &wave[i]);
++            RecursiveLock_Unlock(&lock);
+         }
+         svcSleepThread(3000000LL);
+     }
+@@ -162,16 +165,18 @@
+     }
+     stop_requested = true;
+     if (thread) {
+-        // Do not block shutdown forever if NDSP is stuck in a wave-buffer
+-        // submission. The process is exiting; detaching is safer than a hang.
+-        if (R_FAILED(threadJoin(thread, 1000000000ULL))) {
+-            WARNF("audio thread did not stop in time; detaching");
++        if (R_FAILED(threadJoin(thread, 2000000000ULL))) {
++            // Stuck in a long pull. Park it at the next lock acquisition:
++            // with the NDSP calls inside the critical section, it can never
++            // touch NDSP again, so ndspExit below is safe.
++            WARNF("audio thread did not stop; parking at the lock");
++            RecursiveLock_Lock(&lock);
+             threadDetach(thread);
+             thread = NULL;
+-            return;
++        } else {
++            threadFree(thread);
++            thread = NULL;
+         }
+-        threadFree(thread);
+-        thread = NULL;
+     }
+     if (ndsp_started) {
+         ndspExit();
