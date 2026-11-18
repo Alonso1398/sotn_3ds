@@ -1,0 +1,139 @@
+# Research: the architecture path to 60 fps (2026-11-18, deep pass)
+
+Research-only; no code changed. Builds on
+`PERFORMANCE_60FPS_MEASUREMENTS.md` (the matrix) and
+`C3D_60FPS_RESEARCH.md` (older model, now partly superseded).
+
+## Verified facts from this session
+
+1. The measured budget (Alchemy Lab, all fixes in):
+   - decode+audio: loop 34 ms = **~20 ms CPU** (game logic + prim build +
+     VRAM writes) + **~13 ms present**, of which `sync` = 12.6 ms waiting
+     in `C3D_FrameBegin(SYNCDRAW)`.
+   - no-decode+audio: loop 23 ms; no-decode+noaudio: loop 18.5 ms.
+   - `dec` timer ~0: pixel decoding is NOT the cost anymore.
+2. Renderer architecture (verified in source + citro3d headers):
+   - ONE shared linear `vertices` buffer + ONE command list per frame.
+   - `C3D_FrameBegin(C3D_FRAME_SYNCDRAW)` = full CPU/GPU serialization:
+     the CPU waits ~12.6 ms for the GPU to finish the *previous* frame
+     before building this one. CPU and GPU never overlap.
+   - Textures are `C3D_TexInit` = **linear heap (FCRAM)**, not VRAM.
+     PICA200 has no L2; per-pixel texture fetches from FCRAM are slow.
+     Every frame's tile updates + `C3D_TexFlush` (TEXFLUSH GPU cmd, cheap)
+     still force re-fetch of changed textures from FCRAM each frame.
+   - `C3D_FRAME_NONBLOCK` exists (`renderqueue.h`), as do
+     `C3D_TexInitVRAM` and `C3D_SyncDisplayTransfer/TextureCopy`.
+   - A custom vertex shader already exists (`vshader.v.pica`); adding a
+     fragment shader (`shaderProgramSetFsh`) is standard citro3d.
+
+## Why we are at 30
+
+loop = CPU(20) + GPU(13) serialized, because SYNCDRAW waits for the GPU
+before the CPU builds the next frame. Neither side is individually over
+the 16.6 ms budget: CPU ~20 (borderline), GPU ~13 (fine). The 30 fps is
+**serialization overhead**, not raw capability. This also finally
+explains the old "no-decode ≈ 60": decoding raises GPU time via texture
+upload/cache invalidation, and SYNCDRAW bills the GPU time to the frame.
+
+## Strategy ladder (in order of implementation)
+
+### A. Overlap CPU and GPU: NONBLOCK + N-buffered vertices (big win, low risk)
+
+- Switch `Sotn3dsGpuPresent` to `C3D_FrameBegin(C3D_FRAME_NONBLOCK)` (and
+  handle `false` by C3D_FrameSync + retry, per citro3d contract).
+- Replace the single `vertices` buffer with 2 (or 3) rotating linear
+  buffers, one per in-flight frame; `C3D_SetBufInfo` bound per frame.
+- Expected: loop = max(CPU, GPU) instead of CPU + GPU → ~20 ms →
+  **45–50 fps** with audio and decoding on, before any other change.
+- Risk: texture data races. The CPU decodes frame N+1's tiles into
+  textures the GPU may still be sampling for frame N → one-frame tearing
+  on palette-animated sprites. Options, pick during implementation:
+  1. Accept it (PS1-era animated sprites tearing for one frame is
+     visually minor; test on hardware).
+  2. Double-buffer only the hot textures' *staging* memory (the decoded
+     tile staging, not the texture object) — needs an extra copy of the
+     tile rows (cheap: only dirty tiles).
+  3. A C3D fence/FrameSync before overwriting a texture still in use —
+     reintroduces partial serialization; keep as fallback.
+- Note: `DSP_FlushDataCache(vertices, ...)` per frame must move to the
+  per-frame buffer; command list building already goes through citro3d's
+  ring.
+
+### B. Move the hot texture set into VRAM (GPU time + bus pressure)
+
+- `C3D_TexInitVRAM` + write via a linear staging page then
+  `C3D_SyncTextureCopy`/`DisplayTransfer` (DMA, does not stall the CPU).
+- VRAM = 6 MB; at 256 KB per texture that is 16-20 live pages — enough
+  for a room's active set with LRU (evict to linear or re-DMA).
+- Expected: GPU texture fetches stop hitting FCRAM; GPU time drops
+  (sync wait shrinks); FCRAM bus pressure drops — **which also helps the
+  audio mixer** (see C) and the main CPU.
+- Caveat learned: earlier render-target experiments froze on hardware —
+  plain VRAM *textures* are a different mechanism (no target attach);
+  still, validate with a standalone test binary first (the tree already
+  has c3d test targets to copy from).
+
+### C. Audio residual ~4.5 ms/frame CPU-side (with decoding frozen)
+
+Facts: mixer runs on core 1 (30% quota), 344 ms/s busy, NDSP buffers
+4×23 ms. The remaining main-thread cost is likely **FCRAM bus
+contention**: `spu_voice_step` reads ADPCM blocks from `spu.ram` (512 KB,
+FCRAM) at 44.1 kHz × up to 24 voices — continuous random reads from
+core 1, competing with the GPU texture fetches and main-thread traffic.
+Options, in order:
+1. Do B first (removes the GPU's FCRAM fetches; contention drops) and
+   re-measure before touching the mixer.
+2. Retry `APT_SetAppCpuTimeLimit` with intermediate values (50, 60):
+   80 was rejected on this firmware, but the accepted range may be
+   larger than 30. One-line test.
+3. Reduce NDSP service round-trips: larger BUF_FRAMES (1024→2048) halves
+   wavebuf submissions; audio latency grows to ~190 ms (SOTN does not
+   need tighter).
+4. Only if still short: mixer micro-optimizations (mono-voice detection,
+   envelope step throttling).
+
+### D. The endgame: single VRAM texture + fragment-shader CLUT lookup
+
+The DuckStation/emulator model, adapted to PICA200 fixed-function limits
+via a small fragment shader:
+- Upload the **PS1 VRAM itself** (1024×512 RGB565, 1 MB, PICA supports
+  RGB565 textures natively) ONCE per frame (or per dirty rows) to VRAM.
+- Bind a second 256×1 RGBA8 "CLUT" texture, updated on LoadClut.
+- Fragment shader: fetch the VRAM texel, extract the 4/8-bit index per
+  the primitive's depth mode (passed as a uniform or attribute), fetch
+  the palette, multiply by vertex color. Texture-window masks are a few
+  ALU ops.
+- This **eliminates the entire decode pipeline**: no per-(tpage,clut)
+  cache, no tile decode, no RGBA8 expansion, no TEXFLUSH, ~zero CPU
+  texture cost, one texture upload/frame.
+- CPU budget becomes: game logic + prim parse + one 1 MB (or less) VRAM
+  write + DMA. GPU: 2 fetches/pixel from VRAM (fast) — trivially within
+  16.6 ms.
+- It is the right foundation for the roadmap (bottom-screen map = second
+  render of the same VRAM texture; stereoscopic 3D = same geometry,
+  shifted).
+- Cost: a rewrite of the textured path of `c3d_rasterizer.c` and a new
+  fragment shader; validation of shader-based CLUT sampling on hardware
+  FIRST (standalone test: RGB565 VRAM texture + fsh palette; the RGBA5551
+  failure taught us to validate texture formats before building on
+  them).
+- Sequencing: D subsumes A's texture-race risk (there is no decoded
+  cache to race) and B (the VRAM texture IS the texture). If A alone
+  gets us to ~50 and B/C close the gap, D can be deferred; if we keep
+  hitting contention walls, D is the definitive answer.
+
+## What NOT to do (revalidated)
+
+- Optimizing `mark_textures_dirty`'s entry scan: measured negligible
+  (no-decode builds kept it and still gained 11 ms).
+- Offscreen render-target approaches: frozen on hardware (documented).
+- RGBA5551: purple image; validate formats via standalone tests.
+- Raising APT quota to 80: rejected by firmware; 30 is the safe default.
+
+## Recommended execution order
+
+1. A (NONBLOCK + double-buffered vertices) — expect ~45–50 fps; measure.
+2. C.2 quota retry + C.3 NDSP buffer size — one-liners, measure.
+3. B (VRAM pool) — after validating VRAM textures with a standalone test.
+4. Re-evaluate: if ≥55 and stable, polish; otherwise commit to D
+   (shader CLUT model) as the final architecture.
