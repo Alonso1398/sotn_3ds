@@ -27,10 +27,18 @@ music-room FPS, so it is not preemption either. The remaining candidates:
 
 ## Diagnostic build
 
-`dist/SOTN3DSGPUAudioNoStream.3dsx` keeps the audio thread and full SPU mixer
-running but, when `sdmc:/3ds/sotn/nostream` exists, makes `Psyz_CdPullSamples`
-return silence without reading the track file. Music is silent, but all other
-audio/mixer work continues.
+Two builds:
+
+- `dist/SOTN3DSGPUAudioNoStream.3dsx` — **decode ON** (34 fps ceiling; only a
+  sanity check, masks real gains).
+- `dist/SOTN3DSGPUAudioNoStreamNoDecode.3dsx` — **decode frozen + audio core
+  fix + `nostream`**, the meaningful test: only this can show an audio gain
+  beyond the ~34 fps decode ceiling.
+
+Both keep the audio thread and full SPU mixer running but, when
+`sdmc:/3ds/sotn/nostream` exists, make `Psyz_CdPullSamples` return silence
+without reading the track file. Music is silent, but all other audio/mixer
+work continues.
 
 Test matrix with that build:
 
