@@ -17,6 +17,18 @@
 
 #define VRAM_W 1024
 #define VRAM_H 512
+
+// DIAGNOSTIC: per-second budget split.
+static unsigned long long bud_dec;      // ms in decode_texture_rect
+static unsigned bud_fulls;               // full page decodes
+static unsigned bud_tiles;               // 8x8 tile decodes
+static unsigned long long bud_ld;        // ms in LoadImage/ClearImage
+static unsigned bud_ldcalls;             // VRAM write calls
+static unsigned long long bud_frame;     // ms in Sotn3dsGpuPresent
+static unsigned long long bud_sync;      // ms waiting in C3D_FrameBegin
+static unsigned long long bud_loop;      // ms between present starts
+static unsigned long long bud_last_present;
+static unsigned bud_frames;
 #define MAX_VTX 65536
 #define MAX_CMD 8192
 #define MAX_TEX 160
@@ -130,6 +142,7 @@ static u32 ps1_to_rgba8(u16 c) {
 static void decode_tile_fast(TexCache* t, int tex_x, int tex_y, u32 p[64]);
 
 static void decode_texture_full(TexCache* t) {
+    bud_fulls++;
     static u32 tiled[256 * 256];
     for (int ty = 0; ty < 32; ty++) {
         for (int tx = 0; tx < 32; tx++) {
@@ -144,6 +157,7 @@ static void decode_texture_full(TexCache* t) {
 }
 
 static void decode_texture_rect(TexCache* t) {
+    unsigned long long t0 = osGetTime();
     if (!t->initialized || t->dirty == 2) {
         decode_texture_full(t);
         return;
@@ -153,6 +167,7 @@ static void decode_texture_rect(TexCache* t) {
         for (int tile = 0; tile < 1024; tile++) {
             if (!(t->pending_tiles[tile >> 6] & (1ULL << (tile & 63))))
                 continue;
+            bud_tiles++;
             int tx = tile & 31, ty = tile >> 5;
             u32 p[64];
             decode_tile_fast(t, tx * 8, ty * 8, p);
@@ -178,6 +193,7 @@ static void decode_texture_rect(TexCache* t) {
     for (int ty = ty0; ty < ty1; ty++) {
         for (int tx = tx0; tx < tx1; tx++) {
             u32 p[64];
+            bud_tiles++;
             decode_tile_fast(t, tx * 8, ty * 8, p);
             u32* dst = base + (ty * 32 + tx) * 64;
             memcpy(dst, p, sizeof(p));
@@ -628,6 +644,8 @@ static void mark_textures_dirty(PS1_RECT* rect, const u64* changed_cols) {
 }
 
 static void C3D_ClearImage(PS1_RECT* rect, u_char r, u_char g, u_char b) {
+    unsigned long long ld_t0 = osGetTime();
+    bud_ldcalls++;
     u16 color = PackColor(r >> 3, g >> 3, b >> 3);
     int x0 = CLAMP(rect->x, 0, VRAM_W);
     int y0 = CLAMP(rect->y, 0, VRAM_H);
@@ -645,10 +663,13 @@ static void C3D_ClearImage(PS1_RECT* rect, u_char r, u_char g, u_char b) {
                     changed_cols[x >> 6] |= 1ULL << (x & 63);
             }
         }
+    bud_ld += osGetTime() - ld_t0;
     if (changed) mark_textures_dirty(rect, changed_cols);
 }
 
 static void C3D_LoadImage(PS1_RECT* rect, u_long* data) {
+    unsigned long long ld_t0 = osGetTime();
+    bud_ldcalls++;
     const u16* src = (const u16*)data;
     // Fast path for page/sprite writes: row memcmp + memcpy instead of a
     // per-pixel diff. This is the hot path for player/afterimage reloads.
@@ -663,7 +684,12 @@ static void C3D_LoadImage(PS1_RECT* rect, u_long* data) {
                 changed = 1;
             }
         }
-        if (changed) mark_textures_dirty(rect, NULL);
+        if (changed) {
+            bud_ld += osGetTime() - ld_t0;
+            mark_textures_dirty(rect, NULL);
+            return;
+        }
+        bud_ld += osGetTime() - ld_t0;
         return;
     }
     int changed = 0;
@@ -681,6 +707,7 @@ static void C3D_LoadImage(PS1_RECT* rect, u_long* data) {
                 }
             }
         }
+    bud_ld += osGetTime() - ld_t0;
     if (changed) mark_textures_dirty(rect, changed_cols);
 }
 static void C3D_StoreImage(PS1_RECT* rect, u_long* data) {
@@ -856,6 +883,10 @@ void Sotn3dsGpuInit(void) {
 }
 
 void Sotn3dsGpuPresent(void) {
+    unsigned long long fr_t0 = osGetTime();
+    if (bud_last_present) bud_loop += fr_t0 - bud_last_present;
+    bud_last_present = fr_t0;
+    bud_frames++;
     static unsigned fps_frames;
     static unsigned long long fps_last;
     fps_frames++;
@@ -863,13 +894,30 @@ void Sotn3dsGpuPresent(void) {
     if (fps_last == 0) {
         fps_last = now_ms;
     } else if (now_ms - fps_last >= 1000) {
-        printf("gpu_fps=%u\n", fps_frames);
+        unsigned nf = bud_frames ? bud_frames : 1;
+        printf(
+            "gpu_fps=%u frame=%.1f sync=%.1f loop=%.1f dec=%llums "
+            "fulls=%u tiles=%u ld=%llums/%u\n",
+            fps_frames, (double)bud_frame / nf, (double)bud_sync / nf,
+            (double)bud_loop / nf, bud_dec, bud_fulls, bud_tiles, bud_ld,
+            bud_ldcalls);
         fflush(stdout);
         fps_frames = 0;
+        bud_dec = 0;
+        bud_fulls = 0;
+        bud_tiles = 0;
+        bud_ld = 0;
+        bud_ldcalls = 0;
+        bud_frame = 0;
+        bud_sync = 0;
+        bud_loop = 0;
+        bud_frames = 0;
         fps_last = now_ms;
         dbg_ovf = 0;
     }
+    unsigned long long sync_t0 = osGetTime();
     C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
+    bud_sync += osGetTime() - sync_t0;
     C3D_FrameDrawOn(top);
     C3D_RenderTargetClear(top, C3D_CLEAR_ALL, 0x000000FF, 0);
     C3D_BindProgram(&program);
@@ -918,6 +966,7 @@ void Sotn3dsGpuPresent(void) {
     }
     C3D_FrameEnd(0);
     C3D_FrameReset();
+    bud_frame += osGetTime() - fr_t0;
     gpu_frame++;
     // All queued commands have been consumed. The next frame may upload
     // different sprite pages, so do not keep stale page textures.
