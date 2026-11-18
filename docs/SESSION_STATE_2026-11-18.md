@@ -1,13 +1,25 @@
-# SESSION STATE — READ THIS FIRST after compaction (2026-11-18)
+# SESSION STATE — READ THIS FIRST after compaction (2026-11-18, evening update)
 
 > **If you are resuming after compaction: read this file, then
 > `docs/C3D_60FPS_RESEARCH.md` (the active plan), then `docs/CURRENT_STATE.md`.**
 
 ## What we are working on RIGHT NOW
 
-**Goal: 60 fps on the GPU renderer.** Current state ~30 fps everywhere.
-The user wants performance work prioritized (HUD fix postponed, they don't
-mind it missing; aspect/seam polish postponed).
+**Goal: 60 fps on the GPU renderer.** Stable is ~30-34 fps everywhere.
+
+**AUDIO IS DONE (2026-11-18 evening):** batching fixed the 60-fps music
+stall; SFX fixed (voice slot release + SPU lock); voices fixed (mode-2
+guard); music loops acceptably (baked -256 sector calibration, see
+`docs/C3D_XA_LOOP_KNOWN_ISSUE.md` — parked by user decision, do not
+revisit unless asked). `dist/SOTN3DSGPU.3dsx` = LoopFinal lineage with
+all audio fixes.
+
+**NEXT: 60 fps via texture-cache indexing** (`docs/C3D_60FPS_RESEARCH.md`
+Part 1): `get_texture()`/`mark_textures_dirty()` scan all ~160 cache
+entries on every VRAM write (dozens/frame). Hash by (tpage, clut), skip
+dirty-marking when a write's memcmp shows no change, memcmp-gate palette
+writes. Measured headroom: no-decode + noaudio reached ~60, so after
+decode-cost work we should get near 60 with everything on.
 
 The measured matrix that defines the problem:
 
