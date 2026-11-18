@@ -1,38 +1,22 @@
 --- a/src/dra/sound.c
 +++ b/src/dra/sound.c
-@@ -21,6 +21,10 @@
- #define XA_CONFIG(i) g_XaMusicConfigs[i]
- #endif
- 
-+#ifdef SOTN3DS
-+void Psyz_CdSetXaLoop(unsigned int sector);
-+#endif
-+
- // files included as headers as data should not be aligned by 4
- #if !defined(VERSION_PC)
- __asm__(".pushsection .data\n"
-@@ -535,6 +539,14 @@
-             D_8013AE90 = XA_CONFIG(g_CurrentXaConfigId).unk228;
+@@ -544,7 +544,9 @@
+             unsigned int loop = XA_CONFIG(g_CurrentXaConfigId + 1).filter_channel_id +
+                                 XA_CONFIG(g_CurrentXaConfigId + 1).cd_addr + 150 +
+                                 g_CurCdPos;
+-            Psyz_CdSetXaLoop(loop);
++            // The config address includes the 150-sector pregap that
++            // MakeCdLoc/CdPosToInt strip; the stream cursor is in LBAs.
++            Psyz_CdSetXaLoop(loop - 150);
          }
-         address += g_CurCdPos;
-+#ifdef SOTN3DS
-+        {
-+            unsigned int loop = XA_CONFIG(g_CurrentXaConfigId + 1).filter_channel_id +
-+                                XA_CONFIG(g_CurrentXaConfigId + 1).cd_addr + 150 +
-+                                g_CurCdPos;
-+            Psyz_CdSetXaLoop(loop);
-+        }
-+#endif
+ #endif
          MakeCdLoc(address, &D_8013B640);
-         g_CdSoundCommandStep++;
-         /* fallthrough */
-@@ -585,6 +597,9 @@
-         cd_pos = XA_CONFIG(g_QueuedXaBgmId + 1).filter_channel_id +
+@@ -598,7 +600,7 @@
                   XA_CONFIG(g_QueuedXaBgmId + 1).cd_addr;
          cd_pos += CD_PREGAP_BLOCKS + g_CurCdPos;
-+#ifdef SOTN3DS
-+        Psyz_CdSetXaLoop(cd_pos);
-+#endif
+ #ifdef SOTN3DS
+-        Psyz_CdSetXaLoop(cd_pos);
++        Psyz_CdSetXaLoop(cd_pos - 150);
+ #endif
          MakeCdLoc(cd_pos, &D_8013B640);
          g_CdSoundCommandStep++;
-         /* fallthrough */

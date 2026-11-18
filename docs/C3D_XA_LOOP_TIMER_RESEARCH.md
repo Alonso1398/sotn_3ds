@@ -238,3 +238,11 @@ correctness—the safety net uses the same target as the game would.
 across `close_track_file()` (moving the clear to `psyz_stop()`), so the
 `CdlReadN` issued right after `Psyz_CdSetXaLoop()` no longer erases the
 target. Expected xarewind target: `208509` for Alchemy Lab.
+
+## Final pregap correction
+
+The trace's fallback target (192719) vs printed address (192869) showed the
+150-sector pregap: config addresses passed through `MakeCdLoc` include it,
+but `xa_stream_start_sector`/`file offset` are LBAs after
+`CdPosToInt` strips it. The loop target therefore landed 150 sectors
+(~2 s) late. Both loop hooks now subtract 150 before storing the target.
