@@ -1,0 +1,99 @@
+# Research: XA music never loops — the broken playback clock (2026-11-18)
+
+Research-only. Follows `C3D_AUDIO_LOOP_RESEARCH.md`.
+
+## The mystery chain
+
+1. "Music ends at the proper point, doesn't loop" — looked like an exact
+   region end (we tried `unk228` region math).
+2. "Music restarts but replays the intro" — auto-rewind to stream start.
+3. "Music restarts from the middle of the intro" — even `Psyz_CdSetXaLoop`
+   with the next config's address restarts mid-intro.
+
+**Resolution: none of those were real boundaries.** The music ends when the
+XA stream simply runs out of matching sectors *at our actual frame rate*,
+and everything about "where" it restarts depends on how long the game has
+run. The track always dies after the same *wall-clock* duration, not at a
+disc position.
+
+## Root cause: `VSync` is not a clock
+
+SOTN loops XA music by comparing `unk228` against elapsed 60 Hz frames
+(`CdSoundStartXaPlayback`): `VSync(-1) - D_8013AEF4 >= D_8013AE90`.
+
+PsyZ 3DS:
+
+```c
+int VSync(int mode) {
+    if (mode < 0) return Psyz_VideoVSync(-1);   // ← always returns 0!
+    ...
+    return elapsed;                              // also always 0
+}
+```
+
+`Psyz_VideoVSync` is implemented as: `mode==0 → Sotn3dsPresent(); return 0`.
+There is **no VBlank counter anywhere**. The game's "elapsed frames" is
+therefore **always 0**:
+
+- `D_8013AEF4 = VSync(-1)` records 0 at music start.
+- `VSync(-1) - D_8013AEF4 = 0 - 0 = 0` forever.
+- `D_8013AE90 >= 0` is always true → `CdSoundStartXaPlayback` returns
+  early every frame → **no loop command is ever queued**. This also
+  explains all previous "ended at proper point" observations: the game was
+  never timing anything; only the audio thread's own consumption ended the
+  stream.
+
+The audio thread has the only functioning timebase
+(`Psyz_RcntAdd(num_frames)`), and it feeds the real-time SPU/root-counter
+interrupts (CD step timers etc.) — but NOT the VSync frame counter the
+music loop uses.
+
+## Why the auto-rewind lands "mid-intro"
+
+The rewind only fires after the stream has run out (64 non-matching
+sectors), i.e., after ~intro+loop sectors have been consumed *at our
+wall-clock rate*. The position where the disc happens to end has nothing to
+do with the game's intended loop point — hence "middle of the intro" was
+just where the last scan ended. All address arithmetic (channel additions,
+pregap, ×1.25) was a red herring; the addresses in `Psyz_CdSetXaLoop` are
+probably fine.
+
+## The fix: a real VSync counter (small, correct)
+
+Make `VSync` return real elapsed VBlank frames:
+
+1. In `Sotn3dsGpuPresent` (or `Sotn3dsPresent`), which runs once per
+   presented frame on the main thread, increment a global counter.
+   `VSync(0)` already calls it. Use the 3DS VBlank-count (e.g. from
+   `gspGetVBlankCount()` — cheap, no waiting) or count presentations.
+2. `VSync(-1)` returns that counter; `VSync(0)` returns the *delta* since
+   the previous `VSync(0)` call (typically 1, matching PS1 semantics where
+   VSync(0) returns the number of frames passed... on PS1, `VSync(0)`
+   blocks until VBlank and returns elapsed VBlanks since the last call).
+3. Keep everything else unchanged. The game's loop timer then advances at
+   our true frame rate: at ~34 fps the track that loops after 57 s of 60 Hz
+   frames loops after ~100 s wall-clock. Optionally scale by 60/real_fps to
+   loop at real-time — but PS1 semantics is frames, so a 30 fps port loops
+   music slower; the auto-rewind safety net stays for when the stream ends
+   before the timer.
+
+Design choice documented, not yet implemented (research mode).
+
+## Rejected/deferred
+
+- Region-length stops (0006, tried; wrong semantics, reverted).
+- Trusting `D_8013B65C`/`Sotn3dsPresent`'s wall clock: we already print
+  `gpu_fps`; do NOT convert the game to wall-clock pacing — the whole game
+  is frame-driven; faking only VSync(-1) is minimal and exact.
+
+## Validation plan
+
+1. Implement the VBlank counter; instrument `xa4`/`xa6` debug prints
+   (`SOTN3DSGPULoopDebug` already built but unrun — reuse if handy).
+2. On hardware: enter a music room, wait ~2× intro duration; expect an
+   `xa6` print (game-issued loop command) and a correct loop jump.
+3. Verify `SoundWait`/`CdStep_DiskErr` paths still behave (they consume
+   `VSync(-1)` deltas too: `D_8013B65C`, `D_8013AEF4`).
+4. At 60 fps, loop timing equals PS1 exactly; at ~34 fps loops occur at
+   ~1.76× wall time — acceptable, and the 64-sector auto-rewind keeps music
+   continuous meanwhile.
