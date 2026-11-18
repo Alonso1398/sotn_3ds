@@ -52,6 +52,9 @@ typedef struct {
     int updates;
     int texel_scale;
     u64 used_mask[4]; // CLUT indices referenced by this page (4bpp/8bpp)
+    u64 pending_tiles[8]; // 32x32 page tiles needing decode
+    int tile_pending;
+    unsigned last_used_frame;
 } TexCache;
 
 static u16 vram[VRAM_W * VRAM_H];
@@ -65,6 +68,8 @@ static C3D_AttrInfo attr;
 static C3D_BufInfo buf;
 static TexCache textures[MAX_TEX];
 static int texture_count;
+static unsigned gpu_frame;
+static unsigned dbg_ovf;
 static unsigned dbg_hits, dbg_misses, dbg_decodes, dbg_uploads, dbg_dirty;
 static C3D_Tex white_tex;
 static C3D_Tex perf_tex;
@@ -140,6 +145,22 @@ static void decode_texture_full(TexCache* t) {
 static void decode_texture_rect(TexCache* t) {
     if (!t->initialized || t->dirty == 2) {
         decode_texture_full(t);
+        return;
+    }
+    if (t->tile_pending) {
+        u32* base = (u32*)t->tex.data;
+        for (int tile = 0; tile < 512; tile++) {
+            if (!(t->pending_tiles[tile >> 6] & (1ULL << (tile & 63))))
+                continue;
+            int tx = tile & 31, ty = tile >> 5;
+            u32 p[64];
+            decode_tile_fast(t, tx * 8, ty * 8, p);
+            memcpy(base + tile * 64, p, sizeof(p));
+        }
+        C3D_TexFlush(&t->tex);
+        for (int i = 0; i < 8; i++) t->pending_tiles[i] = 0;
+        t->tile_pending = 0;
+        t->dirty = 0;
         return;
     }
     int x0 = CLAMP(t->dx0, 0, 256);
@@ -241,6 +262,7 @@ static int get_texture(u16 tpage, u16 clut, int raw) {
         if (textures[i].used && textures[i].tpage == tpage &&
             textures[i].clut == clut) {
             id = i;
+            textures[i].last_used_frame = gpu_frame;
             dbg_hits++;
             break;
         }
@@ -248,9 +270,26 @@ static int get_texture(u16 tpage, u16 clut, int raw) {
     if (id < 0) {
         dbg_misses++;
         if (texture_count >= MAX_TEX) {
-            return 0;
+            int victim = -1;
+            unsigned oldest = ~0u;
+            for (int i = 0; i < texture_count; i++) {
+                if (!textures[i].used) continue;
+                if (textures[i].last_used_frame == gpu_frame) continue;
+                if (textures[i].last_used_frame < oldest) {
+                    oldest = textures[i].last_used_frame;
+                    victim = i;
+                }
+            }
+            if (victim < 0) {
+                dbg_ovf++;
+                return 0;
+            }
+            C3D_TexDelete(&textures[victim].tex);
+            id = victim;
+            dbg_ovf++;
+        } else {
+            id = texture_count++;
         }
-        id = texture_count++;
         TexCache* t = &textures[id];
         t->tpage = tpage;
         t->clut = clut;
@@ -258,6 +297,10 @@ static int get_texture(u16 tpage, u16 clut, int raw) {
         t->initialized = 0;
         t->dirty = 2;
         t->updates = 0;
+        t->last_used_frame = gpu_frame;
+        t->tile_pending = 0;
+        for (int i = 0; i < 8; i++) t->pending_tiles[i] = 0;
+        for (int i = 0; i < 4; i++) t->used_mask[i] = 0;
         t->dx0 = t->dy0 = 0;
         t->dx1 = t->dy1 = 256;
         t->page_x = (tpage & 0xf) * 64;
@@ -525,18 +568,21 @@ static void mark_textures_dirty(PS1_RECT* rect, const u64* changed_cols) {
         int y0 = CLAMP(rect->y - t->page_y, 0, 256);
         int x1 = CLAMP((rect->x + rect->w - t->page_x) * scale, 0, 256);
         int y1 = CLAMP(rect->y + rect->h - t->page_y, 0, 256);
-        if (t->dirty == 0) {
-            t->dx0 = x0;
-            t->dy0 = y0;
-            t->dx1 = x1;
-            t->dy1 = y1;
-            t->dirty = 1;
-        } else {
-            if (x0 < t->dx0) t->dx0 = x0;
-            if (y0 < t->dy0) t->dy0 = y0;
-            if (x1 > t->dx1) t->dx1 = x1;
-            if (y1 > t->dy1) t->dy1 = y1;
-        }
+        if (x0 >= x1 || y0 >= y1) continue;
+        int tx0 = x0 / 8, ty0 = y0 / 8;
+        int tx1 = (x1 + 7) / 8, ty1 = (y1 + 7) / 8;
+        // PS1 quads can sample one texel outside their LoadImage rect.
+        if (tx0 > 0) tx0--;
+        if (ty0 > 0) ty0--;
+        if (tx1 < 32) tx1++;
+        if (ty1 < 32) ty1++;
+        for (int ty = ty0; ty < ty1; ty++)
+            for (int tx = tx0; tx < tx1; tx++) {
+                int tile = ty * 32 + tx;
+                t->pending_tiles[tile >> 6] |= 1ULL << (tile & 63);
+            }
+        t->tile_pending = 1;
+        t->dirty = 1;
     }
 }
 
@@ -776,10 +822,11 @@ void Sotn3dsGpuPresent(void) {
     if (fps_last == 0) {
         fps_last = now_ms;
     } else if (now_ms - fps_last >= 1000) {
-        printf("gpu_fps=%u\n", fps_frames);
+        printf("gpu_fps=%u ovf=%u\n", fps_frames, dbg_ovf);
         fflush(stdout);
         fps_frames = 0;
         fps_last = now_ms;
+        dbg_ovf = 0;
     }
     C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
     C3D_FrameDrawOn(top);
@@ -830,6 +877,7 @@ void Sotn3dsGpuPresent(void) {
     }
     C3D_FrameEnd(0);
     C3D_FrameReset();
+    gpu_frame++;
     // All queued commands have been consumed. The next frame may upload
     // different sprite pages, so do not keep stale page textures.
 }
