@@ -1,0 +1,27 @@
+--- a/psyz/src/platform/3ds/3ds_gpu.c
++++ b/psyz/src/platform/3ds/3ds_gpu.c
+@@ -123,7 +123,13 @@
+ #define PRESENT_W 320
+ #define PRESENT_H 240
+ 
++// VSync(-1) must advance once per presented frame: SOTN uses it to drive
++// its XA music loop timer. PsyZ previously always returned 0 here, so the
++// game's loop condition was static and it never re-seeked the track.
++static int g_vblank_count;
++
+ void Sotn3dsPresent(void) {
++    g_vblank_count++;
+     static unsigned fps_frames;
+     static u64 fps_last;
+     static unsigned present_frames;
+@@ -244,6 +250,10 @@
+ int Psyz_VideoVSync(int mode) {
+     if (mode == 0) {
+         Sotn3dsPresent();
++        return 0;
++    }
++    if (mode < 0) {
++        return g_vblank_count;
+     }
+     return 0;
+ }
