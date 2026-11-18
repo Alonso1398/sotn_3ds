@@ -40,13 +40,39 @@ Both keep the audio thread and full SPU mixer running but, when
 without reading the track file. Music is silent, but all other audio/mixer
 work continues.
 
-Test matrix with that build:
+Measured with the **no-decode combo** (`AudioNoStreamNoDecode`):
 
-| `nostream` file | expected signal |
+| `nostream` file | result |
 |---|---|
-| absent | normal music, ~30 fps (baseline) |
-| present | if ~60 → **SD streaming** is the cost; prebuffer music into RAM |
-| present | if still ~30 → mixer/memory-bandwidth cost; optimize mixer |
+| absent | ~30 fps (music streaming) |
+| **present** | **~60 fps, SFX still audible** |
+
+**Confirmed: the CDDA/XA music stream path is the entire music penalty.**
+With reads suppressed, the mixer and SFX still run and FPS returns to ~60.
+Extracted game files are irrelevant; the trace is the stream read/decode path.
+
+## Remaining question: CPU decode vs SD I/O
+
+`nostream` also removes XA/CDDA decoding, so it does not distinguish:
+
+- **SD I/O stalls** (small XA sector reads contending with game ISO reads), vs
+- **XA decode CPU** on the audio thread.
+
+Diagnostic build `dist/SOTN3DSGPUAudioStatsNoDecode.3dsx` (decode frozen,
+audio core fix on) prints once per second:
+
+- `amix=%.1fms/s max=%llums calls=%u` — audio-thread time inside
+  `Psyz_SpuPullSamples` (mixing + XA pull)
+- `cdio=%.1fKB/s reads=%llu pulls=%llu` — music bytes and `fread` count
+  per second
+
+Interpretation:
+
+| signal | meaning |
+|---|---|
+| `amix` near the ~33 ms/frame budget (hundreds of ms/s) | mixer/XA decode CPU is the cost |
+| `amix` small (<30 ms/s) but `cdio` large or FPS low | SD I/O stall; batch/prebuffer |
+| `cdio` enormous (many MB/s / thousands of reads) | XA scan bug: filter/channel mismatch causing the whole image to be scanned |
 
 ## If SD streaming is confirmed
 
