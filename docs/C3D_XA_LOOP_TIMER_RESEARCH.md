@@ -118,3 +118,70 @@ queues the loop command, and `CdSoundCommand6` re-seeks to the configured
 loop point. At 30–34 fps the loop period is stretched by 60/actual_fps
 (frames, not wall time), which matches PS1 timer semantics; the auto-rewind
 safety net remains for any gap before the command.
+
+## Addendum: why the loop point is still wrong (2026-11-18, research)
+
+With the VSync clock in place the game loop timer should finally advance,
+yet hardware still reports "restarts before the intended loop point".
+Re-reading `func_80133FCC` with the clock in mind:
+
+```c
+if (g_PlayingXaBgmId == 0) return;       // music active
+if (D_801390A0 != 0) return;             // CD command machine idle
+D_8013B65C = VSync(-1) - D_8013AEF4;
+if (D_8013AE90 >= D_8013B65C) return;   // elapsed < track length
+switch (D_80139014) { case 1: re-arm timers; case 0: queue loop command; }
+```
+
+Two failure modes remain, and both match the symptom:
+
+### Failure mode A: the loop command *is* issued, but early
+
+The elapsed-time clock now advances at our true frame rate, but the
+*audio* consumed sectors at the audio thread's own real-time rate. These
+are different clocks:
+
+- Timer clock: main thread VSync ticks (~30–34/s).
+- Stream clock: audio thread pulls (44100/s *pulls* — with quota/batching,
+  roughly real time).
+
+On real PS1 both clocks are locked (drive speed = 75 sectors/s = wall
+time = VSync 60). In our port, if the audio thread stalls or runs at a
+different rate than the main thread's VSync counter, `D_8013AE90` frames
+expire **before** the audio consumed the full track region, and the game
+issues its loop command (or re-arms) while the stream is still in the
+middle of the intro → seek to the loop target lands "before" the intended
+musical point, exactly as observed ("restarts before the loop point").
+
+Sub-causes to check: audio pull rate != 44100/s sustained (quota 30%!
+batched reads of 150 KB per ~0.85 s — any hiccup stretches wall-time vs
+frame-count), or `VSync(0)`'s counter advancing slower than real time
+(SYNCDRAW pacing at 30 fps).
+
+### Failure mode B: `D_801390A0` stuck / command queue drops the loop
+
+If the loop command (case 0/1) is processed while another CD sound command
+is mid-step, `AddCdSoundCommand` may be skipped; with the auto-rewind
+active the music restarts early regardless, masking the game's own (never
+or late) loop.
+
+## Discriminating test (use `SOTN3DSGPULoopTrace.3dsx`)
+
+- `xa6` printed **at the wrong time / before `xarewind`**: failure mode A
+  — clocks unsynchronized. Fix options:
+  1. scale `VSync(-1)` by the true elapsed wall-time × 60 (make the game
+     timer real-time instead of frame-count) — small change in the 3DS
+     VSync, keeps PS1 behavior at 60 fps;
+  2. or feed the elapsed count from the audio thread's consumed sector
+     count (audio-clock-driven looping, exact but coupled).
+- `xa6` **never printed** while `xarewind` fired: failure mode B —
+  investigate `D_801390A0`/command-queue, not the clock.
+- `xa6` printed **after `xarewind`, close to the full track length**:
+  clocks fine; the loop seek itself is landing early — then check the
+  `xa6 pos`/`cdloop target` values against config 47 (`0x26078` +
+  channel + pregap + curpos).
+
+Note: `SOTN3DSGPULoopTrace.3dsx` prints `xa4` (start), `cdloop target`
+(loop address at start), `xarewind cur/target` (auto-rewind), `xa6` (game
+loop command). The transcription of a single loop cycle will identify the
+failure mode conclusively.
