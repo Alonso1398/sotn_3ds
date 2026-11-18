@@ -110,3 +110,56 @@ Options, best first:
 
 - Extracting the game ISO into thousands of files: does not help; the single
   `.bin` is the best layout for sequential SD reads.
+
+
+## Second stats run (2026-11-18, music room)
+
+```
+gpu_fps=13
+amix=344.0ms/s max=8ms calls=43
+gpu_fps=30
+amix=352.0ms/s max=8ms calls=44
+gpu_fps=27
+amix=1000+ms/s max=458ms calls=9
+gpu_fps=31
+amix=566ms/s max=472ms calls=8
+gpu_fps=30
+amix=1212ms/s max=458ms calls=12
+...
+```
+
+Two distinct phases:
+
+- **healthy**: `amix≈344–352 ms/s`, `max 8 ms`, `calls 43–44` — all buffers
+  complete; mixer is not the problem.
+- **music**: `amix≈960–1212 ms/s`, `max≈450–472 ms`, `calls 8–12` — a single
+  `Psyz_SpuPullSamples` call blocks for almost half a second; only a quarter
+  of the required buffers are produced. This is a blocking I/O stall, not
+  CPU mixing (mixing 1024 frames cannot take 450 ms).
+
+`cdio` did not appear in the console capture even though the code should
+print it; the stats build needs a follow-up to confirm libcd's `printf` is
+actually linked/executed (possibly `__3DS__` guard or build-order issue).
+However, the wall-clock max is already conclusive: the XA/CDDA pull blocks
+on the SD read path.
+
+## Research question for the next (research-only) pass
+
+Design a fix that removes SD reads from the music hot path without breaking
+PS1 CD/XA semantics:
+
+1. Determine where SOTN XA music lives (Track 1 ISO files vs separate track),
+   how `XA_CONFIG.cd_addr`/`filter_file` map to sectors, and typical track
+   length in sectors/MB.
+2. Decide between:
+   - prebuffering a whole XA music stream into RAM on `CdlReadN` (need end
+     detection and memory budget), or
+   - a large read-ahead ring/batched sector reads (64–256 sectors) that
+     keeps `xa_read_and_decode_sector` off the SD hot path,
+     or
+   - extracting only the XA/music assets to separate SD files and reading
+     them with large sequential chunks (not full game extraction).
+3. Account for seeking/looping/pausing (`CdlSetloc`, `CdlPause`,
+   `CdlSeekL`, `CdlDataEnd`), and the 3DS heap budget.
+4. Produce a code-level design in `docs/` before implementation; no source
+   changes in research mode.
