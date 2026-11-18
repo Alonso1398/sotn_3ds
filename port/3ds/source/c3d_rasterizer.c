@@ -52,7 +52,7 @@ typedef struct {
     int updates;
     int texel_scale;
     u64 used_mask[4]; // CLUT indices referenced by this page (4bpp/8bpp)
-    u64 pending_tiles[8]; // 32x32 page tiles needing decode
+    u64 pending_tiles[16]; // 32x32 page tiles needing decode (1024 tiles)
     int tile_pending;
     unsigned last_used_frame;
 } TexCache;
@@ -149,7 +149,7 @@ static void decode_texture_rect(TexCache* t) {
     }
     if (t->tile_pending) {
         u32* base = (u32*)t->tex.data;
-        for (int tile = 0; tile < 512; tile++) {
+        for (int tile = 0; tile < 1024; tile++) {
             if (!(t->pending_tiles[tile >> 6] & (1ULL << (tile & 63))))
                 continue;
             int tx = tile & 31, ty = tile >> 5;
@@ -158,7 +158,7 @@ static void decode_texture_rect(TexCache* t) {
             memcpy(base + tile * 64, p, sizeof(p));
         }
         C3D_TexFlush(&t->tex);
-        for (int i = 0; i < 8; i++) t->pending_tiles[i] = 0;
+        for (int i = 0; i < 16; i++) t->pending_tiles[i] = 0;
         t->tile_pending = 0;
         t->dirty = 0;
         return;
@@ -299,7 +299,7 @@ static int get_texture(u16 tpage, u16 clut, int raw) {
         t->updates = 0;
         t->last_used_frame = gpu_frame;
         t->tile_pending = 0;
-        for (int i = 0; i < 8; i++) t->pending_tiles[i] = 0;
+        for (int i = 0; i < 16; i++) t->pending_tiles[i] = 0;
         for (int i = 0; i < 4; i++) t->used_mask[i] = 0;
         t->dx0 = t->dy0 = 0;
         t->dx1 = t->dy1 = 256;
