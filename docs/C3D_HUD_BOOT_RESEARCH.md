@@ -99,3 +99,77 @@ but there is nothing left to win there while game logic paces at 30.
 4. Pixel-perfect 1:1 aspect option + seam-free scaled mode.
 5. Then features: bottom-screen map, stereoscopic 3D (GPU path makes both
    viable at 30 fps).
+
+---
+
+## Part B revised: are we soft-capped at 30 fps? (IMPORTANT)
+
+The user is right to push on this. What the source actually shows:
+
+**There is NO 30 Hz cap in the game loop.** `MainGame` (`src/dra/42398.c`)
+calls `VSync(D_8003C73C)` where `D_8003C73C = 0` (mode 0 = single vblank
+wait). SOTN's game logic is paced to **vblank = 60 Hz on NTSC**; g_Timer
+increments per loop. (PsyZ even documents "VSync(n>1) paces a single frame,
+not n vblanks" — with mode 0 every call waits exactly one vblank.)
+
+**Why we see 30:** on 3DS, `VSync(0)` → `Psyz_VideoVSync(0)` →
+`Sotn3dsPresent()`:
+
+- software path: `gfxSwapBuffers(); gspWaitForVBlank();` — 60-capable
+- **GPU path: `C3D_FrameBegin(C3D_FRAME_SYNCDRAW)` … `C3D_FrameEnd(0)`**
+
+`C3D_FRAME_SYNCDRAW` performs `C3D_FrameSync()` **before** drawing — it
+blocks until the *previous* frame's GPU work completes, then presents. If the
+CPU work (game logic + decode + primitive parse) plus this sync exceeds one
+vblank (16.6 ms), the present **misses** the next vblank and effectively
+presents on every other vblank → a hard "30 fps look". So our 30 is a
+*pacing artifact of SYNCDRAW + per-frame CPU time*, not a logic cap.
+
+This also reframes Part B: the CD room's earlier 45–60 meant CPU+GPU work
+fit inside a vblank; now ~30 means we're just over the 16.6 ms budget in
+that room too (probably the same decode/parse work as elsewhere, previously
+hidden by overshoot). **The ceiling to chase is 60 fps**, which means
+halving the ~16+ ms frame budget.
+
+### What the budget is made of (measured/known)
+
+- decode work: now small (pending-tile masks; dec_ms ~1–2 ms during
+  movement)
+- primitive parse + vertex build: `C3D_PushPrim` for every prim every frame
+  (thousands of calls; was measurable as `psx=` earlier)
+- game logic + entities + tilemap build: the bulk; runs in one thread
+- `C3D_FRAME_SYNCDRAW` serialisation: adds the previous frame's GPU time
+  to every frame's CPU time
+- audio thread on another core
+
+### Options to reach 60 (ranked, with rough effort)
+
+1. **Drop SYNCDRAW, use `C3D_FRAME_NONBLOCK` + proper double buffering**
+   (vertices are already a persistent linear buffer; needs a second vertex
+   buffer so the GPU reads frame N while the CPU builds N+1). Removes the
+   serialization; likely 30 → 35–45 alone. Low risk, well-understood.
+2. **`gspWaitForVBlank` accounting**: `Sotn3dsGpuPresent` currently does not
+   itself wait (C3D does via FrameEnd transfer). Verify the actual wait
+   point; a manual early-vblank-wait structure can prevent present thrash.
+3. **Second-core decode + primitive parse offload** (APT time-limit thread,
+   documented in earlier research): moves decode and possibly the prim →
+   vertex conversion off the main core. The audio thread already proves the
+   second core works.
+4. **Optimise the parse path**: `Draw_PushPrim` re-parses every packet every
+   frame (software-style). A dirty-flagged OT (rebuild only when the game
+   re-adds prims) or caching vertex ranges per OT entry is bigger surgery
+   but attacks the largest CPU cost.
+5. **Frame pacing fallback**: if 60 is not reachable for all rooms, an
+   optional 30-locked mode (present every other vblank) at least makes 30
+   *consistent* (no 25–30 wobble), which reads better than fluctuation.
+
+### Verification steps before implementing
+
+- stats build with `frame_ms=` (total loop time) + `dec_ms`: confirm the
+  16.6 ms budget split in the CD room and Alchemy Lab
+- quick experiment: `C3D_FRAME_NONBLOCK` only (no double buffer) to see the
+  direction of the change (may tear; purely diagnostic)
+
+Recommendation: do the HUD fix (Part A) first — it's small and independent —
+then pursue 60 fps via option 1 (NONBLOCK + double buffer), then 3/4 if
+needed. Update docs/PERFORMANCE.md afterwards with the new budget numbers.
