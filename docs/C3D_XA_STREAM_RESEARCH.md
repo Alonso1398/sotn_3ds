@@ -170,3 +170,33 @@ Replace the per-sector `fread` with a **64-sector read buffer**
 Phase 1 + Phase 3 together (both trivial), measure; then Phase 2
 correctness; Phase 4 only if measurement demands it. Estimated: Phase 1 is
 a ~40-line change in `libcd.c` (+ patch `patches/psyz/0005-xa-batched-reads.patch`).
+
+## Implementation result (2026-11-18)
+
+Phase 1 (64-sector XA/CDDA batches) + Phase 3 (`APT_SetAppCpuTimeLimit`)
+implemented.
+
+**Important correction from hardware testing:** `APT_SetAppCpuTimeLimit(80)`
+is rejected/ineffective on this setup and silently leaves the audio thread on
+core 0, which caps the *entire* game at ~30 fps (even in rooms with no music).
+**30 is the safe stock value.** Do not raise it without verifying success.
+
+Measured with **batched reads + quota 30 + decode frozen**:
+
+- near 60 fps
+- music smooth, no chopping
+- SFX working
+
+So batching removed the XA stall; the core-1 quota only needs to remain at
+30. With normal decode the ceiling is now the texture-decode cost (~34), and
+the next performance task is the texture-cache indexing work in
+`docs/C3D_60FPS_RESEARCH.md` Part 1.
+
+Implementation:
+
+- `patches/psyz/0005-xa-batched-reads.patch` — 64-sector static batch buffer
+  for XA, CDDA buffer 8→64 sectors (150 KB each), scan/filter in RAM.
+- `port/3ds/source/game_main.c` — `APT_SetAppCpuTimeLimit(30)` before audio
+  init.
+- Test artifacts: `SOTN3DSGPUAudioBatchApt30NoDecode.3dsx` (~60), and
+  `SOTN3DSGPUAudioBatchApt30.3dsx` (normal decode).
