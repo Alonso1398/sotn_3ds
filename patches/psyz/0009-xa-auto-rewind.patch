@@ -1,0 +1,53 @@
+--- a/psyz/src/psyz/libcd.c
++++ b/psyz/src/psyz/libcd.c
+@@ -406,6 +406,10 @@
+ static size_t xa_batch_pos;
+ static size_t xa_batch_count;
+ 
++// Start of the current XA stream, for the auto-rewind safety net.
++static long xa_stream_offset = -1;
++static int xa_stream_start_sector;
++
+ // CdlDataEnd is detected on the audio thread but must be delivered to the
+ // game on the main thread: the callback can mutate the CD load state machine.
+ static volatile int cd_data_end_pending = 0;
+@@ -444,6 +448,7 @@
+         track_file = NULL;
+     }
+     track_file_track = NULL;
++    xa_stream_offset = -1;
+     xa_batch_reset();
+ }
+ static s16 cd_buf[CD_BUF_FRAMES * N_CHANNELS];
+@@ -602,8 +607,16 @@
+     unsigned char sector[SECTOR_SIZE];
+     while (1) {
+         if (xa.scan_miss > 512) {
+-            // No matching XA sector for ~1.2 MB: end of stream. Stop scanning
+-            // instead of reading through the rest of the disc image.
++            // No matching XA sector for ~1.2 MB. Rewind to the start of the
++            // current stream instead of scanning the rest of the disc: the
++            // game's loop timer may be late, and silence would result.
++            if (xa_stream_offset >= 0 && track_file &&
++                fseek(track_file, xa_stream_offset, SEEK_SET) == 0) {
++                xa_batch_reset();
++                xa_reset_stream();
++                xa.cur_abs_sector = xa_stream_start_sector - 1;
++                continue;
++            }
+             return 0;
+         }
+         if (!xa_read_batch_sector(sector)) {
+@@ -874,9 +887,11 @@
+     if (open_track_at_cd_pos()) {
+         return;
+     }
++    xa_stream_offset = ftell(track_file);
++    xa_stream_start_sector = CdPosToInt(&CD_pos);
+     Psyz_AudioLock();
+     xa_reset_stream();
+-    xa.cur_abs_sector = CdPosToInt(&CD_pos) - 1;
++    xa.cur_abs_sector = xa_stream_start_sector - 1;
+     xa.active = 1;
+     is_playing = 1;
+     Psyz_AudioUnlock();
