@@ -69,3 +69,20 @@ tile-range flush:
   ~1–3 ms CPU above the 16.6 ms budget.
 - Audio with music costs ~4–5 ms/frame in the old measurements; quota 60
   makes it worse (bus contention), so it is not a simple scheduling knob.
+
+## CPU/game-logic split (2026-11-19, ~50 fps stable + prim stats)
+
+| config | loop | frame | sync | prim (CPU/s) | fps |
+|---|---|---|---|---|---|
+| idle, audio | 20.8–33.7 | 2.1–2.4 | 0 | 105–187 ms/s | 38–48 |
+| moving, audio | 21–22 (spikes 32) | ~2 | 0 | 109–159 ms/s | 44–50 |
+| idle, no audio | 19.1–21.7 | ~2 | 0 | 103–117 ms/s | 47–52 |
+
+`prim` ≈ 2–3 ms/frame (24k calls/s ≈ 480/frame). Remaining
+`loop − frame − prim` ≈ **15 ms/frame = game simulation/emulation**, the
+dominant term. Audio costs ~2 ms/frame; present ~2 ms; to reach 60 from
+19.2 ms (no audio) needs ~2.6 ms, so prim + audio are the practical targets.
+Idle loop spikes to 33 ms cause the occasional fps dips.
+
+Next experiment: one-entry fast path in `get_texture()` (most consecutive
+primitives reuse the same tpage/CLUT) to cut the primitive-building cost.
