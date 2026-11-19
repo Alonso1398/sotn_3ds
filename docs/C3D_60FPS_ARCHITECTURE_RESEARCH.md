@@ -173,3 +173,14 @@ next one (2-vblank frames). This reframes the whole plan:
 2. NDSP `BUF_FRAMES` 1024 → 2048: halves wakeups and wavebuf svc calls;
    latency ~186 ms, acceptable for SOTN.
 3. Then re-measure the no-decode+audio loop: target ≤ 16.6 ms.
+
+### Quota and NDSP experiments: both FAILED on hardware (2026-11-18)
+
+- `APT_SetAppCpuTimeLimit(60)`: hard freeze, same signature as the
+  NONBLOCK freezes. (Reinterpreted: the earlier "80 caps at 30 fps" was
+  likely also a freeze-in-progress.) **30 is the only accepted value.**
+- NDSP `BUF_FRAMES` 2048: hard freeze as well. **1024 is the ceiling.**
+- Audio-side contention experiments are exhausted. The 4.5 ms/frame audio
+  cost with the safe configuration stands.
+- Remaining path to 60: profile and reduce the game-logic/main-loop CPU
+  (~15.5 ms) and/or the FCRAM bus pressure via VRAM textures (B).

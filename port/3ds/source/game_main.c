@@ -38,10 +38,9 @@ int main(int argc, char** argv) {
 #endif
     osSetSpeedupEnable(true);
     // Reserve CPU time on the system core so the audio thread can live on
-    // core 1 instead of competing with the game on core 0. 30 is the value
-    // stock firmware accepts; 80 was rejected and silently put audio back on
-    // core 0, capping the whole game near 30 fps. Without this call,
-    // threadCreate(..., core_id=1) falls back to core 0.
+    // core 1 instead of competing with the game on core 0. 30 is the ONLY
+    // value this firmware accepts: both 60 and 80 hard-freeze the system
+    // minutes in. Do not retry other values.
     if (R_FAILED(APT_SetAppCpuTimeLimit(30))) {
         printf("warning: APT_SetAppCpuTimeLimit failed; audio stays on core 0\n");
     }
