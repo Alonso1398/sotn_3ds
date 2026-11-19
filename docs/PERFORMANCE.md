@@ -2,32 +2,34 @@
 
 Last updated: 2026-11-19
 
-## Current (GPU/C3D stable)
+## Current (stable GPU)
 
-- **~49–50 fps idle** in normal rooms, with occasional recoverable dips
-  while moving; CD/no-music rooms similar or slightly better.
-- Software fallback: ~19 fps.
-- Frame budget line (`gpu_fps frame sync loop dec fulls tiles ld`) is in
-  the stable build; `sync≈0` after the overlap + flush work.
+- **60 fps stable**, 60 Hz VBlank cap; **~120 fps uncapped** (2x headroom).
+- Software fallback ~19 fps (CPU rasterizer; replay fix helps but does not
+  reach 60).
 
-## Milestones this session (30 → 50)
+## The decisive discovery
 
-1. **Texture flush coalescing** — `C3D_TexFlush` flushes the whole 256 KB
-   texture; decoder now marks dirty and present flushes each used texture
-   at most once per frame. 45 → 48–50.
-2. **Dirty tile-range flush** — flush only first..last changed 8×8 tile
-   via `GSPGPU_FlushDataCache`; kept (no regression).
-3. **NONBLOCK overlap** — CPU and GPU run in parallel with rotating
-   vertex buffers / static BufInfos (the earlier freeze was a
-   per-frame `BufInfo_Add` bug, not NONBLOCK). 30 → 40–45.
-4. **Audio fixes** (previous pass): 64-sector XA/CDDA batching, SPU
-   lock/voice release, mode-2 loop guard, VSync clock, 372 ms ring,
-   APT 30 only.
+The PC replay feature was enabled by default on 3DS: `RecordFrame()`
+`fwrite`s a pad+drift record and **`fflush`es the SD card every frame**.
+That synchronous write cost ~17 ms/frame and kept the SD/FS bus busy
+(moving dips, audio micro-stutters). Disabled by default on 3DS; explicit
+replay/demo remains supported. Patch
+`patches/sotn-ultimate/0030-disable-3ds-replay-recording.patch`.
 
-## Historical / technique notes
+## Renderer work that remains valuable
 
-- Earlier software-renderer profiling and C3D decode measurements are in
-  `PERFORMANCE_60FPS_MEASUREMENTS.md`, `C3D_60FPS_RESEARCH.md`, and
-  `C3D_60FPS_ARCHITECTURE_RESEARCH.md`.
-- Failed approaches: VRAM streaming (9 ms/upload, wrong layout), APT
-  quota 60/80, NDSP 2048, offscreen render targets, RGBA5551.
+Even with replay fixed, the renderer optimization is what turns a
+borderline 60 into stable 60 with headroom:
+
+1. NONBLOCK CPU/GPU overlap + double-buffered vertices (static BufInfo)
+   — earlier freezes were a per-frame `BufInfo_Add` bug.
+2. Per-texture flush coalescing (C3D_TexFlush pushes whole 256 KB).
+3. Dirty tile-range flush via GSPGPU_FlushDataCache.
+4. Partial palette tile redecode; XA/CDDA batching; SPU lock/voice fixes.
+
+## Historical
+
+Measurements/diagnostics: `PERFORMANCE_60FPS_MEASUREMENTS.md`,
+`C3D_60FPS_ARCHITECTURE_RESEARCH.md`, `C3D_GAMELOGIC_RESEARCH.md`,
+`C3D_60FPS_RESEARCH.md`.

@@ -1,65 +1,55 @@
-# Current state — 2026-11-19 (evening)
+# Current state — 2026-11-19 (night)
 
 ## Stable builds
 
-- `dist/SOTN3DSGPU.3dsx` — **current stable GPU build**.
+- `dist/SOTN3DSGPU.3dsx` — **60 fps stable GPU build**.
+  - Disabled the PC replay recorder on 3DS (it `fwrite`+`fflush`ed SD
+    every frame: ~17 ms and continuous bus contention)
+  - 60 Hz VBlank cap at present
   - NONBLOCK CPU/GPU overlap + double-buffered vertices (static BufInfo)
-  - coalesced per-texture flushes + dirty tile-range flush
+  - coalesced per-texture flush + dirty tile-range flush
   - partial palette tile redecode; per-frame budget instrumentation
   - all audio fixes (batching, SPU lock/voice release, XA loop -256,
     VSync clock, mode-2 guard, ring headroom)
   - HOME-close shutdown fix
-  - **~49–50 fps idle; occasional recoverable dips while moving**
 - `dist/SOTN3DS.3dsx` — software renderer fallback (~19 fps), correct
-  graphics.
+  graphics. NOTE: the replay fix also helps it, but its CPU rasterizer
+  remains the bottleneck; it is not expected to reach 60.
 
-## Performance (see `PERFORMANCE_60FPS_MEASUREMENTS.md`,
-`C3D_60FPS_ARCHITECTURE_RESEARCH.md`)
+## Performance story (read `C3D_60FPS_ARCHITECTURE_RESEARCH.md`)
 
-30 → ~50 fps this session:
+The 30 fps ceiling had two layers:
 
-1. NONBLOCK overlap: 30 → 40–45 (the earlier freeze was a misplaced
-   per-frame `BufInfo_Add`, not NONBLOCK).
-2. Flush coalescing (once per texture/frame): 45 → 48–50.
-3. Dirty tile-range flush: no regression, less cache traffic.
+1. **Replay recorder**: `Replay_Init` defaulted to always-record; every
+   frame wrote pad+drift to SD and `fflush`ed. That was ~17 ms/frame and
+   kept the SD bus busy (explains moving dips + audio micro-stutters).
+   Disabled on 3DS (explicit replay/demo still works).
+2. **Serialized renderer**: fixed by NONBLOCK overlap + flush coalescing
+   + dirty-range flush. With replay removed the build ran **120 fps
+   uncapped**, proving the renderer work bought large headroom: the frame
+   now comfortably fits 16.6 ms.
 
-Current budget: `sync≈0`; GPU no longer the constraint. Remaining:
-audio/FCRAM bus contention (~4.5 ms/frame; quota 60 makes it worse) and
-game-logic spikes while moving.
+Optimizations were worth keeping: they turn a borderline 60 into a stable
+60 with 2x headroom, and are prerequisites for stereoscopic 3D and the
+bottom-screen map.
 
-**Hardware-rejected (do not retry):**
-- offscreen render targets (freeze)
-- RGBA5551 textures (purple; unvalidated)
-- APT quota 60/80 (crash / worse)
-- NDSP 2048-frame buffers (freeze)
-- VRAM per-frame texture streaming (9 ms/upload, wrong layout;
-  `SOTN3DSVRAMTest2`)
+## Known issues
 
-## Audio
+- **Rare micro-stutters remain** (likely SD/FS or FCRAM bus occasional
+  contention; now that replay writes are gone, much rarer). Documented,
+  not blocking.
+- XA music loop: start point calibrated (-256); after 2–3 loops it can
+  restart early at the correct loop start (clock/threshold; see
+  `C3D_XA_LOOP_KNOWN_ISSUE.md`).
+- HUD invisible direct boot (postponed); HUD 0x1F palette skip temporary.
+- MP-recovery outline unimplemented; fractional 1.25 scale seams.
+- `.cia` path broken; `.3dsx` is the dev path.
 
-- Music, SFX, voices all functional.
-- XA loops at the configured loop point, calibrated **-256 sectors**
-  (override file `sdmc:/3ds/sotn/loopshift`).
-- **Known issue:** after 2–3 loops the music sometimes restarts early
-  (at the correct loop start) before the previous pass ends — see
-  `C3D_XA_LOOP_KNOWN_ISSUE.md`. Likely the 8-sector end-of-region
-  threshold / audio-vs-game-clock drift; diagnose with a rewind trace
-  (count + timestamps) before changing.
-- Rare micro-stutters (bus/FS contention), non-blocking.
+## Now unlocked / future
 
-## Other known issues (deferred)
-
-- HUD invisible in direct boot (`C3D_HUD_BOOT_RESEARCH.md`); HUD 0x1F
-  palette skip is temporary.
-- MP-recovery outline: PS1 blend equations not implemented.
-- Fractional ×1.25 horizontal scale causes tile seams; 1:1 option exists.
-- `.cia` build not working; `.3dsx` is the dev path.
-- Game logic spikes while moving cause the recoverable dips.
-
-## Next work
-
-1. Diagnose/verify the early music restart (trace rewind count/time;
-   consider threshold or wall-clock VSync).
-2. Reduce audio/FCRAM bus contention or profile game-logic spikes.
-3. Long-term: shader-CLUT single-VRAM-texture renderer (step D) if 60 is
-   still required after 1–2.
+- **Stereoscopic 3D** is realistic: we have ~2x headroom at 60 fps
+  (120 fps uncapped) and a single-pass C3D pipeline; need a second
+  eye/projection pass or shifted geometry and a scene-depth strategy.
+- Bottom-screen map: same C3D texture/VRAM path.
+- Software renderer: replay fix improves it but CPU rasterizer still caps
+  it below 60; not a route to 3D.
