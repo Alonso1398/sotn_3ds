@@ -29,6 +29,8 @@ static unsigned long long bud_sync;      // ms waiting in C3D_FrameBegin
 static unsigned long long bud_loop;      // ms between present starts
 static unsigned long long bud_last_present;
 static unsigned bud_frames;
+static unsigned long long bud_prim_ticks; // renderer CPU: primitive parsing
+static unsigned bud_prim_calls;
 #define MAX_VTX 65536
 #define MAX_CMD 8192
 #define MAX_TEX 160
@@ -268,6 +270,16 @@ static void decode_tile_fast(TexCache* t, int tex_x, int tex_y, u32 p[64]) {
 
 static int get_texture(u16 tpage, u16 clut, int raw) {
     (void)raw;
+    // Textured primitives overwhelmingly reuse the previous page/CLUT.
+    // Avoid the full cache scan on that hit (24k+ get_texture calls/s).
+    static u16 last_tpage = 0xFFFF, last_clut;
+    static int last_id = -1;
+    if (last_id >= 0 && tpage == last_tpage && clut == last_clut &&
+        textures[last_id].used && textures[last_id].tpage == tpage &&
+        textures[last_id].clut == clut) {
+        textures[last_id].last_used_frame = gpu_frame;
+        return last_id;
+    }
 #if defined(SOTN3DS_GPU_PERF)
     if (!perf_tex_ready) {
         static u32 page[256 * 256];
@@ -302,6 +314,9 @@ static int get_texture(u16 tpage, u16 clut, int raw) {
             textures[i].clut == clut) {
             id = i;
             textures[i].last_used_frame = gpu_frame;
+            last_tpage = tpage;
+            last_clut = clut;
+            last_id = id;
             dbg_hits++;
             break;
         }
@@ -362,6 +377,9 @@ static int get_texture(u16 tpage, u16 clut, int raw) {
         }
         C3D_TexSetFilter(&t->tex, GPU_NEAREST, GPU_NEAREST);
         C3D_TexSetWrap(&t->tex, GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
+        last_tpage = tpage;
+        last_clut = clut;
+        last_id = id;
         decode_texture_rect(t);
     } else if (textures[id].dirty) {
         // Decode at the moment a primitive references the page. This matches
@@ -755,7 +773,7 @@ static int bounds_intersects_area(int min_x, int min_y, int max_x,
            min_y <= area_y1;
 }
 
-static int C3D_PushPrim(u_long* words, int max_len) {
+static int C3D_PushPrimImpl(u_long* words, int max_len) {
     if (max_len <= 0) return 0;
     int code = (int)(words[0] >> 24);
     int textured = (code & 0x04) != 0;
@@ -860,6 +878,14 @@ static void C3D_FrameReset(void) {
     ccount = 0;
 }
 
+static int C3D_PushPrim(u_long* words, int max_len) {
+    u64 t0 = svcGetSystemTick();
+    int r = C3D_PushPrimImpl(words, max_len);
+    bud_prim_ticks += svcGetSystemTick() - t0;
+    bud_prim_calls++;
+    return r;
+}
+
 void Sotn3dsGpuInit(void) {
     printf("renderer: C3D GPU\n");
     C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
@@ -918,11 +944,12 @@ void Sotn3dsGpuPresent(void) {
     } else if (now_ms - fps_last >= 1000) {
         unsigned nf = bud_frames ? bud_frames : 1;
         printf(
-            "gpu_fps=%u frame=%.1f sync=%.1f loop=%.1f dec=%llums "
-            "fulls=%u tiles=%u ld=%llums/%u\n",
+            "gpu_fps=%u frame=%.1f sync=%.1f loop=%.1f prim=%.1fms/%u "
+            "dec=%llums fulls=%u tiles=%u ld=%llums/%u\n",
             fps_frames, (double)bud_frame / nf, (double)bud_sync / nf,
-            (double)bud_loop / nf, bud_dec, bud_fulls, bud_tiles, bud_ld,
-            bud_ldcalls);
+            (double)bud_loop / nf,
+            (double)bud_prim_ticks / 268112.0, bud_prim_calls, bud_dec,
+            bud_fulls, bud_tiles, bud_ld, bud_ldcalls);
         fflush(stdout);
         fps_frames = 0;
         bud_dec = 0;
@@ -934,6 +961,8 @@ void Sotn3dsGpuPresent(void) {
         bud_sync = 0;
         bud_loop = 0;
         bud_frames = 0;
+        bud_prim_ticks = 0;
+        bud_prim_calls = 0;
         fps_last = now_ms;
         dbg_ovf = 0;
     }
