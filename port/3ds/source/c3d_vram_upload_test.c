@@ -29,7 +29,6 @@ typedef struct {
 
 static C3D_RenderTarget* target;
 static C3D_Tex vram_tex;
-static C3D_Tex stage_tex;
 static C3D_BufInfo buf;
 static Vtx* verts;
 static DVLB_s* dvlb;
@@ -98,13 +97,8 @@ int main(int argc, char** argv) {
     C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
     target = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
 
-    // Linear staging texture (FCRAM) and the VRAM destination.
-    if (!C3D_TexInit(&stage_tex, TEX_W, TEX_H, GPU_RGBA8)) {
-        printf("stage tex init FAILED\n");
-        goto loop;
-    }
-    C3D_TexSetFilter(&stage_tex, GPU_NEAREST, GPU_NEAREST);
-    C3D_TexSetWrap(&stage_tex, GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
+    // VRAM destination only. C3D_TexLoadImage uses the correct
+    // C3D_SyncTextureCopy path (flags=8) for VRAM textures.
     if (!C3D_TexInitVRAM(&vram_tex, TEX_W, TEX_H, GPU_RGBA8)) {
         printf("VRAM tex init FAILED\n");
         goto loop;
@@ -160,19 +154,8 @@ int main(int argc, char** argv) {
             }
             unsigned long long t0 = osGetTime();
             build_staged(frame);
-            // Update the linear staging texture, then copy to VRAM.
-            C3D_TexUpload(&stage_tex, tiled);
-            // stage_tex.data is already tiled (C3D_TexUpload tiling);
-            // RAW_COPY moves it into VRAM without another format pass.
-            u32 dim = GX_BUFFER_DIM(TEX_W, TEX_H);
-            C3D_SyncTextureCopy(
-                (u32*)stage_tex.data, dim, (u32*)vram_tex.data, dim,
-                TEX_BYTES,
-                GX_TRANSFER_FLIP_VERT(0) | GX_TRANSFER_OUT_TILED(1) |
-                    GX_TRANSFER_RAW_COPY(1) |
-                    GX_TRANSFER_IN_FORMAT(GX_TRANSFER_FMT_RGBA8) |
-                    GX_TRANSFER_OUT_FORMAT(GX_TRANSFER_FMT_RGBA8) |
-                    GX_TRANSFER_SCALING(GX_TRANSFER_SCALE_NO));
+            // citro3d's VRAM path: C3D_TexLoadImage -> SyncTextureCopy(...,8)
+            C3D_TexLoadImage(&vram_tex, tiled, GPU_TEXFACE_2D, 0);
             unsigned long long dt = osGetTime() - t0;
             copy_ms += dt;
             if (dt > copy_max) copy_max = dt;
@@ -203,7 +186,6 @@ loop:
         gspWaitForVBlank();
     }
     C3D_TexDelete(&vram_tex);
-    C3D_TexDelete(&stage_tex);
     C2D_Fini();
     C3D_Fini();
     gfxExit();
