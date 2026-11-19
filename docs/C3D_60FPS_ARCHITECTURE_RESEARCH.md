@@ -220,3 +220,13 @@ Notes:
 2. VRAM textures (step B) for GPU headroom + FCRAM bus relief.
 3. Game-logic profiling for the last ms.
 4. Long-term: shader-CLUT architecture (step D).
+
+### Quota retry result (2026-11-19): 60 makes it WORSE
+
+On the clean NONBLOCK base, quota 60 is accepted but **caps everything at
+40 fps** (CD room fell from 50). Likely the audio thread gets more core-1
+time and its FCRAM bus traffic (SPU RAM reads, 44.1 kHz x 24 voices)
+contends harder with the main thread on the L2-less MPCore. **30 stays
+the optimum**; do not retry higher values. Conclusion: the audio cost is
+bus contention, not CPU starvation → the fix direction is VRAM textures
+(reduce GPU FCRAM fetches) and/or moving SPU RAM access patterns.
