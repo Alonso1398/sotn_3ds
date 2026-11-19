@@ -68,6 +68,7 @@ typedef struct {
     u64 pending_tiles[16]; // 32x32 page tiles needing decode (1024 tiles)
     int tile_pending;
     unsigned last_used_frame;
+    u8 needs_flush; // decoder wrote data; flush once before this frame's draws
 } TexCache;
 
 static u16 vram[VRAM_W * VRAM_H];
@@ -156,6 +157,7 @@ static void decode_texture_full(TexCache* t) {
     C3D_TexUpload(&t->tex, tiled);
     t->initialized = 1;
     t->dirty = 0;
+    t->needs_flush = 1;
 }
 
 static void decode_texture_rect(TexCache* t) {
@@ -175,7 +177,7 @@ static void decode_texture_rect(TexCache* t) {
             decode_tile_fast(t, tx * 8, ty * 8, p);
             memcpy(base + tile * 64, p, sizeof(p));
         }
-        C3D_TexFlush(&t->tex);
+        t->needs_flush = 1;
         for (int i = 0; i < 16; i++) t->pending_tiles[i] = 0;
         t->tile_pending = 0;
         t->dirty = 0;
@@ -203,6 +205,7 @@ static void decode_texture_rect(TexCache* t) {
         }
     }
     t->dirty = 0;
+    t->needs_flush = 1;
 }
 
 static void decode_tile_fast(TexCache* t, int tex_x, int tex_y, u32 p[64]) {
@@ -324,6 +327,7 @@ static int get_texture(u16 tpage, u16 clut, int raw) {
         t->updates = 0;
         t->last_used_frame = gpu_frame;
         t->tile_pending = 0;
+        t->needs_flush = 0;
         for (int i = 0; i < 16; i++) t->pending_tiles[i] = 0;
         for (int i = 0; i < 4; i++) t->used_mask[i] = 0;
         memset(t->tile_groups, 0, sizeof(t->tile_groups));
@@ -967,6 +971,13 @@ void Sotn3dsGpuPresent(void) {
             int top_ = CLAMP(th - px1, 0, th);
             int bottom = CLAMP(th - px0, 0, th);
             C3D_SetScissor(GPU_SCISSOR_NORMAL, left, top_, right, bottom);
+        }
+    }
+    for (int i = 0; i < texture_count; i++) {
+        TexCache* t = &textures[i];
+        if (t->used && t->needs_flush && t->last_used_frame == gpu_frame) {
+            C3D_TexFlush(&t->tex);
+            t->needs_flush = 0;
         }
     }
     for (int i = 0; i < ccount; i++) {

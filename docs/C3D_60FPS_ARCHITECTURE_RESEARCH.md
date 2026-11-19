@@ -230,3 +230,40 @@ contends harder with the main thread on the L2-less MPCore. **30 stays
 the optimum**; do not retry higher values. Conclusion: the audio cost is
 bus contention, not CPU starvation → the fix direction is VRAM textures
 (reduce GPU FCRAM fetches) and/or moving SPU RAM access patterns.
+
+## Results (2026-11-19): VRAM dead-end, flush coalescing works
+
+### VRAM textures: FAILED (validated standalone)
+
+`SOTN3DSVRAMTest2.3dsx` used citro3d's own VRAM path
+(`C3D_TexLoadImage` → `C3D_SyncTextureCopy(..., flags=8)`):
+
+- **9 ms per 256 KB upload** (DMA should be sub-ms) — far too slow for
+  per-frame page updates.
+- Image rendered all red: raw-copy layout does not match the tiled data
+  our decoder produces (VRAM texture layout differs from the linear
+  texture layout; `C3D_TexUpload` is not equivalent to the raw VRAM copy).
+- Verdict: VRAM streaming of dynamic pages is **not viable** in this
+  architecture. Only worth revisiting for never-changing pages or if we
+  adopt a custom tiled-to-VRAM DMA path.
+
+### Flush coalescing: BIG WIN
+
+Key fact from citro3d source (`texture.c`): `C3D_TexFlush` calls
+`GSPGPU_FlushDataCache(tex->data, C3D_TexCalcTotalSize(...))` — it
+flushes the **entire 256 KB texture** every time, and it is a no-op for
+VRAM textures. Our decoder flushed once per decode batch (many per frame).
+
+Fix: decoder sets `t->needs_flush`, present flushes **each used texture at
+most once per frame** before drawing.
+
+Result (`SOTN3DSGPUFlushOnce.3dsx`):
+
+- **48–50 fps** (from 40–45), ~50 in CD room, visually correct.
+- `sync=0.0` in the budget line — GPU no longer the constraint.
+- Some occasional dips remain (bus/FS contention).
+
+Remaining gap to 60: CPU-side ~1–3 ms (48–50 fps = ~20 ms loop) plus the
+audio bus-contention component. Next ideas: flush only the dirty tile
+range instead of the full texture; reduce palette-tile decodes further;
+profile game logic; audio bus remains the hard floor.
