@@ -193,3 +193,30 @@ next one (2-vblank frames). This reframes the whole plan:
   cost with the safe configuration stands.
 - Remaining path to 60: profile and reduce the game-logic/main-loop CPU
   (~15.5 ms) and/or the FCRAM bus pressure via VRAM textures (B).
+
+## BREAKTHROUGH (2026-11-19 morning): NONBLOCK overlap works
+
+`SOTN3DSGPUNonBlock4.3dsx` (commit `e2fa4c9`):
+
+- **40–45 fps in normal rooms, ~50 in the CD room**, no visual
+  regressions, stable incl. HOME close.
+- Working configuration: `C3D_FrameBegin(C3D_FRAME_NONBLOCK)` with a
+  SYNCDRAW fallback; two rotating vertex buffers each with a **static,
+  init-time `C3D_BufInfo`** (the per-frame `BufInfo_Add` placement was
+  the earlier freeze, not NONBLOCK).
+- Promoted to `dist/SOTN3DSGPU.3dsx` as the new stable.
+
+Notes:
+- The earlier NonBlock3 build was silently still SYNCDRAW (a failed
+  text-replacement); never trust a silent edit — assert or verify.
+- CPU/GPU overlap confirmed on hardware. The remaining gap to 60 is the
+  CPU side (game logic ~15.5 ms + audio ~4.5 ms at 30-quota).
+
+## Next levers (updated order)
+
+1. Re-test `APT_SetAppCpuTimeLimit(60)` and NDSP 2048 on this clean base
+   (both were only ever tested on the poisoned base): each may reclaim
+   part of the audio's ~4.5 ms.
+2. VRAM textures (step B) for GPU headroom + FCRAM bus relief.
+3. Game-logic profiling for the last ms.
+4. Long-term: shader-CLUT architecture (step D).
