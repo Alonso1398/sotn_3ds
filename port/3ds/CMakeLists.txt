@@ -225,3 +225,12 @@ add_executable(sotn3ds-c2d-compare-test
 target_link_libraries(sotn3ds-c2d-compare-test PRIVATE citro2d citro3d)
 target_compile_options(sotn3ds-c2d-compare-test PRIVATE -O2 -g -std=gnu17)
 ctr_create_3dsx(sotn3ds-c2d-compare-test)
+
+add_executable(sotn3ds-c3d-vram-upload-test
+    source/c3d_vram_upload_test.c
+)
+target_link_libraries(sotn3ds-c3d-vram-upload-test PRIVATE citro2d citro3d)
+target_compile_options(sotn3ds-c3d-vram-upload-test PRIVATE -O2 -g -std=gnu17)
+target_include_directories(sotn3ds-c3d-vram-upload-test PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/source")
+ctr_create_3dsx(sotn3ds-c3d-vram-upload-test)
