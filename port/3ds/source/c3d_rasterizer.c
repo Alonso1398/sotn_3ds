@@ -854,6 +854,7 @@ void Sotn3dsGpuInit(void) {
     AttrInfo_AddLoader(&attr, 2, GPU_FLOAT, 4);
     vertices = linearAlloc(MAX_VTX * sizeof(GpuVertex));
     BufInfo_Init(&buf);
+    BufInfo_Add(&buf, vertices, sizeof(GpuVertex), 3, 0x210);
     C3D_TexInit(&white_tex, 8, 8, GPU_RGBA8);
     static u32 white8[64];
     for (int i = 0; i < 64; i++) white8[i] = 0xFFFFFFFF;
@@ -921,7 +922,6 @@ void Sotn3dsGpuPresent(void) {
     C3D_RenderTargetClear(top, C3D_CLEAR_ALL, 0x000000FF, 0);
     C3D_BindProgram(&program);
     C3D_SetAttrInfo(&attr);
-    BufInfo_Add(&buf, vertices, sizeof(GpuVertex), 3, 0x210);
     C3D_SetBufInfo(&buf);
     C3D_TexEnv* env = C3D_GetTexEnv(0);
     C3D_TexEnvInit(env);
