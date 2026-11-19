@@ -920,7 +920,14 @@ void Sotn3dsGpuPresent(void) {
         dbg_ovf = 0;
     }
     unsigned long long sync_t0 = osGetTime();
-    C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
+    // CPU/GPU overlap: loop becomes max(CPU, GPU) instead of the sum. The
+    // fallback keeps correctness if the GPU is still busy.
+    if (!C3D_FrameBegin(C3D_FRAME_NONBLOCK)) {
+        C3D_FrameSync();
+        if (!C3D_FrameBegin(C3D_FRAME_SYNCDRAW)) {
+            return;
+        }
+    }
     bud_sync += osGetTime() - sync_t0;
     C3D_FrameDrawOn(top);
     C3D_RenderTargetClear(top, C3D_CLEAR_ALL, 0x000000FF, 0);
