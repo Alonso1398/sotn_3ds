@@ -57,3 +57,15 @@ line: `gpu_fps frame sync loop dec fulls tiles ld`.
 - `dist/SOTN3DSGPUBudget2.3dsx` (decode ON, audio ON)
 - `dist/SOTN3DSGPUBudget2NoDecode.3dsx` (no-decode)
 - `dist/SOTN3DSGPUBudget.3dsx` (earlier CLUT-tile build)
+
+## Final post-optimization result (2026-11-19)
+
+After NONBLOCK CPU/GPU overlap + per-texture flush coalescing + dirty
+tile-range flush:
+
+- **~49–50 fps idle**, CD/no-music rooms similar.
+- `sync≈0`; renderer/GPU no longer the steady-state constraint.
+- Remaining: recoverable dips while moving (audio/FCRAM bus + game logic),
+  ~1–3 ms CPU above the 16.6 ms budget.
+- Audio with music costs ~4–5 ms/frame in the old measurements; quota 60
+  makes it worse (bus contention), so it is not a simple scheduling knob.
