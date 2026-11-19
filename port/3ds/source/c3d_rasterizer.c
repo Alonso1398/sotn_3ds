@@ -71,14 +71,16 @@ typedef struct {
 } TexCache;
 
 static u16 vram[VRAM_W * VRAM_H];
-static GpuVertex* vertices;
+// Two rotating vertex buffers with static per-buffer BufInfo: with
+// C3D_FRAME_NONBLOCK the GPU renders frame N-1 while the CPU builds N.
+static GpuVertex* vertices[2];
+static C3D_BufInfo vbuf[2];
 static GpuCmd cmds[MAX_CMD];
 static int vcount, ccount;
 static C3D_RenderTarget* top;
 static DVLB_s* dvlb;
 static shaderProgram_s program;
 static C3D_AttrInfo attr;
-static C3D_BufInfo buf;
 static TexCache textures[MAX_TEX];
 static int texture_count;
 static unsigned gpu_frame;
@@ -374,7 +376,7 @@ static void add_vertex(const SwVertex* v, int tex, int u, int vv, int r, int g,
     float py = (float)sy;
     int tw = top ? top->frameBuf.width : 240;
     int th = top ? top->frameBuf.height : 400;
-    GpuVertex* out = &vertices[vcount++];
+    GpuVertex* out = &vertices[gpu_frame & 1][vcount++];
     if (tw < th) {
         // Portrait framebuffer: target x = screen y, target y = screen x.
         out->x = 1.0f - py / (tw * 0.5f);
@@ -852,9 +854,11 @@ void Sotn3dsGpuInit(void) {
     AttrInfo_AddLoader(&attr, 0, GPU_FLOAT, 4);
     AttrInfo_AddLoader(&attr, 1, GPU_FLOAT, 2);
     AttrInfo_AddLoader(&attr, 2, GPU_FLOAT, 4);
-    vertices = linearAlloc(MAX_VTX * sizeof(GpuVertex));
-    BufInfo_Init(&buf);
-    BufInfo_Add(&buf, vertices, sizeof(GpuVertex), 3, 0x210);
+    for (int i = 0; i < 2; i++) {
+        vertices[i] = linearAlloc(MAX_VTX * sizeof(GpuVertex));
+        BufInfo_Init(&vbuf[i]);
+        BufInfo_Add(&vbuf[i], vertices[i], sizeof(GpuVertex), 3, 0x210);
+    }
     C3D_TexInit(&white_tex, 8, 8, GPU_RGBA8);
     static u32 white8[64];
     for (int i = 0; i < 64; i++) white8[i] = 0xFFFFFFFF;
@@ -922,7 +926,7 @@ void Sotn3dsGpuPresent(void) {
     C3D_RenderTargetClear(top, C3D_CLEAR_ALL, 0x000000FF, 0);
     C3D_BindProgram(&program);
     C3D_SetAttrInfo(&attr);
-    C3D_SetBufInfo(&buf);
+    C3D_SetBufInfo(&vbuf[gpu_frame & 1]);
     C3D_TexEnv* env = C3D_GetTexEnv(0);
     C3D_TexEnvInit(env);
     C3D_TexEnvSrc(env, C3D_Both, GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
@@ -932,7 +936,8 @@ void Sotn3dsGpuPresent(void) {
                    GPU_ONE_MINUS_SRC_ALPHA);
     C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
     C3D_CullFace(GPU_CULL_NONE);
-    DSP_FlushDataCache(vertices, vcount * sizeof(GpuVertex));
+    DSP_FlushDataCache(
+        vertices[gpu_frame & 1], vcount * sizeof(GpuVertex));
     // Match Software's draw-area clipping. The draw area and vertices use PS1
     // buffer coordinates; normalize the current draw buffer, then map the area
     // through the same portrait transform as the vertices.
