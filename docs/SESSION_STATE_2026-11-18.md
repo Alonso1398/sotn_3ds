@@ -130,3 +130,19 @@ GPU renderer pipeline, all hardware-verified:
   Same for game source: `patches/sotn-ultimate/*.patch` (0027 pattern).
 - User copies a `.3dsx` to `sdmc:/3ds/sotn/`, plays, reports FPS/photos of
   the `gpu_fps=...` console line.
+
+
+---
+
+## FINAL UPDATE (2026-11-19): stable ~50 fps, audio mostly done
+
+- Stable `dist/SOTN3DSGPU.3dsx`: NONBLOCK overlap + coalesced/range
+  texture flushes + partial palette tiles + all audio fixes + HOME close.
+  **~49–50 fps idle**, dips while moving.
+- Read `CURRENT_STATE.md` (updated) and
+  `C3D_60FPS_ARCHITECTURE_RESEARCH.md` for the full performance story.
+- Audio known issue: loop start is correct (-256) but after 2–3 loops music
+  sometimes restarts early; see `C3D_XA_LOOP_KNOWN_ISSUE.md` (threshold vs
+  clock drift hypotheses).
+- Failed on hardware: VRAM streaming, APT 60/80, NDSP 2048, offscreen
+  targets. Do not retry without new evidence.

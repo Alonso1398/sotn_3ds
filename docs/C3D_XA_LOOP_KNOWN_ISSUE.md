@@ -86,3 +86,29 @@ guide. Do not re-derive from scratch.
 - `patches/psyz/0011-vsync-clock.patch` (real VBlank counter)
 - `patches/psyz/0012-cd-ring-headroom.patch` (372 ms ring)
 - `patches/sotn-ultimate/0029-xa-loop-point-hook.patch` (game-side hooks)
+
+## New observation (2026-11-19): early restart after 2–3 loops
+
+Loop **start** is correct (-256 calibration), but after a few passes the
+music sometimes starts the next loop **before the current pass ends**.
+This is a different symptom from the earlier "no loop / replay intro".
+
+Likely causes (investigate in this order):
+
+1. **End-of-region threshold (8 sectors) is too aggressive.** XA interleave
+   can exceed 7 non-matching sectors in places (data gaps, channel
+   patterns); the auto-rewind then fires mid-loop and jumps to the loop
+   point early. Try 16/24, or gate on the game's loop target distance.
+2. **Audio clock vs game clock drift.** Auto-rewind runs on audio
+   consumption; the game's `xa6` loop command runs on VSync frames
+   (present rate ~50 fps, not 60). Over 2–3 loops these clocks drift and
+   either the auto-rewind or the game seek lands early. The long-term fix
+   is wall-clock `VSync(-1)` (`osGetTime()*60`) or disabling auto-rewind
+   for mode-1 tracks and trusting the game command once VSync is
+   wall-clock based.
+3. **Game `xa6` seek** itself may fire early relative to the stream; a
+   trace with timestamps distinguishes it.
+
+Diagnostic: build a loop trace printing `xarewind`/`xamatch`/`xa6` with
+`osGetTime()` and a loop counter; compare expected loop duration vs
+observed. Do not tune blindly; the start point is already exact.
