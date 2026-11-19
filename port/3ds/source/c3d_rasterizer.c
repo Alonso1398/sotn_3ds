@@ -5,6 +5,7 @@
 #include <citro3d.h>
 #include <citro2d.h>
 #include <stdio.h>
+#include <3ds/gpu/gpu.h>
 #include <string.h>
 #include "rasterizer.h"
 #include "vshader_shbin.h"
@@ -338,6 +339,10 @@ static int get_texture(u16 tpage, u16 clut, int raw) {
                 dbg_ovf++;
                 return 0;
             }
+            // NONBLOCK frames may still reference this texture. Wait for
+            // the GPU before freeing; menu/character-select loads can evict
+            // many pages and crashed in C3Di_SetTex otherwise.
+            C3D_FrameSync();
             C3D_TexDelete(&textures[victim].tex);
             id = victim;
             dbg_ovf++;
@@ -390,6 +395,15 @@ static int get_texture(u16 tpage, u16 clut, int raw) {
 #endif
 }
 
+static int content_w(void) {
+    int w = area_x1 - area_x0 + 1;
+    return (w >= 64 && w <= 640) ? w : 256;
+}
+static int content_h(void) {
+    int h = area_y1 - area_y0 + 1;
+    return (h >= 64 && h <= 480) ? h : 240;
+}
+
 static void add_vertex(const SwVertex* v, int tex, int u, int vv, int r, int g,
                        int b, int a) {
     if (vcount >= MAX_VTX) {
@@ -397,19 +411,19 @@ static void add_vertex(const SwVertex* v, int tex, int u, int vv, int r, int g,
     }
     int sx = v->x;
     int sy = v->y;
-    // The PS1 stage uses two side-by-side draw buffers (x=0 / x=256).
-    // The display offset identifies the other buffer; normalise the current
-    // draw buffer back to screen space so the two frames do not alternate
-    // between red and shifted content.
-    int buffer_origin = (area_x0 >= 256) ? 256 : 0;
-    sx -= buffer_origin;
+    // Draw buffers can be 256/320/512/640 wide and offset by their draw
+    // area (stage: 0/256; title/menu: 0..639, second buffer y=0x100).
+    // Normalise to the active draw buffer, then fit its width into the
+    // centered 320-wide 3DS area.
+    int src_w = content_w();
+    int src_h = content_h();
+    sx -= area_x0;
+    sy -= area_y0;
     if (grid_source != grid_target) {
         sx = (sx * (int)grid_target) / (int)grid_source;
     }
-    // PS1 256x240 -> centered 320x240 landscape area, then rotated into
-    // the top render target (240x400 in memory).
-    float px = 40.0f + (float)sx * 320.0f / 256.0f;
-    float py = (float)sy;
+    float px = 40.0f + (float)sx * 320.0f / (float)src_w;
+    float py = (float)sy * 240.0f / (float)src_h;
     int tw = top ? top->frameBuf.width : 240;
     int th = top ? top->frameBuf.height : 400;
     GpuVertex* out = &vertices[gpu_frame & 1][vcount++];
@@ -760,10 +774,27 @@ static void C3D_StoreImage(PS1_RECT* rect, u_long* data) {
         }
 }
 static void C3D_MoveImage(PS1_RECT* rect, unsigned int x, unsigned int y) {
-    for (int row = 0; row < rect->h; row++)
-        memmove(&vram[(y + row) * VRAM_W + x],
-                &vram[(rect->y + row) * VRAM_W + rect->x],
-                (size_t)rect->w * sizeof(u16));
+    // Must be bounds-safe: the character-select mod scrolls portrait/panel
+    // rects, and an unchecked out-of-range VRAM write corrupts globals
+    // (observed as absurd ccount/vcount followed by a GPUCMD svcBreak).
+    int sx = rect->x, sy = rect->y;
+    int dx = (int)x, dy = (int)y;
+    int w = rect->w, h = rect->h;
+    if (w <= 0 || h <= 0) return;
+    if (sx < 0) { w += sx; dx -= sx; sx = 0; }
+    if (sy < 0) { h += sy; dy -= sy; sy = 0; }
+    if (dx < 0) { w += dx; sx -= dx; dx = 0; }
+    if (dy < 0) { h += dy; sy -= dy; dy = 0; }
+    if (sx >= VRAM_W || sy >= VRAM_H || dx >= VRAM_W || dy >= VRAM_H) return;
+    if (w > VRAM_W - sx) w = VRAM_W - sx;
+    if (w > VRAM_W - dx) w = VRAM_W - dx;
+    if (h > VRAM_H - sy) h = VRAM_H - sy;
+    if (h > VRAM_H - dy) h = VRAM_H - dy;
+    if (w <= 0 || h <= 0) return;
+    for (int row = 0; row < h; row++)
+        memmove(&vram[(dy + row) * VRAM_W + dx],
+                &vram[(sy + row) * VRAM_W + sx],
+                (size_t)w * sizeof(u16));
     mark_textures_dirty(rect, NULL);
 }
 
@@ -888,7 +919,11 @@ static int C3D_PushPrim(u_long* words, int max_len) {
 
 void Sotn3dsGpuInit(void) {
     printf("renderer: C3D GPU\n");
-    C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
+    // Character select / menus emit thousands of textured draws and each
+    // C3D_TexBind re-sends the full texture unit config (~40 words); the
+    // ring is reset per frame, so one frame's worth must fit entirely.
+    // 2 MB covers the worst observed menus; gameplay uses a fraction.
+    C3D_Init(0x200000);
     C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
     top = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
     dvlb = DVLB_ParseFile((u32*)vshader_shbin, vshader_shbin_size);
@@ -943,6 +978,13 @@ void Sotn3dsGpuPresent(void) {
         fps_last = now_ms;
     } else if (now_ms - fps_last >= 1000) {
         unsigned nf = bud_frames ? bud_frames : 1;
+        {
+            u32 *dontcare; u32 sz, off;
+            GPUCMD_GetBuffer(&dontcare, &sz, &off);
+            printf("cmdbuf=%u/%u ccount=%d vcount=%d\n", off, sz, ccount,
+                   vcount);
+            fflush(stdout);
+        }
         printf(
             "gpu_fps=%u frame=%.1f sync=%.1f loop=%.1f prim=%.1fms/%u "
             "dec=%llums fulls=%u tiles=%u ld=%llums/%u\n",
@@ -996,18 +1038,21 @@ void Sotn3dsGpuPresent(void) {
     // buffer coordinates; normalize the current draw buffer, then map the area
     // through the same portrait transform as the vertices.
     if (top->frameBuf.width < top->frameBuf.height) {
-        int origin = (area_x0 >= 256) ? 256 : 0;
-        int ax0 = CLAMP(area_x0 - origin, 0, 255);
-        int ax1 = CLAMP(area_x1 - origin, 0, 255);
-        int ay0 = CLAMP(area_y0, 0, 239);
-        int ay1 = CLAMP(area_y1, 0, 239);
+        int src_w = content_w();
+        int src_h = content_h();
+        int origin = area_x0;
+        int oy = area_y0;
+        int ax0 = CLAMP(area_x0 - origin, 0, src_w - 1);
+        int ax1 = CLAMP(area_x1 - origin, 0, src_w - 1);
+        int ay0 = CLAMP(area_y0 - oy, 0, src_h - 1);
+        int ay1 = CLAMP(area_y1 - oy, 0, src_h - 1);
         if (ax0 <= ax1 && ay0 <= ay1) {
             int tw = top->frameBuf.width;
             int th = top->frameBuf.height;
-            int px0 = 40 + ax0 * 320 / 256;
-            int px1 = 40 + ax1 * 320 / 256;
-            int py0 = ay0;
-            int py1 = ay1;
+            int px0 = 40 + ax0 * 320 / src_w;
+            int px1 = 40 + ax1 * 320 / src_w;
+            int py0 = ay0 * 240 / src_h;
+            int py1 = ay1 * 240 / src_h;
             // Portrait target: screen x maps to framebuffer -y, screen y to -x.
             int left = CLAMP(tw - py1, 0, tw);
             int right = CLAMP(tw - py0, 0, tw);
@@ -1032,10 +1077,25 @@ void Sotn3dsGpuPresent(void) {
         }
     }
     for (int i = 0; i < ccount; i++) {
-        if (cmds[i].tex < 0)
+        // Split the command list if the ring fills mid-frame (menus with
+        // many texture switches). FrameSplit submits synchronously and
+        // restarts the ring, preventing GPUCMD overflow svcBreaks.
+        if ((i & 255) == 0 && i > 0) {
+            u32 *dontcare; u32 sz, off;
+            GPUCMD_GetBuffer(&dontcare, &sz, &off);
+            if (off + 0x1000 > sz) {
+                C3D_FrameSplit(0);
+            }
+        }
+        int texid = cmds[i].tex;
+        // Harden against stale/evicted ids: character select can fill the
+        // texture cache and reuse entries between command recording and
+        // present. Never bind an out-of-range or unused texture.
+        if (texid < 0 || texid >= texture_count || !textures[texid].used) {
             C3D_TexBind(0, &white_tex);
-        else
-            C3D_TexBind(0, &textures[cmds[i].tex].tex);
+        } else {
+            C3D_TexBind(0, &textures[texid].tex);
+        }
         C3D_DrawArrays(GPU_TRIANGLES, cmds[i].first, cmds[i].count);
     }
     C3D_FrameEnd(0);
