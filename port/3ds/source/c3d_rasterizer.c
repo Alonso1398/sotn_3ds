@@ -1040,6 +1040,10 @@ void Sotn3dsGpuPresent(void) {
     }
     C3D_FrameEnd(0);
     C3D_FrameReset();
+    // Removing the per-frame replay fflush also removed its accidental
+    // pacing. Wait for the display's next VBlank so the game runs at its
+    // intended 60 Hz instead of 120.
+    gspWaitForVBlank();
     bud_frame += osGetTime() - fr_t0;
     gpu_frame++;
     // All queued commands have been consumed. The next frame may upload
