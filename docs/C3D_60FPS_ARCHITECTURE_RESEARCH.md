@@ -267,3 +267,15 @@ Remaining gap to 60: CPU-side ~1–3 ms (48–50 fps = ~20 ms loop) plus the
 audio bus-contention component. Next ideas: flush only the dirty tile
 range instead of the full texture; reduce palette-tile decodes further;
 profile game logic; audio bus remains the hard floor.
+
+### Flush range result and final state for this session
+
+`SOTN3DSGPUFlushRange.3dsx`: dirty tile-range flush (GSPGPU_FlushDataCache
+over first..last changed 256-byte tile) instead of full-texture flush.
+
+- Visually correct, ~49–50 fps idle; similar to full per-texture flush,
+  but less cache traffic. Kept (no regression).
+- Moving around still dips occasionally and recovers (~49–50). Likely the
+  remaining audio/FCRAM bus contention and game-logic spikes; not a
+  steady-state framerate problem.
+- New stable: `dist/SOTN3DSGPU.3dsx` (FlushRange).

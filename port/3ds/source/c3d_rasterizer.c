@@ -69,6 +69,8 @@ typedef struct {
     int tile_pending;
     unsigned last_used_frame;
     u8 needs_flush; // decoder wrote data; flush once before this frame's draws
+    u8 flush_full;  // full upload: C3D_TexFlush; else flush the tile range
+    u16 flush_first, flush_last;
 } TexCache;
 
 static u16 vram[VRAM_W * VRAM_H];
@@ -158,6 +160,7 @@ static void decode_texture_full(TexCache* t) {
     t->initialized = 1;
     t->dirty = 0;
     t->needs_flush = 1;
+    t->flush_full = 1;
 }
 
 static void decode_texture_rect(TexCache* t) {
@@ -202,6 +205,14 @@ static void decode_texture_rect(TexCache* t) {
             u32* dst = base + (ty * 32 + tx) * 64;
             memcpy(dst, p, sizeof(p));
             DSP_FlushDataCache(dst, sizeof(p));
+            int tile = ty * 32 + tx;
+            if (!t->needs_flush || t->flush_full) {
+                t->flush_first = t->flush_last = tile;
+                t->flush_full = 0;
+            } else {
+                if (tile < t->flush_first) t->flush_first = tile;
+                if (tile > t->flush_last) t->flush_last = tile;
+            }
         }
     }
     t->dirty = 0;
@@ -328,6 +339,9 @@ static int get_texture(u16 tpage, u16 clut, int raw) {
         t->last_used_frame = gpu_frame;
         t->tile_pending = 0;
         t->needs_flush = 0;
+        t->flush_full = 0;
+        t->flush_first = 0xFFFF;
+        t->flush_last = 0;
         for (int i = 0; i < 16; i++) t->pending_tiles[i] = 0;
         for (int i = 0; i < 4; i++) t->used_mask[i] = 0;
         memset(t->tile_groups, 0, sizeof(t->tile_groups));
@@ -976,8 +990,16 @@ void Sotn3dsGpuPresent(void) {
     for (int i = 0; i < texture_count; i++) {
         TexCache* t = &textures[i];
         if (t->used && t->needs_flush && t->last_used_frame == gpu_frame) {
-            C3D_TexFlush(&t->tex);
+            if (t->flush_full || t->flush_first > t->flush_last) {
+                C3D_TexFlush(&t->tex);
+            } else {
+                // 8x8 RGBA8 tile = 256 bytes; tiled layout is tile-linear.
+                size_t off = (size_t)t->flush_first * 256;
+                size_t len = (size_t)(t->flush_last - t->flush_first + 1) * 256;
+                GSPGPU_FlushDataCache((u8*)t->tex.data + off, len);
+            }
             t->needs_flush = 0;
+            t->flush_full = 0;
         }
     }
     for (int i = 0; i < ccount; i++) {
