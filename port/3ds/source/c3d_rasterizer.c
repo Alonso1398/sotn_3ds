@@ -71,9 +71,7 @@ typedef struct {
 } TexCache;
 
 static u16 vram[VRAM_W * VRAM_H];
-// Two rotating vertex buffers: with C3D_FRAME_NONBLOCK the GPU renders
-// frame N-1 from one buffer while the CPU builds frame N into the other.
-static GpuVertex* vertices[2];
+static GpuVertex* vertices;
 static GpuCmd cmds[MAX_CMD];
 static int vcount, ccount;
 static C3D_RenderTarget* top;
@@ -376,7 +374,7 @@ static void add_vertex(const SwVertex* v, int tex, int u, int vv, int r, int g,
     float py = (float)sy;
     int tw = top ? top->frameBuf.width : 240;
     int th = top ? top->frameBuf.height : 400;
-    GpuVertex* out = &vertices[gpu_frame & 1][vcount++];
+    GpuVertex* out = &vertices[vcount++];
     if (tw < th) {
         // Portrait framebuffer: target x = screen y, target y = screen x.
         out->x = 1.0f - py / (tw * 0.5f);
@@ -854,9 +852,7 @@ void Sotn3dsGpuInit(void) {
     AttrInfo_AddLoader(&attr, 0, GPU_FLOAT, 4);
     AttrInfo_AddLoader(&attr, 1, GPU_FLOAT, 2);
     AttrInfo_AddLoader(&attr, 2, GPU_FLOAT, 4);
-    for (int i = 0; i < 2; i++) {
-        vertices[i] = linearAlloc(MAX_VTX * sizeof(GpuVertex));
-    }
+    vertices = linearAlloc(MAX_VTX * sizeof(GpuVertex));
     BufInfo_Init(&buf);
     C3D_TexInit(&white_tex, 8, 8, GPU_RGBA8);
     static u32 white8[64];
@@ -925,8 +921,7 @@ void Sotn3dsGpuPresent(void) {
     C3D_RenderTargetClear(top, C3D_CLEAR_ALL, 0x000000FF, 0);
     C3D_BindProgram(&program);
     C3D_SetAttrInfo(&attr);
-    BufInfo_Add(
-        &buf, vertices[gpu_frame & 1], sizeof(GpuVertex), 3, 0x210);
+    BufInfo_Add(&buf, vertices, sizeof(GpuVertex), 3, 0x210);
     C3D_SetBufInfo(&buf);
     C3D_TexEnv* env = C3D_GetTexEnv(0);
     C3D_TexEnvInit(env);
@@ -937,8 +932,7 @@ void Sotn3dsGpuPresent(void) {
                    GPU_ONE_MINUS_SRC_ALPHA);
     C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
     C3D_CullFace(GPU_CULL_NONE);
-    DSP_FlushDataCache(
-        vertices[gpu_frame & 1], vcount * sizeof(GpuVertex));
+    DSP_FlushDataCache(vertices, vcount * sizeof(GpuVertex));
     // Match Software's draw-area clipping. The draw area and vertices use PS1
     // buffer coordinates; normalize the current draw buffer, then map the area
     // through the same portrait transform as the vertices.
