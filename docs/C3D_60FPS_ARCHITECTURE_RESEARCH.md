@@ -140,15 +140,24 @@ via a small fragment shader:
 
 ## Hardware results and reinterpretation (2026-11-18 night)
 
-### NONBLOCK: FAILED on hardware (twice)
+### CORRECTION (2026-11-18 night bisect): NONBLOCK was NOT the cause
 
-`SOTN3DSGPUNonBlock.3dsx` / `NonBlock2`: ~3 s of correct overlap
-(sync fell 12.6 → 4.5 ms), then a hard freeze (black screen, system
-unresponsive, power-off required). A 512 KB command ring made no
-difference, so it is not ring exhaustion. Both C2D screen targets with
-NONBLOCK and offscreen render targets freeze on this setup — any citro3d
-in-flight overlap beyond SYNCDRAW is off the table. Reverted to
-SYNCDRAW; double-buffered vertices kept (harmless).
+The freezes in NonBlock/NonBlock2/Audio60/Quota60/"stable" were all one
+regression: `BufInfo_Add` re-executed every frame inside
+`Sotn3dsGpuPresent` instead of once at init. That line placement was
+introduced with the NONBLOCK commit and carried through every "revert".
+With it fixed, the build is stable again (BisectCheck, hardware-verified
+incl. HOME close).
+
+Consequences:
+- **NONBLOCK is un-convicted** — the 3 s of `sync=4.5 ms` overlap before
+  the freeze was likely a REAL result. Retry with the fixed base.
+- `APT_SetAppCpuTimeLimit(60)` and NDSP 2048 are also un-convicted (they
+  were tested on the poisoned base); retry after NONBLOCK is settled.
+  80's "capped at 30" observation was made on a healthy base and stands
+  as rejected.
+- Hardware-failure list now only holds: offscreen render targets,
+  RGBA5551 (unvalidated), APT quota 80.
 
 ### Reinterpretation of the budget: the "sync" is VBlank pacing
 
