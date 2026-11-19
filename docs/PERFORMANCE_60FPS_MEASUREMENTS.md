@@ -86,3 +86,11 @@ Idle loop spikes to 33 ms cause the occasional fps dips.
 
 Next experiment: one-entry fast path in `get_texture()` (most consecutive
 primitives reuse the same tpage/CLUT) to cut the primitive-building cost.
+
+## FINAL (2026-11-19): 60 fps stable, 120 uncapped
+
+Root cause of the last 15–20 ms: the PC replay recorder wrote and
+`fflush`ed a pad+drift record to SD **every frame** (`Replay_Init`
+defaults to recording). Disabled on 3DS → **120 fps uncapped**; added a
+60 Hz VBlank cap → **stable 60 fps**. Renderer work (NONBLOCK + flush
+coalescing) provides the headroom that makes 60 comfortable.

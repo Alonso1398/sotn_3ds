@@ -146,3 +146,16 @@ GPU renderer pipeline, all hardware-verified:
   clock drift hypotheses).
 - Failed on hardware: VRAM streaming, APT 60/80, NDSP 2048, offscreen
   targets. Do not retry without new evidence.
+
+
+---
+
+## FINAL (2026-11-19 night): 60 fps achieved
+
+- Root cause of remaining 15-20 ms: default replay recording wrote +
+  fflush'ed to SD every frame. Disabled on 3DS -> 120 fps uncapped;
+  added 60Hz VBlank cap -> **stable 60 fps**.
+- Stable: `dist/SOTN3DSGPU.3dsx`. Renderer optimizations kept (headroom,
+  future 3D/map).
+- Known: rare micro-stutters; early music loop after 2-3 passes; HUD.
+- Stereo 3D is now feasible (2x headroom); software renderer still not.

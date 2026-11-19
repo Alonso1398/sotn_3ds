@@ -279,3 +279,12 @@ over first..last changed 256-byte tile) instead of full-texture flush.
   remaining audio/FCRAM bus contention and game-logic spikes; not a
   steady-state framerate problem.
 - New stable: `dist/SOTN3DSGPU.3dsx` (FlushRange).
+
+## FINAL RESULT (2026-11-19): replay recorder was the hidden cost
+
+The phase profiler showed only ~3 ms in named game phases but `vs≈20 ms`
+inside `VSync(0)` callbacks. `Replay_Init` defaulted to always-record;
+`RecordFrame()` did `fwrite`+`fflush` to SD **every frame**. Disabling it
+on 3DS produced **120 fps uncapped**; a `gspWaitForVBlank` cap yields
+**stable 60**. The renderer work remains valuable: it provides ~2x
+headroom at 60 and is the prerequisite for stereoscopic 3D / bottom map.

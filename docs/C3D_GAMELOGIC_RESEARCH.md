@@ -139,3 +139,19 @@ validating z-behavior per room. Medium risk, good reward.
   the OT-walk cost = prim + a small per-entry overhead; a timer around
   `DrawOTag` (in `MainGame` or the libgpu stub) would separate the
   linked-list walk from the parse.
+
+## RESULT (2026-11-19): the 15 ms was the replay recorder
+
+Phase timers showed the named phases summed to ~3 ms; the missing time was
+inside `VSync(0)`'s callbacks (`vs ≈ 20 ms/frame`), specifically the
+per-frame `VSync` callback chain. Root cause: `Replay_Init` defaults to
+always-record on PC, and `RecordFrame()` does `fwrite(...)+fflush(file)`
+to the SD card **every frame**. That synchronous SD write was the hidden
+~17 ms and the source of SD/bus contention (moving dips, audio
+micro-stutters).
+
+Disabled default recording on 3DS (explicit replay/demo still works):
+`patches/sotn-ultimate/0030-disable-3ds-replay-recording.patch`.
+
+Result: game ran **120 fps uncapped**; a 60 Hz `gspWaitForVBlank` cap was
+added. Stable 60 with ~2x headroom. The phase profiler did its job.

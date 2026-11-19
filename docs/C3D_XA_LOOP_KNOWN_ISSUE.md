@@ -112,3 +112,10 @@ Likely causes (investigate in this order):
 Diagnostic: build a loop trace printing `xarewind`/`xamatch`/`xa6` with
 `osGetTime()` and a loop counter; compare expected loop duration vs
 observed. Do not tune blindly; the start point is already exact.
+
+## Micro-stutters after the 60 fps fix
+
+The per-frame replay SD `fflush` was removed (major source of SD
+contention), so micro-stutters are now rare. Remaining ones are likely
+occasional FS/FCRAM contention or the XA batch read; document, don't
+block. The early-loop-after-2-3-passes issue still stands (see above).
