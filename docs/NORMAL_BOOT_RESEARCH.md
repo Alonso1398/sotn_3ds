@@ -83,3 +83,45 @@ Run the full-boot spike and observe HUD/map/transitions. If it confirms
 the hypothesis, implement a **corrected short boot** that performs the
 normal Play_Init loads after stage load (so dev convenience remains), and
 carry the 60 fps stable unchanged.
+
+## Full-boot spike results (2026-11-19): title/menu renderer gaps
+
+`SOTN3DSGPUFullBoot.3dsx` (shortcut disabled) reached the title/menu path
+but exposed two independent C3D limitations:
+
+1. **Logo / framebuffer screens are black.**
+   `HandleTitle` case 100 loads a **640x256 image** directly into VRAM
+   (`LoadImage` at 0,0 and 0,0x100), sets a 640x256 draw/display env and
+   toggles `SetDispMask`. For 110 frames there are **no OT primitives** —
+   the logo is raw VRAM. The C3D presenter only clears/draws OT prims, so
+   it shows black. The software backend presents raw VRAM and works.
+2. **Main menu is scaled/cropped and blinks.**
+   `SetDefDrawEnv(..., 0x280, 0x100)` makes the draw/display width **640**
+   (`g_3ds_disp_w` correctly becomes 640 in `Draw_SetDisplayMode`), but
+   `c3d_rasterizer.c` hardcodes the PS1 256-wide → 320-centered mapping in
+   `add_vertex` and in the present scissor. A 640-wide image therefore
+   gets stretched/right-cropped. Blinking is the mix of raw-VRAM logo
+   frames (black) and OT menu frames, plus the double-buffered 640x256
+   display envs.
+
+## Implications
+
+- A proper normal boot needs **two renderer features**:
+  a. present the raw VRAM display area (texture upload + quad) for
+     framebuffer-only screens (logo/video), or a dedicated 2D path;
+  b. honor `g_3ds_disp_w` / draw-area width (320/512/640) in vertex and
+     scissor mapping instead of the 256→320 constant.
+- Main-menu scaling (b) is a contained fix; logo (a) is a new renderer
+  feature and will cost CPU/GPU per frame (need to measure; menus are
+  static, so a one-shot VRAM upload per displayed frame is acceptable).
+- These are **separate from the direct-boot HUD/map issue**: full boot
+  does exercise the normal `Play_Init` loads, so we can still check
+  HUD/map after fixing title presentation.
+
+## Recommendation
+
+Do not block the 60 fps gameplay work on full normal boot. Either:
+1. postpone normal boot and do targeted gameplay visuals now
+   (transitions, MP blend, map), or
+2. take a focused pass: first fix display-width mapping (b) to validate
+   menus, then implement raw-VRAM presentation (a) for logo/video.
