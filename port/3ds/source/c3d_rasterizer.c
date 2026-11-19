@@ -919,11 +919,7 @@ static int C3D_PushPrim(u_long* words, int max_len) {
 
 void Sotn3dsGpuInit(void) {
     printf("renderer: C3D GPU\n");
-    // Character select / menus emit thousands of textured draws and each
-    // C3D_TexBind re-sends the full texture unit config (~40 words); the
-    // ring is reset per frame, so one frame's worth must fit entirely.
-    // 2 MB covers the worst observed menus; gameplay uses a fraction.
-    C3D_Init(0x200000);
+    C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
     C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
     top = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
     dvlb = DVLB_ParseFile((u32*)vshader_shbin, vshader_shbin_size);
