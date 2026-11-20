@@ -208,3 +208,30 @@ To re-verify on the current build:
 1. load the old save on `SOTN3DSGPUFullGame3` — if it crashes, dump.
 2. make a FRESH save (save room) on the current build and load that:
    distinguishes old-save format vs a live load-path bug.
+
+## Room transitions + old-save crash follow-up (2026-11-19)
+
+### Room transitions loading the same stage (fixed)
+
+CD-room crossings call the walk-out state machine (`func_800E414C`):
+cases 2/3 load the destination stage (`D_8003C710`) only under
+`g_UseDisk != 0` — and **nothing on the 3DS set `g_UseDisk`** (bss 0).
+The PC sets 2 (sim target). With 0 the walk-out cases skip the
+destination load and the game re-enters the current stage's next room.
+
+Fix: `game_main.c` sets `g_UseDisk = 2` at boot (matches the PC sim
+target; the ISO-backed sim/CD layers already worked). This activates the
+CD-based stage loading flows (CdFile_Sel/StageChr/... through the game's
+own state machines) — the real console path.
+
+### Old-save subWeapon crash (guarded + diagnosed)
+
+`DrawHudSubweapon` indexes the 11-entry `D_800C52F8` with
+`g_Status.subWeapon` before any check. Added an SOTN3DS clamp +
+diagnostic print. If the print fires on loading the old Alucard save,
+the save data from the early builds holds a bad subWeapon (fresh saves
+on current builds load fine — verified with Richter). Next step then:
+save-format audit (`save_mgr.h` magic/migration) or simply accept that
+pre-fix saves are invalid.
+
+Build: `dist/SOTN3DSGPUFullGame4.3dsx`.

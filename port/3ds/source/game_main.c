@@ -71,6 +71,12 @@ int main(int argc, char** argv) {
            Psyz_AudioInit() == 0 ? "ready" : "unavailable");
     fflush(stdout);
 
+    // Match the PC sim target: g_UseDisk = 2 activates the CD/sim stage
+    // loading state machine (room transitions load the destination stage;
+    // with 0 the walk-out cases skip the load and re-enter the same stage).
+    extern s32 g_UseDisk;
+    g_UseDisk = 2;
+
     struct InitGameParams params = {0};
     params.diskPath = "sdmc:/3ds/sotn/game.cue";
     params.stage = -1;
