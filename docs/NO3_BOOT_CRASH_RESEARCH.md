@@ -153,3 +153,20 @@ For each of no3 / np3 / rno3 (their own retail gen tables):
    mod-castle stage with PS1-pointer tables should get the same
    treatment when its stage is linked (rg '0x8018' in mods/ found only
    the three sconce tables + mod_tables.ts disc-builder inputs).
+
+## Crash #2 fix applied (2026-11-19)
+
+`patches/sotn-ultimate/0033-no3-native-mod-gfxbanks.patch` +
+`header.c`/`stage_no3.c` changes:
+
+- `g_ModGfxBanksNative[20]` (global, in no3/header.c TU): filled at
+  module start from the retail native `gfxBanks[]` with slot 8 =
+  `g_ModSconceBank` (the only difference vs the PS1-pointer mod table).
+- `header_mod_shaft.h` points `MOD_GFX_BANKS` at the native table on
+  SOTN3DS.
+- Sprite/clut mod tables were verified already-native for NO3 — no
+  change needed.
+- Remaining: np3/rno3 need the same treatment **when those stages get
+  linked** (same sconce table pattern, different retail banks).
+
+Test build: `dist/SOTN3DSGPUFullGame2.3dsx`.
