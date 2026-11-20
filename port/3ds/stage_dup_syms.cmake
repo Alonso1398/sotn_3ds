@@ -721,4 +721,5 @@ set(STAGE_DUP_SYMS
     v1
     v2
     v3
+    g_ModRoomsLayersNative
 )

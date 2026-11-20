@@ -676,3 +676,41 @@ renderer is dropping NO0's layers.
 
 Alchemy Lab -> Royal Chapel was the old symptom because DAI was not linked;
 that build did not contain it. It should load DAI now.
+
+## Marble Gallery black room / endless fall: PS1 byte-offset layer table
+
+Diagnosis (data, no hardware needed): the mod rewrites the room tables of
+NO0/NO4/RNO0/RNO4 to add the Cursed Prison link
+(`mods/sotn-ultimate/tools/gen_prs_links.py`). Those generated tables
+reference the stage's layers as **PS1 byte offsets relative to
+`rooms_layers`**:
+
+```c
+const RoomDef g_ModRoomsLayers[] = {
+    { (LayerDef*)((u8*)rooms_layers - 848), (LayerDef*)((u8*)rooms_layers - 832) },
+```
+
+which only means `layers[0]`/`layers[1]` if `layers[]` sits immediately
+before `rooms_layers` in the final image (the generator asserts that with
+`objdump` on the PS1/PC object). With LTO and `--gc-sections` on the 3DS
+that layout is not preserved, so every entry becomes a garbage pointer:
+no tiles (black), no tile definition (no collision, endless fall), no
+entities. Music still changes because the stage id/overlay are correct.
+NO3/NP3 are unaffected - their mod tables list explicit entries.
+
+Fix: rebuild the table natively in each stage's `header.c` (the
+translation unit that owns `layers[]`/`layer_empty`):
+`g_ModRoomsLayersNative[]` with real `&layers[i]` / `&layer_empty` /
+a local copy of the mod's loading layer (`s_ModLoadLayer`, the
+`{27,36,27,36,0x41}` zPriority 0x89 = NO0 -> Cursed Prison entry).
+Offset N decodes to index `(16*LEN(layers) - N)/16`, and
+`16*LEN(layers)+16` is `layer_empty`. The overlay's `.tileLayers` points
+at the native table; the symbol is per-stage (STAGE_DUP_SYMS).
+
+- NO0: 53 layers, 34 roomdefs (33 retail + the mod's loading room)
+- NO4: 64 layers, 39 roomdefs
+- RNO0/RNO4: same, and their `header.c` guards the extra
+  `#include <gen/layers.h>` (it defines a second `rooms_layers[]`, which
+  the stage owns in another translation unit).
+
+Build: `dist/SOTN3DSGPULayersFix.3dsx` (24 stages + the layer fix).
