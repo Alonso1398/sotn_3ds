@@ -923,3 +923,23 @@ Rule for this file: `StoreSaveData` stays `!defined(MOD_SAVE_DRA)`;
 `ApplySaveData` and the conversion helpers are enabled for SOTN3DS.
 
 Build: `dist/SOTN3DSGPUSaveFix2.3dsx`.
+
+### Open: text rendering is garbled everywhere (separate from saves)
+
+After the save/load fix the save-slot text is still garbled, but so is text
+in general (menus, HUD, save info). The save *data* is correct (trace shows
+`SV file` == `SV done`, stats/hearts load right), so this is the text
+rendering path, not the save layer.
+
+Known related rendering gaps (all in the same area of the port):
+- font/menu text garbled (this item)
+- Konami logo / raw-VRAM screens are black (no OT primitives; needs a
+  VRAM presentation path)
+- menus render slightly darker than retail (blend mode mismatch)
+- HUD invisibility in the direct-boot build (deferred earlier)
+
+Likely causes to check in `port/3ds/source/c3d_rasterizer.c`: the CLUT
+upload/invalidations for the font pages, 4bpp glyph decoding in the tile
+decoder, and texel/window handling for 8x8 text sprites (the same code that
+handles the save-name text). Best tackled after the remaining stage
+transitions, with one menu screen as the test case.
