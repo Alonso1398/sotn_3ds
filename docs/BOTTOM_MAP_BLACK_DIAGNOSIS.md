@@ -174,3 +174,34 @@ gameplay, so the top pass binds white_tex for the frames until the entry
 re-resolves; it self-heals.)
 
 Build: `dist/SOTN3DSGPUBottomMap8.3dsx`.
+
+## FINAL: own map renderer (build SOTN3DSGPUBottomMap9.3dsx)
+
+The diagnostic matrix closed the case: the draw path, the texture pipeline
+and the cache were ALL fine (E1 white, E4 game texture visible, E3 drew).
+The missing piece was upstream: the map page in CPU VRAM is empty at the
+player's tile (`vram=0000`) and clut 0x1C0 has **no loader anywhere in this
+tree** (DRA palette ops load ids 0x000/0x100/0x1A1/0x1D0/0x1F0; the 4A538
+re-upload loop targets VRAM rows 0xF0+; nothing ever writes row 7 where
+0x1C0 points). The retail map pipeline's palette cannot be reproduced from
+this source without archaeology into the disc-loaded palette bulk.
+
+Per the user's own proposal (and scope: just rendering, no zoom), the
+minimap now renders itself, from data that is proven good:
+
+- `g_BmpCastleMap` - the blueprint bitmap, F_MAP.BIN, which WE load at
+  init. Index histogram: 0 = background, 1 = room fill, 2 = second fill,
+  4/5 = marks.
+- `g_CastleMap` - the reveal flags (4 tiles/byte, 2 bits each, indexing
+  per func_800F2014), pure RAM, maintained by the game's own reveal code.
+- Our own palette (`g_Sotn3dsMapPal` in src/dra/5087C.c) - no dependency
+  on the mystery clut; tunable colours.
+
+Game side (src/dra/5087C.c): `Sotn3dsMapFlags()` (current castle's flag
+half) and `Sotn3dsMapBuild(u32* dst)` (256x256 row-linear RGBA8; the
+inverted castle mirrors). Rasterizer side: per frame in play, `memcmp` of
+the 0x400-byte flag block; on change, build + swizzle + upload into the
+dedicated `map_cache` texture + flush. Rebuilds only on room reveals.
+
+Removed with this: the VRAM-page decode, the mark_textures_dirty hook,
+the diagnostic matrix and the BMx trace.

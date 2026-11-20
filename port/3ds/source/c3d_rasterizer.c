@@ -476,7 +476,6 @@ static GpuVertex* bverts;
 // when mark_textures_dirty() sees the map page touched, and the bottom pass
 // only binds it.
 static TexCache map_cache;
-static u8 map_page_dirty;
 static C3D_BufInfo bbuf;
 static int bcount;
 
@@ -774,13 +773,6 @@ static void mark_textures_dirty(PS1_RECT* rect, const u64* changed_cols) {
 #if defined(SOTN3DS_GPU_NO_DIRTY)
     return;
 #endif
-    // the minimap's dedicated entry: the map page is VRAM 0x340..0x380,
-    // 0x100..0x200 (tpage 0x1D)
-    if (map_cache.initialized &&
-        rect_intersects(rect->x, rect->y, rect->w, rect->h, 0x340, 0x100,
-                        0x40, 0x100)) {
-        map_page_dirty = 1;
-    }
     for (int i = 0; i < texture_count; i++) {
         TexCache* t = &textures[i];
         if (!t->used || t->dirty == 2) continue;
@@ -1233,26 +1225,52 @@ void Sotn3dsGpuPresent(void) {
         fps_last = now_ms;
         dbg_ovf = 0;
     }
-    // Minimap: decode the dedicated map entry at frame start (before the
-    // texture flush pass), so its pixels are cache-coherent for this frame's
-    // draws and no decode/eviction ever happens mid-frame.
-    if (map_page_dirty || !map_cache.initialized) {
-        u8 save_and_x = twin_and_x, save_and_y = twin_and_y;
-        u8 save_or_x = twin_or_x, save_or_y = twin_or_y;
-        // decode with the default texture window: the global twin_* holds
-        // whatever the last primitive set
-        twin_and_x = 0xFF;
-        twin_and_y = 0xFF;
-        twin_or_x = 0;
-        twin_or_y = 0;
-        map_cache.dirty = 2;
-        decode_texture_rect(&map_cache);
-        flush_texture(&map_cache);
-        twin_and_x = save_and_x;
-        twin_and_y = save_and_y;
-        twin_or_x = save_or_x;
-        twin_or_y = save_or_y;
-        map_page_dirty = 0;
+    // Minimap: render the map OUR way (see docs/BOTTOM_MAP_BLACK_DIAGNOSIS.md)
+    // - from the blueprint bitmap and the reveal flags, with our own palette.
+    // The retail pipeline samples a VRAM page whose palette nothing on this
+    // port loads. Rebuild only when the reveal flags change (memcmp 0x400).
+    {
+        extern const u8* Sotn3dsMapFlags(void) __attribute__((weak));
+        extern void Sotn3dsMapBuild(u32*) __attribute__((weak));
+        static u8 saved_flags[0x400];
+        static u8 have_saved;
+        if (Sotn3dsMapFlags && Sotn3dsMapBuild) {
+            const u8* flags = Sotn3dsMapFlags();
+            int in_play = 0;
+            {
+                int tx = -1, ty = -1;
+                extern int Sotn3dsMapCursor(int*, int*) __attribute__((weak));
+                if (Sotn3dsMapCursor && Sotn3dsMapCursor(&tx, &ty) == 0) {
+                    in_play = 1;
+                }
+            }
+            if (in_play &&
+                (!have_saved || memcmp(saved_flags, flags, 0x400) != 0)) {
+                static u32 linear[256 * 256];
+                static u32 tiled[256 * 256];
+                Sotn3dsMapBuild(linear);
+                // swizzle to the 3DS tile order, 8x8 tiles
+                for (int ty = 0; ty < 32; ty++) {
+                    for (int tx = 0; tx < 32; tx++) {
+                        u32 p[64];
+                        for (int py = 0; py < 8; py++) {
+                            for (int px = 0; px < 8; px++) {
+                                p[py * 8 + px] =
+                                    linear[(ty * 8 + py) * 256 + tx * 8 +
+                                           px];
+                            }
+                        }
+                        ps1_swizzle_tile8(p);
+                        memcpy(&tiled[(ty * 32 + tx) * 64], p, sizeof(p));
+                    }
+                }
+                C3D_TexUpload(&map_cache.tex, tiled);
+                C3D_TexFlush(&map_cache.tex);
+                map_cache.initialized = 1;
+                memcpy(saved_flags, flags, 0x400);
+                have_saved = 1;
+            }
+        }
     }
     unsigned long long sync_t0 = osGetTime();
     // CPU/GPU overlap: loop becomes max(CPU, GPU) instead of the sum. The
