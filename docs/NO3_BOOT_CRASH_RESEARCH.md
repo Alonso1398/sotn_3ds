@@ -294,3 +294,23 @@ TODO next session (work mode):
   `PLAYER.posX/Y` when the trace fires.
 3. Re-run the lab->entrance crossing and capture the exact first
    SNR/CD8 sequence.
+
+## Diagnostics cleanup + walk-out revert (2026-11-19 night, final)
+
+Per user request, at session end:
+
+- All diagnostic prints removed (NL/CD traces, phase timers, SNR/CD8
+  room trace, module/VAB/LoadPc traces, budget line). Only `gpu_fps=`
+  remains (plus the boot-time `MainGame:` lines, pre-existing).
+- The func_800E414C case 2/3 SOTN3DS hooks **reverted to retail** —
+  they caused the "transition from the middle of the CD room" bug (the
+  commit threshold fires immediately when entering from the left, since
+  player screen-x starts small). CD-room crossings return to the
+  previous known-wrong behavior (wrong same-stage room); the real
+  mechanism still to be diagnosed next session with the deduped trace.
+- Kept: subWeapon clamp (silent), native gfx/sprite/clut tables, all
+  crash fixes.
+
+Build: `dist/SOTN3DSGPUFullGame7.3dsx` — the clean full-boot build.
+Note: the earlier FullGame5/6 "crashes at boot" were the un-reverted
+g_UseDisk=2 (missed the cp step); FullGame6/7 have it properly at 0.
