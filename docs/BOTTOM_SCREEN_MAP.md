@@ -323,3 +323,31 @@ texture + a full upload per rebuild (only on room reveals).
 Fallback if this still fails: revert to the proven 4px/1:1 version
 (the retail tile size; the working BottomMap13 look with the pixel-rule
 outline).
+
+## Round 7: faithful retail map painter (build BottomMap16)
+
+User: "maybe study the map rendering logic first" - correct call. Reading
+func_800F1B08 properly:
+
+The retail map is an INCREMENTAL PAGE PAINTER, not an edge detector. Each
+revealed tile merges a **5x5-texel window** (the 4x4 tile + one texel right
+and one down, overlapping its neighbours) into the page:
+
+- full reveal (the 0x55 flag bit): spots whose current index is 0/3/13 get
+  the BLUEPRINT's index, with **2 -> 1** (corridors are drawn in the room
+  colour - the "one tone" was retail behaviour all along), and where the
+  blueprint is EMPTY the reveal writes **14 - the white border**. The
+  outline is data the reveal writes into neighbouring tile space.
+- partial reveal (the 0xAA bit): black spots get 13 (border) / 3 (fill).
+
+The previous edge-detection approximated this and produced exactly the
+reported artifacts: rounded corners (edges), 1px walls between parallel
+corridors and at doors (detection width, not data width), and missing
+walls (my background-only rule skipped unrevealed-content neighbours,
+which the retail window does not).
+
+Sotn3dsMapBuild now simulates the page (a 256x256 index buffer, rebuilt
+from the flags row-major; the only-overwrite-0/3/13 merge rules make the
+order-insensitive result match the retail accumulation) and renders it at
+5px/tile through the palette, where **index 14 is the white border**.
+No outline pass at all.
