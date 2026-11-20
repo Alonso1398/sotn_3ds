@@ -943,3 +943,29 @@ upload/invalidations for the font pages, 4bpp glyph decoding in the tile
 decoder, and texel/window handling for 8x8 text sprites (the same code that
 handles the save-name text). Best tackled after the remaining stage
 transitions, with one menu screen as the test case.
+
+## STABLE PROMOTION (2026-11-20)
+
+`dist/SOTN3DSGPU.3dsx` (and the SD-staged copy
+`dist/sd/3ds/sotn/SOTN3DS.3dsx`) now carries everything below with **no
+diagnostic instrumentation** (all Sotn3dsTrace/CdTrace call sites removed;
+`port/3ds/source/cdtrace.c` stays for future investigations):
+
+- 24 stage modules statically linked (transitions resolve the real
+  destination overlay)
+- warp-room marker fix (`IsWarpRoom`, retail tables use `tilesetId 1`)
+- native room-def tables for the mod's NO0/NO4/RNO0/RNO4 (no more black
+  room / endless fall)
+- NP3 native gfx/sprite/clut tables (PS1-pointer crash)
+- Richter/Alucard stats initialised on the first-boot path
+- save load conversion fixed (retail layout -> mod layout); saving no
+  longer recurses
+- the 60 fps renderer, audio, HOME close from the previous stable
+
+Verified on hardware: new game, hearts pickup, save, reload, second save,
+reload, and transitions Entrance <-> Alchemy Lab, Alchemy Lab -> Marble
+Gallery, Alchemy Lab -> Royal Chapel, and the mod's layer tables.
+
+Remaining work: Cursed Prison + Underground Garden stage modules, the boss
+overlays, the decomp-gap stages (NO1, NZ1, TOP, inverted RCAT/RLIB/RNO1/
+RARE/RDAI/RNZ1/RNO3/RNO4), and the text-rendering/menu polish list.
