@@ -902,3 +902,24 @@ for `SOTN3DS` even in the MOD_SAVE_DRA translation unit (guards widened to
 written by the same store path, so converting it back is symmetric.
 
 Build: `dist/SOTN3DSGPUSaveFix.3dsx` (keeps the SV/ST traces).
+
+### Freeze when saving: the guard widening recursed
+
+Widening every `MOD_SAVE_DRA` guard to `... || defined(SOTN3DS)` also
+enabled the *delegating* `StoreSaveData` in DRA's translation unit:
+
+```c
+void StoreSaveData(SaveData* save, s32 block, s32 cardIcon) {
+    ((void (*)(SaveData*, s32, s32))g_ModDub.storeSave)(save, block, cardIcon);
+}
+```
+
+`game_handlers.c` sets `g_ModDub.storeSave = StoreSaveData` (same TU), so
+saving recursed forever - the game froze with no exception dump. The load
+fix does not need that function: only `ApplySaveData` and its helpers
+(`ModHasMagic`, `ModConvertRetailStatus`, ...) must exist in DRA's unit.
+
+Rule for this file: `StoreSaveData` stays `!defined(MOD_SAVE_DRA)`;
+`ApplySaveData` and the conversion helpers are enabled for SOTN3DS.
+
+Build: `dist/SOTN3DSGPUSaveFix2.3dsx`.
