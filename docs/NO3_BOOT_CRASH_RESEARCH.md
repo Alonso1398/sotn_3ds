@@ -89,3 +89,67 @@ Goal: full dub-text behavior on 3DS without rodata writes.
 Steps to keep in mind: the mirror must exist before the first
 Game_Play frame; the repoint must not break other readers (same content,
 same pointers' semantics).
+
+## Crash #2 (after the dub-text fix): g_ModGfxBanks PS1 pointers
+
+Dump `crash_dump_00000001.dmp`:
+
+- PC `0x00126ad4` = `LoadGfxAsync` (`4AEA4.c:70`, `gfxBank->kind`), from
+  `HandlePlay` `Play_Init` (`LoadGfxAsync(ANIMSET_OVL(0))`).
+- FAR `0x801805A4`, read fault.
+- Disassembly: `gfxId=0x8000` → `r1 = g_api.o.gfxBanks[0]` = **0x801805A4**
+  → deref fault. r3 resolves to `g_ModGfxBanks`
+  (`src/st/no3/mod_sconce.h:153`).
+
+### Why
+
+`MOD_SATURN`/`MOD_SATURN_CASTLE` are **always on** for US builds
+(include/game.h, unless NO_MOD_ULTIMATE), so NO3's `g_Overlay.gfxBanks` =
+the mod's `g_ModGfxBanks`. That table intentionally holds **raw PS1
+addresses of the retail overlay's gfx banks** (0x801805xx region): the mod
+was designed for targets that map the loaded overlay at 0x80180000 (real
+PS1 / emulator builds). A native port (3DS) has no such mapping → first
+deref faults. Note: our local PC build is **vanilla**
+(tools/pc_baseline.py builds with NO_MOD_ULTIMATE), so this table was
+never exercised natively before — the 3DS full boot is its first native
+user.
+
+Same pattern in three stages: `src/st/{np3,no3,rno3}/mod_sconce.h`
+(gfxBanks, spriteBanks, cluts all with retail PS1 pointers + the mod's
+own native splices: sconce bank at gfxBanks[8], sconce sprites at
+spriteBanks[13], the moved save-room picture at [14], sconce cluts).
+
+### The native equivalents exist 1:1
+
+Retail NO3 gen tables (`src/st/no3/gen/graphics_banks.h`):
+`gfxBanks[] = {no3_gfxbank_0, no3_gfxbank_2, no3_gfxbank_3, no3_gfxbank_4,
+no3_gfxbank_5, no3_gfxbank_1, no3_gfxbank_6, bank_0(x13)}`.
+The mod's PS1 addresses map in the same order:
+0x801805A4=bank_0, 0x801805D8=pos1(bank_2), 0x8018061C=bank_3,
+0x8018066C=bank_4, 0x8018068C=bank_5, **0x801805B8=pos5(bank_1, the JP
+title bank — matches native gfxBanks[5]=no3_gfxbank_1)**,
+0x801806D0=bank_6. So a native mod table = retail native order with the
+mod's own splices.
+
+### Fix plan (work mode)
+
+For each of no3 / np3 / rno3 (their own retail gen tables):
+
+1. In the sconce header (SOTN3DS-guarded, or better: a new
+   `*_mod_tables_native.h`), define:
+   - `g_ModGfxBanksNative[]`: retail native bank order with
+     `g_ModSconceBank` at index 8.
+   - `g_ModSpriteBanksNative[]`: retail native sprite banks (gen
+     sprite_banks.h arrays) with the mod's native splices at 13/14.
+   - `g_ModClutsNative[]`: retail native cluts with the sconce palettes.
+2. `header.c`/`header_mod_shaft.h`: under SOTN3DS point
+   `MOD_GFX_BANKS/MOD_SPRITE_BANKS/MOD_CLUTS` at the native tables.
+3. Validate: boot → NO3 forest: sconce sprites in the shaft, save-room
+   picture, JP title bank (bank index 5) reachable via the ANIMSET_OVL
+   loads; no further PS1-address faults (grep the ELF for 0x8018 refs in
+   the mod headers afterwards to confirm nothing else derefs them).
+4. Note for other mod tables: `g_ModRooms/g_ModRoomsLayers` are
+   generated native C structs (no PS1 pointers) — fine. Any other
+   mod-castle stage with PS1-pointer tables should get the same
+   treatment when its stage is linked (rg '0x8018' in mods/ found only
+   the three sconce tables + mod_tables.ts disc-builder inputs).
