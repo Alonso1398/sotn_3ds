@@ -144,3 +144,33 @@ Round 2 fixes the diagnostic and adds two decisive probes:
 3. **VRAM probe in the trace**: `vram=%04x,%04x,%04x` - raw texels at the
    player's painted map tile (`sample_ps1` with the map page/clut), which
    says whether the painted page itself holds colour data.
+
+## ROOT CAUSE FOUND (2026-11-20): vertex buffer overwritten before the GPU reads it
+
+Every diagnostic round was invalidated by one bug in the bottom pass itself:
+
+    bcount = 0; bquad(map quad);  draw(first=0, count=6);
+    bcount = 0; bquad(marker);    draw(first=0, count=N);
+
+The GPU executes the command list asynchronously, AFTER the CPU finished
+the frame - so it read `bverts` in its FINAL state. The "map draw" sampled
+the marker's tiny geometry with the map texture bound (a 6x1 sliver -
+invisible), while the marker/FPS draw used the final content and looked
+correct. Each diagnostic reset made the earlier quads sample later quads'
+vertices: the round-1 "grey backdrop" was overwritten by the cache-quad
+before the GPU ever saw it, and - in hindsight - the first diagnostic's
+report ("it kinda tried rendering the map... rotated, following my
+movement") was THE MAP, drawn onto the white diagnostic square's geometry.
+The map has been rendering from the very first build; only its geometry
+was being stolen.
+
+Fix: one vertex stream with disjoint segments, one DrawArrays per
+(first, count) segment - exactly the discipline the main pass follows
+(vcount only ever grows; cmds[] carry first/count). No resets anywhere.
+
+(The SELECT map's brief white flash when opening is unrelated and benign:
+the shared cache entry for the map page is a prime LRU victim during
+gameplay, so the top pass binds white_tex for the frames until the entry
+re-resolves; it self-heals.)
+
+Build: `dist/SOTN3DSGPUBottomMap8.3dsx`.

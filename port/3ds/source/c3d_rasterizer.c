@@ -1393,20 +1393,23 @@ void Sotn3dsGpuPresent(void) {
                 win_y = MAP_TEX_SIZE - MAP_BOTTOM_H;
             }
         }
+        // One vertex stream, disjoint segments: the GPU reads the buffer
+        // asynchronously AFTER the frame is recorded, so re-using the same
+        // range (bcount resets) made every earlier draw sample whatever the
+        // last write left there. Segment (first, count) per draw, like the
+        // main pass's cmds[].
         bcount = 0;
+        int s_map = -1, n_map = 0;
         if (have_marker && map_cache.initialized) {
             u32 white = 0xFFFFFFFF;
+            s_map = bcount;
             bquad(32.0f, 0.0f, MAP_TEX_SIZE, MAP_BOTTOM_H, 0.0f, win_y,
                   MAP_TEX_SIZE, win_y + MAP_BOTTOM_H, white, 1);
-        }
-        if (bcount > 0) {
-            DSP_FlushDataCache(bverts, bcount * sizeof(GpuVertex));
-            C3D_TexBind(0, &map_cache.tex);
-            C3D_DrawArrays(GPU_TRIANGLES, 0, bcount);
+            n_map = bcount - s_map;
         }
         // player marker: 4x4 tile outline + centre dot, in a colour the map
         // palette does not use (red)
-        bcount = 0;
+        int s_mark = bcount;
         u32 red = 0xFF3020FFu;
         if (have_marker) {
             float mx = 32.0f + (float)tile_x * 4.0f;
@@ -1429,10 +1432,17 @@ void Sotn3dsGpuPresent(void) {
             bdigit(fps >= 100 ? 9 : d0, x, y, px, grey);
             bdigit(d1, x + 8.0f, y, px, grey);
         }
+        int n_mark = bcount - s_mark;
         if (bcount > 0) {
             DSP_FlushDataCache(bverts, bcount * sizeof(GpuVertex));
+        }
+        if (n_map > 0) {
+            C3D_TexBind(0, &map_cache.tex);
+            C3D_DrawArrays(GPU_TRIANGLES, s_map, n_map);
+        }
+        if (n_mark > 0) {
             C3D_TexBind(0, &white_tex);
-            C3D_DrawArrays(GPU_TRIANGLES, 0, bcount);
+            C3D_DrawArrays(GPU_TRIANGLES, s_mark, n_mark);
         }
     }
     C3D_FrameEnd(0);
