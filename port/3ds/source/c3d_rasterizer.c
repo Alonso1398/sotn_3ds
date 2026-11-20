@@ -512,9 +512,6 @@ static void bquad(float x, float y, float w, float h, float u0, float v0,
     if (flip_v) { // PS1 row 0 is the top; C3D's V=0 is the bottom
         b0 = 1.0f - b0;
         b1 = 1.0f - b1;
-        float t = b0;
-        b0 = b1;
-        b1 = t;
     }
     bvert(x, y, a0, b0, rgba);
     bvert(x + w, y, a1, b0, rgba);
@@ -543,6 +540,21 @@ static void bdigit(int d, float x, float y, float px, u32 rgba) {
             }
         }
     }
+}
+
+// Push a decoded texture's pixels to memory the GPU can see. The bottom
+// minimap decodes *after* the main flush pass, so it calls this directly.
+static void flush_texture(TexCache* t) {
+    if (t->flush_full || t->flush_first > t->flush_last) {
+        C3D_TexFlush(&t->tex);
+    } else {
+        // 8x8 RGBA8 tile = 256 bytes; tiled layout is tile-linear.
+        size_t off = (size_t)t->flush_first * 256;
+        size_t len = (size_t)(t->flush_last - t->flush_first + 1) * 256;
+        GSPGPU_FlushDataCache((u8*)t->tex.data + off, len);
+    }
+    t->needs_flush = 0;
+    t->flush_full = 0;
 }
 
 static int content_w(void) {
@@ -1241,16 +1253,7 @@ void Sotn3dsGpuPresent(void) {
     for (int i = 0; i < texture_count; i++) {
         TexCache* t = &textures[i];
         if (t->used && t->needs_flush && t->last_used_frame == gpu_frame) {
-            if (t->flush_full || t->flush_first > t->flush_last) {
-                C3D_TexFlush(&t->tex);
-            } else {
-                // 8x8 RGBA8 tile = 256 bytes; tiled layout is tile-linear.
-                size_t off = (size_t)t->flush_first * 256;
-                size_t len = (size_t)(t->flush_last - t->flush_first + 1) * 256;
-                GSPGPU_FlushDataCache((u8*)t->tex.data + off, len);
-            }
-            t->needs_flush = 0;
-            t->flush_full = 0;
+            flush_texture(t);
         }
     }
     for (int i = 0; i < ccount; i++) {
@@ -1339,6 +1342,10 @@ void Sotn3dsGpuPresent(void) {
                   MAP_TEX_SIZE, win_y + MAP_BOTTOM_H, white, 1);
         }
         int map_verts = bcount;
+        if (map_tex >= 0 && map_tex < texture_count && textures[map_tex].used &&
+            textures[map_tex].needs_flush) {
+            flush_texture(&textures[map_tex]);
+        }
         if (map_verts > 0 && map_tex >= 0 && map_tex < texture_count &&
             textures[map_tex].used) {
             DSP_FlushDataCache(bverts, map_verts * sizeof(GpuVertex));

@@ -163,3 +163,19 @@ page with **clut `0x1C0`**; `0x1A1` is the map *frame/window* palette
 that has no colour data, so the whole texture decoded as cutout - black.
 
 `MAP_CLUT` is now `0x1C0`. Build: `dist/SOTN3DSGPUBottomMap5.3dsx`.
+
+### Black map even with the map screen open: texture flush ordering
+
+The marker and FPS use `white_tex` (uploaded once at init) and worked, but
+the map texture stayed black. The renderer flushes decoded textures in a
+pass that runs **before** the draw loop and only for cache entries with
+`last_used_frame == gpu_frame` (the ones the top pass touched). The bottom
+pass decodes the map page *after* that loop, so its pixels were still in the
+CPU cache when the GPU sampled them - a black texture.
+
+Fix: the flush is factored into `flush_texture(t)`, reused by the main loop,
+and the bottom pass calls it right after resolving the map texture. Also
+removed a double V flip in `bquad` (it flipped and then swapped, while
+`add_vertex`'s convention is a single `v = 1 - texel/256`).
+
+Build: `dist/SOTN3DSGPUBottomMap6.3dsx`.
