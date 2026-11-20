@@ -227,3 +227,64 @@ set(GAME_SOURCE_FILES_STAGE_NO3
     ${REPO}/src/st/no3/gen/rooms.c
     ${REPO}/src/st/no3/gen/sprites.c
 )
+
+set(GAME_SOURCE_FILES_STAGE_NP3
+    ${REPO}/src/pc/stages/stage_np3.c
+    ${REPO}/src/st/np3/background_block_init.c
+    ${REPO}/src/st/np3/blade.c
+    ${REPO}/src/st/np3/bss.c
+    ${REPO}/src/st/np3/collision.c
+    ${REPO}/src/st/np3/create_entity.c
+    ${REPO}/src/st/np3/d_prize_drops.c
+    ${REPO}/src/st/np3/d_water_data.c
+    ${REPO}/src/st/np3/e_background_bushes_trees.c
+    ${REPO}/src/st/np3/e_background_lightning.c
+    ${REPO}/src/st/np3/e_bat.c
+    ${REPO}/src/st/np3/e_bloody_zombie.c
+    ${REPO}/src/st/np3/e_bone_scimitar.c
+    ${REPO}/src/st/np3/e_breakable.c
+    ${REPO}/src/st/np3/e_castle_door.c
+    ${REPO}/src/st/np3/e_cavern_door.c
+    ${REPO}/src/st/np3/e_collect.c
+    ${REPO}/src/st/np3/e_explosion_puff_opaque.c
+    ${REPO}/src/st/np3/e_heartroom.c
+    ${REPO}/src/st/np3/e_init.c
+    ${REPO}/src/st/np3/e_jewel_sword_puzzle.c
+    ${REPO}/src/st/np3/e_lock_camera.c
+    ${REPO}/src/st/np3/e_merman.c
+    ${REPO}/src/st/np3/e_merman2.c
+    ${REPO}/src/st/np3/e_misc.c
+    ${REPO}/src/st/np3/e_owl_knight.c
+    ${REPO}/src/st/np3/e_particles.c
+    ${REPO}/src/st/np3/e_red_door.c
+    ${REPO}/src/st/np3/e_red_door_tiles.c
+    ${REPO}/src/st/np3/e_room_bg.c
+    ${REPO}/src/st/np3/e_room_fg.c
+    ${REPO}/src/st/np3/e_shutting_window.c
+    ${REPO}/src/st/np3/e_sky_entities.c
+    ${REPO}/src/st/np3/e_stage_name.c
+    ${REPO}/src/st/np3/e_stairway.c
+    ${REPO}/src/st/np3/e_tilemap_shuffler.c
+    ${REPO}/src/st/np3/e_transparent_water.c
+    ${REPO}/src/st/np3/e_trapdoor.c
+    ${REPO}/src/st/np3/e_unkId16.c
+    ${REPO}/src/st/np3/e_zombie.c
+    ${REPO}/src/st/np3/entrance_weights.c
+    ${REPO}/src/st/np3/gaibon.c
+    ${REPO}/src/st/np3/giantbro_helpers.c
+    ${REPO}/src/st/np3/giantbro_helpers_2.c
+    ${REPO}/src/st/np3/gurkha.c
+    ${REPO}/src/st/np3/hammer.c
+    ${REPO}/src/st/np3/header.c
+    ${REPO}/src/st/np3/popup.c
+    ${REPO}/src/st/np3/prim_helpers.c
+    ${REPO}/src/st/np3/slogra.c
+    ${REPO}/src/st/np3/st_common.c
+    ${REPO}/src/st/np3/st_update.c
+    ${REPO}/src/st/np3/stage_data.c
+    ${REPO}/src/st/np3/water_effects.c
+    ${REPO}/src/st/np3/gen/rooms.c
+    ${REPO}/src/st/np3/gen/sprites.c
+    ${REPO}/src/st/np3/gen/us/e_laydef.c
+    ${REPO}/src/st/np3/gen/us/e_layout.c
+)

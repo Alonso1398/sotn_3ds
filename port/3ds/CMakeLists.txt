@@ -64,6 +64,7 @@ add_executable(sotn3ds-game
     ${GAME_SOURCE_FILES_STAGE_SEL}
     ${GAME_SOURCE_FILES_STAGE_NZ0}
     ${GAME_SOURCE_FILES_STAGE_NO3}
+    ${GAME_SOURCE_FILES_STAGE_NP3}
 )
 
 target_include_directories(sotn3ds-game PRIVATE
@@ -156,6 +157,17 @@ foreach(src ${GAME_SOURCE_FILES_STAGE_NZ0})
     list(APPEND defs
         "Psyz_ModuleStart=NZ0_ModuleStart"
         "Psyz_ModuleStop=NZ0_ModuleStop")
+    set_property(SOURCE ${src} APPEND PROPERTY COMPILE_DEFINITIONS ${defs})
+endforeach()
+
+foreach(src ${GAME_SOURCE_FILES_STAGE_NP3})
+    set(defs "")
+    foreach(sym ${STAGE_DUP_SYMS})
+        list(APPEND defs "${sym}=NP3_${sym}")
+    endforeach()
+    list(APPEND defs
+        "Psyz_ModuleStart=NP3_ModuleStart"
+        "Psyz_ModuleStop=NP3_ModuleStop")
     set_property(SOURCE ${src} APPEND PROPERTY COMPILE_DEFINITIONS ${defs})
 endforeach()
 
