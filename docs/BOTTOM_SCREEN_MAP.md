@@ -121,3 +121,20 @@ lost. The software build keeps the console.
 
 Build: `dist/SOTN3DSGPUBottomDiag3.3dsx` (still the magenta + white square
 diagnostic).
+
+### Colour order, handedness, and the real build
+
+From the `SOTN3DSGPUBottomDiag3` report:
+
+- Clear colour came out **yellow** for `0xFF00FFFF`: citro3d clear/colour
+  values are `0xAABBGGRR`, so that value is R=FF,G=FF,B=00. Colour order is
+  correct - only the diagnostic constant was wrong (magenta is
+  `0xFFFF00FF`).
+- The diagnostic square sat 10 px right/down of centre: the placement in
+  the diagnostic was (150,110) instead of (140,100), not a mapping error.
+- The FPS digits were **mirrored**: the portrait mapping had the wrong
+  handedness (`+x -> down`, `+y -> left`). Corrected to
+  `x = 1 - y/(w/2)`, `y = x/(h/2) - 1` (`+x -> down`, `+y -> right`).
+
+Diagnostic content removed; build `dist/SOTN3DSGPUBottomMap3.3dsx` is the
+real feature (black clear, map 1:1, red marker, FPS digits bottom-left).

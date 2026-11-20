@@ -481,9 +481,11 @@ static void bvert(float x, float y, float u, float v, u32 rgba) {
     int tw = bottom ? bottom->frameBuf.width : MAP_BOTTOM_W;
     int th = bottom ? bottom->frameBuf.height : MAP_BOTTOM_H;
     if (tw < th) {
-        // Portrait framebuffer (240x320): rotate like add_vertex() does.
+        // Portrait framebuffer (240x320): the buffer is stored rotated, so
+        // canvas +x runs down the screen and +y runs right. (The previous
+        // `1 - x/..` here mirrored the image - visible on the FPS digits.)
         o->x = 1.0f - y / (tw * 0.5f);
-        o->y = 1.0f - x / (th * 0.5f);
+        o->y = x / (th * 0.5f) - 1.0f;
     } else {
         o->x = x / (tw * 0.5f) - 1.0f;
         o->y = 1.0f - y / (th * 0.5f);
@@ -1300,7 +1302,7 @@ void Sotn3dsGpuPresent(void) {
         int tile_x = -1, tile_y = -1;
         int have_marker = Sotn3dsMapCursor &&
                           Sotn3dsMapCursor(&tile_x, &tile_y) == 0;
-        C2D_TargetClear(bottom, 0xFF00FFFF);
+        C2D_TargetClear(bottom, 0x000000FF);
         C2D_SceneBegin(bottom); // flush citro2d, FrameDrawOn, set the viewport
         C3D_BindProgram(&program);
         C3D_SetAttrInfo(&attr);
@@ -1355,8 +1357,6 @@ void Sotn3dsGpuPresent(void) {
                 bquad(mx + 4.0f, my, 1.0f, 4.0f, 0, 0, 8, 8, red, 0);
             }
         }
-        // DIAGNOSTIC: unconditional white square, proves the pass is shown
-        bquad(150.0f, 110.0f, 40.0f, 40.0f, 0, 0, 8, 8, 0xFFFFFFFFu, 0);
         // FPS, bottom-left (replaces the console print): 2 digits, 2x scale.
         {
             unsigned fps = fps_last_fps;
