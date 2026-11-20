@@ -314,3 +314,64 @@ Per user request, at session end:
 Build: `dist/SOTN3DSGPUFullGame7.3dsx` — the clean full-boot build.
 Note: the earlier FullGame5/6 "crashes at boot" were the un-reverted
 g_UseDisk=2 (missed the cp step); FullGame6/7 have it properly at 0.
+
+## Hard data on the CD-room bug (2026-11-19, after user hints)
+
+User reports (new):
+- Alucard saves from the debug builds DO load now; the character cannot
+  swing the sword (input/animation issue, not a load crash). Many visual
+  glitches disappeared -> they were artifacts of the forced/partial loads.
+- CD-room crossings: destination MUSIC and destination TILES load, but
+  the ROOM is one of the current area. Only Entrance -> Alchemy Lab is
+  correct; the reverse is not.
+
+Data extracted from the repo tables (no hardware needed):
+
+1. `D_800A245C` has 145 entries. Entry 13 is
+   `{752,132,0x50, STAGE_NO3, STAGE_NZ0}` = Entrance -> Alchemy Lab
+   (source, dest). **There is NO entry with source STAGE_NZ0 and
+   destination STAGE_NO3.** The reverse trip exists only through the
+   walk-out machine `func_800E414C`.
+
+2. NZ0's three CD layers (`src/st/nz0/gen/layers.h` 69-71) are:
+   - `{21,26,21,26,0x41} zPriority 0x16` -> teleport 22 -> NO0
+   - `{4,28,4,28,0x40}  zPriority 0x17` -> teleport 23 -> DAI
+   - `{17,36,17,36,0x41} zPriority 0x15` -> teleport 21 -> NP3
+   NO3's CD layer: `{17,36,...}` -> zPriority = 13 -> NZ0 (matches
+   entry 13). Confirms the zPriority==teleport-index rule.
+
+3. **No room in nz0/no3 has `tilesetId == 0xFF`.** So the
+   `func_800F0CD8` -> `SetNextRoomToLoad` -> "teleport room" branch
+   never fires; entering a CD room is a NORMAL room load, and stage
+   changes must come from `func_800E414C` (the walk-out machine).
+
+4. `func_800E414C` with `g_UseDisk == 0`:
+   - case 0 runs fully (sets D_8003C710=dest stage, D_8003C712=src
+     stage, plays SET_UNK_80, stops music, sets the demo pad walk)
+   - case 1 sets `g_LoadOvlIdx = D_8003C710` (destination!) and
+     `unk2 = 2`, but skips the CD load
+   - case 2 breaks immediately
+   With `g_UseDisk != 0` case 2 does the CD stage load and then
+   `unk2++` -> case 3 (the "changed my mind" reload of D_8003C712).
+
+   NOTE: case 0 also runs `func_800EA538(1)` (graphics teardown) and
+   stops the music, so with g_UseDisk==0 the machine leaves the game in
+   a half-torn-down state -> plausibly explains "destination music/
+   tiles, current room" (the destination stage id is committed in
+   D_8003C710/g_LoadOvlIdx while the room in D_801375BC.def is still
+   the CD room's own, of the current stage).
+
+Trace build prepared: `dist/SOTN3DSGPUCdTrace.3dsx` (uncommitted
+instrumentation, deduped prints):
+- `CDT enter/case0/case1 a= b= c= useDisk unk2 flags zP ovlIdx s710 s712 stage step`
+- `CDT cd8 ret= tileset= layout= stage=` (room-boundary commit)
+- `CDT arrive stage= tp= off= rect= tileset= layout= rooms=` (arrival room)
+
+Next: reproduce one Alchemy Lab -> Entrance crossing and read the
+`CDT` lines. If `case 1` prints `useDisk=0 ovlIdx=<NO3 index>` and then
+`cd8 ret=1 ... stage=<NZ0>` we have proof the machine commits the
+destination stage id but the load never happens; the fix is then to
+make the `!g_UseDisk` path do the sim equivalent of the CD load
+AT THE WALK-OUT (not on entering the room, which was the mid-room bug):
+i.e. only after the player has actually crossed the room boundary
+(use the func_800F0CD8 boundary success signal, not the x threshold).
