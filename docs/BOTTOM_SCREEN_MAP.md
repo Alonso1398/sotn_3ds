@@ -365,3 +365,44 @@ Fix: border-aware per-axis scaling. When the last texel of an axis is a
 border (13/14) it keeps exactly 1px and the duplicate moves to an
 interior texel (invisible on flat fills); otherwise the default
 last-texel duplication applies.
+
+## Vertical scrolling (decided: keep player-centred; documented for later)
+
+The castle map is square - 64 tiles x 5 px = **320 px** - and the bottom
+screen is 240 px tall, so 80 px of castle can never be visible at once and
+the window MUST move somehow. Current choice: **always centred on the
+player** (the map scrolls 5 px per tile crossed).
+
+Recorded alternatives, in case we revisit:
+
+- **A (current)** - centred on the player: always optimal framing, but the
+  map shifts on every tile.
+- **B - edge-following** - the window stays put until the player comes
+  within ~40 px of its top/bottom edge, then scrolls just enough. Calmer,
+  closer to the retail map's feel; needs only the window clamp logic
+  changed (no scaling/data changes).
+- **C - whole castle visible** - scale 320->240 uniformly so everything is
+  on screen and nothing ever scrolls; tiles shrink to ~3.75 px (below the
+  retail 4 px) and the crisp 1 px outlines land on sub-pixel positions, so
+  this needs the image pre-rendered at 60x60 tiles x 4 px = 240 px instead
+  (tiles 4 px wide but the castle shrunk in tile count? no: 64*4 = 256 >
+  240), i.e. it would require a non-uniform crop or a 3-px tile render -
+  the least attractive option for the current art direction.
+
+If the scrolling ever feels distracting, B is the cheap change (~6 lines
+in the window computation); C would mean re-rendering the map at a smaller
+tile size and accepting the outline trade-off.
+
+## Feature complete (build BottomMap18, promoted)
+
+Final stack, all driven by data the port owns:
+- own renderer (no game VRAM page / no unloaded palette dependency),
+- faithful port of the retail reveal painter (func_800F1B08): 5x5 window,
+  2->1 conversion, index 14 = white border, partial reveal 13/3,
+- 5 px per tile (64 x 5 = 320 = full screen width), 320x320 image in a
+  512x512 pow2 texture, vertical 240 px window,
+- border-aware 4->5 scaling: 1 px outlines everywhere,
+- palette: single blue tone (retail behaviour via the 2->1 rule), red
+  save rooms (index 4), white borders (14), dim partial borders (13),
+- red marker framing the player's tile (1 px ring), FPS digits bottom-left,
+- rebuilds only when the reveal flags change (0x400 memcmp per frame).
