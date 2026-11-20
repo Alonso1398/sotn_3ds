@@ -997,3 +997,29 @@ and a full-screen dim quad that uses mode 2 would come out *brighter* -
 exactly the reported inversion. The map overlay is the obvious place to
 start: read the draw mode the map primitives set (`abe`/`semitrans`/blend
 bits) and implement PS1 modes 1 and 2 in the GPU path.
+
+## Map: white tiles = F_MAP.BIN never loaded (data), dimming = GPU blend modes
+
+Software-renderer build showed the same white map but the dimming works
+there, which splits the two problems:
+
+1. **White map (data, renderer independent).** On PS1 the boot code reads
+   `F_MAP.BIN` (0x8000 bytes, the castle blueprint bitmap) into
+   `CASTLE_MAP_PTR` (src/main/main.c). On PC/3DS `CASTLE_MAP_PTR` is
+   `g_BmpCastleMap` - a zero-filled 0x20000 buffer that nothing ever
+   filled. `paintMapTileOnCastleBlueprint` then reads zeros and every map
+   tile is painted with colour index 0, hence white squares (and the
+   "white tiles out of bounds" the user had seen before).
+   Fix: `InitGame` now loads `disks/us/F_MAP.BIN` into `g_BmpCastleMap`
+   (src/pc/sotn.c), warning if it fails. Build
+   `dist/SOTN3DSGPUMap.3dsx`.
+
+2. **Dimming comes out brighter (GPU only).** `c3d_rasterizer.c` sets one
+   fixed blend state for every primitive:
+   `C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA,
+   GPU_ONE_MINUS_SRC_ALPHA, ...)`. The PS1 selects one of four
+   semi-transparency modes per primitive from the draw mode (0: 0.5B+0.5F,
+   1: B+F, 2: B-F, 3: B+0.25F); the map's dim quad uses mode 2
+   (subtractive), which our "src-alpha over" renders as a *brighten*.
+   Next step: implement modes 1 and 2 (per-primitive blend in the GPU
+   path) - this also covers the "menus slightly darker/wrong" note.
