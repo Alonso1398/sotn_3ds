@@ -21,9 +21,19 @@ on room reveals.
 
 diff --git a/src/dra/5087C.c b/src/dra/5087C.c
 index 2f02b0a..e0bbf70 100644
+diff --git a/src/dra/5087C.c b/src/dra/5087C.c
+index 2f02b0a..6aabf9b 100644
 --- a/src/dra/5087C.c
 +++ b/src/dra/5087C.c
-@@ -329,6 +329,18 @@ void func_800F0940(void) {
+@@ -2,6 +2,7 @@
+ //! PSPO=4,p
+ #include "dra.h"
+ #include "dra_bss.h"
++#include <string.h> // memset (Sotn3dsMapBuild)
+ #include "menu.h"
+ #include "servant.h" // for InitializeMode enum
+ 
+@@ -329,6 +330,18 @@ void func_800F0940(void) {
      }
  }
  
@@ -42,7 +52,7 @@ index 2f02b0a..e0bbf70 100644
  s32 SetNextRoomToLoad(u32 x, u32 y) {
      s32 res;
      RoomHeader* room;
-@@ -368,7 +380,7 @@ s32 SetNextRoomToLoad(u32 x, u32 y) {
+@@ -368,7 +381,7 @@ s32 SetNextRoomToLoad(u32 x, u32 y) {
  
          // Don't know what this is testing for.
          loader[0] = &room->load;
@@ -51,7 +61,7 @@ index 2f02b0a..e0bbf70 100644
              tele = &D_800A245C[loader[0]->tileLayoutId];
              if (tele->stageId == STAGE_ST0) {
                  return 0;
-@@ -1077,6 +1089,110 @@ void RevealSecretPassageOnMap(s32 playerTileX, s32 playerTileY, s32 flagId) {
+@@ -1077,6 +1090,194 @@ void RevealSecretPassageOnMap(s32 playerTileX, s32 playerTileY, s32 flagId) {
      }
  }
  
@@ -102,16 +112,28 @@ index 2f02b0a..e0bbf70 100644
 +static const u32 g_Sotn3dsMapPal[16] = {
 +    0x00000000, // 0: background (transparent -> black over the clear)
 +    0x304878FF, // 1: room fill (dark blue-grey)
-+    0x5A7CB8FF, // 2: second fill (lighter blue)
-+    0x40588CFF, // 3: (the game's partial-reveal fill; unused by F_MAP)
-+    0x9CB8D8FF, // 4: outlines / marks
++    0x304878FF, // 2: never appears (the reveal maps 2 -> 1, as retail does)
++    0x304878FF, // 3: partial-reveal fill (same blue; tunable)
++    0xC83830FF, // 4: save rooms (red)
 +    0xE8F0F8FF, // 5: bright marks
 +    0x505868FF, 0x606878FF, 0x707888FF, 0x808898FF, // 6..: grey ramp
 +    0x8890A0FF, 0x9098A8FF, 0xA0A8B0FF,
-+    0x7090B8FF, // 13: the game's reveal border
-+    0x9CB8D8FF, // 14: the game's reveal highlight
++    0xA8A8B4FF, // 13: the game's partial-reveal border
++    0xE8E8F0FF, // 14: the reveal BORDER (white) - the retail outline
 +    0x00000000, // 15
 +};
++// Each map tile is 5x5 pixels: 64 tiles = 320, exactly the bottom screen's
++// width, so the whole castle fits horizontally with no scaling. The 4x4
++// blueprint texels are nearest-scaled to 5x5 (tile-aligned, uniform across
++// the map), and the wall outline is applied at PIXEL level afterwards, so
++// outlines are exactly 1px everywhere.
++#define SOTN3DS_MAP_PX 5
++#define SOTN3DS_MAP_IMG 320 // 64 tiles * 5 px
++
++// The official map's wall outline: a light line around the EXPLORED
++// region - walls and corridor edges, never across passages into
++// unexplored areas (filled junctions have no adjacent black to outline).
++#define SOTN3DS_MAP_BORDER 0xE8E8F0FF
 +
 +// The reveal flags for the currently displayed castle (0x400 bytes).
 +const u8* Sotn3dsMapFlags(void) {
@@ -122,10 +144,33 @@ index 2f02b0a..e0bbf70 100644
 +// Render the 256x256 map image, row-linear RGBA8, from the blueprint and
 +// the reveal flags. The inverted castle mirrors the retail map view.
 +void Sotn3dsMapBuild(u32* dst) {
++    // ------------------------------------------------------------------
++    // Faithful port of the retail map painter (func_800F1B08), applied to
++    // every revealed tile, then rendered at 5px per tile.
++    //
++    // The retail reveal works on a 5x5-TEXEL window at the tile's page
++    // origin (the 4x4 tile plus one texel right and one down - it
++    // overlaps the neighbours):
++    //   full reveal (the 0x55 flag bit):
++    //     spots whose current page index is 0/3/13 get the BLUEPRINT's
++    //     index (2 -> 1: corridors are drawn in the room colour, exactly
++    //     what retail does), and where the blueprint is EMPTY the reveal
++    //     writes 14 - the white border. The outline is DATA the reveal
++    //     writes into neighbouring tile space, not a detected edge: that
++    //     is what gives the official map its hard corners, real wall
++    //     widths and correct doors.
++    //   partial reveal (the 0xAA bit): black spots get 13 (border) or
++    //     3 (fill).
++    // The page is rebuilt from the flags in row-major order; the merge
++    // rules (only overwrite 0/3/13) make the result match the retail
++    // accumulation.
++    // ------------------------------------------------------------------
++    static u8 page[256 * 256]; // 4-bit indices, as the retail VRAM page
 +    s32 x, y, px, py;
 +    const u8* flags = Sotn3dsMapFlags();
 +    int inverted = (g_StageId & STAGE_INVERTEDCASTLE_FLAG) != 0;
 +
++    memset(page, 0, sizeof(page));
 +    for (y = 0; y < 64; y++) {
 +        for (x = 0; x < 64; x++) {
 +            s32 fx = x;
@@ -134,35 +179,84 @@ index 2f02b0a..e0bbf70 100644
 +                fx = 0x3F - x;
 +                fy = 0x3F - y;
 +            }
-+            // g_CastleMap packs 4 tiles per byte, 2 bits each
-+            // (func_800F2014's indexing): full reveal in the 0x55 bit,
-+            // partial in the 0xAA bit; either means "shown on the map".
++            // 4 tiles per byte, 2 bits each (func_800F2014's indexing)
 +            u8 bits = flags[(fx >> 2) + fy * 16];
-+            int shown = bits & (3 << ((3 - (fx & 3)) * 2));
-+            u32* out = &dst[(y * 4) * 256 + x * 4];
-+            // Blueprint addressing as paintMapTileOnCastleBlueprint:
-+            // byte base = tileX * 2 (4 texels of 4bpp) + tileY * 4 * 128
-+            // (4 rows of the 256-px row).
-+            const u8* src = &g_BmpCastleMap[(fy * 4) * 128 + fx * 2];
-+            // 4x4 texels: two 4bpp texels per byte across, one row per
-+            // blueprint row (128 bytes apart)
-+            for (py = 0; py < 4; py++) {
-+                const u8* row = &src[py * 128];
-+                out[0] = shown ? g_Sotn3dsMapPal[row[0] & 15] : 0;
-+                out[1] = shown ? g_Sotn3dsMapPal[row[0] >> 4] : 0;
-+                out[2] = shown ? g_Sotn3dsMapPal[row[1] & 15] : 0;
-+                out[3] = shown ? g_Sotn3dsMapPal[row[1] >> 4] : 0;
-+                out += 256;
++            int shift = (3 - (fx & 3)) * 2;
++            int full = bits & (1 << shift);      // the 0x55 mask bit
++            int partial = bits & (2 << shift);   // the 0xAA mask bit
++            if (!full && !partial) {
++                continue;
++            }
++            // the 5x5 window at the tile's page origin
++            int ox = x * 4;
++            int oy = y * 4;
++            for (py = 0; py < 5; py++) {
++                int vy = oy + py;
++                if (vy > 255) break;
++                for (px = 0; px < 5; px++) {
++                    int vx = ox + px;
++                    if (vx > 255) break;
++                    u8 cur = page[vy * 256 + vx];
++                    // blueprint index: two 4bpp texels per byte
++                    int b = g_BmpCastleMap[(fy * 4 + py) * 128 +
++                                           (fx * 4 + px) / 2];
++                    int bp = ((fx * 4 + px) & 1) ? (b >> 4) : (b & 15);
++                    if (full) {
++                        if (cur == 0 || cur == 3 || cur == 13) {
++                            int idx = bp == 2 ? 1 : bp;
++                            page[vy * 256 + vx] = idx ? idx : 14;
++                        }
++                    } else if (cur == 0) {
++                        page[vy * 256 + vx] = bp ? 3 : 13;
++                    }
++                }
++            }
++        }
++    }
++
++    // render: 5px per tile from the simulated page. Scaling 4 texels to
++    // 5 px necessarily duplicates one texel; put the duplicate on the
++    // LAST texel only when that texel is content (flat fill - invisible),
++    // and on an interior texel when the last one is a BORDER, so the
++    // retail 1-texel outline stays exactly 1px on every edge.
++    for (y = 0; y < 64; y++) {
++        for (x = 0; x < 64; x++) {
++            const u8* t[4];
++            int r, c;
++            for (r = 0; r < 4; r++) {
++                t[r] = &page[(y * 4 + r) * 256 + x * 4];
++            }
++            // horizontal px -> texel: borders keep 1px
++            int hmap[5] = {0, 1, 2, 3, 3};
++            if (t[0][3] == 13 || t[0][3] == 14) {
++                hmap[3] = 2;
++                hmap[4] = 3;
++            }
++            // vertical px -> texel
++            int vmap[5] = {0, 1, 2, 3, 3};
++            if (t[3][0] == 13 || t[3][0] == 14) {
++                vmap[3] = 2;
++                vmap[4] = 3;
++            }
++            u32* out = &dst[(y * SOTN3DS_MAP_PX) * SOTN3DS_MAP_IMG +
++                            x * SOTN3DS_MAP_PX];
++            for (py = 0; py < SOTN3DS_MAP_PX; py++) {
++                const u8* row = t[vmap[py]];
++                for (px = 0; px < SOTN3DS_MAP_PX; px++) {
++                    out[px] = g_Sotn3dsMapPal[row[hmap[px]]];
++                }
++                out += SOTN3DS_MAP_IMG;
 +            }
 +        }
 +    }
 +}
++
 +#endif
 +
  void RevealSecretPassageAtPlayerPositionOnMap(s32 castleFlagId) {
      RevealSecretPassageOnMap(g_Tilemap.left + (g_PlayerX >> 8),
                               g_Tilemap.top + (g_PlayerY >> 8), castleFlagId);
-@@ -1739,7 +1855,7 @@ void RunMainEngine(void) {
+@@ -1739,7 +1940,7 @@ void RunMainEngine(void) {
                  g_GameStep = Play_PrepareNextStage;
                  return;
              }
