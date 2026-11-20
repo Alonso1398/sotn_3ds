@@ -281,4 +281,8 @@ set(STAGE_DUP_SYMS
     g_eBreakableExplosionTypes
     g_eBreakableHitboxes
     g_eBreakableanimSets
+    g_ModGfxBanksNative
+    g_ModSpriteBanksNative
+    g_ModClutsNative
+    ModGfxBanksNativeInit
 )

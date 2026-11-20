@@ -548,3 +548,26 @@ NO1, NO2, NZ1, ARE, CEN, CAT, CHI, MAD, DRE + the mod areas PRS/GDN
 (`mods/sotn-ultimate/src/prison|garden/*`) and the boss overlays
 (BO*/RBO*/MAR). The dup-sym loop is scripted: build, collect
 "multiple definition of `X'", append to STAGE_DUP_SYMS, rebuild.
+
+## NP3 crash on arrival: PS1-pointer gfx banks (patch 0033 pattern again)
+
+`crash_dump_00000007.dmp` after Alchemy Lab -> Entrance: data abort,
+FAR = 0x80180558, pc = LoadGfxAsync (src/dra/4AEA4.c:70), lr = UpdateGame.
+
+Same class as the NO3 sconce crash: NP3's `g_Overlay.gfxBanks` points at the
+mod's `g_ModGfxBanks` (src/st/np3/mod_sconce.h), a table of raw PS1 overlay
+addresses (0x80180558 is its first entry), so the first `LoadGfxAsync` on
+the new stage dereferences an unmapped address.
+
+Fix (same shape as patch 0033 / commit 5714e47):
+- `src/st/np3/header.c`: native writable `g_ModGfxBanksNative[20]` filled from
+  the retail `gen/graphics_banks.h` `gfxBanks[]` with slot 8 = the mod's
+  shaft sconce bank, plus writable copies of the mod's sprite-bank (24) and
+  clut (1) tables; `MOD_GFX_BANKS`/`MOD_SPRITE_BANKS`/`MOD_CLUTS` macros pick
+  them on SOTN3DS.
+- `src/pc/stages/stage_np3.c`: call `ModGfxBanksNativeInit()` in
+  `Psyz_ModuleStart` before the overlay memcpy.
+- `stage_dup_syms.cmake`: `g_ModGfxBanksNative`, `g_ModSpriteBanksNative`,
+  `g_ModClutsNative`, `ModGfxBanksNativeInit` (per-stage copies).
+
+Build: `dist/SOTN3DSGPUNP3b.3dsx`.
