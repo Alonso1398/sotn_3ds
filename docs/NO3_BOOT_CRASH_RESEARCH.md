@@ -497,3 +497,54 @@ commit. No other behaviour changes.
 
 Test build: `dist/SOTN3DSGPUWarp.3dsx` (trace to
 `sdmc:/3ds/sotn/trace.log`, nothing on screen).
+
+## The log proved the mechanism; missing stage overlays are the rest (2026-11-19)
+
+`trace.log` (build `SOTN3DSGPUWarp`) shows the transitions DO warp now:
+
+```
+CD cd8   ret=1 tileset=ff layout=0d stage=41 pos=(-1,132) tile=(17,36)  <- NO3 warp room
+CD step=5 stage=0c ...                          <- NZ0 loads
+CD arrive stage=0c tp=13 off=0050 rect=(14,36,16,36)   <- NZ0 room 10, correct
+CD cd8   ret=1 tileset=ff layout=15 stage=0c pos=(257,132) tile=(17,36) <- NZ0 warp room
+CD step=5 stage=07 ...                          <- NP3 (Entrance)
+CD arrive stage=07 tp=21 off=0078 rect=(12,35,12,36)   <- WRONG: this is NZ0 room 15
+```
+
+The last line is the smoking gun: `g_StageId` became 0x07 (NP3) but the room
+was resolved in **NZ0's** table, because only `sel`, `nz0` and `no3` stage
+modules were linked into the executable. `Psyz_ModuleOpen("np3")` fails,
+`g_api.o` keeps the previous stage's overlay, and the player gets a valid
+room of the *previous* area at the destination's coordinates - the
+"destination music and tiles, room of the current area" report. NO3 -> NZ0
+always worked because both are linked.
+
+So after 0035 (warp marker), the remaining work is **linking the stage
+modules**, exactly like NO3 earlier.
+
+### NP3 linked (commit e7d9b0d)
+
+- `port/3ds/game_sources.cmake`: `GAME_SOURCE_FILES_STAGE_NP3` (all
+  `src/st/np3/*.c` except `st_init_psp.c`, plus `gen/rooms.c`,
+  `gen/sprites.c` and the US layout tables `gen/us/e_laydef.c`,
+  `gen/us/e_layout.c` - NP3 keeps those in a `us/` subdir).
+- `src/st/np3/stage_data.c`: `#include <gen/...>` -> `"gen/..."` (same
+  fix NO3 needed).
+- `src/pc/stages/stage_np3.c`: `PatchSlograPalettePc()` writes into
+  .rodata; skipped on SOTN3DS (the native loader reads exact sizes).
+- `stage_dup_syms.cmake`: +93 symbols found by the linker (NP3 vs
+  NO3/NZ0), plus the mod tables (`g_ModRooms`, `g_ModRoomsLayers`,
+  `g_ModLayers`, `g_ModLayerEmpty`, `g_ModSpriteBanks`, `g_ModCluts`,
+  `g_ModGfxBanks`, `g_ModSconceBank`, `g_ModShaftFg`, `g_ModShaftBg`) so
+  each statically-linked stage keeps its own copy.
+- `3ds_module.c`: `{"np3", NP3_ModuleStart, NP3_ModuleStop}`.
+
+Build: `dist/SOTN3DSGPUNP3.3dsx`.
+
+### Still to link (same recipe, in reach order)
+
+NO0 (Marble Gallery), NO4 (Caverns), WRP, DAI (Royal Chapel), LIB, TOP,
+NO1, NO2, NZ1, ARE, CEN, CAT, CHI, MAD, DRE + the mod areas PRS/GDN
+(`mods/sotn-ultimate/src/prison|garden/*`) and the boss overlays
+(BO*/RBO*/MAR). The dup-sym loop is scripted: build, collect
+"multiple definition of `X'", append to STAGE_DUP_SYMS, rebuild.
