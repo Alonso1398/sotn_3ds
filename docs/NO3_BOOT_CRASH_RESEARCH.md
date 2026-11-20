@@ -801,3 +801,21 @@ Fix (game_handlers.c, Play_Reset, both paths): when `g_Status.hpMax == 0`
 
 Build: `dist/SOTN3DSGPUStats3.3dsx`. A brand-new Richter game is the
 cleanest way to confirm the fix; an old save should also be playable now.
+
+### Decision: no silent save repair (2026-11-20)
+
+Per the user (happy to start a new game), the poisoned-save repair was
+removed again. `Play_Reset` now:
+
+- new game (`D_8003C730 == 0`, `hpMax == 0`): `InitStatsAndGear(false)` -
+  the actual fix, so new saves are written correctly from now on;
+- save load with a zeroed status (`hpMax == 0` and `statsBase[CON] == 0`):
+  only a `ST BAD-SAVE hp=.../... hearts=.../... stat=... stage=.. chr=..`
+  line in `sdmc:/3ds/sotn/trace.log`. No repair - a future regression must
+  be visible, not masked.
+
+Saves written by the broken builds stay broken (and stay obviously broken:
+empty life bar, no hearts). Delete them from `sdmc:/3ds/sotn/saves`, or
+just start a new game.
+
+Build: `dist/SOTN3DSGPUStats4.3dsx`.
