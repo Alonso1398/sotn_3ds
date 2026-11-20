@@ -455,8 +455,8 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
 // primitives; here we sample the same decoded page 1:1 on the bottom
 // screen, so no stretching is involved, and add the player marker.
 // ---------------------------------------------------------------------------
-#define MAP_SCALE 2.0f // integer 2x: every map texel is exactly 2x2 px
-                       // (crisp; the window shows 160x120 texels)
+#define MAP_SCALE 1.0f // 1.0 = 1:1 (whole castle width, 32px bars);
+                       // 2.0 = crisp integer zoom (160x120-texel window)
 #define MAP_TPAGE 0x1D
 // The map image prim (src/dra/624DC.c: fade.mapPrim) samples the 256x256
 // page with clut 0x1C0; 0x1A1 belongs to the map frame/window primitives and
@@ -1403,17 +1403,19 @@ void Sotn3dsGpuPresent(void) {
         // bottom screen.
         C3D_SetScissor(GPU_SCISSOR_DISABLE, 0, 0, 0, 0);
 
-        // The map fills the screen: 256 texels scaled to 320px (1.25x), so
-        // the 240px-tall screen shows a 192-texel window, scrolled to keep
-        // the player in view.
-        float win_h = MAP_BOTTOM_H / MAP_SCALE; // 192 texels
-        float win_y = 0.0f;
+        // Uniform window on BOTH axes: win_w x win_h map texels scaled to
+        // the whole 320x240 screen (no stretching), scrolled to keep the
+        // player in view.
+        float win_w = MAP_BOTTOM_W / MAP_SCALE;
+        float win_h = MAP_BOTTOM_H / MAP_SCALE;
+        float win_x = 0.0f, win_y = 0.0f;
         if (have_marker) {
+            win_x = (float)tile_x * 4.0f - win_w * 0.5f;
             win_y = (float)tile_y * 4.0f - win_h * 0.5f;
+            if (win_x < 0.0f) win_x = 0.0f;
+            if (win_x > MAP_TEX_SIZE - win_w) win_x = MAP_TEX_SIZE - win_w;
             if (win_y < 0.0f) win_y = 0.0f;
-            if (win_y > MAP_TEX_SIZE - win_h) {
-                win_y = MAP_TEX_SIZE - win_h;
-            }
+            if (win_y > MAP_TEX_SIZE - win_h) win_y = MAP_TEX_SIZE - win_h;
         }
         // One vertex stream, disjoint segments: the GPU reads the buffer
         // asynchronously AFTER the frame is recorded, so re-using the same
@@ -1425,8 +1427,8 @@ void Sotn3dsGpuPresent(void) {
         if (have_marker && map_cache.initialized) {
             u32 white = 0xFFFFFFFF;
             s_map = bcount;
-            bquad(0.0f, 0.0f, MAP_BOTTOM_W, MAP_BOTTOM_H, 0.0f, win_y,
-                  MAP_TEX_SIZE, win_y + win_h, white, 1);
+            bquad(0.0f, 0.0f, MAP_BOTTOM_W, MAP_BOTTOM_H, win_x, win_y,
+                  win_x + win_w, win_y + win_h, white, 1);
             n_map = bcount - s_map;
         }
         // player marker: 4x4 tile outline + centre dot, in a colour the map
@@ -1434,14 +1436,18 @@ void Sotn3dsGpuPresent(void) {
         int s_mark = bcount;
         u32 red = 0xFF3020FFu;
         if (have_marker) {
-            // marker in scaled screen space: one map tile is 8px at 2x
-            float mx = (float)tile_x * 4.0f * MAP_SCALE;
+            // marker in scaled screen space; a map tile is 4*MAP_SCALE px
+            float tile_px = 4.0f * MAP_SCALE;
+            float ring = MAP_SCALE;
+            float mx = ((float)tile_x * 4.0f - win_x) * MAP_SCALE;
             float my = ((float)tile_y * 4.0f - win_y) * MAP_SCALE;
-            if (my > -10.0f && my < MAP_BOTTOM_H) {
-                bquad(mx - 1.0f, my - 1.0f, 10.0f, 2.0f, 0, 0, 8, 8, red, 0);
-                bquad(mx - 1.0f, my + 8.0f, 10.0f, 2.0f, 0, 0, 8, 8, red, 0);
-                bquad(mx - 1.0f, my + 1.0f, 2.0f, 7.0f, 0, 0, 8, 8, red, 0);
-                bquad(mx + 7.0f, my + 1.0f, 2.0f, 7.0f, 0, 0, 8, 8, red, 0);
+            if (my > -tile_px && my < MAP_BOTTOM_H) {
+                bquad(mx - ring, my - ring, tile_px + 2 * ring, ring, 0, 0, 8,
+                      8, red, 0);
+                bquad(mx - ring, my + tile_px, tile_px + 2 * ring, ring, 0, 0,
+                      8, 8, red, 0);
+                bquad(mx - ring, my, ring, tile_px, 0, 0, 8, 8, red, 0);
+                bquad(mx + tile_px, my, ring, tile_px, 0, 0, 8, 8, red, 0);
             }
         }
         // FPS, bottom-left (replaces the console print): 2 digits, 2x scale.

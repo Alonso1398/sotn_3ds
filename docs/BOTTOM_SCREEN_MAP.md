@@ -268,3 +268,24 @@ becomes 160x120 texels (~40x30 map tiles, player-centred) instead of the
 full 256 width; MAP_SCALE is the single knob (1.0 = the original 1:1 with
 32px bars, 1.25 = full-width non-integer, 2.0 = crisp zoom). Marker
 scales with it (tile = 8px, 2px ring).
+
+### Presentation round 4 (build BottomMap13)
+
+Fixed three issues from the 2x round:
+
+1. **Stretch**: the 2x windowing only scrolled vertically - horizontally it
+   still squeezed the full 256 texels into 320px (1.25x H vs 2x V). The
+   window is now uniform on BOTH axes (win_w = 320/scale, win_h =
+   240/scale, both scrolled, marker offset by win_x/win_y).
+2. **Marker**: now maps through the same window as the map quad.
+3. **Outline rule** (user feedback: "not towards unexplored parts"): a
+   black texel adjacent to revealed content is outlined ONLY if it is
+   background space - its own tile is revealed (corridor/save margins) or
+   its tile has NO blueprint content (void). Black texels inside
+   UNREVEALED room tiles stay black: no line towards the unexplored part
+   of a partially explored room, and no line closing the mouth of a
+   passage that leads to an unexplored room. Per-tile info (revealed /
+   has-content) is collected in display space during the build loop.
+
+`MAP_SCALE` defaults to 1.0 (the user's preference: 1:1, whole castle
+width, 32px bars); 2.0 is now a correct crisp integer zoom if wanted.
