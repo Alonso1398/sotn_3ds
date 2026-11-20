@@ -1,6 +1,6 @@
 --- a/mods/sotn-ultimate/src/castle/no3/header_mod_shaft.h
 +++ b/mods/sotn-ultimate/src/castle/no3/header_mod_shaft.h
-@@ -16,5 +16,17 @@
+@@ -16,5 +16,26 @@
  #define MOD_ROOMS_LAYERS g_ModRoomsLayers
  #define MOD_SPRITE_BANKS g_ModSpriteBanks
  #define MOD_CLUTS g_ModCluts
@@ -9,11 +9,20 @@
 +// mod's g_ModGfxBanks (raw retail PS1 pointers) cannot be dereferenced.
 +// The retail native gfxBanks[] (gen/graphics_banks.h) has the same 20
 +// entries in the same order; only slot 8 differs (the shaft sconce).
-+// Filled at module start (ModGfxBanksNativeInit) before the overlay copy.
++// The mod's sprite/clut tables are native but MOD_RO (read-only .rodata):
++// player inits WRITE into them at runtime (RicInit stores its sprite banks
++// at spriteBanks[0x10..0x13]). Filled at module start
++// (ModGfxBanksNativeInit) before the overlay copy; keep writable copies.
 +extern u_long* g_ModSconceBank[];
++extern SpriteParts* g_ModSpriteBanks[];
++extern u_long* g_ModCluts[];
 +u_long** g_ModGfxBanksNative[20];
++SpriteParts* g_ModSpriteBanksNative[24];
++u_long** g_ModClutsNative[1];
 +void ModGfxBanksNativeInit(void);
 +#define MOD_GFX_BANKS g_ModGfxBanksNative
++#define MOD_SPRITE_BANKS g_ModSpriteBanksNative
++#define MOD_CLUTS g_ModClutsNative
 +#else
  #define MOD_GFX_BANKS g_ModGfxBanks
 +#endif
@@ -29,19 +38,15 @@
 +        g_ModGfxBanksNative[i] = gfxBanks[i];
 +    }
 +    g_ModGfxBanksNative[8] = g_ModSconceBank;
++    for (i = 0; i < 24; i++) {
++        g_ModSpriteBanksNative[i] = (SpriteParts*)g_ModSpriteBanks[i];
++    }
++    for (i = 0; i < 1; i++) {
++        g_ModClutsNative[i] = g_ModCluts[i];
++    }
 +}
 +#endif
 
---- a/src/pc/stages/stage_no3.c
-+++ b/src/pc/stages/stage_no3.c
-@@ Psyz_ModuleStart (before the memcpy)
-+#if defined(MOD_SATURN_CASTLE)
-+    {
-+        extern void ModGfxBanksNativeInit(void);
-+        ModGfxBanksNativeInit();
-+    }
-+#endif
-
-(Header.h part above is the exact diff; the two .c hunks are recorded
-here in summary form — apply alongside 0034-no3-stage-linking.patch's
-full-file capture of the NO3 linking work.)
+The sprite/clut copies exist because the mod tables are MOD_RO
+(.rodata) while player inits WRITE into spriteBanks at runtime
+(RicInit stores spritebank0..3 at [0x10..0x13]).

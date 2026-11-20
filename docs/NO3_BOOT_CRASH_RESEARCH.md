@@ -170,3 +170,19 @@ For each of no3 / np3 / rno3 (their own retail gen tables):
   linked** (same sconce table pattern, different retail banks).
 
 Test build: `dist/SOTN3DSGPUFullGame2.3dsx`.
+
+## Crash #3 (Richter): RicInit writes the MOD_RO sprite table
+
+Dump `crash_dump_00000003.dmp`: PC `RicInit` (`src/ric/pl_main.c:137`),
+WRITE fault into `g_ModSpriteBanks` (`.rodata`). RicInit installs
+Richter's sprite banks at `g_api.o.spriteBanks[0x10..0x13]` — the mod
+table is MOD_RO (read-only) while the retail table is writable data.
+
+Fix: `g_ModSpriteBanksNative[24]` + `g_ModClutsNative[1]` (writable),
+filled in ModGfxBanksNativeInit; overlay points at them on SOTN3DS.
+`dist/SOTN3DSGPUFullGame3.3dsx`.
+
+Maria still needs her player module linked (USE_PLAYER_MARIA,
+pl_maria.c + src/maria/*) — separate task. Alucard's new game goes
+through the ST0 prologue (Richter) first; a saved Alucard game in the
+Alchemy Lab is the cleanest test path.
