@@ -819,3 +819,31 @@ empty life bar, no hearts). Delete them from `sdmc:/3ds/sotn/saves`, or
 just start a new game.
 
 Build: `dist/SOTN3DSGPUStats4.3dsx`.
+
+## Save load gives shifted values: hp=20/10, hearts=10/10, stat=0,0,0,10
+
+After the init fix a new Richter game behaves correctly (hearts can be
+picked up), but loading a save made in that session comes back with
+`hp=20/10`, `hearts=10/10`, `statsBase={0,0,0,10}` - i.e. NOT the old
+all-zero status but *round numbers in the wrong fields*. That points at
+the save format/conversion, not at the status init:
+`src/save_mgr.h` has four layouts (retail and SAT1..SAT4) and picks the
+converter from a magic marker stored in `status.modPadding`
+(`MOD_SAVE_MAGIC` = "SAT4", ...). A load without the expected marker runs
+`ModConvertRetailStatus`, which maps a retail-layout status into the mod
+layout - shifting fields if the file was in another layout.
+
+Instrumented build `dist/SOTN3DSGPUSaveTrace.3dsx`, two trace lines in
+`ApplySaveData`:
+- `SV load size=.. expect=.. stage=.. chr=.. hp=../.. hearts=../.. stat=..`
+  (the raw file contents, before conversion)
+- `SV copy hp=../.. hearts=../.. stat=.. pad=xxxxxxxx`
+  (after `g_Status = *srcStatus`, before the SATx conversion; `pad` is the
+  magic marker bytes)
+
+That distinguishes: (a) the file itself holds the wrong values (store side
+writes a different layout than the loader expects), or (b) the file is
+correct and the SATx conversion mangles it (magic missing/wrong).
+
+Also asked for the save file itself (`sdmc:/3ds/sotn/saves/*`) to inspect
+the bytes if needed.
