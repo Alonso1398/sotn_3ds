@@ -186,3 +186,25 @@ Maria still needs her player module linked (USE_PLAYER_MARIA,
 pl_maria.c + src/maria/*) — separate task. Alucard's new game goes
 through the ST0 prologue (Richter) first; a saved Alucard game in the
 Alchemy Lab is the cleanest test path.
+
+## Crash #4 (save load, OLD build): subWeapon out of range
+
+Dump `crash_dump_00000004.dmp` (made BEFORE the RicInit/writable-tables
+fix, so possibly superseded): PC `func_800EB4F8.constprop` (LoadTPage
+wrapper, `4AEA4.c:313`) from `DrawHudSubweapon` (`5F60C.c:1369`), read
+fault at `0x06dc0005` with `r0=r4=0x06dc0004`.
+
+`DrawHudSubweapon` calls
+`func_800EB4F8(D_800C52F8[g_Status.subWeapon], ...)` **before** any
+`subWeapon != 0` check. `D_800C52F8` has 11 entries and is immediately
+followed in memory by `g_GfxEquipIcon` (image bytes) — an out-of-range
+`subWeapon` reads icon data as a pointer; `04 00 dc 06` bytes ==
+`0x06dc0004` matches equip-icon pixel data. So the **loaded save produced
+an out-of-range `g_Status.subWeapon`** (save made on an early test
+build; mod save magic migration and 3DS save buffer handling are
+suspects — SAVE_DATA_PTR is a literal PS1 address on US).
+
+To re-verify on the current build:
+1. load the old save on `SOTN3DSGPUFullGame3` — if it crashes, dump.
+2. make a FRESH save (save room) on the current build and load that:
+   distinguishes old-save format vs a live load-path bug.
