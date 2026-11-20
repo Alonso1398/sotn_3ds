@@ -179,3 +179,23 @@ removed a double V flip in `bquad` (it flipped and then swapped, while
 `add_vertex`'s convention is a single `v = 1 - texel/256`).
 
 Build: `dist/SOTN3DSGPUBottomMap6.3dsx`.
+
+## Open diagnosis: map area still black (see BOTTOM_MAP_BLACK_DIAGNOSIS.md)
+
+Marker/FPS/clear all render on the bottom screen, and the SELECT map
+proves the constants (tpage 0x1D / clut 0x1C0 = fade.mapPrim) and the page
+data are correct - so the failure is specific to the bottom pass's use of
+the cache texture. Ranked candidates: (1) stale texture-window state at
+decode time (the decode samples with whatever window the last top-pass
+DrawMode left), (2) `C3D_TexInit` failure or cache-overflow returning an
+invalid entry (silently skipped -> black, and the diagnostic print went
+away with the console), (3) flush ordering (v6's fix, unverified), (4) the
+C2D clear/scene calls mid-frame (never tested without the console owning
+the screen).
+
+The diagnosis doc prescribes one staged diagnostic round: scissor reset +
+white_tex quad over the map rect + the cache-texture quad beside it + an
+SD trace of `map_tex`/entry state/window state, which splits the space
+conclusively. Structural fixes regardless: reset the scissor, and resolve
+the map texture at frame start (before the top pass) so the bottom pass
+only binds it.
