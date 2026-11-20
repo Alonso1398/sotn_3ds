@@ -1058,3 +1058,35 @@ semi-transparent primitives. The GPU path now uses
 `semi ? ((tpage >> 5) & 3) : 0`.
 
 Build: `dist/SOTN3DSGPUBlend2.3dsx`.
+
+## Renderer promotion #2 (2026-11-20): map + blend modes + STP
+
+`dist/SOTN3DSGPU.3dsx` (and the SD copy) now also carries:
+
+- **F_MAP.BIN loaded at init** - the map screen shows the real castle
+  blueprint instead of white squares (patch 0038). The mod's own file is
+  used, so Cursed Prison / Underground Garden appear as its data defines
+  them (the map grid is a fixed 64x64 tiles, 0x8000 bytes at 4bpp, shared
+  by both castles).
+- **PS1 semi-transparency modes 0-3** per primitive (mode 2 = B-F is the
+  map's dim overlay; it darkened wrongly before).
+- **Per-texel STP blending** (opaque/STP texture masks, two-pass for mixed
+  CLUTs) - candles are opaque again, flames/glows stay blended.
+
+Verified on hardware: map blueprint correct and dimming darkens, candles
+opaque, map/blend regressions clean, other sprites improved.
+
+### Open polish items (deferred by the user)
+
+1. **Main menu slightly dark** (GPU only; software looks right). Not the
+   blend modes (modes are now correct). Next step: capture a menu frame
+   from both builds and diff it, rather than guessing - candidates are the
+   menu's full-screen backdrop prim (mode 0 assumption) and the
+   preserve-masked/`DRAW_HIDE` handling.
+2. **Candles jitter/shake in place** (small, "like the old Alucard
+   jitter"). Likely vertex rounding in the portrait/grid transform
+   (`add_vertex`: integer `sx/sy` scaling + float mapping) or the PS1
+   wobble/rounding differences: PS1 rasterises with fixed-point subpixel
+   snapping, the GPU path snaps differently. Next step: compare a static
+   candle frame against the software build, then add subpixel rounding
+   (or 0.5 offset) in the transform.
