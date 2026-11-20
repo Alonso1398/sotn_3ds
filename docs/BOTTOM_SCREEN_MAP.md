@@ -138,3 +138,18 @@ From the `SOTN3DSGPUBottomDiag3` report:
 
 Diagnostic content removed; build `dist/SOTN3DSGPUBottomMap3.3dsx` is the
 real feature (black clear, map 1:1, red marker, FPS digits bottom-left).
+
+### Red screen, horizontal flip and mirrored digits - the actual causes
+
+1. **Red screen**: `C2D_TargetClear`/`C2D_Color32` colours are
+   `0xAABBGGRR`. `0x000000FF` is opaque **red**, not black (and the earlier
+   `0xFF00FFFF` was yellow, not magenta). Black for that API is
+   `0xFF000000`.
+2. **Horizontal flip**: the portrait mapping was right the first time
+   (`y = 1 - x/(h/2)`); my "fix" flipped the whole canvas. Reverted.
+3. **Mirrored digits** (the reason I flipped it): the 3x5 digit tables use
+   **bit 0 = rightmost column**, while the drawing loop treated bit 0 as
+   the leftmost - each digit was mirrored, and two digits read "06"
+   instead of "60". Fixed with `1 << (2 - col)`.
+
+Build: `dist/SOTN3DSGPUBottomMap4.3dsx`.

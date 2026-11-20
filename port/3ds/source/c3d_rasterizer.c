@@ -482,10 +482,10 @@ static void bvert(float x, float y, float u, float v, u32 rgba) {
     int th = bottom ? bottom->frameBuf.height : MAP_BOTTOM_H;
     if (tw < th) {
         // Portrait framebuffer (240x320): the buffer is stored rotated, so
-        // canvas +x runs down the screen and +y runs right. (The previous
-        // `1 - x/..` here mirrored the image - visible on the FPS digits.)
+        // canvas +x runs down the screen and +y runs left (matches the
+        // top-screen portrait branch in add_vertex()).
         o->x = 1.0f - y / (tw * 0.5f);
-        o->y = x / (th * 0.5f) - 1.0f;
+        o->y = 1.0f - x / (th * 0.5f);
     } else {
         o->x = x / (tw * 0.5f) - 1.0f;
         o->y = 1.0f - y / (th * 0.5f);
@@ -534,7 +534,7 @@ static void bdigit(int d, float x, float y, float px, u32 rgba) {
     }
     for (int row = 0; row < 5; row++) {
         for (int col = 0; col < 3; col++) {
-            if (digit3x5[d][row] & (1 << col)) {
+            if (digit3x5[d][row] & (1 << (2 - col))) {
                 bquad(x + col * px, y + row * px, px, px, 0, 0, 8, 8, rgba,
                       0);
             }
@@ -1302,7 +1302,7 @@ void Sotn3dsGpuPresent(void) {
         int tile_x = -1, tile_y = -1;
         int have_marker = Sotn3dsMapCursor &&
                           Sotn3dsMapCursor(&tile_x, &tile_y) == 0;
-        C2D_TargetClear(bottom, 0x000000FF);
+        C2D_TargetClear(bottom, 0xFF000000);
         C2D_SceneBegin(bottom); // flush citro2d, FrameDrawOn, set the viewport
         C3D_BindProgram(&program);
         C3D_SetAttrInfo(&attr);
