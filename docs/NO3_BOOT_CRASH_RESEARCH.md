@@ -969,3 +969,31 @@ Gallery, Alchemy Lab -> Royal Chapel, and the mod's layer tables.
 Remaining work: Cursed Prison + Underground Garden stage modules, the boss
 overlays, the decomp-gap stages (NO1, NZ1, TOP, inverted RCAT/RLIB/RNO1/
 RARE/RDAI/RNZ1/RNO3/RNO4), and the text-rendering/menu polish list.
+
+## Map rendering (new): white map tiles + the darkening comes out lighter
+
+Report: opening the map should dim the game image but brightens it, and the
+map draws as all-white squares instead of the castle map.
+
+Two independent suspects, and a cheap way to split them: build the same tree
+with PsyZ's **software** rasterizer (`SOTN3DS_GPU=OFF`, the default) instead
+of the C3D one - `dist/SOTN3DSSWMap.3dsx`. If the map also comes out white
+there, the map bitmap/CLUT never reaches the texture (data path); if it
+renders correctly there, it is the GPU backend's handling of the map.
+
+Renderer observation so far: `c3d_rasterizer.c` sets one fixed blend factor
+for everything:
+
+```c
+C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA,
+               GPU_ONE_MINUS_SRC_ALPHA, GPU_SRC_ALPHA,
+               GPU_ONE_MINUS_SRC_ALPHA);
+```
+
+i.e. plain src-alpha over. The PS1 has four semi-transparency modes chosen
+per primitive by the draw mode (0: 0.5B+0.5F, 1: B+F, 2: B-F, 3: B+0.25F).
+Mode 1 (additive) and mode 2 (subtractive darkening) are not distinguished,
+and a full-screen dim quad that uses mode 2 would come out *brighter* -
+exactly the reported inversion. The map overlay is the obvious place to
+start: read the draw mode the map primitives set (`abe`/`semitrans`/blend
+bits) and implement PS1 modes 1 and 2 in the GPU path.
