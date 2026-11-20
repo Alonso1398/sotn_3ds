@@ -5,7 +5,6 @@
 #include <citro3d.h>
 #include <citro2d.h>
 #include <stdio.h>
-#include <3ds/gpu/gpu.h>
 #include <string.h>
 #include "rasterizer.h"
 #include "vshader_shbin.h"
@@ -30,8 +29,6 @@ static unsigned long long bud_sync;      // ms waiting in C3D_FrameBegin
 static unsigned long long bud_loop;      // ms between present starts
 static unsigned long long bud_last_present;
 static unsigned bud_frames;
-static unsigned long long bud_prim_ticks; // renderer CPU: primitive parsing
-static unsigned bud_prim_calls;
 #define MAX_VTX 65536
 #define MAX_CMD 8192
 #define MAX_TEX 160
@@ -804,7 +801,7 @@ static int bounds_intersects_area(int min_x, int min_y, int max_x,
            min_y <= area_y1;
 }
 
-static int C3D_PushPrimImpl(u_long* words, int max_len) {
+static int C3D_PushPrim(u_long* words, int max_len) {
     if (max_len <= 0) return 0;
     int code = (int)(words[0] >> 24);
     int textured = (code & 0x04) != 0;
@@ -909,14 +906,6 @@ static void C3D_FrameReset(void) {
     ccount = 0;
 }
 
-static int C3D_PushPrim(u_long* words, int max_len) {
-    u64 t0 = svcGetSystemTick();
-    int r = C3D_PushPrimImpl(words, max_len);
-    bud_prim_ticks += svcGetSystemTick() - t0;
-    bud_prim_calls++;
-    return r;
-}
-
 void Sotn3dsGpuInit(void) {
     printf("renderer: C3D GPU\n");
     C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
@@ -973,21 +962,7 @@ void Sotn3dsGpuPresent(void) {
     if (fps_last == 0) {
         fps_last = now_ms;
     } else if (now_ms - fps_last >= 1000) {
-        unsigned nf = bud_frames ? bud_frames : 1;
-        {
-            u32 *dontcare; u32 sz, off;
-            GPUCMD_GetBuffer(&dontcare, &sz, &off);
-            printf("cmdbuf=%u/%u ccount=%d vcount=%d\n", off, sz, ccount,
-                   vcount);
-            fflush(stdout);
-        }
-        printf(
-            "gpu_fps=%u frame=%.1f sync=%.1f loop=%.1f prim=%.1fms/%u "
-            "dec=%llums fulls=%u tiles=%u ld=%llums/%u\n",
-            fps_frames, (double)bud_frame / nf, (double)bud_sync / nf,
-            (double)bud_loop / nf,
-            (double)bud_prim_ticks / 268112.0, bud_prim_calls, bud_dec,
-            bud_fulls, bud_tiles, bud_ld, bud_ldcalls);
+        printf("gpu_fps=%u\n", fps_frames);
         fflush(stdout);
         fps_frames = 0;
         bud_dec = 0;
@@ -999,8 +974,6 @@ void Sotn3dsGpuPresent(void) {
         bud_sync = 0;
         bud_loop = 0;
         bud_frames = 0;
-        bud_prim_ticks = 0;
-        bud_prim_calls = 0;
         fps_last = now_ms;
         dbg_ovf = 0;
     }
