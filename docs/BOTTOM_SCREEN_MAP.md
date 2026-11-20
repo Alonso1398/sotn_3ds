@@ -351,3 +351,17 @@ from the flags row-major; the only-overwrite-0/3/13 merge rules make the
 order-insensitive result match the retail accumulation) and renders it at
 5px/tile through the palette, where **index 14 is the white border**.
 No outline pass at all.
+
+### Round 8: 1px outlines under 5px scaling (build BottomMap18)
+
+User nitpick (correct): outlines were 2px where the border texel was a
+tile's LAST texel - the 4->5 nearest scaling duplicates the last texel
+(3,4 -> texel 3), and retail borders often land exactly there (corridor
+ends, right margins). Retail itself always shows 1px because its page
+texels are 1 screen pixel each; the "overlap" the user noticed is the
+reveal window writing its border one texel INTO the neighbouring tile.
+
+Fix: border-aware per-axis scaling. When the last texel of an axis is a
+border (13/14) it keeps exactly 1px and the duplicate moves to an
+interior texel (invisible on flat fills); otherwise the default
+last-texel duplication applies.
