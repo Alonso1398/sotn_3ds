@@ -58,3 +58,34 @@ C. Restructuring `g_MenuStr` from pointer-array to char arrays — heavy
 
 Recommended: A now to unlock the entrance for testing, B as the follow-up
 for full mod fidelity.
+
+## Work-mode status
+
+- **Option A applied**: `ModApplyDubText` early-returns on SOTN3DS
+  (`patches/sotn-ultimate/0032-skip-dubtext-write-on-3ds.patch`).
+  Test build `dist/SOTN3DSGPUFullGame.3dsx`.
+
+### Polish plan (Option B — writable string mirror)
+
+Goal: full dub-text behavior on 3DS without rodata writes.
+
+1. At 3DS boot (before Game_Play is reachable, e.g. in
+   `game_main.c` after `InitGame` or a `SOTN3DS` hook in
+   `InitPlatform`), build the mirror:
+   - For every `g_MenuStr[0..110]` entry: copy the string into a static
+     writable pool (`char g_MenuStrMirror[110][MAX]`) and repoint
+     `g_MenuStr[i]` to the mirror slot. Same for any defs-name fields
+     the dub table patches (walk `mod_dub_text.h` entries: tables
+     0..3 = equipDefs/accessoryDefs/enemyDefs/relicDefs name fields —
+     copy each target string once and repoint the field).
+2. Guard with `#if defined(SOTN3DS)`; call once. After that,
+   `ModApplyDubText` writes land in the mirror (writable) and the chosen
+   dub's menu text updates live exactly as on PC.
+3. Memory: ~110 strings x <=32 bytes + defs names, a few KB static —
+   negligible.
+4. Validation: choose each dub at character select, check the pause
+   menu's text rows update per choice; check no crash over minutes.
+
+Steps to keep in mind: the mirror must exist before the first
+Game_Play frame; the repoint must not break other readers (same content,
+same pointers' semantics).
