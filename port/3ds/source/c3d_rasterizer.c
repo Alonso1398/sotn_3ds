@@ -1322,6 +1322,9 @@ void Sotn3dsGpuPresent(void) {
                        GPU_ONE, GPU_ZERO);
         C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
         C3D_CullFace(GPU_CULL_NONE);
+        // The top pass leaves a draw-area scissor set; it must not clip the
+        // bottom screen.
+        C3D_SetScissor(GPU_SCISSOR_DISABLE, 0, 0, 0, 0);
 
         // Map is 256x256 at 1:1: centre it horizontally (32px bars) and use a
         // 240px tall window into it, scrolled to keep the player in view.
@@ -1337,6 +1340,35 @@ void Sotn3dsGpuPresent(void) {
         bcount = 0;
         if (have_marker) {
             map_tex = get_texture(MAP_TPAGE, MAP_CLUT, 0, 0);
+            {
+                extern void Sotn3dsTrace(const char* fmt, ...);
+                int ok = map_tex >= 0 && map_tex < texture_count;
+                static int last_id = -2, last_used = -1, last_dirty = -1,
+                           last_nf = -1;
+                static int last_twa = -1, last_two = -1;
+                int id = ok ? map_tex : -1;
+                int used = ok ? textures[map_tex].used : 0;
+                int dirty = ok ? textures[map_tex].dirty : -1;
+                int nf = ok ? textures[map_tex].needs_flush : -1;
+                int twa = (int)twin_and_x | ((int)twin_and_y << 8);
+                int two = (int)twin_or_x | ((int)twin_or_y << 8);
+                if (id != last_id || used != last_used ||
+                    dirty != last_dirty || nf != last_nf ||
+                    twa != last_twa || two != last_two) {
+                    last_id = id;
+                    last_used = used;
+                    last_dirty = dirty;
+                    last_nf = nf;
+                    last_twa = twa;
+                    last_two = two;
+                    Sotn3dsTrace(
+                        "BM tex=%d/%d used=%d init=%d dirty=%d nf=%d "
+                        "twand=%04x twor=%04x count=%d",
+                        id, texture_count, used,
+                        ok ? textures[map_tex].initialized : -1, dirty, nf,
+                        twa, two, texture_count);
+                }
+            }
             u32 white = 0xFFFFFFFF;
             bquad(32.0f, 0.0f, MAP_TEX_SIZE, MAP_BOTTOM_H, 0.0f, win_y,
                   MAP_TEX_SIZE, win_y + MAP_BOTTOM_H, white, 1);
@@ -1345,6 +1377,30 @@ void Sotn3dsGpuPresent(void) {
         if (map_tex >= 0 && map_tex < texture_count && textures[map_tex].used &&
             textures[map_tex].needs_flush) {
             flush_texture(&textures[map_tex]);
+        }
+        // DIAGNOSTIC (see docs/BOTTOM_MAP_BLACK_DIAGNOSIS.md): quad 1 is the
+        // map rect drawn with white_tex (proves the draw path); quad 2 is the
+        // cache texture at a 16px offset so both stay visible.
+        {
+            bcount = 0;
+            bquad(32.0f, 0.0f, MAP_TEX_SIZE, MAP_BOTTOM_H, 0, 0, 8, 8,
+                  0x606060FFu, 0);
+            int wv = bcount;
+            bcount = 0;
+            bquad(48.0f, 0.0f, 128.0f, 120.0f, 0.0f, win_y, MAP_TEX_SIZE,
+                  win_y + 120.0f, 0xFFFFFFFFu, 1);
+            int cv = bcount;
+            if (cv > 0 && map_tex >= 0 && map_tex < texture_count &&
+                textures[map_tex].used) {
+                DSP_FlushDataCache(bverts, cv * sizeof(GpuVertex));
+                C3D_TexBind(0, &textures[map_tex].tex);
+                C3D_DrawArrays(GPU_TRIANGLES, 0, cv);
+            }
+            if (wv > 0) {
+                DSP_FlushDataCache(bverts, wv * sizeof(GpuVertex));
+                C3D_TexBind(0, &white_tex);
+                C3D_DrawArrays(GPU_TRIANGLES, 0, wv);
+            }
         }
         if (map_verts > 0 && map_tex >= 0 && map_tex < texture_count &&
             textures[map_tex].used) {

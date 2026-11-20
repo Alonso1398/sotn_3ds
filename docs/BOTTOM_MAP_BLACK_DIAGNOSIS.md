@@ -98,3 +98,27 @@ branches remain live.
   the bottom pass only *binds* it - no mid-frame decode, no mid-frame
   eviction, no stale-window decode. (This also removes defect 2's class.)
 - Consider `MAP_TEX`-specific handling of `needs_flush` at frame start.
+
+## Staged diagnostic round 1 (work mode, 2026-11-20)
+
+Field confirmation first: **marker and FPS still render** in v6, so the draw
+path and `have_marker` are good. Built `dist/SOTN3DSGPUBottomDiag4.3dsx`:
+
+1. scissor reset for the bottom pass (`C3D_SetScissor(GPU_SCISSOR_DISABLE)`)
+2. quad 1: the map rect drawn with `white_tex`, grey 50% - if it shows, the
+   draw path is clean and the failure is the cache texture
+3. quad 2: the cache texture at (48,0), 128x120 - drawn *before* the white
+   quad so both stay visible side by side
+4. the full map quad drawn as before (underneath)
+5. SD trace on state change: `BM tex=<id>/<count> used=.. init=.. dirty=..
+   nf=.. twand=.. twor=..`
+
+Interpretation key:
+- quad 1 grey + quad 2 black + `twand != ffff` -> stale texture window at
+  decode; fix = force the default window around the bottom decode
+- quad 1 grey + quad 2 black + `tex=-1` or `used=0` -> entry allocation
+  failure; fix = pre-resolve at frame start
+- quad 1 invisible -> draw path; the scissor reset in this build already
+  tests that
+- quad 2 showing faint blue outlines -> the map was there all along and
+  just too dim against black (adjust presentation)
