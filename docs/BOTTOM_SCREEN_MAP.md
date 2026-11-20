@@ -258,3 +258,13 @@ A future DS-purple theme is one table edit (g_Sotn3dsMapPal).
   texel widths alternate 1px/2px - if that reads as ragged, switch the
   map texture to GPU_LINEAR for smoothness.
 - Marker scaled with the map (one tile = 5px).
+
+### Presentation round 3: crisp (build BottomMap12)
+
+1.25x NEAREST alternated 1px/2px texel widths; the user prefers crisp.
+Integer **2x** it is: every map texel is exactly 2x2 px - perfectly
+uniform, fills the whole screen, rooms twice as large. The visible window
+becomes 160x120 texels (~40x30 map tiles, player-centred) instead of the
+full 256 width; MAP_SCALE is the single knob (1.0 = the original 1:1 with
+32px bars, 1.25 = full-width non-integer, 2.0 = crisp zoom). Marker
+scales with it (tile = 8px, 2px ring).

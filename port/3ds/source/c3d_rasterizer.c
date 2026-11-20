@@ -455,7 +455,8 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
 // primitives; here we sample the same decoded page 1:1 on the bottom
 // screen, so no stretching is involved, and add the player marker.
 // ---------------------------------------------------------------------------
-#define MAP_SCALE 1.25f // 256-texel map scaled to the 320-wide screen
+#define MAP_SCALE 2.0f // integer 2x: every map texel is exactly 2x2 px
+                       // (crisp; the window shows 160x120 texels)
 #define MAP_TPAGE 0x1D
 // The map image prim (src/dra/624DC.c: fade.mapPrim) samples the 256x256
 // page with clut 0x1C0; 0x1A1 belongs to the map frame/window primitives and
@@ -1433,14 +1434,14 @@ void Sotn3dsGpuPresent(void) {
         int s_mark = bcount;
         u32 red = 0xFF3020FFu;
         if (have_marker) {
-            // marker in scaled screen space: one map tile is 5px at 1.25x
+            // marker in scaled screen space: one map tile is 8px at 2x
             float mx = (float)tile_x * 4.0f * MAP_SCALE;
             float my = ((float)tile_y * 4.0f - win_y) * MAP_SCALE;
-            if (my > -7.0f && my < MAP_BOTTOM_H) {
-                bquad(mx - 1.0f, my - 1.0f, 7.0f, 1.0f, 0, 0, 8, 8, red, 0);
-                bquad(mx - 1.0f, my + 5.0f, 7.0f, 1.0f, 0, 0, 8, 8, red, 0);
-                bquad(mx - 1.0f, my, 1.0f, 5.0f, 0, 0, 8, 8, red, 0);
-                bquad(mx + 5.0f, my, 1.0f, 5.0f, 0, 0, 8, 8, red, 0);
+            if (my > -10.0f && my < MAP_BOTTOM_H) {
+                bquad(mx - 1.0f, my - 1.0f, 10.0f, 2.0f, 0, 0, 8, 8, red, 0);
+                bquad(mx - 1.0f, my + 8.0f, 10.0f, 2.0f, 0, 0, 8, 8, red, 0);
+                bquad(mx - 1.0f, my + 1.0f, 2.0f, 7.0f, 0, 0, 8, 8, red, 0);
+                bquad(mx + 7.0f, my + 1.0f, 2.0f, 7.0f, 0, 0, 8, 8, red, 0);
             }
         }
         // FPS, bottom-left (replaces the console print): 2 digits, 2x scale.
