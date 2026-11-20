@@ -52,6 +52,31 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/game_sources.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/weapon_sources.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/stage_dup_syms.cmake")
 
+set(SOTN3DS_LINKED_STAGES
+    SEL
+    NZ0
+    NO3
+    NP3
+    NO0
+    LIB
+    CAT
+    NO2
+    CHI
+    NO4
+    ARE
+    WRP
+    DRE
+    MAD
+    ST0
+    RNO0
+    RNO2
+    RCHI
+    RCEN
+    RTOP
+    RNZ0
+    RWRP
+)
+
 add_executable(sotn3ds-game
     source/game_main.c
     source/iso_3ds.c
@@ -61,11 +86,13 @@ add_executable(sotn3ds-game
     ${GAME_SOURCE_FILES_PC}
     ${GAME_SOURCE_FILES_DRA}
     ${GAME_SOURCE_FILES_RIC}
-    ${GAME_SOURCE_FILES_STAGE_SEL}
-    ${GAME_SOURCE_FILES_STAGE_NZ0}
-    ${GAME_SOURCE_FILES_STAGE_NO3}
-    ${GAME_SOURCE_FILES_STAGE_NP3}
 )
+
+# Linked stage modules (see SOTN3DS_LINKED_STAGES above): each is compiled
+# with its own symbol-renaming definitions, so only the listed ones are built.
+foreach(stage ${SOTN3DS_LINKED_STAGES})
+    target_sources(sotn3ds-game PRIVATE ${GAME_SOURCE_FILES_STAGE_${stage}})
+endforeach()
 
 target_include_directories(sotn3ds-game PRIVATE
     "${UPSTREAM_DIR}/include"
@@ -73,9 +100,6 @@ target_include_directories(sotn3ds-game PRIVATE
     "${UPSTREAM_DIR}/src/pc"
     "${UPSTREAM_DIR}/src/pc/3rd"
     "${UPSTREAM_DIR}/src/st"
-    "${UPSTREAM_DIR}/src/st/sel"
-    "${UPSTREAM_DIR}/src/st/nz0"
-    "${UPSTREAM_DIR}/src/st/no3"
     "${UPSTREAM_DIR}/src/weapon"
     "${UPSTREAM_DIR}/tools/psyz/psyz/include"
     "${UPSTREAM_DIR}/tools/psyz/psyz/src"
@@ -138,48 +162,22 @@ target_link_options(sotn3ds-game PRIVATE -Wl,--gc-sections -flto)
 
 # Rename every colliding stage global per stage. The wrappers also need their
 # module entry points renamed so one static registry can call both.
-foreach(src ${GAME_SOURCE_FILES_STAGE_SEL})
-    set(defs "")
-    foreach(sym ${STAGE_DUP_SYMS})
-        list(APPEND defs "${sym}=SEL_${sym}")
+foreach(stage ${SOTN3DS_LINKED_STAGES})
+    string(TOLOWER "${stage}" stage_dir)
+    foreach(src ${GAME_SOURCE_FILES_STAGE_${stage}})
+        set(defs "")
+        foreach(sym ${STAGE_DUP_SYMS})
+            list(APPEND defs "${sym}=${stage}_${sym}")
+        endforeach()
+        list(APPEND defs
+            "Psyz_ModuleStart=${stage}_ModuleStart"
+            "Psyz_ModuleStop=${stage}_ModuleStop")
+        set_property(SOURCE ${src} APPEND PROPERTY COMPILE_DEFINITIONS ${defs})
+        # `#include <gen/...>` in the stage sources resolves against its own
+        # stage directory (per-source, so stages cannot cross-wire headers).
+        set_property(SOURCE ${src} APPEND PROPERTY INCLUDE_DIRECTORIES
+            "${REPO}/src/st/${stage_dir}")
     endforeach()
-    list(APPEND defs
-        "Psyz_ModuleStart=SEL_ModuleStart"
-        "Psyz_ModuleStop=SEL_ModuleStop")
-    set_property(SOURCE ${src} APPEND PROPERTY COMPILE_DEFINITIONS ${defs})
-endforeach()
-
-foreach(src ${GAME_SOURCE_FILES_STAGE_NZ0})
-    set(defs "")
-    foreach(sym ${STAGE_DUP_SYMS})
-        list(APPEND defs "${sym}=NZ0_${sym}")
-    endforeach()
-    list(APPEND defs
-        "Psyz_ModuleStart=NZ0_ModuleStart"
-        "Psyz_ModuleStop=NZ0_ModuleStop")
-    set_property(SOURCE ${src} APPEND PROPERTY COMPILE_DEFINITIONS ${defs})
-endforeach()
-
-foreach(src ${GAME_SOURCE_FILES_STAGE_NP3})
-    set(defs "")
-    foreach(sym ${STAGE_DUP_SYMS})
-        list(APPEND defs "${sym}=NP3_${sym}")
-    endforeach()
-    list(APPEND defs
-        "Psyz_ModuleStart=NP3_ModuleStart"
-        "Psyz_ModuleStop=NP3_ModuleStop")
-    set_property(SOURCE ${src} APPEND PROPERTY COMPILE_DEFINITIONS ${defs})
-endforeach()
-
-foreach(src ${GAME_SOURCE_FILES_STAGE_NO3})
-    set(defs "")
-    foreach(sym ${STAGE_DUP_SYMS})
-        list(APPEND defs "${sym}=NO3_${sym}")
-    endforeach()
-    list(APPEND defs
-        "Psyz_ModuleStart=NO3_ModuleStart"
-        "Psyz_ModuleStop=NO3_ModuleStop")
-    set_property(SOURCE ${src} APPEND PROPERTY COMPILE_DEFINITIONS ${defs})
 endforeach()
 
 if(SOTN3DS_GPU)

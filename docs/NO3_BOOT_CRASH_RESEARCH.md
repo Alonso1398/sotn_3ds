@@ -571,3 +571,79 @@ Fix (same shape as patch 0033 / commit 5714e47):
   `g_ModClutsNative`, `ModGfxBanksNativeInit` (per-stage copies).
 
 Build: `dist/SOTN3DSGPUNP3b.3dsx`.
+
+## All-stage link pass (2026-11-19, late) - build SOTN3DSGPUAllStages.3dsx
+
+Goal: every transition must find its destination overlay, so the
+executable now statically links as many stages as this tree can build.
+
+### Infrastructure (port/3ds)
+
+- `CMakeLists.txt`: `SOTN3DS_LINKED_STAGES` drives both
+  `target_sources()` and the per-stage symbol renaming; the four
+  hand-written stage blocks are gone.
+- Per-source `INCLUDE_DIRECTORIES` = the stage's own directory, so
+  `#include <gen/...>` / `"gen/..."` resolve inside the stage and cannot
+  cross-wire between stages (the old global `src/st/nz0`, `no3`, `sel`
+  include dirs were removed for this reason).
+- `game_sources.cmake`: one `GAME_SOURCE_FILES_STAGE_<NAME>` per stage,
+  generated as: all `src/st/<st>/*.c` except `*_psp.c`, `st_init*.c`
+  and (for stages whose PC wrapper already defines it)
+  `cutscene_data.c`; plus `gen/*.c` and `gen/us/*.c`.
+- `src/pc/stages/stage_<st>.c`: wrappers created for the stages that had
+  none (no1, top, nz1, rno1, rlib, rcat, rno2, rdai, rare, rtop, rnz0,
+  rnz1); rno0/rno3/rno4's old stub wrappers regenerated, because their
+  real sources are compiled now (the entity stubs collided).
+- `stage_dup_syms.cmake`: +~120 symbols found by iterating the linker,
+  minus the double-prefixed entries that iteration produced (a symbol
+  already carrying a stage prefix must not be renamed again). The mod's
+  `g_Mod*` tables and the `g_Mod*Native` copies are per stage.
+- `3ds_module.c` registry: one entry per linked stage (weak externs).
+
+### Build-tree source fixes needed to compile the batch
+
+- `src/st/{no1/unk_36490.c,rno1/e_weather.c}`: `PrimLine(prim) =
+  PrimLine(prim)->next;` (assignment to a cast, clang error) ->
+  `prim = (Primitive*)PrimLine(prim)->next;`.
+- `src/st/nz1/bossfight.c`: `UNUSED` after the declarator.
+- `src/st/{dre,rtop}/e_init.c`: local `static EInit __unused__` renamed
+  (`__unused__` is a reserved name that clang rejects here).
+- `src/st/np3/stage_data.c`: `#include <gen/...>` -> `"gen/..."`
+  (same fix NO3 needed), and NP3's layout tables live in `gen/us/`.
+- `src/pc/stages/stage_np3.c`: `PatchSlograPalettePc()` skipped on 3DS
+  (writes .rodata) + native gfx/sprite/clut tables (see the crash below).
+- `src/st/np3/header.c`: `g_ModGfxBanksNative[20]` /
+  `g_ModSpriteBanksNative[24]` / `g_ModClutsNative[1]` +
+  `ModGfxBanksNativeInit()`, exactly like NO3 (patch 0033 pattern) -
+  this fixed the Alchemy Lab -> Entrance crash (FAR 0x80180558 in
+  `LoadGfxAsync`).
+- `src/st/rno4/unk_55D5C.c`: a 3-argument `AnimateEntity(...)` call that
+  does not match the 2-argument prototype.
+- `src/st/rno2/e_medusa_head.c`: self-redefining `#define
+  g_EInitMedusaHeadBlue g_EInitMedusaHeadBlue` cancelled the per-stage
+  rename; removed (the symbols are in STAGE_DUP_SYMS).
+- `src/st/no4/d_water_data.c` (new): `#include "../no3/d_water_data.c"`.
+  NO4's water effects (shared `src/dra/4DA70.c`) need
+  `g_WaterXTbl`/`g_WaterSounds`, which the decomp only extracted for NO3.
+- `src/pc/stages/stage_no4.c`: water-effect stubs removed (they collided
+  with NO4's real implementations once the stage was compiled).
+
+### Linked now (22 stages)
+
+SEL NZ0 NO3 NP3 NO0 LIB CAT NO2 CHI NO4 ARE WRP DRE MAD ST0 RNO0 RNO2
+RCHI RCEN RTOP RNZ0 RWRP  ->  `dist/SOTN3DSGPUAllStages.3dsx` (7.1 MB)
+
+### Not linkable yet (decomp incomplete in this tree)
+
+DAI CEN NO1 NZ1 TOP RNO1 RLIB RCAT RDAI RARE RNZ1 RNO3 RNO4
+
+Reasons: missing gen data (e.g. TOP has no `gen/layers.h`,
+`gen/top_tilemap_*.h`; NZ1 no `gen/palette_def.h`; NO1's header has its
+gen includes commented out), missing entity implementations (RNO4's
+e_init references EntityBreakable/EntityExplosionVariants that its
+sources do not define), or missing data tables (RARE, RDAI). RNO3 needs
+the `gen/us/` sprite/palette tables wired (type mismatch: `s16**` vs
+`SpriteParts*`) before it can get the NO3-style native gfx banks.
+
+Next: fix the decomp gaps for the important ones (DAI Royal Chapel, CEN
+Castle Center, NO1, NZ1, TOP) and then the inverted set.
