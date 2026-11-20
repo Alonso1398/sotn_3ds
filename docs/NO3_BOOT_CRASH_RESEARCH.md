@@ -1090,3 +1090,31 @@ opaque, map/blend regressions clean, other sprites improved.
    snapping, the GPU path snaps differently. Next step: compare a static
    candle frame against the software build, then add subpixel rounding
    (or 0.5 offset) in the transform.
+
+## Playable Maria: player overlay statically linked (2026-11-20)
+
+The Ultimate mod's character select already offers Maria with a
+"Version | Saturn / PSP" row (`MOD_SATURN_MARIA`, which this tree defines),
+but `USE_PLAYER_MARIA` was undefined, so `LoadFileSim`'s RIC.BIN branch
+skipped `InitPlayerMaria()` and `g_PlOvl` stayed zeroed: the first
+`g_PlOvl.D_8013C004` call (player init) was a NULL call - a crash on
+starting a Maria game.
+
+Maria's overlay is as static-friendly as Ric's: `MARIA_Load()`
+(src/maria/ovl_load.c) just memcpys `MARIA_player` into `g_PlOvl` and
+`maria_sprites` into `g_PlOvlSpritesheet`; the overlay's graphics/palette
+data is already `#include`d into it.
+
+Changes:
+- `port/3ds/game_sources.cmake`: `GAME_SOURCE_FILES_MARIA` =
+  `src/pc/pl_maria.c` + all `src/maria/*.c` (13 objects), mirroring the RIC
+  list.
+- `port/3ds/CMakeLists.txt`: the Maria sources are in the target and
+  `USE_PLAYER_MARIA=1` is defined for the GPU build.
+
+Build: `dist/SOTN3DSGPUMaria.3dsx`.
+
+Next if it still crashes: the dump will name the fault - the likely
+remaining suspects are Maria-specific tables that are read-only on native
+targets (her gfx banks / HUD + subweapon icon frames) or the PSP-variant
+code paths in src/maria.

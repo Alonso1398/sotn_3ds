@@ -1708,3 +1708,20 @@ set(GAME_SOURCE_FILES_STAGE_RWRP
     ${REPO}/src/st/rwrp/gen/rooms.c
     ${REPO}/src/st/rwrp/gen/us/sprites.c
 )
+
+set(GAME_SOURCE_FILES_MARIA
+    ${REPO}/src/pc/pl_maria.c
+    ${REPO}/src/maria/ovl_load.c
+    ${REPO}/src/maria/pl_anims.c
+    ${REPO}/src/maria/pl_blueprints.c
+    ${REPO}/src/maria/pl_collision.c
+    ${REPO}/src/maria/pl_debug.c
+    ${REPO}/src/maria/pl_header.c
+    ${REPO}/src/maria/pl_main.c
+    ${REPO}/src/maria/pl_sensors.c
+    ${REPO}/src/maria/pl_setstep.c
+    ${REPO}/src/maria/pl_steps.c
+    ${REPO}/src/maria/pl_subweapons.c
+    ${REPO}/src/maria/pl_utils.c
+    ${REPO}/src/maria/spritebanks.c
+)

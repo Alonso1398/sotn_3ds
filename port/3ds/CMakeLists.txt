@@ -88,6 +88,7 @@ add_executable(sotn3ds-game
     ${GAME_SOURCE_FILES_PC}
     ${GAME_SOURCE_FILES_DRA}
     ${GAME_SOURCE_FILES_RIC}
+    ${GAME_SOURCE_FILES_MARIA}
 )
 
 # Linked stage modules (see SOTN3DS_LINKED_STAGES above): each is compiled
@@ -185,6 +186,9 @@ endforeach()
 if(SOTN3DS_GPU)
     target_sources(sotn3ds-game PRIVATE source/c3d_rasterizer.c)
     target_compile_definitions(sotn3ds-game PRIVATE SOTN3DS_GPU)
+    # Playable Maria (the mod offers Saturn and PSP variants in the character
+    # select; the player overlay is statically linked like Ric's)
+    target_compile_definitions(sotn3ds-game PRIVATE USE_PLAYER_MARIA=1)
     if(SOTN3DS_GPU_PERF)
         target_compile_definitions(sotn3ds-game PRIVATE SOTN3DS_GPU_PERF)
     endif()
