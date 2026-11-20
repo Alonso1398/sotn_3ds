@@ -44,15 +44,34 @@ int main(int argc, char** argv) {
     if (R_FAILED(APT_SetAppCpuTimeLimit(30))) {
         printf("warning: APT_SetAppCpuTimeLimit failed; audio stays on core 0\n");
     }
+#if defined(SOTN3DS_GPU)
+    // The bottom screen is the minimap in this build, so libctru's console
+    // cannot own it (its framebuffer/format fighting showed up as stripes).
+    // Boot messages go to the SD trace log instead.
+    {
+        extern void Sotn3dsTrace(const char* fmt, ...);
+        Sotn3dsTrace("boot: SOTN 3DS native port (New 3DS speedup enabled)");
+        Sotn3dsTrace("boot: data sdmc:/3ds/sotn/game.bin (ISO9660)");
+        Sotn3dsTrace("boot: START + SELECT quits when the game returns");
+    }
+#else
     consoleInit(GFX_BOTTOM, NULL);
     consoleClear();
     printf("SOTN 3DS native port (New 3DS speedup enabled)\n");
     printf("data: sdmc:/3ds/sotn/game.bin (ISO9660)\n");
     printf("START + SELECT: quit when the game returns\n\n");
+#endif
 
     if (chdir("sdmc:/3ds/sotn") != 0) {
+#if defined(SOTN3DS_GPU)
+        {
+            extern void Sotn3dsTrace(const char* fmt, ...);
+            Sotn3dsTrace("boot: ERROR cannot chdir to sdmc:/3ds/sotn");
+        }
+#else
         printf("error: cannot chdir to sdmc:/3ds/sotn\n");
         printf("stage the data with the builder first.\n");
+#endif
         gfxExit();
         return 1;
     }
@@ -79,7 +98,14 @@ int main(int argc, char** argv) {
     params.demo = -1;
     params.scale = 1;
     if (!InitGame(&params)) {
+#if defined(SOTN3DS_GPU)
+        {
+            extern void Sotn3dsTrace(const char* fmt, ...);
+            Sotn3dsTrace("boot: ERROR InitGame failed");
+        }
+#else
         printf("error: InitGame failed\n");
+#endif
         gfxExit();
         return 1;
     }

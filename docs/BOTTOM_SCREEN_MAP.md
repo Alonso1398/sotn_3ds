@@ -102,3 +102,22 @@ branch, and the pass begins with `C2D_TargetClear(bottom, ...)` +
 
 Build: `dist/SOTN3DSGPUBottomDiag2.3dsx` (still magenta + white square, to
 confirm orientation before re-enabling the map).
+
+### Stripe/double-square result: the console owned the bottom screen
+
+`SOTN3DSGPUBottomDiag2` (portrait transform + `C2D_SceneBegin`): orientation
+was roughly right (content followed the rooms), but the screen showed
+full-width horizontal stripes and the diagnostic square twice, plus stray
+magenta pixels.
+
+Cause: `game_main.c` still calls `consoleInit(GFX_BOTTOM, NULL)` in the GPU
+build, so libctru's console owns that screen's framebuffer/format and
+fights the citro3d target (its own transfer leaves the stripe pattern).
+
+Fix for the GPU build: no console. Boot messages (including the
+`cannot chdir` / `InitGame failed` errors) are written to
+`sdmc:/3ds/sotn/trace.log` through `Sotn3dsTrace()` instead, so nothing is
+lost. The software build keeps the console.
+
+Build: `dist/SOTN3DSGPUBottomDiag3.3dsx` (still the magenta + white square
+diagnostic).
