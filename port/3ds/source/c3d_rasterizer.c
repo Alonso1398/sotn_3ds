@@ -49,6 +49,7 @@ typedef struct {
     int tex;
     int first;
     int count;
+    int blend; // PS1 semi-transparency mode (0..3), see blend_mode()
 } GpuCmd;
 
 typedef struct {
@@ -402,7 +403,7 @@ static int content_h(void) {
 }
 
 static void add_vertex(const SwVertex* v, int tex, int u, int vv, int r, int g,
-                       int b, int a) {
+                       int b, int a, int blend) {
     if (vcount >= MAX_VTX) {
         return;
     }
@@ -442,11 +443,13 @@ static void add_vertex(const SwVertex* v, int tex, int u, int vv, int r, int g,
     out->g = (float)g / 255.0f;
     out->b = (float)b / 255.0f;
     out->a = (float)a / 255.0f;
-    if (ccount == 0 || cmds[ccount - 1].tex != tex) {
+    if (ccount == 0 || cmds[ccount - 1].tex != tex ||
+        cmds[ccount - 1].blend != blend) {
         if (ccount >= MAX_CMD) {
             return;
         }
         cmds[ccount].tex = tex;
+        cmds[ccount].blend = blend;
         cmds[ccount].first = vcount - 1;
         cmds[ccount].count = 1;
         ccount++;
@@ -457,24 +460,27 @@ static void add_vertex(const SwVertex* v, int tex, int u, int vv, int r, int g,
 
 static void add_triangle(SwVertex a, SwVertex b, SwVertex c, int tex, int raw,
                          int textured, int ua, int va, int ub, int vb, int uc,
-                         int vc, int semi) {
-    int alpha = semi ? 0x80 : 0xff;
+                         int vc, int semi, int blend) {
+    // PS1 flat factors: mode 0 = 0.5, mode 3 = 0.25, modes 1/2 use the full
+    // primitive colour (the shader keeps the colour, the factors below pick
+    // how it is combined).
+    int alpha = !semi ? 0xff : (blend == 3 ? 0x40 : 0x80);
     int modulate = !(textured && raw);
     int cr = modulate ? a.r : 255;
     int cg = modulate ? a.g : 255;
     int cb = modulate ? a.b : 255;
     add_vertex(&a, tex, textured ? ua : 0, textured ? va : 0, cr, cg, cb,
-               alpha);
+               alpha, blend);
     cr = modulate ? b.r : 255;
     cg = modulate ? b.g : 255;
     cb = modulate ? b.b : 255;
     add_vertex(&b, tex, textured ? ub : 0, textured ? vb : 0, cr, cg, cb,
-               alpha);
+               alpha, blend);
     cr = modulate ? c.r : 255;
     cg = modulate ? c.g : 255;
     cb = modulate ? c.b : 255;
     add_vertex(&c, tex, textured ? uc : 0, textured ? vc : 0, cr, cg, cb,
-               alpha);
+               alpha, blend);
 }
 
 static SwVertex vertex_xy(u32 word, u32 color) {
@@ -488,23 +494,23 @@ static SwVertex vertex_xy(u32 word, u32 color) {
 }
 
 static void add_sprite(SwVertex o, int w, int h, int u, int v, int tex, int raw,
-                       int textured, int semi) {
+                       int textured, int semi, int blend) {
     SwVertex a = o;
     SwVertex b = {o.x + w, o.y, 0, 0, o.r, o.g, o.b};
     SwVertex c = {o.x + w, o.y + h, 0, 0, o.r, o.g, o.b};
     SwVertex d = {o.x, o.y + h, 0, 0, o.r, o.g, o.b};
-    int alpha = semi ? 0x80 : 0xff;
+    int alpha = !semi ? 0xff : (blend == 3 ? 0x40 : 0x80);
     int t = textured ? tex : -1;
     int modulate = !(textured && raw);
     int cr = modulate ? a.r : 255;
     int cg = modulate ? a.g : 255;
     int cb = modulate ? a.b : 255;
-    add_vertex(&a, t, u, v, cr, cg, cb, alpha);
-    add_vertex(&b, t, u + w, v, cr, cg, cb, alpha);
-    add_vertex(&c, t, u + w, v + h, cr, cg, cb, alpha);
-    add_vertex(&a, t, u, v, cr, cg, cb, alpha);
-    add_vertex(&c, t, u + w, v + h, cr, cg, cb, alpha);
-    add_vertex(&d, t, u, v + h, cr, cg, cb, alpha);
+    add_vertex(&a, t, u, v, cr, cg, cb, alpha, blend);
+    add_vertex(&b, t, u + w, v, cr, cg, cb, alpha, blend);
+    add_vertex(&c, t, u + w, v + h, cr, cg, cb, alpha, blend);
+    add_vertex(&a, t, u, v, cr, cg, cb, alpha, blend);
+    add_vertex(&c, t, u + w, v + h, cr, cg, cb, alpha, blend);
+    add_vertex(&d, t, u, v + h, cr, cg, cb, alpha, blend);
 }
 
 static void C3D_TracePoly(const char* kind, int code, u16 tpage, u16 clut,
@@ -841,11 +847,13 @@ static int C3D_PushPrim(u_long* words, int max_len) {
         C3D_TracePoly(count == 4 ? "Q" : "T", code, tpage, clut, v, count,
                       0, 0);
         int tex = textured ? get_texture(tpage, clut, raw) : -1;
+        // PS1 semi-transparency mode: bits 5-6 of the tpage word.
+        int blend = (tpage >> 5) & 3;
         add_triangle(v[0], v[1], v[2], tex, raw, textured, v[0].u, v[0].v,
-                     v[1].u, v[1].v, v[2].u, v[2].v, semi);
+                     v[1].u, v[1].v, v[2].u, v[2].v, semi, blend);
         if (count == 4)
             add_triangle(v[1], v[3], v[2], tex, raw, textured, v[1].u, v[1].v,
-                         v[3].u, v[3].v, v[2].u, v[2].v, semi);
+                         v[3].u, v[3].v, v[2].u, v[2].v, semi, blend);
         return at;
     }
     if (line) {
@@ -892,7 +900,8 @@ static int C3D_PushPrim(u_long* words, int max_len) {
             return at;
         C3D_TracePoly("S", code, cur_tpage, clut, &origin, 1, w, h);
         int tex = textured ? get_texture(cur_tpage, clut, raw) : -1;
-        add_sprite(origin, w, h, u, v, tex, raw, textured, semi);
+        add_sprite(origin, w, h, u, v, tex, raw, textured, semi,
+                   (cur_tpage >> 5) & 3);
         return at;
     }
     return 1;
@@ -1064,6 +1073,29 @@ void Sotn3dsGpuPresent(void) {
             C3D_TexBind(0, &white_tex);
         } else {
             C3D_TexBind(0, &textures[texid].tex);
+        }
+        // PS1 semi-transparency modes. Mode 0 (0.5B+0.5F) is the default
+        // src-alpha over (the vertex alpha is 0.5); 1 is additive B+F, 2 is
+        // subtractive B-F (the dim overlays), 3 is B+0.25F (alpha 0.25).
+        switch (cmds[i].blend) {
+        case 1:
+            C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_COLOR,
+                           GPU_ONE, GPU_SRC_ALPHA, GPU_ONE);
+            break;
+        case 2:
+            C3D_AlphaBlend(GPU_BLEND_REVERSE_SUBTRACT,
+                           GPU_BLEND_REVERSE_SUBTRACT, GPU_ONE, GPU_ONE,
+                           GPU_ONE, GPU_ONE);
+            break;
+        case 3:
+            C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA,
+                           GPU_ONE, GPU_SRC_ALPHA, GPU_ONE);
+            break;
+        default:
+            C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA,
+                           GPU_ONE_MINUS_SRC_ALPHA, GPU_SRC_ALPHA,
+                           GPU_ONE_MINUS_SRC_ALPHA);
+            break;
         }
         C3D_DrawArrays(GPU_TRIANGLES, cmds[i].first, cmds[i].count);
     }

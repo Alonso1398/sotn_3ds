@@ -1023,3 +1023,26 @@ there, which splits the two problems:
    (subtractive), which our "src-alpha over" renders as a *brighten*.
    Next step: implement modes 1 and 2 (per-primitive blend in the GPU
    path) - this also covers the "menus slightly darker/wrong" note.
+
+## PS1 semi-transparency modes implemented in the GPU path
+
+`c3d_rasterizer.c` had one fixed blend state (src-alpha over) for every
+primitive. The PS1 picks one of four modes **per primitive** from bits 5-6
+of the tpage word, so mode 1 (additive) and mode 2 (subtractive) - which
+the map's dim overlay and the menu shadows use - rendered as the wrong
+equation (a mode-2 quad brightens instead of darkening).
+
+Now the vertex batch key is (texture, blend mode) and each batch sets its
+own blend function before drawing:
+
+| mode | PS1 | PICA200 |
+|---|---|---|
+| 0 | 0.5B + 0.5F | ADD, SRC_ALPHA / ONE_MINUS_SRC_ALPHA (vertex alpha 0.5) |
+| 1 | B + F | ADD, SRC_COLOR / ONE |
+| 2 | B - F | REVERSE_SUBTRACT, ONE / ONE |
+| 3 | B + 0.25F | ADD, SRC_ALPHA / ONE (vertex alpha 0.25) |
+
+The per-primitive vertex alpha now encodes the PS1 flat factor (0.5 for
+mode 0, 0.25 for mode 3, full for 1/2).
+
+Build: `dist/SOTN3DSGPUBlend.3dsx`.
