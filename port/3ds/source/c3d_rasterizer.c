@@ -462,7 +462,9 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
 #define MAP_TEX_SIZE 256
 
 static C3D_RenderTarget* bottom;
-static GpuVertex bverts[512];
+// linearAlloc'd: citro3d hands vertex buffers to the GPU by physical address,
+// which only works for linear (FCRAM) memory.
+static GpuVertex* bverts;
 static C3D_BufInfo bbuf;
 static int bcount;
 
@@ -472,7 +474,7 @@ static int bcount;
 extern int Sotn3dsMapCursor(int* tile_x, int* tile_y) __attribute__((weak));
 
 static void bvert(float x, float y, float u, float v, u32 rgba) {
-    if (bcount >= (int)(sizeof(bverts) / sizeof(bverts[0]))) {
+    if (!bverts || bcount >= 512) {
         return;
     }
     GpuVertex* o = &bverts[bcount++];
@@ -1107,6 +1109,7 @@ void Sotn3dsGpuInit(void) {
         BufInfo_Init(&vbuf[i]);
         BufInfo_Add(&vbuf[i], vertices[i], sizeof(GpuVertex), 3, 0x210);
     }
+    bverts = linearAlloc(512 * sizeof(GpuVertex));
     BufInfo_Init(&bbuf);
     BufInfo_Add(&bbuf, bverts, sizeof(GpuVertex), 3, 0x210);
     C3D_TexInit(&white_tex, 8, 8, GPU_RGBA8);
@@ -1290,7 +1293,7 @@ void Sotn3dsGpuPresent(void) {
         int have_marker = Sotn3dsMapCursor &&
                           Sotn3dsMapCursor(&tile_x, &tile_y) == 0;
         C3D_FrameDrawOn(bottom);
-        C3D_RenderTargetClear(bottom, C3D_CLEAR_ALL, 0x000000FF, 0);
+        C3D_RenderTargetClear(bottom, C3D_CLEAR_ALL, 0xFF00FFFF, 0);
         C3D_BindProgram(&program);
         C3D_SetAttrInfo(&attr);
         C3D_SetBufInfo(&bbuf);
@@ -1314,13 +1317,17 @@ void Sotn3dsGpuPresent(void) {
                 win_y = MAP_TEX_SIZE - MAP_BOTTOM_H;
             }
         }
-        int map_tex = get_texture(MAP_TPAGE, MAP_CLUT, 0, 0);
+        int map_tex = -1;
         bcount = 0;
-        u32 white = 0xFFFFFFFF;
-        bquad(32.0f, 0.0f, MAP_TEX_SIZE, MAP_BOTTOM_H, 0.0f, win_y,
-              MAP_TEX_SIZE, win_y + MAP_BOTTOM_H, white, 1);
+        if (have_marker) {
+            map_tex = get_texture(MAP_TPAGE, MAP_CLUT, 0, 0);
+            u32 white = 0xFFFFFFFF;
+            bquad(32.0f, 0.0f, MAP_TEX_SIZE, MAP_BOTTOM_H, 0.0f, win_y,
+                  MAP_TEX_SIZE, win_y + MAP_BOTTOM_H, white, 1);
+        }
         int map_verts = bcount;
-        if (map_tex >= 0 && map_tex < texture_count && textures[map_tex].used) {
+        if (map_verts > 0 && map_tex >= 0 && map_tex < texture_count &&
+            textures[map_tex].used) {
             DSP_FlushDataCache(bverts, map_verts * sizeof(GpuVertex));
             C3D_TexBind(0, &textures[map_tex].tex);
             C3D_DrawArrays(GPU_TRIANGLES, 0, map_verts);
@@ -1340,6 +1347,8 @@ void Sotn3dsGpuPresent(void) {
                 bquad(mx + 4.0f, my, 1.0f, 4.0f, 0, 0, 8, 8, red, 0);
             }
         }
+        // DIAGNOSTIC: unconditional white square, proves the pass is shown
+        bquad(150.0f, 110.0f, 40.0f, 40.0f, 0, 0, 8, 8, 0xFFFFFFFFu, 0);
         // FPS, bottom-left (replaces the console print): 2 digits, 2x scale.
         {
             unsigned fps = fps_last_fps;

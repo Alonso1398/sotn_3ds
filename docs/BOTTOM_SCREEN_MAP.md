@@ -58,3 +58,23 @@ page texture:
 `src/dra/5087C.c` gains `Sotn3dsMapCursor()` under `#if defined(SOTN3DS)` -
 it needs `g_Tilemap`/`g_PlayerX`/`g_PlayerY`, which the port's entry point
 cannot include (game.h clashes with the PsyZ headers).
+
+## Debug log (2026-11-20)
+
+- v1 (`SOTN3DSGPUBottomMap`): **crashed on entering the title**.
+  Two fixes: `bverts` moved to `linearAlloc` (citro3d gives vertex buffers
+  to the GPU by physical address; the other buffers were already linear)
+  and the map/`get_texture` call is gated on the play state
+  (`Sotn3dsMapCursor` returns -1 unless `g_GameState == Game_Play`), so the
+  pass cannot trigger an LRU eviction (`C3D_FrameSync`) inside an open
+  frame during the texture-heavy title/menu.
+- v2 (`SOTN3DSGPUBottomMap2`): no crash, gameplay fine, but the bottom
+  screen is **entirely black - not even the FPS digits**, i.e. the pass is
+  not reaching the bottom display at all.
+- Diagnostic build `SOTN3DSGPUBottomDiag`: bottom cleared to **magenta**
+  plus an unconditional 40x40 white square in the middle (drawn regardless
+  of state). If that shows, the target works and the earlier black screen
+  came from the gating/marker path; if it is still black, the render
+  target/display wiring for GFX_BOTTOM is the problem (prime suspect: the
+  libctru console, which `game_main.c` still initialises on the bottom
+  screen and which owns that screen's framebuffer).
