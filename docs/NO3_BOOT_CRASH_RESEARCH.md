@@ -445,3 +445,55 @@ generalise (it does if it keys off zPriority):
   explicit `index * 8` room offsets).
 So the new areas' CD rooms are params 0x40/0x41 with zPriority = teleport
 index, exactly like retail.
+
+## ROOT CAUSE of the CD-room / stage-transition bug (2026-11-19, late)
+
+### What was wrong in my earlier analysis
+
+`RoomLoadDef` is `{tileLayoutId, tilesetId, objGfxId, objLayoutId}` -
+**tileLayoutId comes FIRST**, not last. Every earlier decode of the room
+tables used the wrong field, which is why "no room has tilesetId 0xFF"
+and "the walk-out machine is the only path" looked true. It was not.
+
+### The actual mechanism
+
+A stage transition (except boss teleports and scripted warps) goes
+through a **warp room**: a 1x1 stub next to a CD room whose
+`tileLayoutId` is not a layer index but an index into `D_800A245C`;
+`func_800F0CD8` sees it and does
+`D_8006C374 = def->tileLayoutId; g_GameStep = Play_PrepareNextStage;`
+(the same path as new game / library card). `func_800F14CC` then places
+the player via the same teleport entry. The CD room next door
+(`0x40`/`0x41` layer) is only the preload corridor.
+
+### The marker mismatch
+
+- Retail stage tables mark warp rooms as `tilesetId = 1`,
+  `objGfxId = 0`, `objLayoutId = 0` - verified in EVERY stage table in
+  the repo (st/are, cat, cen, chi, dai, lib, mad, no0..no4, np3, nz0,
+  nz1, np3, rno0.., rnz0, rnz1, rtop, rwrp, top, wrp, bo1, bo4, mar,
+  rbo0/3/4/5/7). No other room in any table has tilesetId 1.
+- The decomp's check (and the Ultimate mod's generated room tables,
+  `mods/sotn-ultimate/tools/gen_mod_rooms.py`: `[x, y, x, y, tp, 0xFF,
+  0, 0]`) use `tilesetId = 0xFF`.
+
+So stages whose tables the mod regenerates (NO3 = Entrance, NO0, NO4,
+NP3, WRP and the inverted ones) used the warp path and worked, while
+every stage still on a retail table walked into the stub, whose
+`tileLayoutId` (a teleport index) resolved to a random layer of the
+SAME stage: "destination music and tiles, room of the current area".
+
+This also explains why the patch 0034 boundary hook "did nothing":
+`D_8003C708.flags` was fine but the player never reached a boundary -
+the warp stub is *inside* the map and the walk-out machine had already
+handed over.
+
+### Fix
+
+`patches/sotn-ultimate/0035-retail-warp-room-marker.patch`: accept both
+markers (`tilesetId == 0xFF`, or `tilesetId == 1 && objGfxId == 0 &&
+objLayoutId == 0`) in `SetNextRoomToLoad` and in `func_800F0CD8`'s
+commit. No other behaviour changes.
+
+Test build: `dist/SOTN3DSGPUWarp.3dsx` (trace to
+`sdmc:/3ds/sotn/trace.log`, nothing on screen).
