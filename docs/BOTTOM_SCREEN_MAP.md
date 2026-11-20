@@ -289,3 +289,24 @@ Fixed three issues from the 2x round:
 
 `MAP_SCALE` defaults to 1.0 (the user's preference: 1:1, whole castle
 width, 32px bars); 2.0 is now a correct crisp integer zoom if wanted.
+
+### Presentation round 5: 5px tiles (build BottomMap14)
+
+The retail map draws each tile at 4x4 px (our 1:1 was retail size; rooms
+read ~3x3 because of the blueprint's 1-texel margins). Per the user:
+"a bit bigger" without 2x (2px outlines). 5 px per tile is the perfect
+fit - 64 tiles x 5 = 320, exactly the screen width:
+
+- The map image is now pre-rendered at **320x320** (Sotn3dsMapBuild), each
+  tile's 4x4 blueprint texels nearest-scaled to 5x5, tile-aligned and
+  uniform across the whole map. No GPU scaling at all - the screen is a
+  320x240 window into the image; full castle width visible, vertical
+  window 48 tile rows, scrolled around the player.
+- The wall outline runs at PIXEL level over the 320x320 image, so
+  outlines are exactly 1px everywhere (never 2), keeping the
+  background-only rule (no line towards unrevealed room parts).
+- Marker: one tile = 5px with a 1px ring.
+
+Texture notes: map_cache is C3D_TexInit(320,320); the swizzle loop runs
+8x8 blocks over 320x320 (40x40 blocks); non-power-of-two works because the
+wrap mode is CLAMP_TO_EDGE and UVs stay inside [0,1].
