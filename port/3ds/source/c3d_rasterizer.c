@@ -478,8 +478,16 @@ static void bvert(float x, float y, float u, float v, u32 rgba) {
         return;
     }
     GpuVertex* o = &bverts[bcount++];
-    o->x = x / (MAP_BOTTOM_W * 0.5f) - 1.0f;
-    o->y = 1.0f - y / (MAP_BOTTOM_H * 0.5f);
+    int tw = bottom ? bottom->frameBuf.width : MAP_BOTTOM_W;
+    int th = bottom ? bottom->frameBuf.height : MAP_BOTTOM_H;
+    if (tw < th) {
+        // Portrait framebuffer (240x320): rotate like add_vertex() does.
+        o->x = 1.0f - y / (tw * 0.5f);
+        o->y = 1.0f - x / (th * 0.5f);
+    } else {
+        o->x = x / (tw * 0.5f) - 1.0f;
+        o->y = 1.0f - y / (th * 0.5f);
+    }
     o->z = 0.0f;
     o->w = 1.0f;
     o->u = u;
@@ -1292,8 +1300,8 @@ void Sotn3dsGpuPresent(void) {
         int tile_x = -1, tile_y = -1;
         int have_marker = Sotn3dsMapCursor &&
                           Sotn3dsMapCursor(&tile_x, &tile_y) == 0;
-        C3D_FrameDrawOn(bottom);
-        C3D_RenderTargetClear(bottom, C3D_CLEAR_ALL, 0xFF00FFFF, 0);
+        C2D_TargetClear(bottom, 0xFF00FFFF);
+        C2D_SceneBegin(bottom); // flush citro2d, FrameDrawOn, set the viewport
         C3D_BindProgram(&program);
         C3D_SetAttrInfo(&attr);
         C3D_SetBufInfo(&bbuf);

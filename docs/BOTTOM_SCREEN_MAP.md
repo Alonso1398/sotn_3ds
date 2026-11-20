@@ -78,3 +78,27 @@ cannot include (game.h clashes with the PsyZ headers).
   target/display wiring for GFX_BOTTOM is the problem (prime suspect: the
   libctru console, which `game_main.c` still initialises on the bottom
   screen and which owns that screen's framebuffer).
+
+### Diagnostic result and the geometry fix
+
+`SOTN3DSGPUBottomDiag` (magenta clear + unconditional white square) showed
+content on the bottom screen, but **rotated 90 degrees**, without the
+magenta clear, and the geometry clearly wrong - the same class of problem
+the port already handles for the top screen in `add_vertex()`:
+
+```c
+if (tw < th) { // portrait framebuffer: target x = screen y, target y = screen x
+```
+
+The bottom framebuffer is **240x320** (portrait in citro3d terms), so the
+bottom pass must use the target's real dimensions and the same rotation,
+and citro2d screen targets want `C2D_TargetClear` + `C2D_SceneBegin`
+(C2D_Flush + C3D_FrameDrawOn + C2D_SceneTarget) instead of a direct
+`C3D_RenderTargetClear`/`C3D_FrameDrawOn`.
+
+`bvert()` now maps through `bottom->frameBuf.width/height` with the portrait
+branch, and the pass begins with `C2D_TargetClear(bottom, ...)` +
+`C2D_SceneBegin(bottom)`, rebinding our own program/attr/bufinfo afterwards.
+
+Build: `dist/SOTN3DSGPUBottomDiag2.3dsx` (still magenta + white square, to
+confirm orientation before re-enabling the map).
