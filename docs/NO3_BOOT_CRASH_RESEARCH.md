@@ -847,3 +847,28 @@ correct and the SATx conversion mangles it (magic missing/wrong).
 
 Also asked for the save file itself (`sdmc:/3ds/sotn/saves/*`) to inspect
 the bytes if needed.
+
+## Save read through the wrong layout (analysis of trace.log)
+
+`SV load ... pad=53415434` ("SAT4"): the file carries the current marker, so
+the loader picks the SAT4 branch. But the raw numbers my first trace
+printed were read through the **mod** `PlayerStatus`, while the file is
+written in the **retail** layout (`MOD_OFFSETOF(PlayerStatus, hp) == 0x250`
+vs `PlayerStatusRetail, hp == 0x23C`), so they were offset-confused: e.g.
+mod `hp` (0x250) is retail `mpMax`, mod `hpMax` (0x254) is retail
+`statsBase[0]`. That is why they looked like `20/10`.
+
+Second trace build (`dist/SOTN3DSGPUSaveTrace2.3dsx`) prints both views:
+- `SV file`  - the raw file read as `PlayerStatusRetail` (the layout on disk)
+- `SV copied` - the magic bytes after `g_Status = *srcStatus`
+- `SV done`  - `g_Status` after the SAT4 conversion (`ModConvertRetailStatus`
+  + extras), which is what the game plays with
+
+If `SV file` shows the right values (hearts 81, heartsMax 99) and `SV done`
+shows 10s, the conversion is at fault. If `SV file` already shows 10s, the
+store path (`ModStoreRetailStatus`) wrote them.
+
+Note on the heart caps (user): only Alucard's cap changes with Heart Max
+Ups; Richter/Maria should cap at 99 and Saturn Maria at 999 - which is
+exactly what `InitStatsAndGear` sets (`heartsMax = 99`). A save showing 10
+is therefore a save/load problem, not a cap rule.
