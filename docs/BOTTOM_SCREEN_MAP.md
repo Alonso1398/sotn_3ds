@@ -153,3 +153,13 @@ real feature (black clear, map 1:1, red marker, FPS digits bottom-left).
    instead of "60". Fixed with `1 << (2 - col)`.
 
 Build: `dist/SOTN3DSGPUBottomMap4.3dsx`.
+
+### Black map with a working marker: wrong CLUT
+
+The marker and FPS drew correctly but the map area stayed black. The map
+image primitive (`src/dra/624DC.c`, `fade.mapPrim`) samples the 256x256 map
+page with **clut `0x1C0`**; `0x1A1` is the map *frame/window* palette
+(`src/dra/62DEC.c`). With `0x1A1` every texel resolved through a palette
+that has no colour data, so the whole texture decoded as cutout - black.
+
+`MAP_CLUT` is now `0x1C0`. Build: `dist/SOTN3DSGPUBottomMap5.3dsx`.

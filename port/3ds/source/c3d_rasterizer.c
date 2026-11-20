@@ -456,7 +456,10 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
 // screen, so no stretching is involved, and add the player marker.
 // ---------------------------------------------------------------------------
 #define MAP_TPAGE 0x1D
-#define MAP_CLUT 0x1A1
+// The map image prim (src/dra/624DC.c: fade.mapPrim) samples the 256x256
+// page with clut 0x1C0; 0x1A1 belongs to the map frame/window primitives and
+// yields an all-zero palette (a black map).
+#define MAP_CLUT 0x1C0
 #define MAP_BOTTOM_W 320
 #define MAP_BOTTOM_H 240
 #define MAP_TEX_SIZE 256
