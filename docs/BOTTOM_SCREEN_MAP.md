@@ -199,3 +199,31 @@ SD trace of `map_tex`/entry state/window state, which splits the space
 conclusively. Structural fixes regardless: reset the scissor, and resolve
 the map texture at frame start (before the top pass) so the bottom pass
 only binds it.
+
+## THE FIX: dedicated map texture outside the cache (build BottomMap7)
+
+Decision (user): no zoom/features wanted - just the map, always visible.
+Given the top-screen SELECT map proves the page data and the decode are
+correct, the bottom failure was in the mid-frame shared-cache usage. The
+diagnostic rounds are therefore retired in favour of removing the fragile
+class entirely:
+
+- `static TexCache map_cache` - a **dedicated** 256x256 RGBA8 texture,
+  initialised once (tpage 0x1D / clut 0x1C0 fields filled in so the
+  existing decoder machinery works on it), never in the LRU, never
+  evicted, never decoded mid-frame.
+- `mark_textures_dirty()` sets `map_page_dirty` when a write touches the
+  map page (VRAM 0x340..0x380, 0x100..0x200): room reveals
+  (`func_800F1B08` -> `LoadTPage`), stage loads and the map screen's
+  repaints all go through `LoadImage`/`MoveImage`/`ClearImage`.
+- At **frame start** (before the texture flush pass), if dirty: decode
+  with the texture window forced to the default (save/restore the global
+  twin registers - they hold whatever the last primitive set), then
+  `flush_texture()`. One full-page decode ~1 ms, only on reveals.
+- The bottom pass now only **binds** `map_cache.tex` and draws the quad.
+  No `get_texture`, no cache interaction, no diagnostics.
+
+Removed: the round-1/2 diagnostic quads, the top-screen probe, the BM
+trace (findings preserved in docs/BOTTOM_MAP_BLACK_DIAGNOSIS.md).
+Kept: scissor reset for the bottom pass (a real leak regardless),
+portrait transform, ABGR constants, digit bit order.
