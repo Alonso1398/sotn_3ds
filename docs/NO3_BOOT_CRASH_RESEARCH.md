@@ -776,3 +776,28 @@ for save loads (`D_8003C730 != 0` takes the other branch, the save has
 its own stats).
 
 Build: `dist/SOTN3DSGPUStats2.3dsx` (same trace instrumentation).
+
+## Correction: the 0-HP report came from a SAVE LOAD, so the save is poisoned
+
+The user was loading a Richter save, not starting a new game. That changes
+the diagnosis:
+
+- `ApplySaveData` (src/save_mgr.h) only rejects the file on a size
+  mismatch; otherwise it does `g_Status = savePtr->status`. Since the load
+  succeeds (the player gets into the stage), the stored status really is
+  all zeros - the save was written by a build in which
+  `InitStatsAndGear()` never ran (see the previous section), so it stored
+  `hp=hpMax=0, hearts=heartsMax=0, statsBase=0`.
+- `InitStatsAndGear()` cannot repair it: for save loads it returns early
+  when `D_8003C730 != 0`, and forcing it would reset the castle map,
+  flags and inventory.
+
+Fix (game_handlers.c, Play_Reset, both paths): when `g_Status.hpMax == 0`
+- new game (`D_8003C730 == 0`): `InitStatsAndGear(false)`;
+- save load: if heartsMax and all four `statsBase` are zero as well (a
+  poisoned file), restore sane values (Richter/Maria: 50 HP, 30 hearts;
+  Alucard: 70 HP; heartsMax 99, mp 20, base stats 10) and `make_all()`.
+  Saving again stores the repaired status.
+
+Build: `dist/SOTN3DSGPUStats3.3dsx`. A brand-new Richter game is the
+cleanest way to confirm the fix; an old save should also be playable now.
