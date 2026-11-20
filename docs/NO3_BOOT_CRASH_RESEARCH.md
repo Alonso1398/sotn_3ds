@@ -235,3 +235,34 @@ save-format audit (`save_mgr.h` magic/migration) or simply accept that
 pre-fix saves are invalid.
 
 Build: `dist/SOTN3DSGPUFullGame4.3dsx`.
+
+## CD-room stage transitions (fix 2, replaces g_UseDisk=2)
+
+`g_UseDisk = 2` (previous attempt) crashed at boot in the title's CD init
+(null call via the partially-stubbed CD dispatch on 3DS) — reverted.
+
+Real mechanism (source study):
+- The teleport table's 4th field is `unk6` (current stage), the 5th is
+  the DESTINATION. NO3's CD room (16,36) -> teleport 13 -> NZ0;
+  NZ0 has NO teleport back to NO3: the return goes through the
+  **walk-out state machine** `func_800E414C`, whose cases 2/3 act only
+  under `g_UseDisk != 0`. With 0 the commit step was skipped and the
+  boundary lookup fell into an adjacent same-stage room.
+- The in-game stage-change path (`func_800F0CD8` i>1, boss teleports,
+  the library-card specials) all do:
+  `D_8006C374 = <teleport index>; g_GameStep = Play_PrepareNextStage;`
+  and that flow works on the sim path (native module open + loads).
+
+Fix (SOTN3DS): in `func_800E414C` cases 2/3, under `!g_UseDisk`:
+- commit (walked past 0x78/0x88): `D_8006C374 = D_8003C708.zPriority;
+  g_GameStep = Play_PrepareNextStage; unk2 = 0;`
+- changed mind (walked back): just `unk2 = 2` (the sim path never
+  unloaded the current stage).
+
+`HandlePlay`'s PrepareNextStage resolves the destination via
+`func_800F16D0()` (D_800A245C[zPriority].stageId) and the arrival via
+`func_800F14CC` (same teleport's x,y,roomId) — the same proven flow as
+the new-game and library-card transitions.
+
+Build: `dist/SOTN3DSGPUFullGame5.3dsx` (also includes the subWeapon
+clamp; g_UseDisk stays 0).
