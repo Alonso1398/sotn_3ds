@@ -159,3 +159,50 @@ GPU renderer pipeline, all hardware-verified:
   future 3D/map).
 - Known: rare micro-stutters; early music loop after 2-3 passes; HUD.
 - Stereo 3D is now feasible (2x headroom); software renderer still not.
+
+---
+
+## FINAL (2026-11-19, end of second session): FULL-BOOT MILESTONE
+
+Read `docs/NO3_BOOT_CRASH_RESEARCH.md` FIRST — it is the running log of
+the full-boot work. Summary of where things stand:
+
+### Working (hardware-proven)
+- Full normal boot: title → main menu → character select/config →
+  new game (Richter) → Castle Entrance (NO3), at 60 fps.
+- Save + load (fresh saves on current builds).
+- All prior fixes intact (60 fps stable `dist/SOTN3DSGPU.3dsx` is the
+  direct-boot gameplay build; `dist/SOTN3DSGPUFullGame7.3dsx` is the
+  clean full-boot build — no diagnostic prints, gpu_fps only).
+
+### The full-boot fix chain (all patches committed)
+- 0031: character-select primitive bounds (crash)
+- 0032: dub-text rodata write skipped on 3DS (crash)
+- NO3 stage linked (game_sources/cmake/dup-syms + 3ds_module registry
+  "no3" entry) — module-not-available crash
+- 0033: NO3 native mod gfx/sprite/clut tables (PS1-pointer + RicInit
+  rodata-write crashes)
+- subWeapon clamp in DrawHudSubweapon (old-save crash, silent)
+
+### Open (next session, in order)
+1. **CD-room destinations wrong** (load a room of the same stage
+   instead of the destination stage). Mechanism partially understood:
+   the room-boundary path (`SetNextRoomToLoad` → tilesetId==0xFF →
+   teleport) mis-resolves. Next step: a DEDUPED room trace (only print
+   on change; the last one spammed every frame) showing x/y, stage,
+   found room, teleport index for one lab→entrance crossing. My earlier
+   case-2/3 walk-out hook experiment was REVERTED (it caused mid-room
+   transitions). g_UseDisk must stay 0 (2 crashes the title CD init).
+2. Maria: needs pl_maria.c + src/maria/* linked + USE_PLAYER_MARIA.
+3. Old Alucard save (from first-test builds) still bad — new saves fine.
+4. Title logo black (raw VRAM presentation needed); menu darker
+   (blend); room transitions white (clear color).
+5. Deferred: ST0 prologue stage linking (Alucard new game), np3/rno3
+   native mod tables when those stages get linked.
+
+### Process notes
+- The g_UseDisk=2 revert once didn't reach the build tree (missed
+  `cp -a port/3ds/. build/upstream/port/3ds/`) — wasted a test round.
+  Always verify the build tree copy after repo-side edits.
+- The budget/phase prints are REMOVED (user request); only gpu_fps
+  remains. Re-add behind a flag if needed.
