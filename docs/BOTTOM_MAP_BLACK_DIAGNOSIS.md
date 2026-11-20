@@ -122,3 +122,25 @@ Interpretation key:
   tests that
 - quad 2 showing faint blue outlines -> the map was there all along and
   just too dim against black (adjust presentation)
+
+## Diagnostic round 2 (2026-11-20) - build SOTN3DSGPUBottomDiag5
+
+Round 1's trace exonerated the texture window (`twand=ffff`, entry valid:
+`tex=18 used=1 init=1`), and round 1's "no grey quad" was MY bug - the
+diagnostic reset `bcount` between quads, so the cache quad overwrote the
+grey quad's vertices. The cache-texture quad (which did draw) was black.
+
+Round 2 fixes the diagnostic and adds two decisive probes:
+
+1. **Bottom screen, one vertex stream, nested rects**: grey backdrop
+   (white_tex) over the whole map area with the cache texture in a
+   128x112 window inside it. Readable outcomes:
+   - all black -> neither quad draws (draw path)
+   - all grey -> the map QUAD does not draw at all
+   - grey + black window -> the map quad draws but samples black
+2. **Top-screen probe**: the same map texture drawn as a 96x96 block in
+   the top pass (after the command loop). Map content on top + black
+   bottom = bottom-pass-specific; black on top = decode/content.
+3. **VRAM probe in the trace**: `vram=%04x,%04x,%04x` - raw texels at the
+   player's painted map tile (`sample_ps1` with the map page/clut), which
+   says whether the painted page itself holds colour data.

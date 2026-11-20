@@ -1221,6 +1221,47 @@ void Sotn3dsGpuPresent(void) {
                    GPU_ONE_MINUS_SRC_ALPHA);
     C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
     C3D_CullFace(GPU_CULL_NONE);
+    // DIAGNOSTIC: probe the map texture on the TOP screen (drawn after the
+    // main command list). Visible map block on top = texture content fine,
+    // failure is bottom-specific; black block = decode/content problem.
+    int probe_first = -1;
+    {
+        int tile_x = -1, tile_y = -1;
+        extern int Sotn3dsMapCursor(int*, int*) __attribute__((weak));
+        if (Sotn3dsMapCursor && Sotn3dsMapCursor(&tile_x, &tile_y) == 0) {
+            int ptex = get_texture(MAP_TPAGE, MAP_CLUT, 0, 0);
+            (void)ptex;
+            GpuVertex* out = &vertices[gpu_frame & 1][vcount];
+            if (vcount + 6 <= MAX_VTX) {
+                probe_first = vcount;
+                // a 96x96 block at NDC (0.1..0.5, -1..-0.52): top-left area
+                // of the physical screen
+                static const struct {
+                    float x, y, u, v;
+                } pv[6] = {
+                    {0.1f, -0.52f, 0.0f, 0.0f},
+                    {0.5f, -0.52f, 0.375f, 0.0f},
+                    {0.5f, -1.0f, 0.375f, 0.375f},
+                    {0.1f, -0.52f, 0.0f, 0.0f},
+                    {0.5f, -1.0f, 0.375f, 0.375f},
+                    {0.1f, -1.0f, 0.0f, 0.375f},
+                };
+                for (int i = 0; i < 6; i++) {
+                    out[i].x = pv[i].x;
+                    out[i].y = pv[i].y;
+                    out[i].z = 0.0f;
+                    out[i].w = 1.0f;
+                    out[i].u = pv[i].u;
+                    out[i].v = 1.0f - pv[i].v; // PS1 row 0 at V=1
+                    out[i].r = 1.0f;
+                    out[i].g = 1.0f;
+                    out[i].b = 1.0f;
+                    out[i].a = 1.0f;
+                }
+                vcount += 6;
+            }
+        }
+    }
     DSP_FlushDataCache(
         vertices[gpu_frame & 1], vcount * sizeof(GpuVertex));
     // Match Software's draw-area clipping. The draw area and vertices use PS1
@@ -1303,6 +1344,19 @@ void Sotn3dsGpuPresent(void) {
         }
         C3D_DrawArrays(GPU_TRIANGLES, cmds[i].first, cmds[i].count);
     }
+    if (probe_first >= 0) {
+        C3D_FrameDrawOn(top);
+        C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_ONE, GPU_ZERO,
+                       GPU_ONE, GPU_ZERO);
+        C3D_TexEnv* pe = C3D_GetTexEnv(0);
+        C3D_TexEnvInit(pe);
+        C3D_TexEnvSrc(pe, C3D_Both, GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
+        C3D_TexEnvFunc(pe, C3D_Both, GPU_MODULATE);
+        C3D_SetBufInfo(&vbuf[gpu_frame & 1]);
+        C3D_SetScissor(GPU_SCISSOR_DISABLE, 0, 0, 0, 0);
+        C3D_TexBind(0, &textures[get_texture(MAP_TPAGE, MAP_CLUT, 0, 0)].tex);
+        C3D_DrawArrays(GPU_TRIANGLES, probe_first, 6);
+    }
     // ---- bottom screen: minimap + FPS ----
     {
         int tile_x = -1, tile_y = -1;
@@ -1339,6 +1393,7 @@ void Sotn3dsGpuPresent(void) {
         int map_tex = -1;
         bcount = 0;
         if (have_marker) {
+            bcount = 0;
             map_tex = get_texture(MAP_TPAGE, MAP_CLUT, 0, 0);
             {
                 extern void Sotn3dsTrace(const char* fmt, ...);
@@ -1361,52 +1416,53 @@ void Sotn3dsGpuPresent(void) {
                     last_nf = nf;
                     last_twa = twa;
                     last_two = two;
+                    u16 t0 = sample_ps1(tile_x * 4 + 1,
+                                        tile_y * 4 + 1, MAP_TPAGE, MAP_CLUT);
+                    u16 t1 = sample_ps1(tile_x * 4 + 2,
+                                        tile_y * 4 + 2, MAP_TPAGE, MAP_CLUT);
+                    u16 t2 = sample_ps1(
+                        (tile_x + 8) * 4, (tile_y + 8) * 4, MAP_TPAGE,
+                        MAP_CLUT);
                     Sotn3dsTrace(
                         "BM tex=%d/%d used=%d init=%d dirty=%d nf=%d "
-                        "twand=%04x twor=%04x count=%d",
+                        "twand=%04x twor=%04x count=%d vram=%04x,%04x,%04x",
                         id, texture_count, used,
                         ok ? textures[map_tex].initialized : -1, dirty, nf,
-                        twa, two, texture_count);
+                        twa, two, texture_count, t0, t1, t2);
                 }
             }
-            u32 white = 0xFFFFFFFF;
-            bquad(32.0f, 0.0f, MAP_TEX_SIZE, MAP_BOTTOM_H, 0.0f, win_y,
-                  MAP_TEX_SIZE, win_y + MAP_BOTTOM_H, white, 1);
         }
         int map_verts = bcount;
         if (map_tex >= 0 && map_tex < texture_count && textures[map_tex].used &&
             textures[map_tex].needs_flush) {
             flush_texture(&textures[map_tex]);
         }
-        // DIAGNOSTIC (see docs/BOTTOM_MAP_BLACK_DIAGNOSIS.md): quad 1 is the
-        // map rect drawn with white_tex (proves the draw path); quad 2 is the
-        // cache texture at a 16px offset so both stay visible.
+        // DIAGNOSTIC round 2 (docs/BOTTOM_MAP_BLACK_DIAGNOSIS.md): one vertex
+        // stream, nested rects. Grey backdrop (white_tex) over the whole map
+        // area, then the cache texture in a smaller window inside it:
+        //   all black       -> neither quad draws (draw path)
+        //   all grey        -> backdrop draws; the map QUAD does not draw
+        //   grey + window   -> map quad draws; window black = samples black
+        //   grey + map      -> fixed
         {
-            bcount = 0;
+            int s_grey = bcount;
             bquad(32.0f, 0.0f, MAP_TEX_SIZE, MAP_BOTTOM_H, 0, 0, 8, 8,
                   0x606060FFu, 0);
-            int wv = bcount;
-            bcount = 0;
-            bquad(48.0f, 0.0f, 128.0f, 120.0f, 0.0f, win_y, MAP_TEX_SIZE,
-                  win_y + 120.0f, 0xFFFFFFFFu, 1);
-            int cv = bcount;
-            if (cv > 0 && map_tex >= 0 && map_tex < texture_count &&
-                textures[map_tex].used) {
-                DSP_FlushDataCache(bverts, cv * sizeof(GpuVertex));
-                C3D_TexBind(0, &textures[map_tex].tex);
-                C3D_DrawArrays(GPU_TRIANGLES, 0, cv);
-            }
-            if (wv > 0) {
-                DSP_FlushDataCache(bverts, wv * sizeof(GpuVertex));
+            int n_grey = bcount - s_grey;
+            int s_map = bcount;
+            bquad(48.0f, 8.0f, 128.0f, 112.0f, 0.0f, win_y, MAP_TEX_SIZE,
+                  win_y + 112.0f, 0xFFFFFFFFu, 1);
+            int n_map = bcount - s_map;
+            if (n_grey > 0) {
+                DSP_FlushDataCache(bverts, bcount * sizeof(GpuVertex));
                 C3D_TexBind(0, &white_tex);
-                C3D_DrawArrays(GPU_TRIANGLES, 0, wv);
+                C3D_DrawArrays(GPU_TRIANGLES, s_grey, n_grey);
             }
-        }
-        if (map_verts > 0 && map_tex >= 0 && map_tex < texture_count &&
-            textures[map_tex].used) {
-            DSP_FlushDataCache(bverts, map_verts * sizeof(GpuVertex));
-            C3D_TexBind(0, &textures[map_tex].tex);
-            C3D_DrawArrays(GPU_TRIANGLES, 0, map_verts);
+            if (n_map > 0 && map_tex >= 0 && map_tex < texture_count &&
+                textures[map_tex].used) {
+                C3D_TexBind(0, &textures[map_tex].tex);
+                C3D_DrawArrays(GPU_TRIANGLES, s_map, n_map);
+            }
         }
 
         // player marker: 4x4 tile outline + centre dot, in a colour the map
