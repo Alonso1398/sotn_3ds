@@ -1,21 +1,26 @@
-Subject: [PATCH] 0039: Sotn3dsMapCursor() hook for the bottom-screen minimap
+Subject: [PATCH] 0039: bottom-screen minimap data hooks (own map renderer)
 
-The 3DS port renders a minimap on the bottom screen
-(port/3ds/source/c3d_rasterizer.c). It needs the player's position in
-castle-map tile units; the port entry point cannot include game.h (it
-clashes with the PsyZ platform headers), so the hook lives here, next to
-the reveal code it mirrors (`func_800F2014`):
+The 3DS port renders a minimap on the bottom screen. It does NOT sample
+the game's VRAM map page: the retail pipeline's palette (clut 0x1C0, VRAM
+row 7) has no loader anywhere in this tree (DRA palette ops load ids
+0x000/0x100/0x1A1/0x1D0/0x1F0; the 4A538 re-upload loop targets rows
+0xF0+), so sampling the page yields black. Instead the minimap renders
+from data that is known-good, with its own palette:
 
-    tile_x = g_Tilemap.left + (g_PlayerX >> 8)
-    tile_y = g_Tilemap.top  + (g_PlayerY >> 8)
-    inverted castle: 0x3F - tile
+- Sotn3dsMapCursor(): the player's map tile (room + sub-tile), mirrored
+  in the inverted castle. Gates rendering on Game_Play.
+- Sotn3dsMapFlags(): the reveal-flag half for the displayed castle.
+- Sotn3dsMapBuild(): 256x256 row-linear RGBA8 from g_BmpCastleMap (the
+  F_MAP.BIN blueprint loaded at init; addressing as
+  paintMapTileOnCastleBlueprint) and the g_CastleMap flags (4 tiles per
+  byte, 2 bits each, indexing per func_800F2014), through
+  g_Sotn3dsMapPal. The inverted castle mirrors the retail view.
 
-Returning -1 outside the 64x64 grid keeps the marker off screen instead of
-wrapping. The rasterizer declares it weak, so the standalone test targets
-still link without it.
+The rasterizer (port/3ds) memcmp's the flags per frame and rebuilds only
+on room reveals.
 
 diff --git a/src/dra/5087C.c b/src/dra/5087C.c
-index 2f02b0a..6e9486c 100644
+index 2f02b0a..e0bbf70 100644
 --- a/src/dra/5087C.c
 +++ b/src/dra/5087C.c
 @@ -329,6 +329,18 @@ void func_800F0940(void) {
@@ -46,7 +51,7 @@ index 2f02b0a..6e9486c 100644
              tele = &D_800A245C[loader[0]->tileLayoutId];
              if (tele->stageId == STAGE_ST0) {
                  return 0;
-@@ -1077,6 +1089,28 @@ void RevealSecretPassageOnMap(s32 playerTileX, s32 playerTileY, s32 flagId) {
+@@ -1077,6 +1089,110 @@ void RevealSecretPassageOnMap(s32 playerTileX, s32 playerTileY, s32 flagId) {
      }
  }
  
@@ -56,8 +61,15 @@ index 2f02b0a..6e9486c 100644
 +// The castle map is a fixed 64x64 grid of 4x4 px tiles shared by both
 +// castles (the inverted one mirrors).
 +int Sotn3dsMapCursor(int* tile_x, int* tile_y) {
-+    s32 x = g_Tilemap.left + (g_PlayerX >> 8);
-+    s32 y = g_Tilemap.top + (g_PlayerY >> 8);
++    s32 x;
++    s32 y;
++
++    // only while playing: the title/menus have no meaningful map state
++    if (g_GameState != Game_Play) {
++        return -1;
++    }
++    x = g_Tilemap.left + (g_PlayerX >> 8);
++    y = g_Tilemap.top + (g_PlayerY >> 8);
 +
 +    if (g_StageId & STAGE_INVERTEDCASTLE_FLAG) {
 +        x = 0x3F - x;
@@ -72,10 +84,85 @@ index 2f02b0a..6e9486c 100644
 +}
 +#endif
 +
++#if defined(SOTN3DS)
++// ---------------------------------------------------------------------------
++// Bottom-screen minimap data hooks (port/3ds/source/c3d_rasterizer.c).
++//
++// The retail pipeline paints revealed rooms into a VRAM page and samples it
++// back through a palette that nothing on this port ever loads (the DRA
++// palette ops cover ids 0x000/0x100/0x1A1/0x1D0/0x1F0 only; clut 0x1C0 has
++// no loader). The 3DS minimap therefore renders the map itself, from data
++// that is known-good: the blueprint bitmap (F_MAP.BIN, loaded at init) and
++// the reveal flags, with its own palette. See
++// docs/BOTTOM_MAP_BLACK_DIAGNOSIS.md for how this was established.
++
++// The map's own palette: F_MAP.BIN uses indices 0 (background), 1 and 2
++// (room fills), 4 and 5 (marks). (r<<24)|(g<<16)|(b<<8)|a, matching the
++// rasterizer's RGBA8 byte order.
++static const u32 g_Sotn3dsMapPal[16] = {
++    0x00000000, // 0: background (transparent -> black over the clear)
++    0x304878FF, // 1: room fill (dark blue-grey)
++    0x5A7CB8FF, // 2: second fill (lighter blue)
++    0x40588CFF, // 3: (the game's partial-reveal fill; unused by F_MAP)
++    0x9CB8D8FF, // 4: outlines / marks
++    0xE8F0F8FF, // 5: bright marks
++    0x505868FF, 0x606878FF, 0x707888FF, 0x808898FF, // 6..: grey ramp
++    0x8890A0FF, 0x9098A8FF, 0xA0A8B0FF,
++    0x7090B8FF, // 13: the game's reveal border
++    0x9CB8D8FF, // 14: the game's reveal highlight
++    0x00000000, // 15
++};
++
++// The reveal flags for the currently displayed castle (0x400 bytes).
++const u8* Sotn3dsMapFlags(void) {
++    return g_CastleMap +
++           ((g_StageId & STAGE_INVERTEDCASTLE_FLAG) ? 0x400 : 0);
++}
++
++// Render the 256x256 map image, row-linear RGBA8, from the blueprint and
++// the reveal flags. The inverted castle mirrors the retail map view.
++void Sotn3dsMapBuild(u32* dst) {
++    s32 x, y, px, py;
++    const u8* flags = Sotn3dsMapFlags();
++    int inverted = (g_StageId & STAGE_INVERTEDCASTLE_FLAG) != 0;
++
++    for (y = 0; y < 64; y++) {
++        for (x = 0; x < 64; x++) {
++            s32 fx = x;
++            s32 fy = y;
++            if (inverted) {
++                fx = 0x3F - x;
++                fy = 0x3F - y;
++            }
++            // g_CastleMap packs 4 tiles per byte, 2 bits each
++            // (func_800F2014's indexing): full reveal in the 0x55 bit,
++            // partial in the 0xAA bit; either means "shown on the map".
++            u8 bits = flags[(fx >> 2) + fy * 16];
++            int shown = bits & (3 << ((3 - (fx & 3)) * 2));
++            u32* out = &dst[(y * 4) * 256 + x * 4];
++            // Blueprint addressing as paintMapTileOnCastleBlueprint:
++            // byte base = tileX * 2 (4 texels of 4bpp) + tileY * 4 * 128
++            // (4 rows of the 256-px row).
++            const u8* src = &g_BmpCastleMap[(fy * 4) * 128 + fx * 2];
++            // 4x4 texels: two 4bpp texels per byte across, one row per
++            // blueprint row (128 bytes apart)
++            for (py = 0; py < 4; py++) {
++                const u8* row = &src[py * 128];
++                out[0] = shown ? g_Sotn3dsMapPal[row[0] & 15] : 0;
++                out[1] = shown ? g_Sotn3dsMapPal[row[0] >> 4] : 0;
++                out[2] = shown ? g_Sotn3dsMapPal[row[1] & 15] : 0;
++                out[3] = shown ? g_Sotn3dsMapPal[row[1] >> 4] : 0;
++                out += 256;
++            }
++        }
++    }
++}
++#endif
++
  void RevealSecretPassageAtPlayerPositionOnMap(s32 castleFlagId) {
      RevealSecretPassageOnMap(g_Tilemap.left + (g_PlayerX >> 8),
                               g_Tilemap.top + (g_PlayerY >> 8), castleFlagId);
-@@ -1739,7 +1773,7 @@ void RunMainEngine(void) {
+@@ -1739,7 +1855,7 @@ void RunMainEngine(void) {
                  g_GameStep = Play_PrepareNextStage;
                  return;
              }
