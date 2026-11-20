@@ -749,3 +749,30 @@ Candidates to check next if it is corruption:
   (a write would fault or corrupt neighbours).
 - stage `bss.c` globals that duplicate a game symbol not in
   STAGE_DUP_SYMS.
+
+## Richter 0 HP / no hearts: InitStatsAndGear was never called
+
+`trace.log` (build SOTN3DSGPUStatus): the first play line is
+`ST play hp=0/0 hearts=0/0 stat=0,0,0,0 step=0`, the values never change,
+and `ST init-richter` never appears. So `InitStatsAndGear()` (the only
+place that gives Richter `hp=hpMax=50/100`, `hearts=30`, `heartsMax=99`,
+`mp=20` and `statsBase[]=10`) was never executed.
+
+Why: it is called from `Play_WaitStagePrg` (the stage-change chain
+`Play_PrepareNextStage -> LoadStageChr/Sfx/Prg -> Play_WaitStagePrg`).
+The character select starts the game at `Play_Reset` instead, and that
+path (`Play_Reset -> Play_Init -> Play_PrepareDemo -> Play_Default`)
+never runs the chain: `g_GameStep` goes 0,1,2,3 as the trace shows. The
+first stage is loaded straight from `Play_Reset`/`LoadFileSim`, so the
+stats initialisation was skipped. Zeroed `statsBase` also means zero
+defence from `make_all()`, hence the one-hit deaths, and `heartsMax = 0`
+is why hearts could not be held (the earlier "capped at 10" was the same
+bug with a partially set value).
+
+Fix (game_handlers.c, Play_Reset, in the `D_8003C730 == 0` new-game
+branch): `if (g_Status.hpMax == 0) InitStatsAndGear(false);` before the
+step advances. It stays a no-op for stage changes (hpMax already set) and
+for save loads (`D_8003C730 != 0` takes the other branch, the save has
+its own stats).
+
+Build: `dist/SOTN3DSGPUStats2.3dsx` (same trace instrumentation).
