@@ -1,0 +1,1222 @@
+Subject: [PATCH] 0036: statically link the stage modules for the 3DS
+
+Every stage transition needs the destination's stage module. Until now only
+SEL, NZ0 and NO3 were linked, so a transition to any other stage kept the
+previous stage's overlay: g_StageId changed, the room was resolved in the old
+stage's table ("destination music and tiles, a room of the current area").
+
+This patch carries the build-tree side of the batch link:
+- PC module wrappers for the stages that had none (no1, top, nz1, rno1,
+  rlib, rcat, rno2, rdai, rare, rtop, rnz0, rnz1) and regenerated wrappers
+  for rno0/rno3/rno4 (their old ones stubbed entities that the real stage
+  sources define now).
+- NP3: native mod gfx/sprite/clut tables (the PS1-pointer crash on arrival,
+  same treatment NO3 got) and PatchSlograPalettePc() skipped on 3DS (it
+  writes .rodata); its `gen/` includes made relative.
+- NO4: shares NO3's water physics tables (d_water_data.c) and no longer
+  needs the wrapper's water stubs.
+- clang fixes the stage sources need at all: PrimLine() assignment in
+  no1/rno1, UNUSED placement in nz1, `__unused__` local in dre/rtop, a
+  3-argument AnimateEntity() in rno4, the self-redefining Medusa-head
+  macros in rno2 (they cancelled the per-stage rename).
+- 3ds_module.c: registry entries for every linked stage.
+
+The port-side part (SOTN3DS_LINKED_STAGES, generated
+GAME_SOURCE_FILES_STAGE_* lists, per-source stage include dirs, dup-sym
+list) lives in the sotn3ds repo (commit c263d26).
+
+Not linkable yet (decomp gaps): DAI CEN NO1 NZ1 TOP RNO1 RLIB RCAT RDAI
+RARE RNZ1 RNO3 RNO4.
+
+diff --git a/src/pc/stages/stage_no1.c b/src/pc/stages/stage_no1.c
+new file mode 100644
+index 0000000..94943ad
+--- /dev/null
++++ b/src/pc/stages/stage_no1.c
+@@ -0,0 +1,27 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include <psyz/module.h>
++#include <game.h>
++#include <string.h>
++#include "overlay.h"
++#include "../../st/no1/no1.h"
++
++// Statically linked on the 3DS (port/3ds/3ds_module.c): the stage's own
++// overlay header is copied over the engine's, exactly like the PC port's
++// overlay loader does.
++extern AbbreviatedOverlay g_Overlay;
++extern PfnEntityUpdate EntityUpdates[];
++extern LayoutEntity* entityLayoutHorizontal[];
++extern LayoutEntity* entityLayoutVertical[];
++extern PfnEntityUpdate* PfnEntityUpdates;
++extern LayoutEntity** g_pStObjLayoutHorizontal;
++extern LayoutEntity** g_pStObjLayoutVertical;
++
++void Psyz_ModuleStart(void* param) {
++    AbbreviatedOverlay* o = param;
++    memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay));
++    PfnEntityUpdates = EntityUpdates;
++    g_pStObjLayoutHorizontal = entityLayoutHorizontal;
++    g_pStObjLayoutVertical = entityLayoutVertical;
++}
++
++void Psyz_ModuleStop(void) {}
+diff --git a/src/pc/stages/stage_no3.c b/src/pc/stages/stage_no3.c
+index 368160d..2db90fe 100644
+--- a/src/pc/stages/stage_no3.c
++++ b/src/pc/stages/stage_no3.c
+@@ -34,7 +34,15 @@ static void InitCutscenePc(void) {
+ 
+ void Psyz_ModuleStart(void* param) {
+     Overlay* o = param;
+-
++#if defined(MOD_SATURN_CASTLE)
++    // Fill the native mod gfx bank table before the overlay is copied:
++    // g_Overlay.gfxBanks points at it (the PS1-pointer mod table cannot
++    // be dereferenced on native targets).
++    {
++        extern void ModGfxBanksNativeInit(void);
++        ModGfxBanksNativeInit();
++    }
++#endif
+     memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay));
+     PfnEntityUpdates = EntityUpdates;
+     g_pStObjLayoutHorizontal = entityLayoutHorizontal;
+diff --git a/src/pc/stages/stage_no4.c b/src/pc/stages/stage_no4.c
+index dd184ec..c3a20de 100644
+--- a/src/pc/stages/stage_no4.c
++++ b/src/pc/stages/stage_no4.c
+@@ -21,14 +21,9 @@ extern u8 gfx_portrait_ferryman[];
+ 
+ s16 D_us_80180F1A[] = {0x00C0};
+ 
+-static void UnsupportedWaterEntity(Entity* self) { DestroyEntity(self); }
+-
+-void EntityAlucardWaterEffect(Entity* self) { UnsupportedWaterEntity(self); }
+-void EntitySplashWater(Entity* self) { UnsupportedWaterEntity(self); }
+-void EntitySurfacingWater(Entity* self) { UnsupportedWaterEntity(self); }
+-void EntitySideWaterSplash(Entity* self) { UnsupportedWaterEntity(self); }
+-void EntitySmallWaterDrop(Entity* self) { UnsupportedWaterEntity(self); }
+-void EntityWaterDrop(Entity* self) { UnsupportedWaterEntity(self); }
++// (The water effects used to be stubbed here while only the PC port built
++// the stage; the 3DS links the stage's real implementations, so the stubs
++// would collide. Keep only what the stage sources still reference.)
+ 
+ static void InitCutscenePc(void) {
+     static const CutsceneSymbolRange symbols[] = {
+diff --git a/src/pc/stages/stage_np3.c b/src/pc/stages/stage_np3.c
+index d5cecb3..e92e863 100644
+--- a/src/pc/stages/stage_np3.c
++++ b/src/pc/stages/stage_np3.c
+@@ -35,11 +35,25 @@ static void PatchSlograPalettePc(void) {
+ void Psyz_ModuleStart(void* param) {
+     Overlay* o = param;
+ 
++#if defined(SOTN3DS) && defined(MOD_SATURN)
++    // Fill the native mod gfx bank table before the overlay is copied:
++    // g_Overlay.gfxBanks points at it (the PS1-pointer mod table cannot be
++    // dereferenced on native targets).
++    {
++        extern void ModGfxBanksNativeInit(void);
++        ModGfxBanksNativeInit();
++    }
++#endif
+     memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay));
+     PfnEntityUpdates = EntityUpdates;
+     g_pStObjLayoutHorizontal = entityLayoutHorizontal;
+     g_pStObjLayoutVertical = entityLayoutVertical;
++#if !defined(SOTN3DS)
++    // PC only: rewrites the palette table in .rodata (PAL_BULK count), which
++    // is read-only on native targets. The 3DS loader reads exact file sizes,
++    // so the over-long count does not overflow anything here.
+     PatchSlograPalettePc();
++#endif
+ }
+ 
+ void Psyz_ModuleStop(void) {}
+diff --git a/src/pc/stages/stage_nz1.c b/src/pc/stages/stage_nz1.c
+new file mode 100644
+index 0000000..39e9e41
+--- /dev/null
++++ b/src/pc/stages/stage_nz1.c
+@@ -0,0 +1,27 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include <psyz/module.h>
++#include <game.h>
++#include <string.h>
++#include "overlay.h"
++#include "../../st/nz1/nz1.h"
++
++// Statically linked on the 3DS (port/3ds/3ds_module.c): the stage's own
++// overlay header is copied over the engine's, exactly like the PC port's
++// overlay loader does.
++extern Overlay g_Overlay;
++extern PfnEntityUpdate EntityUpdates[];
++extern LayoutEntity* entityLayoutHorizontal[];
++extern LayoutEntity* entityLayoutVertical[];
++extern PfnEntityUpdate* PfnEntityUpdates;
++extern LayoutEntity** g_pStObjLayoutHorizontal;
++extern LayoutEntity** g_pStObjLayoutVertical;
++
++void Psyz_ModuleStart(void* param) {
++    Overlay* o = param;
++    memcpy(o, &g_Overlay, sizeof(Overlay));
++    PfnEntityUpdates = EntityUpdates;
++    g_pStObjLayoutHorizontal = entityLayoutHorizontal;
++    g_pStObjLayoutVertical = entityLayoutVertical;
++}
++
++void Psyz_ModuleStop(void) {}
+diff --git a/src/pc/stages/stage_rare.c b/src/pc/stages/stage_rare.c
+new file mode 100644
+index 0000000..9679fa3
+--- /dev/null
++++ b/src/pc/stages/stage_rare.c
+@@ -0,0 +1,27 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include <psyz/module.h>
++#include <game.h>
++#include <string.h>
++#include "overlay.h"
++#include "../../st/rare/rare.h"
++
++// Statically linked on the 3DS (port/3ds/3ds_module.c): the stage's own
++// overlay header is copied over the engine's, exactly like the PC port's
++// overlay loader does.
++extern AbbreviatedOverlay g_Overlay;
++extern PfnEntityUpdate EntityUpdates[];
++extern LayoutEntity* entityLayoutHorizontal[];
++extern LayoutEntity* entityLayoutVertical[];
++extern PfnEntityUpdate* PfnEntityUpdates;
++extern LayoutEntity** g_pStObjLayoutHorizontal;
++extern LayoutEntity** g_pStObjLayoutVertical;
++
++void Psyz_ModuleStart(void* param) {
++    AbbreviatedOverlay* o = param;
++    memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay));
++    PfnEntityUpdates = EntityUpdates;
++    g_pStObjLayoutHorizontal = entityLayoutHorizontal;
++    g_pStObjLayoutVertical = entityLayoutVertical;
++}
++
++void Psyz_ModuleStop(void) {}
+diff --git a/src/pc/stages/stage_rcat.c b/src/pc/stages/stage_rcat.c
+new file mode 100644
+index 0000000..01ee4a8
+--- /dev/null
++++ b/src/pc/stages/stage_rcat.c
+@@ -0,0 +1,27 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include <psyz/module.h>
++#include <game.h>
++#include <string.h>
++#include "overlay.h"
++#include "../../st/rcat/rcat.h"
++
++// Statically linked on the 3DS (port/3ds/3ds_module.c): the stage's own
++// overlay header is copied over the engine's, exactly like the PC port's
++// overlay loader does.
++extern AbbreviatedOverlay g_Overlay;
++extern PfnEntityUpdate EntityUpdates[];
++extern LayoutEntity* entityLayoutHorizontal[];
++extern LayoutEntity* entityLayoutVertical[];
++extern PfnEntityUpdate* PfnEntityUpdates;
++extern LayoutEntity** g_pStObjLayoutHorizontal;
++extern LayoutEntity** g_pStObjLayoutVertical;
++
++void Psyz_ModuleStart(void* param) {
++    AbbreviatedOverlay* o = param;
++    memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay));
++    PfnEntityUpdates = EntityUpdates;
++    g_pStObjLayoutHorizontal = entityLayoutHorizontal;
++    g_pStObjLayoutVertical = entityLayoutVertical;
++}
++
++void Psyz_ModuleStop(void) {}
+diff --git a/src/pc/stages/stage_rdai.c b/src/pc/stages/stage_rdai.c
+new file mode 100644
+index 0000000..9aad47b
+--- /dev/null
++++ b/src/pc/stages/stage_rdai.c
+@@ -0,0 +1,27 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include <psyz/module.h>
++#include <game.h>
++#include <string.h>
++#include "overlay.h"
++#include "../../st/rdai/rdai.h"
++
++// Statically linked on the 3DS (port/3ds/3ds_module.c): the stage's own
++// overlay header is copied over the engine's, exactly like the PC port's
++// overlay loader does.
++extern AbbreviatedOverlay g_Overlay;
++extern PfnEntityUpdate EntityUpdates[];
++extern LayoutEntity* entityLayoutHorizontal[];
++extern LayoutEntity* entityLayoutVertical[];
++extern PfnEntityUpdate* PfnEntityUpdates;
++extern LayoutEntity** g_pStObjLayoutHorizontal;
++extern LayoutEntity** g_pStObjLayoutVertical;
++
++void Psyz_ModuleStart(void* param) {
++    AbbreviatedOverlay* o = param;
++    memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay));
++    PfnEntityUpdates = EntityUpdates;
++    g_pStObjLayoutHorizontal = entityLayoutHorizontal;
++    g_pStObjLayoutVertical = entityLayoutVertical;
++}
++
++void Psyz_ModuleStop(void) {}
+diff --git a/src/pc/stages/stage_rlib.c b/src/pc/stages/stage_rlib.c
+new file mode 100644
+index 0000000..ded6efd
+--- /dev/null
++++ b/src/pc/stages/stage_rlib.c
+@@ -0,0 +1,27 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include <psyz/module.h>
++#include <game.h>
++#include <string.h>
++#include "overlay.h"
++#include "../../st/rlib/rlib.h"
++
++// Statically linked on the 3DS (port/3ds/3ds_module.c): the stage's own
++// overlay header is copied over the engine's, exactly like the PC port's
++// overlay loader does.
++extern AbbreviatedOverlay g_StageOverlay;
++extern PfnEntityUpdate EntityUpdates[];
++extern LayoutEntity* entityLayoutHorizontal[];
++extern LayoutEntity* entityLayoutVertical[];
++extern PfnEntityUpdate* PfnEntityUpdates;
++extern LayoutEntity** g_pStObjLayoutHorizontal;
++extern LayoutEntity** g_pStObjLayoutVertical;
++
++void Psyz_ModuleStart(void* param) {
++    AbbreviatedOverlay* o = param;
++    memcpy(o, &g_StageOverlay, sizeof(AbbreviatedOverlay));
++    PfnEntityUpdates = EntityUpdates;
++    g_pStObjLayoutHorizontal = entityLayoutHorizontal;
++    g_pStObjLayoutVertical = entityLayoutVertical;
++}
++
++void Psyz_ModuleStop(void) {}
+diff --git a/src/pc/stages/stage_rno0.c b/src/pc/stages/stage_rno0.c
+index 9949d4e..59545d2 100644
+--- a/src/pc/stages/stage_rno0.c
++++ b/src/pc/stages/stage_rno0.c
+@@ -5,56 +5,21 @@
+ #include "overlay.h"
+ #include "../../st/rno0/rno0.h"
+ 
+-extern RoomHeader rooms[];
+-extern RoomDef rooms_layers[];
+-extern GfxBank* gfxBanks[];
++// Statically linked on the 3DS (port/3ds/3ds_module.c): the stage's own
++// overlay header is copied over the engine's, exactly like the PC port's
++// overlay loader does. (This wrapper used to stub entities while the stage
++// sources were not compiled; they are now, so the stubs would collide.)
++extern AbbreviatedOverlay g_Overlay;
++extern PfnEntityUpdate EntityUpdates[];
+ extern LayoutEntity* entityLayoutHorizontal[];
+ extern LayoutEntity* entityLayoutVertical[];
+ extern PfnEntityUpdate* PfnEntityUpdates;
+ extern LayoutEntity** g_pStObjLayoutHorizontal;
+ extern LayoutEntity** g_pStObjLayoutVertical;
+ 
+-// clang-format off
+-EInit g_EInitCommon = {ANIMSET_DRA(0), 0x00, 0x00, PAL_NONE, ENEMY_COMMON};
+-// clang-format on
+-EInit g_EInitDamageNum;
+-EInit g_EInitParticle;
+-EInit g_EInitUnkId13;
+-AnimateEntityFrame g_bigRedFireballAnim[1];
+-static SpriteParts* s_SpriteBanks[] = {NULL};
+-static u_long s_EmptyClut[] = {(u_long)-1};
+-static u_long* s_Cluts[] = {s_EmptyClut};
+-PfnEntityUpdate EntityUpdates[NUM_ENTITIES];
+-
+-static void UnsupportedEntity(Entity* entity) { DestroyEntity(entity); }
+-static void Noop(void) {}
+-void EntityExplosion(Entity* entity) { UnsupportedEntity(entity); }
+-void EntityPrizeDrop(Entity* entity) { UnsupportedEntity(entity); }
+-void EntityEquipItemDrop(Entity* entity) { UnsupportedEntity(entity); }
+-void EntityRedDoor(Entity* entity);
+-void EntityRoomForeground(Entity* entity);
+-
+ void Psyz_ModuleStart(void* param) {
+-    Overlay* o = param;
+-
+-    s32 i;
+-
+-    memset(o, 0, sizeof(*o));
+-    for (i = 0; i < LEN(EntityUpdates); i++) {
+-        EntityUpdates[i] = UnsupportedEntity;
+-    }
+-    EntityUpdates[E_RED_DOOR - 1] = EntityRedDoor;
+-    EntityUpdates[E_ROOM_FOREGROUND - 1] = EntityRoomForeground;
+-    o->Update = Update;
+-    o->HitDetection = Noop;
+-    o->UpdateRoomPosition = UpdateRoomPosition;
+-    o->InitRoomEntities = InitRoomEntities;
+-    o->UpdateStageEntities = UpdateStageEntities;
+-    o->rooms = rooms;
+-    o->spriteBanks = s_SpriteBanks;
+-    o->cluts = s_Cluts;
+-    o->tileLayers = rooms_layers;
+-    o->gfxBanks = gfxBanks;
++    AbbreviatedOverlay* o = param;
++    memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay));
+     PfnEntityUpdates = EntityUpdates;
+     g_pStObjLayoutHorizontal = entityLayoutHorizontal;
+     g_pStObjLayoutVertical = entityLayoutVertical;
+diff --git a/src/pc/stages/stage_rno1.c b/src/pc/stages/stage_rno1.c
+new file mode 100644
+index 0000000..fe9655a
+--- /dev/null
++++ b/src/pc/stages/stage_rno1.c
+@@ -0,0 +1,27 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include <psyz/module.h>
++#include <game.h>
++#include <string.h>
++#include "overlay.h"
++#include "../../st/rno1/rno1.h"
++
++// Statically linked on the 3DS (port/3ds/3ds_module.c): the stage's own
++// overlay header is copied over the engine's, exactly like the PC port's
++// overlay loader does.
++extern AbbreviatedOverlay g_StageOverlay;
++extern PfnEntityUpdate EntityUpdates[];
++extern LayoutEntity* entityLayoutHorizontal[];
++extern LayoutEntity* entityLayoutVertical[];
++extern PfnEntityUpdate* PfnEntityUpdates;
++extern LayoutEntity** g_pStObjLayoutHorizontal;
++extern LayoutEntity** g_pStObjLayoutVertical;
++
++void Psyz_ModuleStart(void* param) {
++    AbbreviatedOverlay* o = param;
++    memcpy(o, &g_StageOverlay, sizeof(AbbreviatedOverlay));
++    PfnEntityUpdates = EntityUpdates;
++    g_pStObjLayoutHorizontal = entityLayoutHorizontal;
++    g_pStObjLayoutVertical = entityLayoutVertical;
++}
++
++void Psyz_ModuleStop(void) {}
+diff --git a/src/pc/stages/stage_rno2.c b/src/pc/stages/stage_rno2.c
+new file mode 100644
+index 0000000..1a2d10a
+--- /dev/null
++++ b/src/pc/stages/stage_rno2.c
+@@ -0,0 +1,27 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include <psyz/module.h>
++#include <game.h>
++#include <string.h>
++#include "overlay.h"
++#include "../../st/rno2/rno2.h"
++
++// Statically linked on the 3DS (port/3ds/3ds_module.c): the stage's own
++// overlay header is copied over the engine's, exactly like the PC port's
++// overlay loader does.
++extern AbbreviatedOverlay g_StageOverlay;
++extern PfnEntityUpdate EntityUpdates[];
++extern LayoutEntity* entityLayoutHorizontal[];
++extern LayoutEntity* entityLayoutVertical[];
++extern PfnEntityUpdate* PfnEntityUpdates;
++extern LayoutEntity** g_pStObjLayoutHorizontal;
++extern LayoutEntity** g_pStObjLayoutVertical;
++
++void Psyz_ModuleStart(void* param) {
++    AbbreviatedOverlay* o = param;
++    memcpy(o, &g_StageOverlay, sizeof(AbbreviatedOverlay));
++    PfnEntityUpdates = EntityUpdates;
++    g_pStObjLayoutHorizontal = entityLayoutHorizontal;
++    g_pStObjLayoutVertical = entityLayoutVertical;
++}
++
++void Psyz_ModuleStop(void) {}
+diff --git a/src/pc/stages/stage_rno3.c b/src/pc/stages/stage_rno3.c
+index 23b7204..47335ef 100644
+--- a/src/pc/stages/stage_rno3.c
++++ b/src/pc/stages/stage_rno3.c
+@@ -5,56 +5,21 @@
+ #include "overlay.h"
+ #include "../../st/rno3/rno3.h"
+ 
+-extern RoomHeader rooms[];
+-extern RoomDef rooms_layers[];
+-extern GfxBank* gfxBanks[];
++// Statically linked on the 3DS (port/3ds/3ds_module.c): the stage's own
++// overlay header is copied over the engine's, exactly like the PC port's
++// overlay loader does. (This wrapper used to stub entities while the stage
++// sources were not compiled; they are now, so the stubs would collide.)
++extern AbbreviatedOverlay g_Overlay;
++extern PfnEntityUpdate EntityUpdates[];
+ extern LayoutEntity* entityLayoutHorizontal[];
+ extern LayoutEntity* entityLayoutVertical[];
+ extern PfnEntityUpdate* PfnEntityUpdates;
+ extern LayoutEntity** g_pStObjLayoutHorizontal;
+ extern LayoutEntity** g_pStObjLayoutVertical;
+ 
+-// clang-format off
+-EInit g_EInitCommon = {ANIMSET_DRA(0), 0x00, 0x00, PAL_NONE, ENEMY_COMMON};
+-// clang-format on
+-EInit g_EInitDamageNum;
+-EInit g_EInitParticle;
+-EInit g_EInitUnkId13;
+-AnimateEntityFrame g_bigRedFireballAnim[1];
+-static SpriteParts* s_SpriteBanks[] = {NULL};
+-static u_long s_EmptyClut[] = {(u_long)-1};
+-static u_long* s_Cluts[] = {s_EmptyClut};
+-PfnEntityUpdate EntityUpdates[UINT8_MAX + 1];
+-
+-static void UnsupportedEntity(Entity* entity) { DestroyEntity(entity); }
+-static void Noop(void) {}
+-void EntityExplosion(Entity* entity) { UnsupportedEntity(entity); }
+-void EntityPrizeDrop(Entity* entity) { UnsupportedEntity(entity); }
+-void EntityEquipItemDrop(Entity* entity) { UnsupportedEntity(entity); }
+-void EntityRedDoor(Entity* entity);
+-void EntityRoomForeground(Entity* entity);
+-
+ void Psyz_ModuleStart(void* param) {
+-    Overlay* o = param;
+-
+-    s32 i;
+-
+-    memset(o, 0, sizeof(*o));
+-    for (i = 0; i < LEN(EntityUpdates); i++) {
+-        EntityUpdates[i] = UnsupportedEntity;
+-    }
+-    EntityUpdates[E_RED_DOOR - 1] = EntityRedDoor;
+-    EntityUpdates[E_ROOM_FOREGROUND - 1] = EntityRoomForeground;
+-    o->Update = Update;
+-    o->HitDetection = Noop;
+-    o->UpdateRoomPosition = UpdateRoomPosition;
+-    o->InitRoomEntities = InitRoomEntities;
+-    o->UpdateStageEntities = UpdateStageEntities;
+-    o->rooms = rooms;
+-    o->spriteBanks = s_SpriteBanks;
+-    o->cluts = s_Cluts;
+-    o->tileLayers = rooms_layers;
+-    o->gfxBanks = gfxBanks;
++    AbbreviatedOverlay* o = param;
++    memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay));
+     PfnEntityUpdates = EntityUpdates;
+     g_pStObjLayoutHorizontal = entityLayoutHorizontal;
+     g_pStObjLayoutVertical = entityLayoutVertical;
+diff --git a/src/pc/stages/stage_rno4.c b/src/pc/stages/stage_rno4.c
+index 5967b3a..942b6fc 100644
+--- a/src/pc/stages/stage_rno4.c
++++ b/src/pc/stages/stage_rno4.c
+@@ -5,73 +5,21 @@
+ #include "overlay.h"
+ #include "../../st/rno4/rno4.h"
+ 
+-extern RoomHeader rooms[];
+-extern RoomDef rooms_layers[];
+-#ifdef ENABLE_SATURN_STAGES
++// Statically linked on the 3DS (port/3ds/3ds_module.c): the stage's own
++// overlay header is copied over the engine's, exactly like the PC port's
++// overlay loader does. (This wrapper used to stub entities while the stage
++// sources were not compiled; they are now, so the stubs would collide.)
++extern Overlay g_StageOverlay;
++extern PfnEntityUpdate EntityUpdates[];
+ extern LayoutEntity* entityLayoutHorizontal[];
+ extern LayoutEntity* entityLayoutVertical[];
+-#endif
+ extern PfnEntityUpdate* PfnEntityUpdates;
+ extern LayoutEntity** g_pStObjLayoutHorizontal;
+ extern LayoutEntity** g_pStObjLayoutVertical;
+ 
+-// clang-format off
+-EInit g_EInitCommon = {ANIMSET_DRA(0), 0x00, 0x00, PAL_NONE, ENEMY_COMMON};
+-// clang-format on
+-EInit g_EInitDamageNum;
+-static SpriteParts* s_SpriteBanks[] = {NULL};
+-static u_long s_EmptyClut[] = {(u_long)-1};
+-static u_long* s_Cluts[] = {s_EmptyClut};
+-static GfxBank s_EmptyGfxBank = {.kind = GFX_BANK_NONE};
+-static GfxBank* s_GfxBanks[UINT8_MAX + 1];
+-PfnEntityUpdate EntityUpdates[NUM_ENTITIES];
+-#ifndef ENABLE_SATURN_STAGES
+-static LayoutEntity s_EmptyLayout[] = {
+-    {0xFFFE, 0xFFFE, E_NONE, 0, 0},
+-    {0xFFFF, 0xFFFF, E_NONE, 0, 0},
+-};
+-LayoutEntity* entityLayoutHorizontal[64];
+-LayoutEntity* entityLayoutVertical[64];
+-#endif
+-
+-static void UnsupportedEntity(Entity* entity) { DestroyEntity(entity); }
+-static void Noop(void) {}
+-void EntityExplosion(Entity* entity) { UnsupportedEntity(entity); }
+-void EntityPrizeDrop(Entity* entity) { UnsupportedEntity(entity); }
+-void EntityEquipItemDrop(Entity* entity) { UnsupportedEntity(entity); }
+-void EntityRedDoor(Entity* entity);
+-void EntityRoomForeground(Entity* entity);
+-
+ void Psyz_ModuleStart(void* param) {
+     Overlay* o = param;
+-
+-    s32 i;
+-
+-    memset(o, 0, sizeof(*o));
+-    for (i = 0; i < LEN(s_GfxBanks); i++) {
+-        s_GfxBanks[i] = &s_EmptyGfxBank;
+-    }
+-    for (i = 0; i < LEN(EntityUpdates); i++) {
+-        EntityUpdates[i] = UnsupportedEntity;
+-    }
+-#ifndef ENABLE_SATURN_STAGES
+-    for (i = 0; i < LEN(entityLayoutHorizontal); i++) {
+-        entityLayoutHorizontal[i] = s_EmptyLayout;
+-        entityLayoutVertical[i] = s_EmptyLayout;
+-    }
+-#endif
+-    EntityUpdates[E_RED_DOOR - 1] = EntityRedDoor;
+-    EntityUpdates[E_ROOM_FOREGROUND - 1] = EntityRoomForeground;
+-    o->Update = Update;
+-    o->HitDetection = Noop;
+-    o->UpdateRoomPosition = UpdateRoomPosition;
+-    o->InitRoomEntities = InitRoomEntities;
+-    o->UpdateStageEntities = UpdateStageEntities;
+-    o->rooms = rooms;
+-    o->spriteBanks = s_SpriteBanks;
+-    o->cluts = s_Cluts;
+-    o->tileLayers = rooms_layers;
+-    o->gfxBanks = s_GfxBanks;
++    memcpy(o, &g_StageOverlay, sizeof(Overlay));
+     PfnEntityUpdates = EntityUpdates;
+     g_pStObjLayoutHorizontal = entityLayoutHorizontal;
+     g_pStObjLayoutVertical = entityLayoutVertical;
+diff --git a/src/pc/stages/stage_rnz0.c b/src/pc/stages/stage_rnz0.c
+new file mode 100644
+index 0000000..a7a9fa2
+--- /dev/null
++++ b/src/pc/stages/stage_rnz0.c
+@@ -0,0 +1,27 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include <psyz/module.h>
++#include <game.h>
++#include <string.h>
++#include "overlay.h"
++#include "../../st/rnz0/rnz0.h"
++
++// Statically linked on the 3DS (port/3ds/3ds_module.c): the stage's own
++// overlay header is copied over the engine's, exactly like the PC port's
++// overlay loader does.
++extern Overlay g_Overlay;
++extern PfnEntityUpdate EntityUpdates[];
++extern LayoutEntity* entityLayoutHorizontal[];
++extern LayoutEntity* entityLayoutVertical[];
++extern PfnEntityUpdate* PfnEntityUpdates;
++extern LayoutEntity** g_pStObjLayoutHorizontal;
++extern LayoutEntity** g_pStObjLayoutVertical;
++
++void Psyz_ModuleStart(void* param) {
++    Overlay* o = param;
++    memcpy(o, &g_Overlay, sizeof(Overlay));
++    PfnEntityUpdates = EntityUpdates;
++    g_pStObjLayoutHorizontal = entityLayoutHorizontal;
++    g_pStObjLayoutVertical = entityLayoutVertical;
++}
++
++void Psyz_ModuleStop(void) {}
+diff --git a/src/pc/stages/stage_rnz1.c b/src/pc/stages/stage_rnz1.c
+new file mode 100644
+index 0000000..5ef105d
+--- /dev/null
++++ b/src/pc/stages/stage_rnz1.c
+@@ -0,0 +1,27 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include <psyz/module.h>
++#include <game.h>
++#include <string.h>
++#include "overlay.h"
++#include "../../st/rnz1/rnz1.h"
++
++// Statically linked on the 3DS (port/3ds/3ds_module.c): the stage's own
++// overlay header is copied over the engine's, exactly like the PC port's
++// overlay loader does.
++extern Overlay g_StageOverlay;
++extern PfnEntityUpdate EntityUpdates[];
++extern LayoutEntity* entityLayoutHorizontal[];
++extern LayoutEntity* entityLayoutVertical[];
++extern PfnEntityUpdate* PfnEntityUpdates;
++extern LayoutEntity** g_pStObjLayoutHorizontal;
++extern LayoutEntity** g_pStObjLayoutVertical;
++
++void Psyz_ModuleStart(void* param) {
++    Overlay* o = param;
++    memcpy(o, &g_StageOverlay, sizeof(Overlay));
++    PfnEntityUpdates = EntityUpdates;
++    g_pStObjLayoutHorizontal = entityLayoutHorizontal;
++    g_pStObjLayoutVertical = entityLayoutVertical;
++}
++
++void Psyz_ModuleStop(void) {}
+diff --git a/src/pc/stages/stage_rtop.c b/src/pc/stages/stage_rtop.c
+new file mode 100644
+index 0000000..c7d124f
+--- /dev/null
++++ b/src/pc/stages/stage_rtop.c
+@@ -0,0 +1,27 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include <psyz/module.h>
++#include <game.h>
++#include <string.h>
++#include "overlay.h"
++#include "../../st/rtop/rtop.h"
++
++// Statically linked on the 3DS (port/3ds/3ds_module.c): the stage's own
++// overlay header is copied over the engine's, exactly like the PC port's
++// overlay loader does.
++extern Overlay g_StageOverlay;
++extern PfnEntityUpdate EntityUpdates[];
++extern LayoutEntity* entityLayoutHorizontal[];
++extern LayoutEntity* entityLayoutVertical[];
++extern PfnEntityUpdate* PfnEntityUpdates;
++extern LayoutEntity** g_pStObjLayoutHorizontal;
++extern LayoutEntity** g_pStObjLayoutVertical;
++
++void Psyz_ModuleStart(void* param) {
++    Overlay* o = param;
++    memcpy(o, &g_StageOverlay, sizeof(Overlay));
++    PfnEntityUpdates = EntityUpdates;
++    g_pStObjLayoutHorizontal = entityLayoutHorizontal;
++    g_pStObjLayoutVertical = entityLayoutVertical;
++}
++
++void Psyz_ModuleStop(void) {}
+diff --git a/src/pc/stages/stage_top.c b/src/pc/stages/stage_top.c
+new file mode 100644
+index 0000000..4736bf0
+--- /dev/null
++++ b/src/pc/stages/stage_top.c
+@@ -0,0 +1,27 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include <psyz/module.h>
++#include <game.h>
++#include <string.h>
++#include "overlay.h"
++#include "../../st/top/top.h"
++
++// Statically linked on the 3DS (port/3ds/3ds_module.c): the stage's own
++// overlay header is copied over the engine's, exactly like the PC port's
++// overlay loader does.
++extern AbbreviatedOverlay2 g_Overlay;
++extern PfnEntityUpdate EntityUpdates[];
++extern LayoutEntity* entityLayoutHorizontal[];
++extern LayoutEntity* entityLayoutVertical[];
++extern PfnEntityUpdate* PfnEntityUpdates;
++extern LayoutEntity** g_pStObjLayoutHorizontal;
++extern LayoutEntity** g_pStObjLayoutVertical;
++
++void Psyz_ModuleStart(void* param) {
++    AbbreviatedOverlay2* o = param;
++    memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay2));
++    PfnEntityUpdates = EntityUpdates;
++    g_pStObjLayoutHorizontal = entityLayoutHorizontal;
++    g_pStObjLayoutVertical = entityLayoutVertical;
++}
++
++void Psyz_ModuleStop(void) {}
+diff --git a/src/st/dre/e_init.c b/src/st/dre/e_init.c
+index 3aadaea..7cdf8fc 100644
+--- a/src/st/dre/e_init.c
++++ b/src/st/dre/e_init.c
+@@ -88,7 +88,7 @@ EInit g_EInitUnkId13 = {ANIMSET_DRA(0), 0x00, 0x00, PAL_NONE, ENEMY_PARTICLE};
+ EInit g_EInitLockCamera = {ANIMSET_DRA(0), 0x00, 0x00, PAL_NONE, ENEMY_OBTAINABLE};
+ EInit g_EInitCommon = {ANIMSET_DRA(0), 0x00, 0x00, PAL_NONE, ENEMY_COMMON};
+ EInit g_EInitDamageNum = {ANIMSET_DRA(0), 0x00, 0x00, PAL_NONE, ENEMY_COMMON};
+-static EInit __unused__ = {ANIMSET_OVL(1), 0x00, 0x00, PAL_NONE, ENEMY_COMMON};
++static EInit unused_einit = {ANIMSET_OVL(1), 0x00, 0x00, PAL_NONE, ENEMY_COMMON};
+ // e_succubus
+ EInit g_EInitSuccubus = {ANIMSET_OVL(1), 0x00, 0x48, PAL_SUCCUBUS, ENEMY_SUCCUBUS};
+ EInit D_801804DC = {ANIMSET_OVL(1), 0x00, 0x48, PAL_SUCCUBUS, ENEMY_SUCCUBUS_PETAL};
+diff --git a/src/st/no1/unk_36490.c b/src/st/no1/unk_36490.c
+index 048686d..538e82f 100644
+--- a/src/st/no1/unk_36490.c
++++ b/src/st/no1/unk_36490.c
+@@ -492,7 +492,7 @@ void func_us_801B7188(Entity* self) {
+                     if (PrimLine(prim)->next == NULL) {
+                         self->ext.et_801B7188.unk80 = prim;
+                     }
+-                    PrimLine(prim) = PrimLine(prim)->next;
++                    prim = (Primitive*)PrimLine(prim)->next;
+                 }
+             }
+             if (D_us_80180EEC == 2) {
+@@ -593,7 +593,7 @@ void func_us_801B7188(Entity* self) {
+                         PrimLine(prim)->yLength + PrimLine(prim)->y0;
+                 }
+                 i++;
+-                PrimLine(prim) = PrimLine(prim)->next;
++                prim = (Primitive*)PrimLine(prim)->next;
+             }
+             prim = self->ext.et_801B7188.unk80;
+             prim->drawMode = DRAW_DEFAULT;
+diff --git a/src/st/no4/d_water_data.c b/src/st/no4/d_water_data.c
+new file mode 100644
+index 0000000..46cdf7d
+--- /dev/null
++++ b/src/st/no4/d_water_data.c
+@@ -0,0 +1,7 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++// NO4 (Underground Caverns) uses the shared water-effect code in
++// src/dra/4DA70.c, which reads g_WaterXTbl / g_WaterSounds. The decomp only
++// extracted those tables for NO3; the physics tables are generic, so NO4
++// shares them. Compiled as part of the NO4 unit, so the symbols get the NO4_
++// prefix like the rest of the stage.
++#include "../no3/d_water_data.c"
+diff --git a/src/st/np3/header.c b/src/st/np3/header.c
+index f6d6872..0642a13 100644
+--- a/src/st/np3/header.c
++++ b/src/st/np3/header.c
+@@ -17,6 +17,27 @@ extern RoomDef g_ModRoomsLayers[];
+ extern s16** g_ModSpriteBanks[];
+ extern u_long* g_ModCluts[];
+ extern u_long** g_ModGfxBanks[];
++extern u_long* g_ModSconceBank[];
++#if defined(SOTN3DS)
++// Native targets (3DS) do not map the PS1 overlay at 0x8018xxxx, so the
++// mod's g_ModGfxBanks (raw retail PS1 pointers) cannot be dereferenced.
++// The retail native gfxBanks[] (gen/graphics_banks.h) has the same 20
++// entries in the same order; only slot 8 differs (the shaft sconce). The
++// mod's sprite/clut tables are native but MOD_RO (.rodata), and player
++// inits write their sprite banks into the table at runtime. Filled at
++// module start (ModGfxBanksNativeInit) before the overlay copy.
++u_long** g_ModGfxBanksNative[20];
++s16** g_ModSpriteBanksNative[24];
++u_long* g_ModClutsNative[1];
++void ModGfxBanksNativeInit(void);
++#define MOD_GFX_BANKS g_ModGfxBanksNative
++#define MOD_SPRITE_BANKS g_ModSpriteBanksNative
++#define MOD_CLUTS g_ModClutsNative
++#else
++#define MOD_GFX_BANKS g_ModGfxBanks
++#define MOD_SPRITE_BANKS g_ModSpriteBanks
++#define MOD_CLUTS g_ModCluts
++#endif
+ #endif
+ 
+ AbbreviatedOverlay g_Overlay = {
+@@ -30,8 +51,8 @@ AbbreviatedOverlay g_Overlay = {
+     .rooms = rooms,
+ #endif
+ #if defined(MOD_SATURN)
+-    .spriteBanks = g_ModSpriteBanks,
+-    .cluts = g_ModCluts,
++    .spriteBanks = MOD_SPRITE_BANKS,
++    .cluts = MOD_CLUTS,
+ #else
+     .spriteBanks = spriteBanks,
+     .cluts = cluts,
+@@ -43,7 +64,7 @@ AbbreviatedOverlay g_Overlay = {
+     .tileLayers = rooms_layers,
+ #endif
+ #if defined(MOD_SATURN)
+-    .gfxBanks = g_ModGfxBanks,
++    .gfxBanks = MOD_GFX_BANKS,
+ #else
+     .gfxBanks = gfxBanks,
+ #endif
+@@ -54,3 +75,21 @@ AbbreviatedOverlay g_Overlay = {
+ #include <gen/palette_def.h>
+ #include <gen/layers.h>
+ #include <gen/graphics_banks.h>
++
++#if defined(MOD_SATURN) && defined(SOTN3DS)
++#include "mod_sconce.h"
++
++void ModGfxBanksNativeInit(void) {
++    int i;
++    for (i = 0; i < 20; i++) {
++        g_ModGfxBanksNative[i] = gfxBanks[i];
++    }
++    g_ModGfxBanksNative[8] = g_ModSconceBank;
++    for (i = 0; i < 24; i++) {
++        g_ModSpriteBanksNative[i] = (s16**)g_ModSpriteBanks[i];
++    }
++    for (i = 0; i < 1; i++) {
++        g_ModClutsNative[i] = g_ModCluts[i];
++    }
++}
++#endif
+diff --git a/src/st/np3/stage_data.c b/src/st/np3/stage_data.c
+index 26c4bdd..2b49baa 100644
+--- a/src/st/np3/stage_data.c
++++ b/src/st/np3/stage_data.c
+@@ -2,195 +2,195 @@
+ #include <stage.h>
+ 
+ u8 stage_title_np3_jp[] = {
+-#include <gen/stage_title_np3_jp.h>
++#include "gen/stage_title_np3_jp.h"
+ };
+ u8 stage_placeholder_np3[] = {
+-#include <gen/stage_placeholder_np3.h>
++#include "gen/stage_placeholder_np3.h"
+ };
+ u8 e_skyswirl_g0[] = {
+-#include <gen/e_skyswirl_g0.h>
++#include "gen/e_skyswirl_g0.h"
+ };
+ u8 e_skyswirl_g1[] = {
+-#include <gen/e_skyswirl_g1.h>
++#include "gen/e_skyswirl_g1.h"
+ };
+ u8 e_merman_g0[] = {
+-#include <gen/e_merman_g0.h>
++#include "gen/e_merman_g0.h"
+ };
+ u8 e_merman_g1[] = {
+-#include <gen/e_merman_g1.h>
++#include "gen/e_merman_g1.h"
+ };
+ u8 e_merman_g2[] = {
+-#include <gen/e_merman_g2.h>
++#include "gen/e_merman_g2.h"
+ };
+ u8 e_merman_g3[] = {
+-#include <gen/e_merman_g3.h>
++#include "gen/e_merman_g3.h"
+ };
+ u8 e_slinger_g[] = {
+-#include <gen/e_slinger_g.h>
++#include "gen/e_slinger_g.h"
+ };
+ u8 e_ghost_bat_g[] = {
+-#include <gen/e_ghost_bat_g.h>
++#include "gen/e_ghost_bat_g.h"
+ };
+ u8 e_zombie_g[] = {
+-#include <gen/e_zombie_g.h>
++#include "gen/e_zombie_g.h"
+ };
+ u8 e_bloody_zombie_g[] = {
+-#include <gen/e_bloody_zombie_g.h>
++#include "gen/e_bloody_zombie_g.h"
+ };
+ u8 e_owlknight_g0[] = {
+-#include <gen/e_owlknight_g0.h>
++#include "gen/e_owlknight_g0.h"
+ };
+ u8 e_owlknight_g1[] = {
+-#include <gen/e_owlknight_g1.h>
++#include "gen/e_owlknight_g1.h"
+ };
+ u8 e_owlknight_g2[] = {
+-#include <gen/e_owlknight_g2.h>
++#include "gen/e_owlknight_g2.h"
+ };
+ u8 e_explosion_g[] = {
+-#include <gen/e_explosion_g.h>
++#include "gen/e_explosion_g.h"
+ };
+ u8 e_slogra_g0[] = {
+-#include <gen/e_slogra_g0.h>
++#include "gen/e_slogra_g0.h"
+ };
+ u8 e_slogra_g1[] = {
+-#include <gen/e_slogra_g1.h>
++#include "gen/e_slogra_g1.h"
+ };
+ u8 e_slogra_g2[] = {
+-#include <gen/e_slogra_g2.h>
++#include "gen/e_slogra_g2.h"
+ };
+ u8 e_gaibon_g0[] = {
+-#include <gen/e_gaibon_g0.h>
++#include "gen/e_gaibon_g0.h"
+ };
+ u8 e_gaibon_g1[] = {
+-#include <gen/e_gaibon_g1.h>
++#include "gen/e_gaibon_g1.h"
+ };
+ u8 e_gurkha_g[] = {
+-#include <gen/e_gurkha_g.h>
++#include "gen/e_gurkha_g.h"
+ };
+ u16 e_skyswirl_p[] = {
+-#include <gen/e_skyswirl_p.h>
++#include "gen/e_skyswirl_p.h"
+ };
+ u16 e_merman_p[] = {
+-#include <gen/e_merman_p.h>
++#include "gen/e_merman_p.h"
+ };
+ u16 D_80195B54[] = {
+-#include <gen/D_80195B54.h>
++#include "gen/D_80195B54.h"
+ };
+ u16 D_80195B74[] = {
+-#include <gen/D_80195B74.h>
++#include "gen/D_80195B74.h"
+ };
+ u16 D_80195BB4[] = {
+-#include <gen/D_80195BB4.h>
++#include "gen/D_80195BB4.h"
+ };
+ u16 D_80195BF4[] = {
+-#include <gen/D_80195BF4.h>
++#include "gen/D_80195BF4.h"
+ };
+ u16 D_80195C34[] = {
+-#include <gen/D_80195C34.h>
++#include "gen/D_80195C34.h"
+ };
+ u16 D_80195C74[] = {
+-#include <gen/D_80195C74.h>
++#include "gen/D_80195C74.h"
+ };
+ u16 D_80195CB4[] = {
+-#include <gen/D_80195CB4.h>
++#include "gen/D_80195CB4.h"
+ };
+ u16 D_80195CF4[] = {
+-#include <gen/D_80195CF4.h>
++#include "gen/D_80195CF4.h"
+ };
+ u16 D_80195D34[] = {
+-#include <gen/D_80195D34.h>
++#include "gen/D_80195D34.h"
+ };
+ u16 D_80195D74[] = {
+-#include <gen/D_80195D74.h>
++#include "gen/D_80195D74.h"
+ };
+ u16 D_80195DB4[] = {
+-#include <gen/D_80195DB4.h>
++#include "gen/D_80195DB4.h"
+ };
+ u16 D_80195DF4[] = {
+-#include <gen/D_80195DF4.h>
++#include "gen/D_80195DF4.h"
+ };
+ u16 D_80195E34[] = {
+-#include <gen/D_80195E34.h>
++#include "gen/D_80195E34.h"
+ };
+ u16 D_80195E74[] = {
+-#include <gen/D_80195E74.h>
++#include "gen/D_80195E74.h"
+ };
+ u16 D_80195EB4[] = {
+-#include <gen/D_80195EB4.h>
++#include "gen/D_80195EB4.h"
+ };
+ u16 D_80195EF4[] = {
+-#include <gen/D_80195EF4.h>
++#include "gen/D_80195EF4.h"
+ };
+ u16 e_slinger_p[] = {
+-#include <gen/e_slinger_p.h>
++#include "gen/e_slinger_p.h"
+ };
+ u16 e_ghost_bat_p[] = {
+-#include <gen/e_ghost_bat_p.h>
++#include "gen/e_ghost_bat_p.h"
+ };
+ u16 e_zombie_p[] = {
+-#include <gen/e_zombie_p.h>
++#include "gen/e_zombie_p.h"
+ };
+ u16 e_bloody_zombie_p[] = {
+-#include <gen/e_bloody_zombie_p.h>
++#include "gen/e_bloody_zombie_p.h"
+ };
+ u16 e_owlknight_p[] = {
+-#include <gen/e_owlknight_p.h>
++#include "gen/e_owlknight_p.h"
+ };
+ u16 e_explosion_p[] = {
+-#include <gen/e_explosion_p.h>
++#include "gen/e_explosion_p.h"
+ };
+ u16 D_801965B4[] = {
+-#include <gen/D_801965B4.h>
++#include "gen/D_801965B4.h"
+ };
+ u16 e_slogra_p[] = {
+-#include <gen/e_slogra_p.h>
++#include "gen/e_slogra_p.h"
+ };
+ u16 e_gaibon_p[] = {
+-#include <gen/e_gaibon_p.h>
++#include "gen/e_gaibon_p.h"
+ };
+ u16 e_gurkha_p[] = {
+-#include <gen/e_gurkha_p.h>
++#include "gen/e_gurkha_p.h"
+ };
+ 
+-#include <gen/np3_tilemap_0.h>
+-#include <gen/np3_tilemap_1.h>
+-#include <gen/np3_tilemap_2.h>
+-#include <gen/np3_tilemap_3.h>
+-#include <gen/np3_tilemap_4.h>
+-#include <gen/np3_tilemap_5.h>
+-#include <gen/np3_tilemap_6.h>
+-#include <gen/np3_tilemap_7.h>
+-#include <gen/np3_tilemap_8.h>
+-#include <gen/np3_tilemap_9.h>
+-#include <gen/np3_tilemap_10.h>
+-#include <gen/np3_tilemap_11.h>
+-#include <gen/np3_tilemap_12.h>
+-#include <gen/np3_tilemap_13.h>
+-#include <gen/np3_tilemap_14.h>
+-#include <gen/np3_tilemap_15.h>
+-#include <gen/np3_tilemap_16.h>
+-#include <gen/np3_tilemap_17.h>
+-#include <gen/np3_tilemap_18.h>
+-#include <gen/np3_tilemap_19.h>
+-#include <gen/np3_tilemap_20.h>
+-#include <gen/np3_tilemap_21.h>
+-#include <gen/np3_tilemap_22.h>
+-#include <gen/np3_tilemap_23.h>
+-#include <gen/np3_tilemap_24.h>
+-#include <gen/np3_tilemap_25.h>
+-#include <gen/np3_tilemap_26.h>
+-#include <gen/np3_tilemap_27.h>
+-#include <gen/np3_tilemap_28.h>
+-#include <gen/np3_tilemap_29.h>
+-#include <gen/np3_tilemap_30.h>
+-#include <gen/np3_tilemap_31.h>
+-#include <gen/np3_tilemap_32.h>
+-#include <gen/np3_tilemap_33.h>
+-#include <gen/np3_tilemap_34.h>
+-#include <gen/np3_tilemap_35.h>
+-#include <gen/np3_tilemap_36.h>
+-#include <gen/np3_tilemap_37.h>
+-#include <gen/np3_tilemap_38.h>
+-#include <gen/np3_tiledef_load.h>
+-#include <gen/np3_tiledef_save.h>
+-#include <gen/np3_tiledef_np3.h>
++#include "gen/np3_tilemap_0.h"
++#include "gen/np3_tilemap_1.h"
++#include "gen/np3_tilemap_2.h"
++#include "gen/np3_tilemap_3.h"
++#include "gen/np3_tilemap_4.h"
++#include "gen/np3_tilemap_5.h"
++#include "gen/np3_tilemap_6.h"
++#include "gen/np3_tilemap_7.h"
++#include "gen/np3_tilemap_8.h"
++#include "gen/np3_tilemap_9.h"
++#include "gen/np3_tilemap_10.h"
++#include "gen/np3_tilemap_11.h"
++#include "gen/np3_tilemap_12.h"
++#include "gen/np3_tilemap_13.h"
++#include "gen/np3_tilemap_14.h"
++#include "gen/np3_tilemap_15.h"
++#include "gen/np3_tilemap_16.h"
++#include "gen/np3_tilemap_17.h"
++#include "gen/np3_tilemap_18.h"
++#include "gen/np3_tilemap_19.h"
++#include "gen/np3_tilemap_20.h"
++#include "gen/np3_tilemap_21.h"
++#include "gen/np3_tilemap_22.h"
++#include "gen/np3_tilemap_23.h"
++#include "gen/np3_tilemap_24.h"
++#include "gen/np3_tilemap_25.h"
++#include "gen/np3_tilemap_26.h"
++#include "gen/np3_tilemap_27.h"
++#include "gen/np3_tilemap_28.h"
++#include "gen/np3_tilemap_29.h"
++#include "gen/np3_tilemap_30.h"
++#include "gen/np3_tilemap_31.h"
++#include "gen/np3_tilemap_32.h"
++#include "gen/np3_tilemap_33.h"
++#include "gen/np3_tilemap_34.h"
++#include "gen/np3_tilemap_35.h"
++#include "gen/np3_tilemap_36.h"
++#include "gen/np3_tilemap_37.h"
++#include "gen/np3_tilemap_38.h"
++#include "gen/np3_tiledef_load.h"
++#include "gen/np3_tiledef_save.h"
++#include "gen/np3_tiledef_np3.h"
+diff --git a/src/st/nz1/bossfight.c b/src/st/nz1/bossfight.c
+index a08da06..8656a08 100644
+--- a/src/st/nz1/bossfight.c
++++ b/src/st/nz1/bossfight.c
+@@ -223,7 +223,8 @@ void EntityBossDoors(Entity* self) {
+     }
+ }
+ 
+-static s32 BossDoorHelper(Entity* self) UNUSED {
++static s32 BossDoorHelper(Entity* self) __attribute__((unused));
++static s32 BossDoorHelper(Entity* self) {
+     s32 offsetY;
+ 
+     MoveEntity();
+diff --git a/src/st/rno1/e_weather.c b/src/st/rno1/e_weather.c
+index 9896950..9a6ac5d 100644
+--- a/src/st/rno1/e_weather.c
++++ b/src/st/rno1/e_weather.c
+@@ -295,7 +295,7 @@ void EntityRain(Entity* self) {
+                     if (PrimLine(prim)->next == NULL) {
+                         self->ext.et_801B7188.unk80 = prim;
+                     }
+-                    PrimLine(prim) = PrimLine(prim)->next;
++                    prim = (Primitive*)PrimLine(prim)->next;
+                 }
+             }
+             if (weatherMode == WEATHER_FOG) {
+@@ -390,7 +390,7 @@ void EntityRain(Entity* self) {
+                         PrimLine(prim)->yLength + PrimLine(prim)->y0;
+                 }
+                 i++;
+-                PrimLine(prim) = PrimLine(prim)->next;
++                prim = (Primitive*)PrimLine(prim)->next;
+             }
+             prim = self->ext.et_801B7188.unk80;
+             prim->drawMode = DRAW_DEFAULT;
+diff --git a/src/st/rno2/e_medusa_head.c b/src/st/rno2/e_medusa_head.c
+index 121bd07..95aada2 100644
+--- a/src/st/rno2/e_medusa_head.c
++++ b/src/st/rno2/e_medusa_head.c
+@@ -1,7 +1,5 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ #include "rno2.h"
+ 
+-#define g_EInitMedusaHeadBlue g_EInitMedusaHeadBlue
+-#define g_EInitMedusaHeadYellow g_EInitMedusaHeadYellow
+ 
+ #include "../e_medusa_head.h"
+diff --git a/src/st/rno4/unk_55D5C.c b/src/st/rno4/unk_55D5C.c
+index 2e6f962..b3b05ed 100644
+--- a/src/st/rno4/unk_55D5C.c
++++ b/src/st/rno4/unk_55D5C.c
+@@ -191,7 +191,10 @@ void func_us_801D5E90(Entity* self) {
+             }
+ 
+         case 1:
+-            if (!AnimateEntity(D_us_8018236C, self, explosion)) {
++            // The 3-argument form does not exist here (u8 AnimateEntity(
++            // frames[], Entity*)); the trailing cast was a decomp leftover
++            // and breaks the build as soon as the prototype is visible.
++            if (!AnimateEntity(D_us_8018236C, self)) {
+                 self->facingLeft ^= 0x1;
+                 self->animCurFrame = 1;
+                 SetSubStep(2);
+@@ -313,7 +316,7 @@ void func_us_801D5E90(Entity* self) {
+             }
+ 
+         case 1:
+-            if (!AnimateEntity(D_us_8018236C, self, explosion)) {
++            if (!AnimateEntity(D_us_8018236C, self)) {
+                 self->facingLeft ^= 0x1;
+                 self->animCurFrame = 1;
+                 SetSubStep(2);
+diff --git a/src/st/rtop/e_init.c b/src/st/rtop/e_init.c
+index b24d263..69b336d 100644
+--- a/src/st/rtop/e_init.c
++++ b/src/st/rtop/e_init.c
+@@ -91,7 +91,7 @@ EInit g_EInitBreakable = {ANIMSET_OVL(1), 0x00, 0x00, PAL_NONE, ENEMY_BREAKABLE}
+ 
+ #include "../e_init_common.h"
+ 
+-static EInit __unused__ = {ANIMSET_OVL(1), 0x00, 0x00, PAL_NONE, ENEMY_COMMON};
++static EInit unused_einit = {ANIMSET_OVL(1), 0x00, 0x00, PAL_NONE, ENEMY_COMMON};
+ EInit g_EInitRTOPCommon = {ANIMSET_OVL(2), 0x00, 0x00, PAL_NONE, ENEMY_INTERACTABLE};
+ EInit g_EInitTombstone = {ANIMSET_OVL(5), 0x15, 0x4D, PAL_TOMBSTONE, ENEMY_TOMBSTONE};
+ EInit g_EInitYorick = {ANIMSET_OVL(6), 0x01, 0x56, PAL_YORICK, ENEMY_YORICK};
