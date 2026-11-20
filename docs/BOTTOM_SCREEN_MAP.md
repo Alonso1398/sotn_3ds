@@ -227,3 +227,21 @@ Removed: the round-1/2 diagnostic quads, the top-screen probe, the BM
 trace (findings preserved in docs/BOTTOM_MAP_BLACK_DIAGNOSIS.md).
 Kept: scissor reset for the bottom pass (a real leak regardless),
 portrait transform, ABGR constants, digit bit order.
+
+### Map presentation pass (build BottomMap10)
+
+From the F_MAP.BIN analysis (ASCII-dumped regions around the Entrance):
+- **index 1 = room bodies** (dark blue-grey), **index 2 = corridors** (the
+  lighter blue) - that is the "two tones" the user asked about.
+- **index 4 = save rooms** (26 tiles castle-wide, including the mod-moved
+  Entrance save at (3,43)) - now red (0xC83830FF).
+- index 5 = bright marks (6 tiles, e.g. (15,38) near the start) - kept
+  near-white for now.
+
+New in Sotn3dsMapBuild: a second pass paints every still-black texel
+adjacent to a revealed texel with SOTN3DS_MAP_BORDER (near-white) - the
+official map's wall outline. Filled junctions have no adjacent black, so
+no line crosses passages; unexplored areas beyond the outline stay black
+("no white line towards the parts we can go to").
+
+A future DS-purple theme is one table edit (g_Sotn3dsMapPal).
