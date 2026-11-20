@@ -714,3 +714,38 @@ at the native table; the symbol is per-stage (STAGE_DUP_SYMS).
   the stage owns in another translation unit).
 
 Build: `dist/SOTN3DSGPULayersFix.3dsx` (24 stages + the layer fix).
+
+## Regression: Richter has no HP / cannot hold hearts (2026-11-20)
+
+Field report: playing Richter, the life bar is always empty (dies in one
+hit) and hearts cannot be held. In the previous build hearts capped at 10
+and deaths were "way too easy", so a `g_Status` corruption started earlier
+and got worse.
+
+Relevant code: `InitStatsAndGear` (src/dra/5F60C.c) sets, for Richter,
+`hp = hpMax = 50` (100 with the Saturn balance), `hearts = 30`,
+`heartsMax = 99`, `mp = mpMax = 20`, `statsBase[] = 10`. `make_all()`
+(UpdateEquipStatBonuses + make_att + CalcDefense) recomputes defence and
+attack from `statsBase` + equipment - a zeroed `statsBase` gives zero
+defence, i.e. one-hit deaths, and a low/zero `hpMax` an empty bar.
+
+Instrumented build `dist/SOTN3DSGPUStatus.3dsx` (trace to
+`sdmc:/3ds/sotn/trace.log`, deduplicated):
+- `ST init-richter hp=.../... hearts=.../... mp=.../... stat=...`
+  right before InitStatsAndGear's Richter return
+- `ST play hp=.../... hearts=.../... stat=... step=...` whenever any of
+  those values changes
+
+Expected if init is correct: `ST init-richter hp=100/100 hearts=30/99
+stat=10,10,10,10`. If that shows 0s, InitStatsAndGear itself is being
+passed the wrong branch/values; if it shows 100 and `ST play` then drops
+to 0/x, something writes over `g_Status` during play (prime suspects: the
+newly linked stage modules' `bss.c` tables or a PS1-pointer table being
+written).
+
+Candidates to check next if it is corruption:
+- RicInit writes `spriteBanks[0x10..0x13]`: only NO3/NP3 have native
+  writable copies; other stages' `g_ModSpriteBanks` are MOD_RO .rodata
+  (a write would fault or corrupt neighbours).
+- stage `bss.c` globals that duplicate a game symbol not in
+  STAGE_DUP_SYMS.
