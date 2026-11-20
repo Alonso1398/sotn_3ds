@@ -266,3 +266,31 @@ the new-game and library-card transitions.
 
 Build: `dist/SOTN3DSGPUFullGame5.3dsx` (also includes the subWeapon
 clamp; g_UseDisk stays 0).
+
+## Room-transition trace result + new symptoms (2026-11-19 night)
+
+`SOTN3DSGPURoomTrace.3dsx`, Alchemy Lab -> Entrance crossing:
+
+- `SNR` lines SPAM continuously (every frame) — SetNextRoomToLoad
+  runs while the player stands at/near a boundary, retrying each frame.
+  The spam itself says the boundary check keeps failing/retrying —
+  consistent with "transition triggers from the middle of the room":
+  the boundary condition is being evaluated in the WRONG room context.
+- User report: transitions trigger from the middle of the CD room
+  (last build), i.e. the boundary condition fires too early — the
+  room the player is IN (def) doesn't match the room whose edges are
+  being checked. Suggests `D_801375BC.def` / the room geometry is off
+  by one room at commit time, OR the padSim walk-out state ran with
+  stale flags.
+- The spam makes photos unreadable; next trace must print only on
+  CHANGE (dedupe identical consecutive lines), and the per-frame
+  diagnostic counters should be quieted (user request: remove the
+  fps/phase log spam for the diagnostic builds).
+
+TODO next session (work mode):
+1. Quiet the budget/phase prints behind a compile flag
+   (`SOTN3DS_VERBOSE`), default off; keep one fps line if wanted.
+2. Dedupe the room trace; also print `D_801375BC.def` room coords +
+  `PLAYER.posX/Y` when the trace fires.
+3. Re-run the lab->entrance crossing and capture the exact first
+   SNR/CD8 sequence.
