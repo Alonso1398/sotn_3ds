@@ -872,3 +872,33 @@ Note on the heart caps (user): only Alucard's cap changes with Heart Max
 Ups; Richter/Maria should cap at 99 and Saturn Maria at 999 - which is
 exactly what `InitStatsAndGear` sets (`heartsMax = 99`). A save showing 10
 is therefore a save/load problem, not a cap rule.
+
+## FIXED: save loads with shifted stats / garbled save-slot names
+
+Trace (`SOTN3DSGPUSaveTrace2`):
+
+```
+SV file  hp=110/110 hearts=83/99 stat=10,10,10,10 level=1   <- file CORRECT
+SV done  hp=20/10  hearts=10/10 stat=0,0,0,10 level=0       <- after load: wrong
+```
+
+So the file is fine and the *load* skipped the retail -> mod layout
+conversion. Cause: `src/save_mgr.h` compiles the conversion
+(`ModHasMagic`, `ModConvertRetailStatus`, ... and the SAT4 branch of
+`ApplySaveData`) only under `#if !defined(MOD_SAVE_DRA)` - by design,
+"the conversions on load: SEL only; DRA loads back only its own demo
+snapshot, stored as it is". But `src/st/sel/save_mgr.c` is not part of the
+SEL source list in this port, so SEL's memcard code resolves
+`ApplySaveData` to **DRA's copy** (src/dra/save_mgr.c defines
+MOD_SAVE_DRA), which has no conversion. DRA's store path, meanwhile, writes
+the **retail** layout (`ModStoreRetailStatus`), so every field was read at
+the mod layout's offsets: `hp` at 0x250 instead of 0x23C - which is why
+`hp` showed retail `mpMax`, `hpMax` showed retail `statsBase[0]`, and the
+save-slot names were garbled (saveName at 0x240 vs 0x22C).
+
+Fix: enable the conversion helpers and the SAT4/SAT1/SAT2/retail branches
+for `SOTN3DS` even in the MOD_SAVE_DRA translation unit (guards widened to
+`!defined(MOD_SAVE_DRA) || defined(SOTN3DS)`). DRA's demo snapshot is
+written by the same store path, so converting it back is symmetric.
+
+Build: `dist/SOTN3DSGPUSaveFix.3dsx` (keeps the SV/ST traces).
