@@ -1725,3 +1725,27 @@ set(GAME_SOURCE_FILES_MARIA
     ${REPO}/src/maria/pl_utils.c
     ${REPO}/src/maria/spritebanks.c
 )
+
+set(GAME_SOURCE_FILES_RIC_MARIA
+    ${REPO}/src/ric/pl_header.c
+    ${REPO}/src/ric/pl_main.c
+    ${REPO}/src/ric/pl_debug.c
+    ${REPO}/src/ric/pl_steps.c
+    ${REPO}/src/ric/pl_utils.c
+    ${REPO}/src/ric/pl_setstep.c
+    ${REPO}/src/ric/pl_collision.c
+    ${REPO}/src/ric/pl_blueprints.c
+    ${REPO}/src/ric/pl_whip.c
+    ${REPO}/src/ric/pl_subweapon_dummy.c
+    ${REPO}/src/ric/pl_subweapon_holywater.c
+    ${REPO}/src/ric/pl_subweapon_cross.c
+    ${REPO}/src/ric/pl_subweapons.c
+    ${REPO}/src/ric/2F8E8.c
+    ${REPO}/src/ric/319C4.c
+    ${REPO}/src/ric/spritebanks.c
+    ${REPO}/src/ric/pl_crash_cross.c
+    ${REPO}/src/ric/bss.c
+    ${REPO}/src/ric/d_18568.c
+    ${REPO}/src/ric/d_1859C.c
+    ${REPO}/src/ric/pl_anims.c
+)

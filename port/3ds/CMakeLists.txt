@@ -51,6 +51,7 @@ set(REPO "${UPSTREAM_DIR}")
 include("${CMAKE_CURRENT_SOURCE_DIR}/game_sources.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/weapon_sources.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/stage_dup_syms.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/ric_maria_rename.cmake")
 
 set(SOTN3DS_LINKED_STAGES
     SEL
@@ -90,6 +91,29 @@ add_executable(sotn3ds-game
     ${GAME_SOURCE_FILES_RIC}
     ${GAME_SOURCE_FILES_MARIA}
 )
+
+# Saturn Maria (src/ric compiled a second time with MOD_MARIA_SAT, see
+# build_mar.sh). WIP: blocked on an LTO section-type conflict in the mod's
+# generated menu-text arrays (mod_dub_text.h) when that header is pulled
+# into the second ric compilation. Off by default; see
+# docs/MARIA_RESEARCH.md.
+option(SOTN3DS_MARIA_SAT "Build the Saturn Maria (second src/ric compile)" OFF)
+
+if(SOTN3DS_MARIA_SAT)
+# The Saturn Maria is src/ric compiled a second time with MOD_MARIA_SAT
+# (mods/sotn-ultimate/tools/build_mar.sh). Every global that module defines
+# is renamed so both copies can live in one binary.
+foreach(src ${GAME_SOURCE_FILES_RIC_MARIA})
+    set(defs MOD_MARIA_SAT)
+    foreach(ren ${RIC_MARIA_RENAMES})
+        list(APPEND defs "${ren}")
+    endforeach()
+    list(APPEND defs "Psyz_ModuleStart=MARIA_SAT_ModuleStart")
+    set_property(SOURCE ${src} APPEND PROPERTY COMPILE_DEFINITIONS ${defs})
+    set_property(SOURCE ${src} APPEND PROPERTY INCLUDE_DIRECTORIES
+        "${REPO}/build/us/mod/mar")
+endforeach()
+endif()
 
 # Linked stage modules (see SOTN3DS_LINKED_STAGES above): each is compiled
 # with its own symbol-renaming definitions, so only the listed ones are built.
