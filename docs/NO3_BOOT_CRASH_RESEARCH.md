@@ -647,3 +647,32 @@ the `gen/us/` sprite/palette tables wired (type mismatch: `s16**` vs
 
 Next: fix the decomp gaps for the important ones (DAI Royal Chapel, CEN
 Castle Center, NO1, NZ1, TOP) and then the inverted set.
+
+## Second stage-link pass: DAI + CEN (build SOTN3DSGPUAllStages2.3dsx)
+
+Re-trying the stages the first pass dropped showed that DAI (Royal Chapel)
+and CEN (Castle Center) link fine now - their earlier failures were the
+double-prefixed duplicate symbols, not decomp gaps. Both are in.
+
+Linked (24): SEL NZ0 NO3 NP3 NO0 LIB CAT NO2 CHI NO4 ARE WRP DRE MAD
+ST0 RNO0 RNO2 RCHI RCEN RTOP RNZ0 DAI RWRP CEN
+
+Still not linkable (real decomp gaps): NO1 NZ1 TOP RNO1 RLIB RCAT RDAI
+RARE RNZ1 RNO4 (missing gen data / entity implementations).
+
+### Field report that stays open: Marble Gallery arrival is black
+
+Entrance -> Marble Gallery: correct music, but the player lands in a black
+room with no floor. NO0 is linked, and teleport 11 is
+`{16, 644, 0x0000, STAGE_NO3, STAGE_NO0}` -> NO0 room 0
+(rect (21,34)-(26,36), tileLayout 0 -> `no0_tilemap_0` with the normal
+`no0_tiledef_no0`, tilesetId 0). A normal (non-load) room, so the arrival
+*should* show tiles. TilesetId 0 means "no per-room tileset load": the
+tiles come from the stage CHR loaded in Play_LoadStageSfx (sim path). Next
+step: read `CD arrive` in trace.log for this crossing to confirm the
+stage/room, then check whether the NO0 stage CHR load ran (the log's
+`CD step=` sequence shows LoadStageSfx/WaitStageSfx) and whether the
+renderer is dropping NO0's layers.
+
+Alchemy Lab -> Royal Chapel was the old symptom because DAI was not linked;
+that build did not contain it. It should load DAI now.
