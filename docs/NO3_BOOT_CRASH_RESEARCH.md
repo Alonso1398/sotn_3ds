@@ -375,3 +375,30 @@ make the `!g_UseDisk` path do the sim equivalent of the CD load
 AT THE WALK-OUT (not on entering the room, which was the mid-room bug):
 i.e. only after the player has actually crossed the room boundary
 (use the func_800F0CD8 boundary success signal, not the x threshold).
+
+## Fix attempt: boundary-crossing commit (patch 0034)
+
+Insight that made the fix possible: retail's CD room only *preloads*
+(destination graphics via `g_LoadOvlIdx = D_8003C710`, and a CD seek with
+the 0x8000 flag); the walk-out machine never changes rooms itself. The
+stage swap in retail comes from the CD load finishing. A native target
+has no CD, and there is no neighbouring room in the current stage's
+table behind a CD room, so walking out used to just load the next room
+of the same stage.
+
+`patches/sotn-ultimate/0034-cdroom-walkout-native-commit.patch`:
+in `func_800F0CD8`'s left/right boundary branches, when the walk-out is
+in progress (`D_8003C708.unk2 != 0`) and the player crosses the CD
+room's own exit boundary, return `D_8003C708.zPriority + 2`. The caller
+already handles `i > 1` as a warp: `D_8006C374 = i - 2; g_GameStep =
+Play_PrepareNextStage;` — the same platform-agnostic path used by the
+new game, the library card and the boss teleports. The arrival room and
+position come from the same `D_800A245C` entry via `func_800F14CC`.
+
+Key difference from the earlier failed attempt: the trigger is the real
+boundary crossing, not retail's CD preload threshold (posX < 0x78 /
+> 0x88), which is mid-room and produced the "transition from the middle
+of the room" bug.
+
+Test build: `dist/SOTN3DSGPUCdFix.3dsx` (includes the deduped `CDT`
+trace, ~4 lines per transition).
