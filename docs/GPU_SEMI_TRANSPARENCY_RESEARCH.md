@@ -184,3 +184,31 @@ Concrete anchors:
 5. Glass/water/ghost effects still blend (mode 0/1).
 6. Cutout: no black boxes around any sprite (pass B's alpha=0 at cutout).
 7. Perf: `gpu_fps` still 60, decode counters not exploding.
+
+# IMPLEMENTED (2026-11-20) - build SOTN3DSGPUStp.3dsx
+
+Implemented exactly as designed above:
+
+- `ps1_to_rgba8(c, variant)`: variant 0 plain (cutout only), 1 opaque mask
+  (`!STP && c != 0`), 2 STP mask (`STP`).
+- `TexCache.variant` is part of the cache key (`get_texture(tpage, clut,
+  raw, variant)`, fast path included), so each variant decodes and tracks
+  dirty tiles independently from the same VRAM source.
+- `clut_mask_class(tpage, clut)` scans the 16 (4bpp) or 256 (8bpp) CLUT
+  entries once per prim and returns 1 = no STP, 2 = all STP, 3 = mixed.
+  15bpp direct textures return 2 (whole-prim blending, unchanged).
+- Primitive paths (polygons and sprites):
+  - class 1 -> drawn fully opaque (fixes the ghost candles);
+  - class 2 -> one draw, plain texture, per-mode blend (flames/glows);
+  - class 3 -> two draws: opaque-mask pass (opaque state) then STP-mask
+    pass (per-mode blend), disjoint per pixel.
+- `add_triangle`/`add_sprite` now take an explicit alpha: the PS1 flat
+  factor 0.5 (mode 0) / 0.25 (mode 3) / 1.0 (modes 1-2), which MODULATE
+  multiplies with the mask alpha.
+- Blend table unified on `SRC_ALPHA` (works for textured masks and for
+  untextured prims alike): mode 0 = SRC_ALPHA/ONE_MINUS_SRC_ALPHA,
+  1 = SRC_ALPHA/ONE (B+F), 2 = REVERSE_SUBTRACT SRC_ALPHA/ONE (B-F),
+  3 = SRC_ALPHA/ONE with alpha 0.25.
+
+Test target: candles opaque, flames (all-STP) still blended, map dim still
+darkening, menu brightness vs the software build, no cutout boxes.

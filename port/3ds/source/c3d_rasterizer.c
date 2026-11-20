@@ -54,6 +54,10 @@ typedef struct {
 
 typedef struct {
     u16 tpage, clut;
+    // 0 = plain (cutout only), 1 = opaque-mask, 2 = STP-mask. The two masks
+    // split a mixed CLUT: PS1 blends per texel only where the CLUT entry's
+    // STP bit (0x8000) is set, and draws the rest opaque.
+    u8 variant;
     C3D_Tex tex;
     int used;
     int initialized;
@@ -137,11 +141,22 @@ static u16 sample_ps1(int u, int v, u16 tpage, u16 clut) {
     return vram[ty * VRAM_W + ((tx + u) & 1023)];
 }
 
-static u32 ps1_to_rgba8(u16 c) {
+static u32 ps1_to_rgba8(u16 c, int variant) {
     u8 r = (u8)((c & 31) << 3);
     u8 g = (u8)(((c >> 5) & 31) << 3);
     u8 b = (u8)(((c >> 10) & 31) << 3);
-    u8 a = (c == 0) ? 0x00 : 0xFF;
+    u8 a;
+    switch (variant) {
+    case 1: // opaque mask: every non-cutout texel without STP
+        a = (c != 0 && !(c & 0x8000)) ? 0xFF : 0x00;
+        break;
+    case 2: // STP mask: only the semi-transparent texels
+        a = (c & 0x8000) ? 0xFF : 0x00;
+        break;
+    default: // plain: cutout only (alpha carries no STP information)
+        a = (c == 0) ? 0x00 : 0xFF;
+        break;
+    }
     return ((u32)r << 24) | ((u32)g << 16) | ((u32)b << 8) | a;
 }
 
@@ -226,7 +241,7 @@ static void decode_tile_fast(TexCache* t, int tex_x, int tex_y, u32 p[64]) {
         for (int py = 0; py < 8; py++)
             for (int px = 0; px < 8; px++)
                 p[py * 8 + px] = ps1_to_rgba8(sample_ps1(
-                    tex_x + px, tex_y + py, t->tpage, t->clut));
+                    tex_x + px, tex_y + py, t->tpage, t->clut), t->variant);
         ps1_swizzle_tile8(p);
         // Windowed sampling may pull any index; assume all groups.
         t->tile_groups[(tex_y >> 3) * 32 + (tex_x >> 3)] = 0xFF;
@@ -260,22 +275,57 @@ static void decode_tile_fast(TexCache* t, int tex_x, int tex_y, u32 p[64]) {
             } else {
                 c = row[u & 255];
             }
-            p[py * 8 + px] = ps1_to_rgba8(c);
+            p[py * 8 + px] = ps1_to_rgba8(c, t->variant);
         }
     }
     t->tile_groups[(tex_y >> 3) * 32 + (tex_x >> 3)] = groups;
     ps1_swizzle_tile8(p);
 }
 
-static int get_texture(u16 tpage, u16 clut, int raw) {
+// Classify the CLUT a textured primitive samples: 1 = no STP bits (the prim
+// behaves exactly like an opaque one), 2 = every non-cutout entry has STP
+// (whole-primitive blending is correct), 3 = mixed (needs the two-pass split).
+static int clut_mask_class(u16 tpage, u16 clut) {
+    int depth = (tpage >> 7) & 3;
+    if (depth >= 2) {
+        return 2; // direct 15bpp: keep the existing whole-prim behaviour
+    }
+    int clut_x = (clut & 0x3f) * 16;
+    int clut_y = (clut >> 6) & 511;
+    const u16* row = &vram[clut_y * VRAM_W];
+    int n = depth == 0 ? 16 : 256;
+    int stp = 0, plain = 0;
+    for (int i = 0; i < n; i++) {
+        u16 c = row[(clut_x + i) & 1023];
+        if (c == 0) {
+            continue;
+        }
+        if (c & 0x8000) {
+            stp++;
+        } else {
+            plain++;
+        }
+    }
+    if (!stp) {
+        return 1;
+    }
+    if (!plain) {
+        return 2;
+    }
+    return 3;
+}
+
+static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
     (void)raw;
     // Textured primitives overwhelmingly reuse the previous page/CLUT.
     // Avoid the full cache scan on that hit (24k+ get_texture calls/s).
     static u16 last_tpage = 0xFFFF, last_clut;
-    static int last_id = -1;
+    static int last_id = -1, last_variant = -1;
     if (last_id >= 0 && tpage == last_tpage && clut == last_clut &&
-        textures[last_id].used && textures[last_id].tpage == tpage &&
-        textures[last_id].clut == clut) {
+        variant == last_variant && textures[last_id].used &&
+        textures[last_id].tpage == tpage &&
+        textures[last_id].clut == clut &&
+        textures[last_id].variant == variant) {
         textures[last_id].last_used_frame = gpu_frame;
         return last_id;
     }
@@ -310,11 +360,12 @@ static int get_texture(u16 tpage, u16 clut, int raw) {
     int id = -1;
     for (int i = 0; i < texture_count; i++) {
         if (textures[i].used && textures[i].tpage == tpage &&
-            textures[i].clut == clut) {
+            textures[i].clut == clut && textures[i].variant == variant) {
             id = i;
             textures[i].last_used_frame = gpu_frame;
             last_tpage = tpage;
             last_clut = clut;
+            last_variant = variant;
             last_id = id;
             dbg_hits++;
             break;
@@ -350,6 +401,7 @@ static int get_texture(u16 tpage, u16 clut, int raw) {
         TexCache* t = &textures[id];
         t->tpage = tpage;
         t->clut = clut;
+        t->variant = (u8)variant;
         t->used = 1;
         t->initialized = 0;
         t->dirty = 2;
@@ -382,6 +434,7 @@ static int get_texture(u16 tpage, u16 clut, int raw) {
         C3D_TexSetWrap(&t->tex, GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
         last_tpage = tpage;
         last_clut = clut;
+        last_variant = variant;
         last_id = id;
         decode_texture_rect(t);
     } else if (textures[id].dirty) {
@@ -458,13 +511,13 @@ static void add_vertex(const SwVertex* v, int tex, int u, int vv, int r, int g,
     }
 }
 
+// `alpha` is the PS1 flat semi-transparency factor (0x80 = 0.5 for mode 0,
+// 0x40 = 0.25 for mode 3, 0xff for modes 1/2 and for opaque passes). The
+// fragment alpha is MODULATE(texAlpha, alpha), so the mask variants decide
+// *which* texels blend and this decides *how much*.
 static void add_triangle(SwVertex a, SwVertex b, SwVertex c, int tex, int raw,
                          int textured, int ua, int va, int ub, int vb, int uc,
-                         int vc, int semi, int blend) {
-    // PS1 flat factors: mode 0 = 0.5, mode 3 = 0.25, modes 1/2 use the full
-    // primitive colour (the shader keeps the colour, the factors below pick
-    // how it is combined).
-    int alpha = !semi ? 0xff : (blend == 3 ? 0x40 : 0x80);
+                         int vc, int alpha, int blend) {
     int modulate = !(textured && raw);
     int cr = modulate ? a.r : 255;
     int cg = modulate ? a.g : 255;
@@ -494,12 +547,11 @@ static SwVertex vertex_xy(u32 word, u32 color) {
 }
 
 static void add_sprite(SwVertex o, int w, int h, int u, int v, int tex, int raw,
-                       int textured, int semi, int blend) {
+                       int textured, int alpha, int blend) {
     SwVertex a = o;
     SwVertex b = {o.x + w, o.y, 0, 0, o.r, o.g, o.b};
     SwVertex c = {o.x + w, o.y + h, 0, 0, o.r, o.g, o.b};
     SwVertex d = {o.x, o.y + h, 0, 0, o.r, o.g, o.b};
-    int alpha = !semi ? 0xff : (blend == 3 ? 0x40 : 0x80);
     int t = textured ? tex : -1;
     int modulate = !(textured && raw);
     int cr = modulate ? a.r : 255;
@@ -846,16 +898,40 @@ static int C3D_PushPrim(u_long* words, int max_len) {
         if (!bounds_intersects_area(min_x, min_y, max_x, max_y)) return at;
         C3D_TracePoly(count == 4 ? "Q" : "T", code, tpage, clut, v, count,
                       0, 0);
-        int tex = textured ? get_texture(tpage, clut, raw) : -1;
-        // PS1 semi-transparency mode: bits 5-6 of the tpage word, but only
-        // for semi-transparent primitives - opaque ones ignore them (the
-        // software rasterizer does the same: `blend = semi`).
+        // PS1 semi-transparency: the mode comes from tpage bits 5-6 and only
+        // applies to semi primitives; for TEXTURED ones it is per texel (the
+        // CLUT entry's STP bit), which the ramps below express with the
+        // texture alpha masks.
         int blend = semi ? ((tpage >> 5) & 3) : 0;
-        add_triangle(v[0], v[1], v[2], tex, raw, textured, v[0].u, v[0].v,
-                     v[1].u, v[1].v, v[2].u, v[2].v, semi, blend);
-        if (count == 4)
-            add_triangle(v[1], v[3], v[2], tex, raw, textured, v[1].u, v[1].v,
-                         v[3].u, v[3].v, v[2].u, v[2].v, semi, blend);
+        int factor = blend == 0 ? 0x80 : (blend == 3 ? 0x40 : 0xff);
+        int cls = (semi && textured) ? clut_mask_class(tpage, clut) : 0;
+        int tex = textured ? get_texture(tpage, clut, raw, 0) : -1;
+        if (cls != 3) {
+            // opaque (cls 1: no STP bits), whole-prim blend (cls 2), or an
+            // untextured/opaque primitive
+            int alpha = cls == 1 ? 0xff : (semi ? factor : 0xff);
+            int bl = cls == 1 ? 0 : blend;
+            add_triangle(v[0], v[1], v[2], tex, raw, textured, v[0].u,
+                         v[0].v, v[1].u, v[1].v, v[2].u, v[2].v, alpha, bl);
+            if (count == 4)
+                add_triangle(v[1], v[3], v[2], tex, raw, textured, v[1].u,
+                             v[1].v, v[3].u, v[3].v, v[2].u, v[2].v, alpha, bl);
+        } else {
+            // mixed CLUT: opaque texels first, then the STP texels blended
+            int tex_o = get_texture(tpage, clut, raw, 1);
+            int tex_s = get_texture(tpage, clut, raw, 2);
+            add_triangle(v[0], v[1], v[2], tex_o, raw, textured, v[0].u,
+                         v[0].v, v[1].u, v[1].v, v[2].u, v[2].v, 0xff, 0);
+            if (count == 4)
+                add_triangle(v[1], v[3], v[2], tex_o, raw, textured, v[1].u,
+                             v[1].v, v[3].u, v[3].v, v[2].u, v[2].v, 0xff, 0);
+            add_triangle(v[0], v[1], v[2], tex_s, raw, textured, v[0].u,
+                         v[0].v, v[1].u, v[1].v, v[2].u, v[2].v, factor, blend);
+            if (count == 4)
+                add_triangle(v[1], v[3], v[2], tex_s, raw, textured, v[1].u,
+                             v[1].v, v[3].u, v[3].v, v[2].u, v[2].v, factor,
+                             blend);
+        }
         return at;
     }
     if (line) {
@@ -901,9 +977,21 @@ static int C3D_PushPrim(u_long* words, int max_len) {
                                     origin.y + h))
             return at;
         C3D_TracePoly("S", code, cur_tpage, clut, &origin, 1, w, h);
-        int tex = textured ? get_texture(cur_tpage, clut, raw) : -1;
-        add_sprite(origin, w, h, u, v, tex, raw, textured, semi,
-                   semi ? ((cur_tpage >> 5) & 3) : 0);
+        int blend = semi ? ((cur_tpage >> 5) & 3) : 0;
+        int factor = blend == 0 ? 0x80 : (blend == 3 ? 0x40 : 0xff);
+        int cls = (semi && textured) ? clut_mask_class(cur_tpage, clut) : 0;
+        if (cls != 3) {
+            int tex = textured ? get_texture(cur_tpage, clut, raw, 0) : -1;
+            int alpha = cls == 1 ? 0xff : (semi ? factor : 0xff);
+            add_sprite(origin, w, h, u, v, tex, raw, textured, alpha,
+                       cls == 1 ? 0 : blend);
+        } else {
+            int tex_o = get_texture(cur_tpage, clut, raw, 1);
+            int tex_s = get_texture(cur_tpage, clut, raw, 2);
+            add_sprite(origin, w, h, u, v, tex_o, raw, textured, 0xff, 0);
+            add_sprite(origin, w, h, u, v, tex_s, raw, textured, factor,
+                       blend);
+        }
         return at;
     }
     return 1;
@@ -1081,13 +1169,15 @@ void Sotn3dsGpuPresent(void) {
         // subtractive B-F (the dim overlays), 3 is B+0.25F (alpha 0.25).
         switch (cmds[i].blend) {
         case 1:
-            C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_COLOR,
+            // B + F, with F weighted by the vertex alpha (1.0 here)
+            C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA,
                            GPU_ONE, GPU_SRC_ALPHA, GPU_ONE);
             break;
         case 2:
+            // B - F (the map dim quad); alpha 1.0, so the texel mask decides
             C3D_AlphaBlend(GPU_BLEND_REVERSE_SUBTRACT,
-                           GPU_BLEND_REVERSE_SUBTRACT, GPU_ONE, GPU_ONE,
-                           GPU_ONE, GPU_ONE);
+                           GPU_BLEND_REVERSE_SUBTRACT, GPU_SRC_ALPHA, GPU_ONE,
+                           GPU_SRC_ALPHA, GPU_ONE);
             break;
         case 3:
             C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA,
