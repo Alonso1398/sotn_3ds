@@ -245,3 +245,16 @@ no line crosses passages; unexplored areas beyond the outline stay black
 ("no white line towards the parts we can go to").
 
 A future DS-purple theme is one table edit (g_Sotn3dsMapPal).
+
+### Presentation round 2 (build BottomMap11)
+
+- One blue tone: index 2 (corridors) now uses the room colour - the
+  room/corridor split exists in the blueprint data but retail's map shows
+  a single tone; ours now matches.
+- The map fills the bottom screen: the 256-texel image is scaled 1.25x to
+  the full 320px width (no more 32px bars). The 240px screen therefore
+  shows a 192-texel vertical window (player-centred, clamped to
+  [0, 256-192]). NEAREST filtering keeps it crisp; a 1.25x scale makes
+  texel widths alternate 1px/2px - if that reads as ragged, switch the
+  map texture to GPU_LINEAR for smoothness.
+- Marker scaled with the map (one tile = 5px).

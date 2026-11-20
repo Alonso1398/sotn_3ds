@@ -455,6 +455,7 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
 // primitives; here we sample the same decoded page 1:1 on the bottom
 // screen, so no stretching is involved, and add the player marker.
 // ---------------------------------------------------------------------------
+#define MAP_SCALE 1.25f // 256-texel map scaled to the 320-wide screen
 #define MAP_TPAGE 0x1D
 // The map image prim (src/dra/624DC.c: fade.mapPrim) samples the 256x256
 // page with clut 0x1C0; 0x1A1 belongs to the map frame/window primitives and
@@ -1401,14 +1402,16 @@ void Sotn3dsGpuPresent(void) {
         // bottom screen.
         C3D_SetScissor(GPU_SCISSOR_DISABLE, 0, 0, 0, 0);
 
-        // Map is 256x256 at 1:1: centre it horizontally (32px bars) and use a
-        // 240px tall window into it, scrolled to keep the player in view.
+        // The map fills the screen: 256 texels scaled to 320px (1.25x), so
+        // the 240px-tall screen shows a 192-texel window, scrolled to keep
+        // the player in view.
+        float win_h = MAP_BOTTOM_H / MAP_SCALE; // 192 texels
         float win_y = 0.0f;
         if (have_marker) {
-            win_y = (float)tile_y * 4.0f - (MAP_BOTTOM_H - 4.0f) * 0.5f;
+            win_y = (float)tile_y * 4.0f - win_h * 0.5f;
             if (win_y < 0.0f) win_y = 0.0f;
-            if (win_y > MAP_TEX_SIZE - MAP_BOTTOM_H) {
-                win_y = MAP_TEX_SIZE - MAP_BOTTOM_H;
+            if (win_y > MAP_TEX_SIZE - win_h) {
+                win_y = MAP_TEX_SIZE - win_h;
             }
         }
         // One vertex stream, disjoint segments: the GPU reads the buffer
@@ -1421,8 +1424,8 @@ void Sotn3dsGpuPresent(void) {
         if (have_marker && map_cache.initialized) {
             u32 white = 0xFFFFFFFF;
             s_map = bcount;
-            bquad(32.0f, 0.0f, MAP_TEX_SIZE, MAP_BOTTOM_H, 0.0f, win_y,
-                  MAP_TEX_SIZE, win_y + MAP_BOTTOM_H, white, 1);
+            bquad(0.0f, 0.0f, MAP_BOTTOM_W, MAP_BOTTOM_H, 0.0f, win_y,
+                  MAP_TEX_SIZE, win_y + win_h, white, 1);
             n_map = bcount - s_map;
         }
         // player marker: 4x4 tile outline + centre dot, in a colour the map
@@ -1430,13 +1433,14 @@ void Sotn3dsGpuPresent(void) {
         int s_mark = bcount;
         u32 red = 0xFF3020FFu;
         if (have_marker) {
-            float mx = 32.0f + (float)tile_x * 4.0f;
-            float my = (float)tile_y * 4.0f - win_y;
-            if (my > -6.0f && my < MAP_BOTTOM_H) {
-                bquad(mx - 1.0f, my - 1.0f, 6.0f, 1.0f, 0, 0, 8, 8, red, 0);
-                bquad(mx - 1.0f, my + 4.0f, 6.0f, 1.0f, 0, 0, 8, 8, red, 0);
-                bquad(mx - 1.0f, my, 1.0f, 4.0f, 0, 0, 8, 8, red, 0);
-                bquad(mx + 4.0f, my, 1.0f, 4.0f, 0, 0, 8, 8, red, 0);
+            // marker in scaled screen space: one map tile is 5px at 1.25x
+            float mx = (float)tile_x * 4.0f * MAP_SCALE;
+            float my = ((float)tile_y * 4.0f - win_y) * MAP_SCALE;
+            if (my > -7.0f && my < MAP_BOTTOM_H) {
+                bquad(mx - 1.0f, my - 1.0f, 7.0f, 1.0f, 0, 0, 8, 8, red, 0);
+                bquad(mx - 1.0f, my + 5.0f, 7.0f, 1.0f, 0, 0, 8, 8, red, 0);
+                bquad(mx - 1.0f, my, 1.0f, 5.0f, 0, 0, 8, 8, red, 0);
+                bquad(mx + 5.0f, my, 1.0f, 5.0f, 0, 0, 8, 8, red, 0);
             }
         }
         // FPS, bottom-left (replaces the console print): 2 digits, 2x scale.
