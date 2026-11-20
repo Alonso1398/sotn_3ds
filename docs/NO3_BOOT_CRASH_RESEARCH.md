@@ -1046,3 +1046,15 @@ The per-primitive vertex alpha now encodes the PS1 flat factor (0.5 for
 mode 0, 0.25 for mode 3, full for 1/2).
 
 Build: `dist/SOTN3DSGPUBlend.3dsx`.
+
+### Blend modes: gate on the prim's semi flag (candles regression)
+
+First cut applied the tpage mode bits to every primitive, so opaque ones
+(candles and other plain sprites) whose texture page happened to carry mode
+bits were drawn subtractively - they turned transparent. The software
+rasterizer gates it explicitly (`blend = semi`, `abr = (tpage >> 5) & 3`),
+which is also the hardware behaviour: the mode only matters for
+semi-transparent primitives. The GPU path now uses
+`semi ? ((tpage >> 5) & 3) : 0`.
+
+Build: `dist/SOTN3DSGPUBlend2.3dsx`.

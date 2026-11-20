@@ -847,8 +847,10 @@ static int C3D_PushPrim(u_long* words, int max_len) {
         C3D_TracePoly(count == 4 ? "Q" : "T", code, tpage, clut, v, count,
                       0, 0);
         int tex = textured ? get_texture(tpage, clut, raw) : -1;
-        // PS1 semi-transparency mode: bits 5-6 of the tpage word.
-        int blend = (tpage >> 5) & 3;
+        // PS1 semi-transparency mode: bits 5-6 of the tpage word, but only
+        // for semi-transparent primitives - opaque ones ignore them (the
+        // software rasterizer does the same: `blend = semi`).
+        int blend = semi ? ((tpage >> 5) & 3) : 0;
         add_triangle(v[0], v[1], v[2], tex, raw, textured, v[0].u, v[0].v,
                      v[1].u, v[1].v, v[2].u, v[2].v, semi, blend);
         if (count == 4)
@@ -901,7 +903,7 @@ static int C3D_PushPrim(u_long* words, int max_len) {
         C3D_TracePoly("S", code, cur_tpage, clut, &origin, 1, w, h);
         int tex = textured ? get_texture(cur_tpage, clut, raw) : -1;
         add_sprite(origin, w, h, u, v, tex, raw, textured, semi,
-                   (cur_tpage >> 5) & 3);
+                   semi ? ((cur_tpage >> 5) & 3) : 0);
         return at;
     }
     return 1;
