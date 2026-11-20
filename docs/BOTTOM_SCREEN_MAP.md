@@ -310,3 +310,16 @@ fit - 64 tiles x 5 = 320, exactly the screen width:
 Texture notes: map_cache is C3D_TexInit(320,320); the swizzle loop runs
 8x8 blocks over 320x320 (40x40 blocks); non-power-of-two works because the
 wrap mode is CLAMP_TO_EDGE and UVs stay inside [0,1].
+
+### Round 6: pow2 texture (build BottomMap15)
+
+BottomMap14's 320x320 texture did not render: **PICA200 textures must be
+power-of-two** - the 256x256 one worked, the 320 one samples nothing. The
+320x320 image now lives in the top-left of a **512x512** texture (rest
+black), the swizzle loop places the image's 40x40 blocks into the 64x64
+block layout, and the quad samples only [0, 320/512]. Costs 1MB for the
+texture + a full upload per rebuild (only on room reveals).
+
+Fallback if this still fails: revert to the proven 4px/1:1 version
+(the retail tile size; the working BottomMap13 look with the pixel-rule
+outline).

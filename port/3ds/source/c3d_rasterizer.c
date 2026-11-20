@@ -461,6 +461,10 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
 #define MAP_IMG_W 320
 #define MAP_IMG_H 320
 #define MAP_TILE_PX 5
+// PICA200 textures must be power-of-two: the 320x320 image lives in the
+// top-left of a 512x512 texture (the rest stays black) and the quads
+// sample only [0, 320/512].
+#define MAP_TEX_DIM 512
 #define MAP_TPAGE 0x1D
 // The map image prim (src/dra/624DC.c: fade.mapPrim) samples the 256x256
 // page with clut 0x1C0; 0x1A1 belongs to the map frame/window primitives and
@@ -1165,7 +1169,8 @@ void Sotn3dsGpuInit(void) {
     map_cache.variant = 0;
     map_cache.dx0 = map_cache.dy0 = 0;
     map_cache.dx1 = map_cache.dy1 = 256;
-    if (!C3D_TexInit(&map_cache.tex, MAP_IMG_W, MAP_IMG_H, GPU_RGBA8)) {
+    if (!C3D_TexInit(&map_cache.tex, MAP_TEX_DIM, MAP_TEX_DIM,
+                     GPU_RGBA8)) {
         printf("gpu: minimap tex init failed\n");
     } else {
         C3D_TexSetFilter(&map_cache.tex, GPU_NEAREST, GPU_NEAREST);
@@ -1254,9 +1259,15 @@ void Sotn3dsGpuPresent(void) {
             if (in_play &&
                 (!have_saved || memcmp(saved_flags, flags, 0x400) != 0)) {
                 static u32 linear[MAP_IMG_W * MAP_IMG_H];
-                static u32 tiled[MAP_IMG_W * MAP_IMG_H];
+                // full pow2 texture buffer: the image's 40x40 blocks sit
+                // at the top-left of the 64x64-block layout, the rest black
+                static u32 tiled[MAP_TEX_DIM * MAP_TEX_DIM];
+                static u8 tiled_zeroed;
                 Sotn3dsMapBuild(linear);
-                // swizzle to the 3DS tile order, 8x8 blocks over 320x320
+                if (!tiled_zeroed) {
+                    memset(tiled, 0, sizeof(tiled));
+                    tiled_zeroed = 1;
+                }
                 for (int ty = 0; ty < MAP_IMG_H / 8; ty++) {
                     for (int tx = 0; tx < MAP_IMG_W / 8; tx++) {
                         u32 p[64];
@@ -1268,7 +1279,7 @@ void Sotn3dsGpuPresent(void) {
                             }
                         }
                         ps1_swizzle_tile8(p);
-                        memcpy(&tiled[(ty * (MAP_IMG_W / 8) + tx) * 64], p,
+                        memcpy(&tiled[(ty * (MAP_TEX_DIM / 8) + tx) * 64], p,
                                sizeof(p));
                     }
                 }
@@ -1432,12 +1443,12 @@ void Sotn3dsGpuPresent(void) {
             u32 white = 0xFFFFFFFF;
             s_map = bcount;
             {
-                // image px -> the 256-space bquad divides by (bquad is
-                // shared with the 8x8 white_tex quads)
-                float k = MAP_TEX_SIZE / (float)MAP_IMG_W;
-                bquad(0.0f, 0.0f, MAP_BOTTOM_W, MAP_BOTTOM_H, win_x * k,
-                      win_y * k, (win_x + MAP_BOTTOM_W) * k,
-                      (win_y + MAP_BOTTOM_H) * k, white, 1);
+                // image px of the 512-wide texture, into the 256-space
+                // bquad divides by (bquad is shared with the 8x8
+                // white_tex quads): 256/512 = 0.5
+                bquad(0.0f, 0.0f, MAP_BOTTOM_W, MAP_BOTTOM_H, win_x * 0.5f,
+                      win_y * 0.5f, (win_x + MAP_BOTTOM_W) * 0.5f,
+                      (win_y + MAP_BOTTOM_H) * 0.5f, white, 1);
             }
             n_map = bcount - s_map;
         }
