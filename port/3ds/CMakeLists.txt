@@ -103,7 +103,10 @@ if(SOTN3DS_MARIA_SAT)
 # The Saturn Maria is src/ric compiled a second time with MOD_MARIA_SAT
 # (mods/sotn-ultimate/tools/build_mar.sh). Every global that module defines
 # is renamed so both copies can live in one binary.
+target_compile_definitions(sotn3ds-game PRIVATE SOTN3DS_MARIA_SAT)
+
 foreach(src ${GAME_SOURCE_FILES_RIC_MARIA})
+    target_sources(sotn3ds-game PRIVATE ${src})
     set(defs MOD_MARIA_SAT)
     foreach(ren ${RIC_MARIA_RENAMES})
         list(APPEND defs "${ren}")
@@ -111,7 +114,11 @@ foreach(src ${GAME_SOURCE_FILES_RIC_MARIA})
     list(APPEND defs "Psyz_ModuleStart=MARIA_SAT_ModuleStart")
     set_property(SOURCE ${src} APPEND PROPERTY COMPILE_DEFINITIONS ${defs})
     set_property(SOURCE ${src} APPEND PROPERTY INCLUDE_DIRECTORIES
-        "${REPO}/build/us/mod/mar")
+        "${REPO}/build/us/mod/mar" "${REPO}/src/ric")
+    # LTO merges the mod's generated static arrays (mod_dub_text.h) with the
+    # other translation units and hits a section-type conflict; the second
+    # Ric copy is a leaf module, so compile it without LTO.
+    set_property(SOURCE ${src} APPEND PROPERTY COMPILE_OPTIONS -fno-lto)
 endforeach()
 endif()
 

@@ -66,3 +66,36 @@ translation units under LTO. Options for the next pass:
 - give the arrays explicit matching attributes,
 - or disable LTO for the ric-maria sources only
   (`-fno-lto` on those files) - smallest change, costs a little code size.
+
+## Saturn Maria: linked and dispatched (2026-11-20)
+
+The second compilation of `src/ric` with `-DMOD_MARIA_SAT` now lives in the
+same binary as Ric and as the PSP Maria:
+
+- **Separate sources**: CMake gives one object per source path, so a second
+  compilation of the same files silently overwrote Ric's objects (it even
+  linked, because the rename list hid the collisions). The second copy is
+  therefore built from one-line wrappers, `port/3ds/ric_maria/<name>.c` =
+  `#include ".../src/ric/<name>.c"`, which also fixes the relative includes
+  through `-I src/ric`.
+- **Symbol separation**: `port/3ds/ric_maria_rename.cmake` - every global the
+  linker reported as a duplicate gets `MAR_` (211 symbols on the first
+  round), including `RIC_player` -> `MAR_RIC_player` and
+  `richter_sprites` -> `MAR_richter_sprites`.
+- **LTO**: the second copy is compiled with `-fno-lto`
+  (the generated menu-text arrays from `mod_dub_text.h` hit an LTO
+  section-type conflict otherwise). Option: `-DSOTN3DS_MARIA_SAT=ON`
+  (default OFF; the stable build stays PSP-only unless enabled).
+- **Dispatch** (`src/pc/pl_maria.c`, `InitPlayerMaria`): `MOD_MARIA_PSP()`
+  picks the overlay - PSP -> `MARIA_Load()` (src/maria), Saturn ->
+  `memcpy(&g_PlOvl, &MAR_RIC_player, ...)` (the same static overlay copy
+  `pl_ric.c` does for Ric; `src/ric/ovl_load.c` is not part of the port and
+  is excluded, her spritesheet comes from MARIA.BIN through `pl_arc.c`).
+- `ovl_load.c` was dropped from the wrapper list (it calls the PSP-only
+  `func_psp_08929FA8`).
+
+Build: `dist/SOTN3DSGPUMariaSat.3dsx` (8.2 MB).
+
+Still open: her attack-animation glitch (both variants, report pending), her
+voice banks (`MARIA_SD*.BIN`, offsets only computed in the CD path), and any
+Saturn-Maria deltas that assume overlay/CD behaviour.

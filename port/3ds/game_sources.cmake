@@ -1727,25 +1727,25 @@ set(GAME_SOURCE_FILES_MARIA
 )
 
 set(GAME_SOURCE_FILES_RIC_MARIA
-    ${REPO}/src/ric/pl_header.c
-    ${REPO}/src/ric/pl_main.c
-    ${REPO}/src/ric/pl_debug.c
-    ${REPO}/src/ric/pl_steps.c
-    ${REPO}/src/ric/pl_utils.c
-    ${REPO}/src/ric/pl_setstep.c
-    ${REPO}/src/ric/pl_collision.c
-    ${REPO}/src/ric/pl_blueprints.c
-    ${REPO}/src/ric/pl_whip.c
-    ${REPO}/src/ric/pl_subweapon_dummy.c
-    ${REPO}/src/ric/pl_subweapon_holywater.c
-    ${REPO}/src/ric/pl_subweapon_cross.c
-    ${REPO}/src/ric/pl_subweapons.c
-    ${REPO}/src/ric/2F8E8.c
-    ${REPO}/src/ric/319C4.c
-    ${REPO}/src/ric/spritebanks.c
-    ${REPO}/src/ric/pl_crash_cross.c
-    ${REPO}/src/ric/bss.c
-    ${REPO}/src/ric/d_18568.c
-    ${REPO}/src/ric/d_1859C.c
-    ${REPO}/src/ric/pl_anims.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/ric_maria/2F8E8.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/ric_maria/319C4.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/ric_maria/bss.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/ric_maria/d_18568.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/ric_maria/d_1859C.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/ric_maria/pl_anims.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/ric_maria/pl_blueprints.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/ric_maria/pl_collision.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/ric_maria/pl_crash_cross.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/ric_maria/pl_debug.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/ric_maria/pl_header.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/ric_maria/pl_main.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/ric_maria/pl_setstep.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/ric_maria/pl_steps.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/ric_maria/pl_subweapon_cross.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/ric_maria/pl_subweapon_dummy.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/ric_maria/pl_subweapon_holywater.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/ric_maria/pl_subweapons.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/ric_maria/pl_utils.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/ric_maria/pl_whip.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/ric_maria/spritebanks.c
 )
