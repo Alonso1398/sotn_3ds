@@ -1,0 +1,47 @@
+--- a/mods/sotn-ultimate/src/castle/no3/header_mod_shaft.h
++++ b/mods/sotn-ultimate/src/castle/no3/header_mod_shaft.h
+@@ -16,5 +16,17 @@
+ #define MOD_ROOMS_LAYERS g_ModRoomsLayers
+ #define MOD_SPRITE_BANKS g_ModSpriteBanks
+ #define MOD_CLUTS g_ModCluts
++#if defined(SOTN3DS)
++// Native targets (3DS) do not map the PS1 overlay at 0x8018xxxx, so the
++// mod's g_ModGfxBanks (raw retail PS1 pointers) cannot be dereferenced.
++// The retail native gfxBanks[] (gen/graphics_banks.h) has the same 20
++// entries in the same order; only slot 8 differs (the shaft sconce).
++// Filled at module start (ModGfxBanksNativeInit) before the overlay copy.
++extern u_long* g_ModSconceBank[];
++u_long** g_ModGfxBanksNative[20];
++void ModGfxBanksNativeInit(void);
++#define MOD_GFX_BANKS g_ModGfxBanksNative
++#else
+ #define MOD_GFX_BANKS g_ModGfxBanks
++#endif
+ #define MOD_INIT_ROOM_ENTITIES ModInitRoomEntities
+
+--- a/src/st/no3/header.c
++++ b/src/st/no3/header.c
+@@ (after g_Overlay)
++#if defined(SOTN3DS) && defined(MOD_SATURN_CASTLE)
++void ModGfxBanksNativeInit(void) {
++    int i;
++    for (i = 0; i < 20; i++) {
++        g_ModGfxBanksNative[i] = gfxBanks[i];
++    }
++    g_ModGfxBanksNative[8] = g_ModSconceBank;
++}
++#endif
+
+--- a/src/pc/stages/stage_no3.c
++++ b/src/pc/stages/stage_no3.c
+@@ Psyz_ModuleStart (before the memcpy)
++#if defined(MOD_SATURN_CASTLE)
++    {
++        extern void ModGfxBanksNativeInit(void);
++        ModGfxBanksNativeInit();
++    }
++#endif
+
+(Header.h part above is the exact diff; the two .c hunks are recorded
+here in summary form — apply alongside 0034-no3-stage-linking.patch's
+full-file capture of the NO3 linking work.)
