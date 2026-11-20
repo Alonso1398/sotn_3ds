@@ -4,6 +4,14 @@
 # sotn-esp32 port's stage_dup_syms.cmake (AGPL-3.0-or-later); g_Overlay was
 # added for this tree's non-OVL_EXPORT stage headers.
 set(STAGE_DUP_SYMS
+    spriteBanks
+    rooms_layers
+    g_IsCutsceneDone
+    gfxBanks
+    g_CutsceneFlags
+    EntityPersistentItemDrop
+    cutscene_data
+    cluts
     g_Overlay
     g_saveIconPal
     g_ModJpSpill

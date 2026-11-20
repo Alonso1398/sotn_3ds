@@ -62,6 +62,7 @@ add_executable(sotn3ds-game
     ${GAME_SOURCE_FILES_RIC}
     ${GAME_SOURCE_FILES_STAGE_SEL}
     ${GAME_SOURCE_FILES_STAGE_NZ0}
+    ${GAME_SOURCE_FILES_STAGE_NO3}
 )
 
 target_include_directories(sotn3ds-game PRIVATE
@@ -72,6 +73,7 @@ target_include_directories(sotn3ds-game PRIVATE
     "${UPSTREAM_DIR}/src/st"
     "${UPSTREAM_DIR}/src/st/sel"
     "${UPSTREAM_DIR}/src/st/nz0"
+    "${UPSTREAM_DIR}/src/st/no3"
     "${UPSTREAM_DIR}/src/weapon"
     "${UPSTREAM_DIR}/tools/psyz/psyz/include"
     "${UPSTREAM_DIR}/tools/psyz/psyz/src"
@@ -153,6 +155,17 @@ foreach(src ${GAME_SOURCE_FILES_STAGE_NZ0})
     list(APPEND defs
         "Psyz_ModuleStart=NZ0_ModuleStart"
         "Psyz_ModuleStop=NZ0_ModuleStop")
+    set_property(SOURCE ${src} APPEND PROPERTY COMPILE_DEFINITIONS ${defs})
+endforeach()
+
+foreach(src ${GAME_SOURCE_FILES_STAGE_NO3})
+    set(defs "")
+    foreach(sym ${STAGE_DUP_SYMS})
+        list(APPEND defs "${sym}=NO3_${sym}")
+    endforeach()
+    list(APPEND defs
+        "Psyz_ModuleStart=NO3_ModuleStart"
+        "Psyz_ModuleStop=NO3_ModuleStop")
     set_property(SOURCE ${src} APPEND PROPERTY COMPILE_DEFINITIONS ${defs})
 endforeach()
 
