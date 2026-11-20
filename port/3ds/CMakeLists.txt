@@ -55,6 +55,7 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/stage_dup_syms.cmake")
 add_executable(sotn3ds-game
     source/game_main.c
     source/iso_3ds.c
+    source/cdtrace.c
     ${GAME_SOURCE_FILES_WEAPONS}
     "${UPSTREAM_DIR}/tools/psyz/psyz/src/platform/3ds/3ds_module.c"
     ${GAME_SOURCE_FILES_PC}

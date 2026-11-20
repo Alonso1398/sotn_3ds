@@ -402,3 +402,46 @@ of the room" bug.
 
 Test build: `dist/SOTN3DSGPUCdFix.3dsx` (includes the deduped `CDT`
 trace, ~4 lines per transition).
+
+## Boundary hook reverted; SD-log trace instead (2026-11-19, later)
+
+`0034`'s boundary commit BROKE the one direction that worked (Entrance ->
+Alchemy Lab), so it was reverted in the build tree before handing out a
+build (`0034` stays in patches/ but must not be applied until the real
+mechanism is known - see below). Lesson: we still do not know how the
+working direction performs its stage change, and guessing cost a round.
+
+Why the working direction is a mystery: for NO3's CD room (17,36) the
+room table has a neighbour at (18,36) (room 15) and beyond, so retail's
+walk-out cannot be what swaps the stage on the sim path either - yet it
+works today. The new trace answers this directly (it logs every
+g_GameStep / g_StageId change, so the step chain used by the working
+transition will be visible).
+
+`port/3ds/source/cdtrace.c` (new, committed): `Sotn3dsTrace()` appends
+deduplicated lines to `sdmc:/3ds/sotn/trace.log` (truncated once per
+boot). Trace call sites in `src/dra/game_handlers.c` and
+`src/dra/5087C.c` (build tree, uncommitted):
+- `CD step=.. stage=.. chr=.. unk2=.. flags=..` on every game-step or
+  stage change
+- `CD enter/case0/case1 a=.. zP=.. ovlIdx=.. s710=.. s712=..` from
+  `func_800E414C`
+- `CD cd8 ret=.. tileset=.. layout=.. pos=(..) tile=(..) unk2=.. flags=..`
+  on every room-boundary commit decision
+- `CD arrive stage=.. tp=.. off=.. rect=(..) tileset=.. layout=..`
+
+Test build: `dist/SOTN3DSGPUCdTrace3.3dsx` (no gameplay changes vs
+FullGame7; hook reverted).
+
+### Mod's new areas and CD rooms (relevant to the fix)
+
+The Ultimate mod's two new areas use the same convention, so any fix must
+generalise (it does if it keys off zPriority):
+- `src/garden/gdn/gen/layers.h`: CD layers (3,44) zPriority 0x84 and
+  (3,45) 0x85 -> teleports 132 (GDN->NP3) / 133 (GDN->NP3 entry)
+- `src/prison/prs/gen/layers.h`: (27,36) 0x8A -> 138 (PRS->NO0), and
+  (36,34) 0x88 -> 136 (PRS->NO4)
+- `D_800A245C[132..144]` are the mod's teleports (entries written with
+  explicit `index * 8` room offsets).
+So the new areas' CD rooms are params 0x40/0x41 with zPriority = teleport
+index, exactly like retail.
