@@ -1,0 +1,60 @@
+# Feature: bottom-screen minimap (3DS-exclusive)
+
+First 3DS-exclusive quality-of-life feature. Build:
+`dist/SOTN3DSGPUBottomMap.3dsx`.
+
+## Behaviour
+
+- The map is **always visible on the bottom screen** during play, rendered at
+  **1:1 pixels** (no stretching): the castle blueprint is 256x256 px, drawn at
+  x=32 (32 px black bars each side on the 320-wide screen).
+- Because 256 px is taller than the 240 px screen, the view is a 240 px
+  window scrolled to keep the player in view (clamped to the 0..16 range), so
+  the location indicator is always on screen.
+- **Location indicator**: a red 4x4 tile outline + centre dot at the player's
+  map tile.
+- The FPS counter is now drawn in the bottom-left corner (2 digits, 3x5
+  bitmap font) instead of being printf'd to the console every second - the
+  console is gone from the bottom screen.
+- `SELECT` still opens the normal map on the top screen, unchanged.
+
+## How it works
+
+The game already maintains the map image **in VRAM** while playing:
+`func_800F2014` paints the current room's tile when it is first revealed and
+`func_800F2120` repaints all explored rooms (map screen, castle flip). The
+page is `tpage 0x1D` / `clut 0x1A1` (VRAM 0x340,0x100), the same one the
+top-screen map samples.
+
+`port/3ds/source/c3d_rasterizer.c` therefore reuses the existing decoded
+page texture:
+
+- `C3D_Init`: second render target via `C2D_CreateScreenTarget(GFX_BOTTOM,
+  GFX_LEFT)` and a dedicated vertex buffer/BufInfo (`bverts`, 512 verts).
+- End of frame, before `C3D_FrameEnd`: `C3D_FrameDrawOn(bottom)`, clear to
+  black, opaque blend state, draw the map quad (1:1, V-flipped like the PS1
+  page convention) then the marker/FPS quads with `white_tex`.
+- `Sotn3dsMapCursor()` (game side, `src/dra/5087C.c`, weak from the
+  rasterizer) supplies the player's map tile: `g_Tilemap.left/top +
+  (g_PlayerX/Y >> 8)`, mirrored as `0x3F - x/y` in the inverted castle,
+  rejecting out-of-grid positions.
+
+## Notes / next steps
+
+- Before the map page has been painted (very first moments of a new game)
+  the window shows the page's initial content; it fills in as rooms are
+  revealed, like the retail map.
+- The marker is static (no blinking); the map is not interactive.
+- Possible follow-ups: player-centred scrolling with a smoother window,
+  zoom levels (2x for a 128x120 window), showing the inverted castle in a
+  different map colour, and a compass/direction indicator. All of them are
+  local to the bottom pass.
+- The console is still initialised for the boot/error messages; once the
+  game renders, its output is covered by the map (no more per-second
+  `gpu_fps` spam; rebuild with `SOTN3DS_GPU_PERF` to get it back).
+
+## Build-tree hook (patch 0039)
+
+`src/dra/5087C.c` gains `Sotn3dsMapCursor()` under `#if defined(SOTN3DS)` -
+it needs `g_Tilemap`/`g_PlayerX`/`g_PlayerY`, which the port's entry point
+cannot include (game.h clashes with the PsyZ headers).

@@ -1,0 +1,86 @@
+Subject: [PATCH] 0039: Sotn3dsMapCursor() hook for the bottom-screen minimap
+
+The 3DS port renders a minimap on the bottom screen
+(port/3ds/source/c3d_rasterizer.c). It needs the player's position in
+castle-map tile units; the port entry point cannot include game.h (it
+clashes with the PsyZ platform headers), so the hook lives here, next to
+the reveal code it mirrors (`func_800F2014`):
+
+    tile_x = g_Tilemap.left + (g_PlayerX >> 8)
+    tile_y = g_Tilemap.top  + (g_PlayerY >> 8)
+    inverted castle: 0x3F - tile
+
+Returning -1 outside the 64x64 grid keeps the marker off screen instead of
+wrapping. The rasterizer declares it weak, so the standalone test targets
+still link without it.
+
+diff --git a/src/dra/5087C.c b/src/dra/5087C.c
+index 2f02b0a..6e9486c 100644
+--- a/src/dra/5087C.c
++++ b/src/dra/5087C.c
+@@ -329,6 +329,18 @@ void func_800F0940(void) {
+     }
+ }
+ 
++// A warp ("teleport") room: a 1x1 stub whose tileLayoutId is an index
++// into D_800A245C, not a layer. The retail stage tables mark it with
++// tilesetId 1 and no object graphics/layout; the decomp and the Ultimate
++// mod's generated tables use tilesetId 0xFF for the same thing. Accept
++// both, otherwise every stage still on a retail table (NZ0 among them)
++// walks into the stub and loads a room of the *current* stage, because
++// the "layer index" is really a teleport index.
++static bool IsWarpRoom(RoomLoadDef* def) {
++    return def->tilesetId == 0xFF ||
++           (def->tilesetId == 1 && def->objGfxId == 0 && def->objLayoutId == 0);
++}
++
+ s32 SetNextRoomToLoad(u32 x, u32 y) {
+     s32 res;
+     RoomHeader* room;
+@@ -368,7 +380,7 @@ s32 SetNextRoomToLoad(u32 x, u32 y) {
+ 
+         // Don't know what this is testing for.
+         loader[0] = &room->load;
+-        if (loader[0]->tilesetId == 0xFF) {
++        if (IsWarpRoom(loader[0])) {
+             tele = &D_800A245C[loader[0]->tileLayoutId];
+             if (tele->stageId == STAGE_ST0) {
+                 return 0;
+@@ -1077,6 +1089,28 @@ void RevealSecretPassageOnMap(s32 playerTileX, s32 playerTileY, s32 flagId) {
+     }
+ }
+ 
++#if defined(SOTN3DS)
++// Bottom-screen minimap (port/3ds/source/c3d_rasterizer.c): the player's
++// position in map-tile units, the same computation that reveals the map.
++// The castle map is a fixed 64x64 grid of 4x4 px tiles shared by both
++// castles (the inverted one mirrors).
++int Sotn3dsMapCursor(int* tile_x, int* tile_y) {
++    s32 x = g_Tilemap.left + (g_PlayerX >> 8);
++    s32 y = g_Tilemap.top + (g_PlayerY >> 8);
++
++    if (g_StageId & STAGE_INVERTEDCASTLE_FLAG) {
++        x = 0x3F - x;
++        y = 0x3F - y;
++    }
++    if (x < 0 || x > 63 || y < 0 || y > 63) {
++        return -1;
++    }
++    *tile_x = (int)x;
++    *tile_y = (int)y;
++    return 0;
++}
++#endif
++
+ void RevealSecretPassageAtPlayerPositionOnMap(s32 castleFlagId) {
+     RevealSecretPassageOnMap(g_Tilemap.left + (g_PlayerX >> 8),
+                              g_Tilemap.top + (g_PlayerY >> 8), castleFlagId);
+@@ -1739,7 +1773,7 @@ void RunMainEngine(void) {
+                 g_GameStep = Play_PrepareNextStage;
+                 return;
+             }
+-            if (D_801375BC.def->tilesetId == 0xFF) {
++            if (IsWarpRoom(D_801375BC.def)) {
+                 D_8006C374 = D_801375BC.def->tileLayoutId;
+                 g_GameStep = Play_PrepareNextStage;
+                 return;

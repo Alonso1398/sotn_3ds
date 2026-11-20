@@ -446,6 +446,90 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
 #endif
 }
 
+// ---------------------------------------------------------------------------
+// Bottom-screen minimap (3DS-only quality-of-life feature).
+//
+// The castle map is a 256x256 4bpp page the game keeps up to date in VRAM
+// (tpage 0x1D / PAL_UNK_1A1: func_800F1B08 paints each revealed room,
+// func_800F2120 repaints everything). The top-screen map draws it as
+// primitives; here we sample the same decoded page 1:1 on the bottom
+// screen, so no stretching is involved, and add the player marker.
+// ---------------------------------------------------------------------------
+#define MAP_TPAGE 0x1D
+#define MAP_CLUT 0x1A1
+#define MAP_BOTTOM_W 320
+#define MAP_BOTTOM_H 240
+#define MAP_TEX_SIZE 256
+
+static C3D_RenderTarget* bottom;
+static GpuVertex bverts[512];
+static C3D_BufInfo bbuf;
+static int bcount;
+
+// Game-side hook: player position in map-tile units (room left/top plus the
+// sub-tile offset), or -1 if the map should not be shown. Weak so the
+// rasterizer still links in the standalone test targets.
+extern int Sotn3dsMapCursor(int* tile_x, int* tile_y) __attribute__((weak));
+
+static void bvert(float x, float y, float u, float v, u32 rgba) {
+    if (bcount >= (int)(sizeof(bverts) / sizeof(bverts[0]))) {
+        return;
+    }
+    GpuVertex* o = &bverts[bcount++];
+    o->x = x / (MAP_BOTTOM_W * 0.5f) - 1.0f;
+    o->y = 1.0f - y / (MAP_BOTTOM_H * 0.5f);
+    o->z = 0.0f;
+    o->w = 1.0f;
+    o->u = u;
+    o->v = v;
+    o->r = ((rgba >> 24) & 0xFF) / 255.0f;
+    o->g = ((rgba >> 16) & 0xFF) / 255.0f;
+    o->b = ((rgba >> 8) & 0xFF) / 255.0f;
+    o->a = (rgba & 0xFF) / 255.0f;
+}
+
+// Axis-aligned quad in bottom-screen pixels. (u,v) are in *texels* of a
+// 256-wide page for the map, or ignored (white_tex) for solid quads.
+static void bquad(float x, float y, float w, float h, float u0, float v0,
+                  float u1, float v1, u32 rgba, int flip_v) {
+    float a0 = u0 / MAP_TEX_SIZE, b0 = v0 / MAP_TEX_SIZE;
+    float a1 = u1 / MAP_TEX_SIZE, b1 = v1 / MAP_TEX_SIZE;
+    if (flip_v) { // PS1 row 0 is the top; C3D's V=0 is the bottom
+        b0 = 1.0f - b0;
+        b1 = 1.0f - b1;
+        float t = b0;
+        b0 = b1;
+        b1 = t;
+    }
+    bvert(x, y, a0, b0, rgba);
+    bvert(x + w, y, a1, b0, rgba);
+    bvert(x + w, y + h, a1, b1, rgba);
+    bvert(x, y, a0, b0, rgba);
+    bvert(x + w, y + h, a1, b1, rgba);
+    bvert(x, y + h, a0, b1, rgba);
+}
+
+// 3x5 pixel digits, one bit per column (left = bit 0)
+static const u8 digit3x5[10][5] = {
+    {7, 5, 5, 5, 7}, {2, 6, 2, 2, 7}, {7, 1, 7, 4, 7}, {7, 1, 3, 1, 7},
+    {5, 5, 7, 1, 1}, {7, 4, 7, 1, 7}, {7, 4, 7, 5, 7}, {7, 1, 2, 2, 2},
+    {7, 5, 7, 5, 7}, {7, 5, 7, 1, 7},
+};
+
+static void bdigit(int d, float x, float y, float px, u32 rgba) {
+    if (d < 0 || d > 9) {
+        return;
+    }
+    for (int row = 0; row < 5; row++) {
+        for (int col = 0; col < 3; col++) {
+            if (digit3x5[d][row] & (1 << col)) {
+                bquad(x + col * px, y + row * px, px, px, 0, 0, 8, 8, rgba,
+                      0);
+            }
+        }
+    }
+}
+
 static int content_w(void) {
     int w = area_x1 - area_x0 + 1;
     return (w >= 64 && w <= 640) ? w : 256;
@@ -1010,6 +1094,7 @@ void Sotn3dsGpuInit(void) {
     C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
     C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
     top = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
+    bottom = C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
     dvlb = DVLB_ParseFile((u32*)vshader_shbin, vshader_shbin_size);
     shaderProgramInit(&program);
     shaderProgramSetVsh(&program, &dvlb->DVLE[0]);
@@ -1022,6 +1107,8 @@ void Sotn3dsGpuInit(void) {
         BufInfo_Init(&vbuf[i]);
         BufInfo_Add(&vbuf[i], vertices[i], sizeof(GpuVertex), 3, 0x210);
     }
+    BufInfo_Init(&bbuf);
+    BufInfo_Add(&bbuf, bverts, sizeof(GpuVertex), 3, 0x210);
     C3D_TexInit(&white_tex, 8, 8, GPU_RGBA8);
     static u32 white8[64];
     for (int i = 0; i < 64; i++) white8[i] = 0xFFFFFFFF;
@@ -1056,13 +1143,19 @@ void Sotn3dsGpuPresent(void) {
     bud_frames++;
     static unsigned fps_frames;
     static unsigned long long fps_last;
+    static unsigned fps_last_fps;
     fps_frames++;
     unsigned long long now_ms = osGetTime();
     if (fps_last == 0) {
         fps_last = now_ms;
     } else if (now_ms - fps_last >= 1000) {
+        // Shown on the bottom screen instead of printed to the console (the
+        // console's screen is the minimap now).
+        fps_last_fps = fps_frames;
+#if defined(SOTN3DS_GPU_PERF)
         printf("gpu_fps=%u\n", fps_frames);
         fflush(stdout);
+#endif
         fps_frames = 0;
         bud_dec = 0;
         bud_fulls = 0;
@@ -1190,6 +1283,79 @@ void Sotn3dsGpuPresent(void) {
             break;
         }
         C3D_DrawArrays(GPU_TRIANGLES, cmds[i].first, cmds[i].count);
+    }
+    // ---- bottom screen: minimap + FPS ----
+    {
+        int tile_x = -1, tile_y = -1;
+        int have_marker = Sotn3dsMapCursor &&
+                          Sotn3dsMapCursor(&tile_x, &tile_y) == 0;
+        C3D_FrameDrawOn(bottom);
+        C3D_RenderTargetClear(bottom, C3D_CLEAR_ALL, 0x000000FF, 0);
+        C3D_BindProgram(&program);
+        C3D_SetAttrInfo(&attr);
+        C3D_SetBufInfo(&bbuf);
+        C3D_TexEnv* env2 = C3D_GetTexEnv(0);
+        C3D_TexEnvInit(env2);
+        C3D_TexEnvSrc(env2, C3D_Both, GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
+        C3D_TexEnvFunc(env2, C3D_Both, GPU_MODULATE);
+        // opaque: the map is a solid image, the marker/digits are drawn over
+        C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_ONE, GPU_ZERO,
+                       GPU_ONE, GPU_ZERO);
+        C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
+        C3D_CullFace(GPU_CULL_NONE);
+
+        // Map is 256x256 at 1:1: centre it horizontally (32px bars) and use a
+        // 240px tall window into it, scrolled to keep the player in view.
+        float win_y = 0.0f;
+        if (have_marker) {
+            win_y = (float)tile_y * 4.0f - (MAP_BOTTOM_H - 4.0f) * 0.5f;
+            if (win_y < 0.0f) win_y = 0.0f;
+            if (win_y > MAP_TEX_SIZE - MAP_BOTTOM_H) {
+                win_y = MAP_TEX_SIZE - MAP_BOTTOM_H;
+            }
+        }
+        int map_tex = get_texture(MAP_TPAGE, MAP_CLUT, 0, 0);
+        bcount = 0;
+        u32 white = 0xFFFFFFFF;
+        bquad(32.0f, 0.0f, MAP_TEX_SIZE, MAP_BOTTOM_H, 0.0f, win_y,
+              MAP_TEX_SIZE, win_y + MAP_BOTTOM_H, white, 1);
+        int map_verts = bcount;
+        if (map_tex >= 0 && map_tex < texture_count && textures[map_tex].used) {
+            DSP_FlushDataCache(bverts, map_verts * sizeof(GpuVertex));
+            C3D_TexBind(0, &textures[map_tex].tex);
+            C3D_DrawArrays(GPU_TRIANGLES, 0, map_verts);
+        }
+
+        // player marker: 4x4 tile outline + centre dot, in a colour the map
+        // palette does not use (red)
+        bcount = 0;
+        u32 red = 0xFF3020FFu;
+        if (have_marker) {
+            float mx = 32.0f + (float)tile_x * 4.0f;
+            float my = (float)tile_y * 4.0f - win_y;
+            if (my > -6.0f && my < MAP_BOTTOM_H) {
+                bquad(mx - 1.0f, my - 1.0f, 6.0f, 1.0f, 0, 0, 8, 8, red, 0);
+                bquad(mx - 1.0f, my + 4.0f, 6.0f, 1.0f, 0, 0, 8, 8, red, 0);
+                bquad(mx - 1.0f, my, 1.0f, 4.0f, 0, 0, 8, 8, red, 0);
+                bquad(mx + 4.0f, my, 1.0f, 4.0f, 0, 0, 8, 8, red, 0);
+            }
+        }
+        // FPS, bottom-left (replaces the console print): 2 digits, 2x scale.
+        {
+            unsigned fps = fps_last_fps;
+            int d0 = (int)((fps / 10) % 10);
+            int d1 = (int)(fps % 10);
+            float px = 2.0f;
+            float x = 2.0f, y = MAP_BOTTOM_H - 12.0f;
+            u32 grey = 0xB0B0B0FFu;
+            bdigit(fps >= 100 ? 9 : d0, x, y, px, grey);
+            bdigit(d1, x + 8.0f, y, px, grey);
+        }
+        if (bcount > 0) {
+            DSP_FlushDataCache(bverts, bcount * sizeof(GpuVertex));
+            C3D_TexBind(0, &white_tex);
+            C3D_DrawArrays(GPU_TRIANGLES, 0, bcount);
+        }
     }
     C3D_FrameEnd(0);
     C3D_FrameReset();
