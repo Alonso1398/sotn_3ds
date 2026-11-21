@@ -312,3 +312,21 @@ VAB 2 slot), the same way the player/file selection was done in `case 5`.
    working on the sim path; probably the same `mar2.c`/`MOD_FLAG_MARIA_SUB2`
    (`include/game_mod.h:223`) state, which lives in that CD-path overlay
    code rather than in the statically linked `src/maria`.
+
+### Voice bank wired (build MariaSat8)
+
+`src/pc/sim_pc.c`: when playing Maria, the `SimFileType_Vh` / `Vb` cases
+now load **her** bank instead of the stage's:
+
+- `MariaSdLoad()` reads `disks/us/BIN/MARIA2_SD.BIN` (PSP variant) or
+  `MARIA_SD.BIN` (Saturn) - each is one complete VAB (`pBAV`, 0x21000
+  bytes, header ~0x780) - and computes the header length from the VAB's own
+  program/tone/vag counts.
+- Vh copies the header into the VAB-2 slot (`aPbav_2`, id 3) and opens it
+  with `SsVabOpenHeadSticky`; Vb transfers the sample body from the same
+  buffer (`SsVabTransBodyPartly`).
+
+Dub variants (JP / PS1-copy) are not selected yet: on the mod those pick
+offsets *inside* `MARIA_SD_PS1.BIN` per language; the sim currently always
+uses the plain Saturn bank (or `MARIA2_SD.BIN` for the PSP Maria), which is
+the English/plain case.
