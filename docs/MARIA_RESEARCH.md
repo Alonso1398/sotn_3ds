@@ -272,3 +272,43 @@ Also confirmed by reading the mod's own pipeline
   crash).
 
 Build: `dist/SOTN3DSGPUMariaSat7.3dsx`.
+
+## Working state + open cosmetics (2026-11-20, end of session)
+
+**Saturn Maria works** (`dist/SOTN3DSGPUMariaSat7.3dsx`,
+`-DSOTN3DS_MARIA_SAT=ON`): she starts, plays her intro, animates and looks
+correct, attacks and subweapons no longer crash, and she can save/load.
+
+### Saving with Maria is safe
+
+`MOD_STATUS_FLAGS` is `g_Status.saveName[11]` - a byte **inside the saved
+PlayerStatus**, so a save carries both `info.character` (PLAYER_MARIA) and
+the Saturn/PSP choice (plus the other mod flags). `ApplySaveData` restores
+the character and `src/st/sel/32D6C.c` preserves/restores the flags around
+the save-name display, so a Saturn-Maria save reloads as Saturn Maria and a
+PSP one as PSP Maria. The save FORMAT is unchanged: files written by this
+experimental build load in the normal build.
+
+### Open: her voice bank (next)
+
+Her kick/attack lines play Richter's voice and stray familiar lines: the
+PS1/CD path selects her own VAB bank in `src/dra/cd.c` (inside the
+`g_PlayableCharacter == PLAYER_MARIA` branch: `MARIA_SD.BIN` for the Saturn
+Maria with `sdOff`/`sdLen` variants - JP dub, PS1 dub copy, PSP English -
+and `MARIA2_SD.BIN`/the same file's tail for the PSP Maria). On the sim path
+nothing picks those, so VAB 2 is the stage's/enemy bank. Fix: mirror the
+selection in `LoadFileSim`'s `SimFileType_Vh`/`Vb` cases (per-variant file +
+VAB 2 slot), the same way the player/file selection was done in `case 5`.
+
+### Open: PSP Maria specifics (user report)
+
+1. **Subweapon variants**: the PSP Maria is supposed to load HER subweapon
+   graphics (the PSP versions), but the regular ones load. Likely the same
+   class as the voice banks: the PSP Maria's weapon banks/HUD icons are
+   selected in the CD path (`cd.c`, `g_ModSubwpnIcons`/`g_ModMar2HudIcons`,
+   `mods/sotn-ultimate/src/maria_psp/mar2.c`), which the sim does not run.
+2. **Circle toggle (second subweapon)**: pressing Circle should swap her
+   current subweapon with her second one (the Saturn/PSP ability). Not
+   working on the sim path; probably the same `mar2.c`/`MOD_FLAG_MARIA_SUB2`
+   (`include/game_mod.h:223`) state, which lives in that CD-path overlay
+   code rather than in the statically linked `src/maria`.
