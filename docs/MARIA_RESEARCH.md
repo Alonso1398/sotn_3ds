@@ -234,3 +234,21 @@ Make `SPRITESHEET_PTR` follow the player overlay, as on PS1:
 Voices (unchanged): `MARIA_SD*.BIN` is only selected in `cd.c`'s CD branch;
 the sim's `Vh`/`Vb` cases need the same pair, which is why her kick plays
 Richter's voice.
+
+### FIX APPLIED: the spritesheet now follows the player overlay (build MariaSat6)
+
+- `g_PlOvlSpritesheet` is a **pointer** (`extern u8**`), matching PS1's
+  semantics where `SPRITESHEET_PTR` is the overlay's own table.
+  `src/pc/pl_arc.c` keeps the 256-entry Ric/Alucard table behind it
+  (`s_playerSheet`) and `InitPlayerArc` fills that and points to it.
+- PSP Maria's `MARIA_Load` copies `maria_sprites` into its own static
+  256-entry table and points the sheet at it (writable destination
+  preserved).
+- Saturn Maria's dispatch sets `g_PlOvlSpritesheet = MAR_richter_sprites`
+  (her overlay's 346-entry table, the one her init unpacks into and
+  repoints per frame), so `RenderEntities` and her module now read the same
+  table - the "garbled sprite with her colours" and the out-of-range index
+  crash should both be gone.
+
+Build: `dist/SOTN3DSGPUMariaSat6.3dsx`. Still open: her voice bank
+(`MARIA_SD*.BIN`, CD-path only) - the kick's Richter voice.
