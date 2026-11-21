@@ -151,3 +151,40 @@ Fix: include `PLAYER_MARIA` in that switch (her overlays use the same
 pointer-table layout as Ric's).
 
 Build: `dist/SOTN3DSGPUMariaSat5.3dsx`.
+
+### Current state: her spritesheet is parsed but the pointers are wrong
+
+`MariaSat5`: she appears with HER colours but a garbled sprite, Richter's
+voice on the kick, and any attack crashes in `RenderEntities`
+(src/dra/4B758.c:220-213):
+
+```c
+spriteData = ((u8**)SPRITESHEET_PTR)[r->spriteSheetIdx];  // g_PlOvlSpritesheet
+r->xPivot = animFrame[0] + spriteData[2];                 // <- fault
+```
+
+So `g_PlOvlSpritesheet[...]` holds an invalid pointer, i.e.
+`InitPlayerArc()`'s parse of MARIA.BIN's table produced bad entries. That
+function walks the PSX pointer table at `8*sizeof(u32)` from
+`BaseAddr = 0x8013C000` and **stops at the first entry below BaseAddr**,
+leaving the rest zero.
+
+Next step (concrete, one investigation):
+1. Compare the pointer tables of `RIC.BIN` and `MARIA.BIN` on the SD
+   (`MARIA.BIN` is "a copy of RIC's linker script", so the base should
+   match, but the mod's `build_mar.sh` may lay her data out differently).
+   If her table uses a different base or has gaps, `ParseSpritesheetTable`
+   truncates at the first gap - which explains "right colours, garbled
+   sprite": her palette loads (a CLUT upload) while the sprite pointers
+   after the gap stay zero/stale.
+2. Also check whether her module expects her images from the FILE's table
+   at all: `mods/sotn-ultimate/src/maria_saturn/*` + `mar_sprites.h`
+   (generated) suggest she may unpack embedded data instead, in which case
+   `g_PlOvlSpritesheet` must be filled from her own table (the overlay's
+   `richter_sprites`, renamed `MAR_richter_sprites`) rather than from the
+   file.
+
+Voices: the kick plays Richter's voice because her VAB bank
+(`MARIA_SD*.BIN`) is only wired in the CD path (`cd.c` computes
+`sdOff`/`sdLen` inside its `PLAYER_MARIA` branch). The sim needs the same
+pair of files selected in `LoadFileSim`'s `SimFileType_Vh`/`Vb` cases.
