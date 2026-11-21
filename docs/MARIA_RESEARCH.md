@@ -135,3 +135,19 @@ variable so the shared `sim.path = "BIN/RIC.BIN"` line cannot overwrite it
 (the first attempt did exactly that and silently changed nothing).
 
 Build: `dist/SOTN3DSGPUMariaSat4.3dsx`.
+
+### Glitched Alucard, still: the player file was loaded but never parsed
+
+After selecting MARIA.BIN/MARIA2.BIN in the sim loader, she still rendered
+as a glitched Alucard and crashed in RenderEntities with identical
+registers - because `LoadFileSim`'s `case 99` (the loaded player file)
+only ran `InitPlayerArc(file)` for **Alucard and Richter**. That function
+parses the PSX pointer table at 8*sizeof(u32) into `g_PlOvlSpritesheet`
+(rebased into a heap copy of the file); Maria's file was read into memory
+and then ignored, so her module's `MarInit` unpacked from a sprite table
+that still held leftovers.
+
+Fix: include `PLAYER_MARIA` in that switch (her overlays use the same
+pointer-table layout as Ric's).
+
+Build: `dist/SOTN3DSGPUMariaSat5.3dsx`.
