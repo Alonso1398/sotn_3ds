@@ -99,3 +99,21 @@ Build: `dist/SOTN3DSGPUMariaSat.3dsx` (8.2 MB).
 Still open: her attack-animation glitch (both variants, report pending), her
 voice banks (`MARIA_SD*.BIN`, offsets only computed in the CD path), and any
 Saturn-Maria deltas that assume overlay/CD behaviour.
+
+### Saturn Maria crash: g_api.MakeAll was NULL
+
+Dump: prefetch abort, pc=0, lr in `MAR_MarInit`. Disassembly showed
+`ldr r3, [r9, #0xEC]` / `blx r3` with r9 = `&g_api`, and GameApi's field at
+0xEC is **MakeAll**. `src/pc/sotn.c` set `api.MakeAll = NULL` (the PC
+port's player code never called it), but the mod's Saturn Maria calls
+`g_api.MakeAll()` at the end of `MarInit`
+(`mods/sotn-ultimate/src/maria_saturn/mar_attacks.h:874`) to recompute her
+stats after editing `subweapons_def`.
+
+Fix: `api.MakeAll = make_all;`.
+
+Build: `dist/SOTN3DSGPUMariaSat2.3dsx`.
+
+Note: `api.func_psp_0913FA28` / `func_psp_0913F960` are also NULL, but
+neither the Ric module nor src/maria references them, so they are not the
+PSP Maria glitch.
