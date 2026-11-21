@@ -117,3 +117,21 @@ Build: `dist/SOTN3DSGPUMariaSat2.3dsx`.
 Note: `api.func_psp_0913FA28` / `func_psp_0913F960` are also NULL, but
 neither the Ric module nor src/maria references them, so they are not the
 PSP Maria glitch.
+
+### "Maria rendered as a glitched Alucard" + crash in RenderEntities
+
+Dump: data abort in `RenderEntities` (src/dra/4B758.c:220). Root cause is
+not that line: the PlayStation simulacrum's player-file loader
+(`LoadFileSim`, `case 5`) returned early for `PLAYER_MARIA` after
+`InitPlayerMaria()`, so her **overlay file was never loaded** - she kept
+whatever sprite/animation data was in the player buffers (Richter's),
+hence the glitched Alucard look, and the bogus sprite pointers then faulted
+during entity rendering.
+
+Fix (src/pc/sim_pc.c): the case now also selects her file -
+`BIN/MARIA2.BIN` when `MOD_MARIA_PSP()`, `BIN/MARIA.BIN` otherwise (the same
+pair `src/dra/cd.c` picks on the CD path) - through a local `playerFile`
+variable so the shared `sim.path = "BIN/RIC.BIN"` line cannot overwrite it
+(the first attempt did exactly that and silently changed nothing).
+
+Build: `dist/SOTN3DSGPUMariaSat4.3dsx`.
