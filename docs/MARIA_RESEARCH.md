@@ -330,3 +330,12 @@ Dub variants (JP / PS1-copy) are not selected yet: on the mod those pick
 offsets *inside* `MARIA_SD_PS1.BIN` per language; the sim currently always
 uses the plain Saturn bank (or `MARIA2_SD.BIN` for the PSP Maria), which is
 the English/plain case.
+
+### Voice bank hang: fail-soft (build MariaSat9)
+
+MariaSat8 hung on the loading screen for both variants: the new Vh branch
+returned -1 when her bank file was unreadable/missing, and the loader treats
+<0 as "not ready yet" - so it waited forever. Now the branches only take
+over when the bank actually loaded and opened (otherwise they fall through
+to the stage bank), and the Vb branch only replaces the body when the VAB
+slot is her id (3).
