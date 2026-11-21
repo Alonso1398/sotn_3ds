@@ -252,3 +252,23 @@ Richter's voice.
 
 Build: `dist/SOTN3DSGPUMariaSat6.3dsx`. Still open: her voice bank
 (`MARIA_SD*.BIN`, CD-path only) - the kick's Richter voice.
+
+### Why MariaSat6 still showed Ric's sprites: ordering
+
+`InitPlayerArc()` (the file parse) runs **after** `InitPlayerMaria()` and my
+Saturn assignment (it re-pointed `g_PlOvlSpritesheet` at the file-parsed
+table). MariaSat7: the parse still fills Ric's table but only *adopts* it
+for non-Maria characters, so Maria's overlay-set sheet survives.
+
+Also confirmed by reading the mod's own pipeline
+(`src/ric/pl_blueprints.c`, MOD_MARIA_SAT):
+- `MarDecodeSprites()` runs from the player update, per frame: for the
+  PLAYER and its three afterimages it takes `spritebank0[animCurFrame]`,
+  and when the sprite's flag 0x8000 marks an LZSS image it unpacks into
+  `mar_buf[i]` and repoints `richter_sprites[idx]` at the buffer.
+- So the renderer MUST read her 346-entry `richter_sprites` (PS1: the
+  overlay table at 0x8013C020). Reading Ric's file table gives compressed
+  blobs interpreted as images (garbled sprite, absurd sizes -> the attack
+  crash).
+
+Build: `dist/SOTN3DSGPUMariaSat7.3dsx`.
