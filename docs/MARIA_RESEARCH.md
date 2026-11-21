@@ -188,3 +188,49 @@ Voices: the kick plays Richter's voice because her VAB bank
 (`MARIA_SD*.BIN`) is only wired in the CD path (`cd.c` computes
 `sdOff`/`sdLen` inside its `PLAYER_MARIA` branch). The sim needs the same
 pair of files selected in `LoadFileSim`'s `SimFileType_Vh`/`Vb` cases.
+
+### ROOT CAUSE of the garbled sprite + attack crash: the spritesheet indirection
+
+Decoded both overlay files directly (pointer tables at 8*sizeof(u32), base
+0x8013C000): **MARIA.BIN and MARIA2.BIN tables are valid, no gaps** - so the
+earlier "truncated parse" theory is disproven.
+
+The real mismatch is *which* sprite table the renderer reads:
+
+| | sprite table the renderer uses | size |
+|---|---|---|
+| PS1 (retail) | `SPRITESHEET_PTR = 0x8013C020` = **the player overlay's own `richter_sprites[]`** | per overlay (her build: **346**) |
+| this port | `SPRITESHEET_PTR = g_PlOvlSpritesheet` = a DRA-side array | **256** (sized for Ric's 197) |
+
+The mod's Saturn Maria (`mods/sotn-ultimate/src/maria_saturn/`, comment at
+`src/ric/pl_blueprints.c:535`) embeds her images LZSS-packed
+(`mar_sprites.h`: `MAR_SPRITE_COUNT 346`) and unpacks them into **her
+overlay's** `richter_sprites[]`, repointing entries there as frames are
+shown (`MarBufRelease`/`mar_blank`). Because our renderer reads the
+DRA-side 256-entry array instead:
+
+- her 346-entry table is invisible to `RenderEntities` (it reads the file's
+  197-entry table) -> **garbled sprite with her colours** (palette loads,
+  the pixels/pointers are Ric's);
+- any frame whose index is >= 256 makes `((u8**)SPRITESHEET_PTR)[idx]` read
+  past our array -> a garbage pointer -> the **data abort in
+  `RenderEntities`** on attack (her attacks use high sheet indices).
+
+Ric is unaffected (his overlay table *is* the file table, 197 entries).
+
+### Fix (next, one refactor)
+
+Make `SPRITESHEET_PTR` follow the player overlay, as on PS1:
+- turn `g_PlOvlSpritesheet[256]` (src/pc/pl_arc.c) into a **pointer**
+  `u8** g_PlOvlSpritesheet`, defaulting to Ric's file-parsed table;
+- for Saturn Maria, point it at her overlay's table
+  (`MAR_richter_sprites`, 346 entries) instead - the same place
+  `MAR_player`'s sprites field already points, so her repointing writes and
+  `RenderEntities`'s reads stay consistent;
+- PSP Maria keeps the file table (her `src/maria/ovl_load.c` memcpys
+  `maria_sprites` into it, so keep a writable destination for that path);
+- keep `InitPlayerArc` filling the Ric table as today.
+
+Voices (unchanged): `MARIA_SD*.BIN` is only selected in `cd.c`'s CD branch;
+the sim's `Vh`/`Vb` cases need the same pair, which is why her kick plays
+Richter's voice.
