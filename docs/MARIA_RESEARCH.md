@@ -408,3 +408,22 @@ generator's padding).
 
 Fixed: the loader copies the headers from 0x0000 / 0x10000 and transfers the
 bodies from 0x1800 / 0x11000 with the CD path's sizes.
+
+### Voices: the substitution never ran for the sample bodies (build MariaSat13)
+
+Careful reading of the sim's VAB table (`D_800A036C`, src/pc/sim_pc.c) found
+it: the **VH entries stage at `aPbav_0` / `aPbav_1`, but the VB entries stage
+at `D_80280000`** (one shared buffer). My substitution matched on
+`sim.addr == aPbav_0 || aPbav_1`, which is true for the headers and *never*
+for the bodies - so the game got HER headers (vab 1/2) with the RETAIL
+sample bodies from the disc image: exactly "wrong sounds, same as before".
+
+Fix: identify the bank by the table index - 2 = `SD_RIH.VH`, 3 =
+`SD_RIH.VB`, 4 = `SD_MAR.VH`, 5 = `SD_MAR.VB` - and open/transfer the right
+bank of her file for each (headers from 0x0000/0x10000, bodies from
+0x1800/0x11000 with the CD path's sizes).
+
+Also verified for this build: the file is `ver 7`, so the engine uses 0x80
+program slots; her vag-offset table really does sit at 0xE20 (bank A) /
+0xC20 (bank B) - the "compact" position holds 0xFFFF garbage - so copying
+the padded VH (0x1020 / 0xE20) is correct.
