@@ -339,3 +339,30 @@ returned -1 when her bank file was unreadable/missing, and the loader treats
 over when the bank actually loaded and opened (otherwise they fall through
 to the stage bank), and the Vb branch only replaces the body when the VAB
 slot is her id (3).
+
+### Voices: the correct slots (build MariaSat10)
+
+Field symptom after MariaSat9: enemies started using HER sounds (e.g. blood
+zombie deaths, venom spits) while Richter's game was fine. Cause: her bank
+had been loaded into the **stage** VAB slot (aPbav_2 / id 3).
+
+The mod's own comment (src/dra/cd.c, RichterPrg load) says it: her overlay's
+load "goes on to VAB/SD_RIH (**vab 1**) and VAB/SD_MAR (**vab 2**, the
+prologue's Maria); for her those four CdFiles read BIN/MARIA_SD.BIN, her two
+banks laid out as those files are". So:
+
+- `MARIA_SD.BIN` / `MARIA2_SD.BIN` contain **two consecutive VABs**
+  (bank A = her voice -> vab 1 / `aPbav_0`; bank B = prologue Maria ->
+  vab 2 / `aPbav_1`);
+- the stage bank (vab 3 / `aPbav_2`) must stay the stage's.
+
+Now the sim substitutes only those two ids (`SimFileType_Vh`/`Vb`, the
+`fileId & 0x8000` path): it finds the second `pBAV` in the file for the bank
+boundary, computes each header length from the VAB tables, opens each bank
+in its own slot and transfers its body. The stage-bank takeovers from
+MariaSat8/9 are gone (they were the bug).
+
+Note: the game data is read from `game.bin` through the ISO reader, so
+`disks/us/...` paths resolve inside the image - no loose `disks/` folder is
+needed (the earlier fail-soft was still right: a missing bank must never
+hang the loader).
