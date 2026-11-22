@@ -366,3 +366,16 @@ Note: the game data is read from `game.bin` through the ISO reader, so
 `disks/us/...` paths resolve inside the image - no loose `disks/` folder is
 needed (the earlier fail-soft was still right: a missing bank must never
 hang the loader).
+
+### Voices: padded VH sizes (build MariaSat11)
+
+MariaSat10 played sounds "different but still not expected": the VAB tables
+give a *dense* header length (0x780 / 0x530), but the mod's disc builder
+pads the VH files to the retail sizes -
+`gen_mar_sounds.py`: `VH_LEN = {1: 0x1020, 2: 0xE20}` ("the VHs keep
+SD_RIH's and SD_MAR's sizes"), which are exactly the byte counts
+`src/dra/cd.c` transfers (`g_LbaSdRihVh` size 0x1020, `g_LbaSdMarVh`
+0xE20). Using the dense length shifted every sample body by ~0x180 bytes.
+
+Now: bank A header 0x1020 at 0x0, bank B found at the second `pBAV`
+(0x10000 in both files), bank B header 0xE20; bodies follow each header.
