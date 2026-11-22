@@ -379,3 +379,32 @@ SD_RIH's and SD_MAR's sizes"), which are exactly the byte counts
 
 Now: bank A header 0x1020 at 0x0, bank B found at the second `pBAV`
 (0x10000 in both files), bank B header 0xE20; bodies follow each header.
+
+### Voices: the real file layout is sector-based (build MariaSat12)
+
+The generator's build step is explicit
+(`gen_mar_sounds.py:493`):
+
+```python
+data = (pad(vh1, LAYOUT_SECTORS[0]) + pad(vb1, LAYOUT_SECTORS[1]) +
+        pad(vh2, LAYOUT_SECTORS[2]) + pad(vb2))
+LAYOUT_SECTORS = (3, 29, 2)
+```
+
+so MARIA_SD.BIN / MARIA2_SD.BIN hold:
+
+| block | file offset | transfer size (src/dra/cd.c) |
+|---|---|---|
+| VH A (her voice, vab 1) | 0x0000 | 0x1020 |
+| VB A | **0x1800** (3 sectors) | 0xE190 |
+| VH B (prologue Maria, vab 2) | **0x10000** (3+29) | 0xE20 |
+| VB B | **0x11000** (+2 sectors) | 0xFBF0 (vab2Len) |
+
+The previous attempts used the transfer SIZES as offsets
+(0x1020 / bankB+0xE20), which misplaces every sample: the first bank's body
+by 0x7E0 bytes, the second's by 0x1E0. Verified against the file: `pBAV` at
+0x00000 and 0x10000, size 0x21000 (0x11000 + 0xFBF0 rounds to it with the
+generator's padding).
+
+Fixed: the loader copies the headers from 0x0000 / 0x10000 and transfers the
+bodies from 0x1800 / 0x11000 with the CD path's sizes.
