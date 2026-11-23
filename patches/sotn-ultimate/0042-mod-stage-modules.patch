@@ -1,0 +1,61 @@
+Statically linked mod-only stages (GDN, PRS)
+
+The mod's own areas are not src/st stages: their sources live under
+mods/sotn-ultimate/src/{garden/gdn,prison/prs} with their own gen/ (and a
+gen/us/ sprite bank set). Both define the overlay descriptor directly
+(Overlay g_Overlay in header.c) instead of the PC wrappers' Psyz_ModuleStart,
+so they get a wrapper each that copies the (renamed) overlay over the engine's,
+exactly like the vanilla stage wrappers.
+
+Also needed: their sprite banks live in gen/us/sprites.c, headers like
+"../pad2_anim_debug.h" resolve against a child of src/st, hence the extra
+include dir for mod stages in port/3ds/CMakeLists.txt, and nine colliding
+enemy symbols (Slinger family etc.) added to stage_dup_syms.cmake.
+
+--- a/src/pc/stages/stage_gdn.c
++++ b/src/pc/stages/stage_gdn.c
+@@
++// Underground Garden - a stage that only exists in the SOTN Ultimate mod
++// (mods/sotn-ultimate/src/garden/gdn). Statically linked on the 3DS.
++#include <psyz/module.h>
++#include <game.h>
++#include <string.h>
++#include "overlay.h"
++
++extern Overlay g_Overlay; // GDN_g_Overlay after the per-stage renaming
++
++void Psyz_ModuleStart(void* param) {
++    Overlay* o = param;
++    memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay));
++}
++
++void Psyz_ModuleStop(void) {}
++
+--- a/src/pc/stages/stage_prs.c
++++ b/src/pc/stages/stage_prs.c
+@@
++// Cursed Prison - a mod-only stage (mods/sotn-ultimate/src/prison/prs).
++#include <psyz/module.h>
++#include <game.h>
++#include <string.h>
++#include "overlay.h"
++
++extern Overlay g_Overlay; // PRS_g_Overlay after the per-stage renaming
++
++void Psyz_ModuleStart(void* param) {
++    Overlay* o = param;
++    memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay));
++}
++
++void Psyz_ModuleStop(void) {}
+
+--- a/tools/psyz/psyz/src/platform/3ds/3ds_module.c
++++ b/tools/psyz/psyz/src/platform/3ds/3ds_module.c
+@@
++extern void GDN_ModuleStart(void* param) __attribute__((weak));
++extern void GDN_ModuleStop(void) __attribute__((weak));
++extern void PRS_ModuleStart(void* param) __attribute__((weak));
++extern void PRS_ModuleStop(void) __attribute__((weak));
+@@
++    {"gdn", GDN_ModuleStart, GDN_ModuleStop},
++    {"prs", PRS_ModuleStart, PRS_ModuleStop},

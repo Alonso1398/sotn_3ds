@@ -722,4 +722,16 @@ set(STAGE_DUP_SYMS
     v2
     v3
     g_ModRoomsLayersNative
-)
+
+    EntitySlinger
+    EntitySlingerPieces
+    EntitySlingerRib
+    SlingerAttackCheck
+    g_EInitSlinger
+    g_EInitSlingerPieces
+    g_EInitSlingerRib
+    stage_placeholder_wrp
+    stage_title_wrp_jp
+    EntityModGargoyle
+    EntityModGargoyleDebris
+    EntityModGargoylePedestal)

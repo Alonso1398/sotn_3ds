@@ -1743,3 +1743,139 @@ set(GAME_SOURCE_FILES_RIC_MARIA
     ${CMAKE_CURRENT_SOURCE_DIR}/ric_maria/pl_whip.c
     ${CMAKE_CURRENT_SOURCE_DIR}/ric_maria/spritebanks.c
 )
+
+set(GAME_SOURCE_FILES_STAGE_GDN
+    ${REPO}/src/pc/stages/stage_gdn.c
+    ${REPO}/mods/sotn-ultimate/src/garden/gdn/background_block_init.c
+    ${REPO}/mods/sotn-ultimate/src/garden/gdn/bss.c
+    ${REPO}/mods/sotn-ultimate/src/garden/gdn/cluts.c
+    ${REPO}/mods/sotn-ultimate/src/garden/gdn/collision.c
+    ${REPO}/mods/sotn-ultimate/src/garden/gdn/create_entity.c
+    ${REPO}/mods/sotn-ultimate/src/garden/gdn/d_prize_drops.c
+    ${REPO}/mods/sotn-ultimate/src/garden/gdn/e_breakable.c
+    ${REPO}/mods/sotn-ultimate/src/garden/gdn/e_collect.c
+    ${REPO}/mods/sotn-ultimate/src/garden/gdn/e_init.c
+    ${REPO}/mods/sotn-ultimate/src/garden/gdn/e_lock_camera.c
+    ${REPO}/mods/sotn-ultimate/src/garden/gdn/e_misc.c
+    ${REPO}/mods/sotn-ultimate/src/garden/gdn/e_particles.c
+    ${REPO}/mods/sotn-ultimate/src/garden/gdn/e_red_door.c
+    ${REPO}/mods/sotn-ultimate/src/garden/gdn/e_red_door_tiles.c
+    ${REPO}/mods/sotn-ultimate/src/garden/gdn/e_room_bg.c
+    ${REPO}/mods/sotn-ultimate/src/garden/gdn/e_room_fg.c
+    ${REPO}/mods/sotn-ultimate/src/garden/gdn/e_stage_name.c
+    ${REPO}/mods/sotn-ultimate/src/garden/gdn/graphics_banks.c
+    ${REPO}/mods/sotn-ultimate/src/garden/gdn/header.c
+    ${REPO}/mods/sotn-ultimate/src/garden/gdn/layers.c
+    ${REPO}/mods/sotn-ultimate/src/garden/gdn/popup.c
+    ${REPO}/mods/sotn-ultimate/src/garden/gdn/prim_helpers.c
+    ${REPO}/mods/sotn-ultimate/src/garden/gdn/sprite_banks.c
+    ${REPO}/mods/sotn-ultimate/src/garden/gdn/st_common.c
+    ${REPO}/mods/sotn-ultimate/src/garden/gdn/st_update.c
+    ${REPO}/mods/sotn-ultimate/src/garden/gdn/stage_data.c
+    ${REPO}/mods/sotn-ultimate/src/garden/gdn/gen/e_laydef.c
+    ${REPO}/mods/sotn-ultimate/src/garden/gdn/gen/e_layout.c
+    ${REPO}/mods/sotn-ultimate/src/garden/gdn/gen/rooms.c
+    ${REPO}/mods/sotn-ultimate/src/garden/gdn/gen/us/sprites.c
+)
+
+set(GAME_SOURCE_FILES_STAGE_PRS
+    ${REPO}/src/pc/stages/stage_prs.c
+    ${REPO}/mods/sotn-ultimate/src/prison/prs/background_block_init.c
+    ${REPO}/mods/sotn-ultimate/src/prison/prs/bss.c
+    ${REPO}/mods/sotn-ultimate/src/prison/prs/cluts.c
+    ${REPO}/mods/sotn-ultimate/src/prison/prs/collision.c
+    ${REPO}/mods/sotn-ultimate/src/prison/prs/create_entity.c
+    ${REPO}/mods/sotn-ultimate/src/prison/prs/d_prize_drops.c
+    ${REPO}/mods/sotn-ultimate/src/prison/prs/e_breakable.c
+    ${REPO}/mods/sotn-ultimate/src/prison/prs/e_collect.c
+    ${REPO}/mods/sotn-ultimate/src/prison/prs/e_init.c
+    ${REPO}/mods/sotn-ultimate/src/prison/prs/e_lock_camera.c
+    ${REPO}/mods/sotn-ultimate/src/prison/prs/e_misc.c
+    ${REPO}/mods/sotn-ultimate/src/prison/prs/e_particles.c
+    ${REPO}/mods/sotn-ultimate/src/prison/prs/e_red_door.c
+    ${REPO}/mods/sotn-ultimate/src/prison/prs/e_red_door_tiles.c
+    ${REPO}/mods/sotn-ultimate/src/prison/prs/e_room_bg.c
+    ${REPO}/mods/sotn-ultimate/src/prison/prs/e_room_fg.c
+    ${REPO}/mods/sotn-ultimate/src/prison/prs/e_stage_name.c
+    ${REPO}/mods/sotn-ultimate/src/prison/prs/graphics_banks.c
+    ${REPO}/mods/sotn-ultimate/src/prison/prs/header.c
+    ${REPO}/mods/sotn-ultimate/src/prison/prs/layers.c
+    ${REPO}/mods/sotn-ultimate/src/prison/prs/popup.c
+    ${REPO}/mods/sotn-ultimate/src/prison/prs/prim_helpers.c
+    ${REPO}/mods/sotn-ultimate/src/prison/prs/sprite_banks.c
+    ${REPO}/mods/sotn-ultimate/src/prison/prs/st_common.c
+    ${REPO}/mods/sotn-ultimate/src/prison/prs/st_update.c
+    ${REPO}/mods/sotn-ultimate/src/prison/prs/stage_data.c
+    ${REPO}/mods/sotn-ultimate/src/prison/prs/gen/e_laydef.c
+    ${REPO}/mods/sotn-ultimate/src/prison/prs/gen/e_layout.c
+    ${REPO}/mods/sotn-ultimate/src/prison/prs/gen/rooms.c
+    ${REPO}/mods/sotn-ultimate/src/prison/prs/gen/us/sprites.c
+)
+
+set(GAME_SOURCE_FILES_STAGE_RGDN
+    ${REPO}/src/pc/stages/stage_rgdn.c
+    ${REPO}/mods/sotn-ultimate/src/garden/rgdn/background_block_init.c
+    ${REPO}/mods/sotn-ultimate/src/garden/rgdn/bss.c
+    ${REPO}/mods/sotn-ultimate/src/garden/rgdn/cluts.c
+    ${REPO}/mods/sotn-ultimate/src/garden/rgdn/collision.c
+    ${REPO}/mods/sotn-ultimate/src/garden/rgdn/create_entity.c
+    ${REPO}/mods/sotn-ultimate/src/garden/rgdn/d_prize_drops.c
+    ${REPO}/mods/sotn-ultimate/src/garden/rgdn/e_breakable.c
+    ${REPO}/mods/sotn-ultimate/src/garden/rgdn/e_collect.c
+    ${REPO}/mods/sotn-ultimate/src/garden/rgdn/e_init.c
+    ${REPO}/mods/sotn-ultimate/src/garden/rgdn/e_lock_camera.c
+    ${REPO}/mods/sotn-ultimate/src/garden/rgdn/e_misc.c
+    ${REPO}/mods/sotn-ultimate/src/garden/rgdn/e_particles.c
+    ${REPO}/mods/sotn-ultimate/src/garden/rgdn/e_red_door.c
+    ${REPO}/mods/sotn-ultimate/src/garden/rgdn/e_red_door_tiles.c
+    ${REPO}/mods/sotn-ultimate/src/garden/rgdn/e_room_bg.c
+    ${REPO}/mods/sotn-ultimate/src/garden/rgdn/e_room_fg.c
+    ${REPO}/mods/sotn-ultimate/src/garden/rgdn/e_stage_name.c
+    ${REPO}/mods/sotn-ultimate/src/garden/rgdn/graphics_banks.c
+    ${REPO}/mods/sotn-ultimate/src/garden/rgdn/header.c
+    ${REPO}/mods/sotn-ultimate/src/garden/rgdn/layers.c
+    ${REPO}/mods/sotn-ultimate/src/garden/rgdn/popup.c
+    ${REPO}/mods/sotn-ultimate/src/garden/rgdn/prim_helpers.c
+    ${REPO}/mods/sotn-ultimate/src/garden/rgdn/sprite_banks.c
+    ${REPO}/mods/sotn-ultimate/src/garden/rgdn/st_common.c
+    ${REPO}/mods/sotn-ultimate/src/garden/rgdn/st_update.c
+    ${REPO}/mods/sotn-ultimate/src/garden/rgdn/stage_data.c
+    ${REPO}/mods/sotn-ultimate/src/garden/rgdn/gen/e_laydef.c
+    ${REPO}/mods/sotn-ultimate/src/garden/rgdn/gen/e_layout.c
+    ${REPO}/mods/sotn-ultimate/src/garden/rgdn/gen/rooms.c
+    ${REPO}/mods/sotn-ultimate/src/garden/rgdn/gen/us/sprites.c
+)
+
+set(GAME_SOURCE_FILES_STAGE_RPRS
+    ${REPO}/src/pc/stages/stage_rprs.c
+    ${REPO}/mods/sotn-ultimate/src/prison/rprs/background_block_init.c
+    ${REPO}/mods/sotn-ultimate/src/prison/rprs/bss.c
+    ${REPO}/mods/sotn-ultimate/src/prison/rprs/cluts.c
+    ${REPO}/mods/sotn-ultimate/src/prison/rprs/collision.c
+    ${REPO}/mods/sotn-ultimate/src/prison/rprs/create_entity.c
+    ${REPO}/mods/sotn-ultimate/src/prison/rprs/d_prize_drops.c
+    ${REPO}/mods/sotn-ultimate/src/prison/rprs/e_breakable.c
+    ${REPO}/mods/sotn-ultimate/src/prison/rprs/e_collect.c
+    ${REPO}/mods/sotn-ultimate/src/prison/rprs/e_init.c
+    ${REPO}/mods/sotn-ultimate/src/prison/rprs/e_lock_camera.c
+    ${REPO}/mods/sotn-ultimate/src/prison/rprs/e_misc.c
+    ${REPO}/mods/sotn-ultimate/src/prison/rprs/e_particles.c
+    ${REPO}/mods/sotn-ultimate/src/prison/rprs/e_red_door.c
+    ${REPO}/mods/sotn-ultimate/src/prison/rprs/e_red_door_tiles.c
+    ${REPO}/mods/sotn-ultimate/src/prison/rprs/e_room_bg.c
+    ${REPO}/mods/sotn-ultimate/src/prison/rprs/e_room_fg.c
+    ${REPO}/mods/sotn-ultimate/src/prison/rprs/e_stage_name.c
+    ${REPO}/mods/sotn-ultimate/src/prison/rprs/graphics_banks.c
+    ${REPO}/mods/sotn-ultimate/src/prison/rprs/header.c
+    ${REPO}/mods/sotn-ultimate/src/prison/rprs/layers.c
+    ${REPO}/mods/sotn-ultimate/src/prison/rprs/popup.c
+    ${REPO}/mods/sotn-ultimate/src/prison/rprs/prim_helpers.c
+    ${REPO}/mods/sotn-ultimate/src/prison/rprs/sprite_banks.c
+    ${REPO}/mods/sotn-ultimate/src/prison/rprs/st_common.c
+    ${REPO}/mods/sotn-ultimate/src/prison/rprs/st_update.c
+    ${REPO}/mods/sotn-ultimate/src/prison/rprs/stage_data.c
+    ${REPO}/mods/sotn-ultimate/src/prison/rprs/gen/e_laydef.c
+    ${REPO}/mods/sotn-ultimate/src/prison/rprs/gen/e_layout.c
+    ${REPO}/mods/sotn-ultimate/src/prison/rprs/gen/rooms.c
+    ${REPO}/mods/sotn-ultimate/src/prison/rprs/gen/us/sprites.c
+)

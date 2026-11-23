@@ -185,3 +185,36 @@ Order of value: **NO1** first (9 dead connections - the single biggest win),
 then RLIB (its tables are all that block it), then RNO3/RNO4 (also need the
 `s16**`/`SpriteParts*` wiring, so data alone is not enough), then TEK/RARE/RDAI
 (little or no content value).
+
+## Batch 3 progress: the mod areas GDN + PRS linked (`dist/SOTN3DSGPULink7.3dsx`)
+
+31 stages now. Underground Garden and Cursed Prison both link, plus their
+`rgdn`/`rprs` source lists are prepared but **not** enabled (blocker below).
+
+What mod stages needed beyond the vanilla recipe:
+
+1. **A module wrapper each** - they define `Overlay g_Overlay` in their own
+   `header.c` (no `Psyz_ModuleStart`), so `src/pc/stages/stage_gdn.c` /
+   `stage_prs.c` copy the renamed overlay over the engine's, like the vanilla
+   wrappers (`patches/sotn-ultimate/0042-...`).
+2. **`gen/us/` sprite banks** - `sprites_gdn_N` live in `gen/us/sprites.c`,
+   not `gen/`; both subdirs are in the source lists.
+3. **Include dir reparenting** - mod sources share vanilla headers that include
+   `"../pad2_anim_debug.h"`, which only resolves against a *child* of `src/st`;
+   mod stages therefore also get `src/st/st0` on their include path.
+4. **Nine more renaming entries** - the mod areas reuse retail enemy code
+   (`EntitySlinger*`, `g_EInitSlinger*`, `SlingerAttackCheck`, plus two
+   `stage_*` globals) that collides with NO0; added to `stage_dup_syms.cmake`.
+
+### RGDN/RPRS (inverted twins): blocked on a 3-argument AnimateEntity
+
+Compiling them fails on mod enemy headers, e.g.
+`mods/sotn-ultimate/src/enemies/e_cave_troll.h:216`:
+`AnimateEntity(anim_turn, self, explosion)` - a **3-argument** form, while
+`include/stage.h` declares `u8 AnimateEntity(u8 frames[], Entity* entity);`.
+The mod's own decomp fork declares the 3-arg variant; this tree does not, and
+its C implementation is 2-arg. Fixing it properly means either teaching
+`include/stage.h` a compat macro that accepts both arities, or porting the
+mod's 3-arg semantics (the third parameter is its "explosion" variant) - not a
+one-liner, so it is parked. `rgdn`/`rprs` source lists and wrappers stay in the
+tree, one `LINKED_STAGES` line away once that is solved.

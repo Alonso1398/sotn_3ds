@@ -53,6 +53,11 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/weapon_sources.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/stage_dup_syms.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/ric_maria_rename.cmake")
 
+set(SOTN3DS_STAGE_SRC_GDN "${UPSTREAM_DIR}/mods/sotn-ultimate/src/garden/gdn")
+set(SOTN3DS_STAGE_SRC_RGDN "${UPSTREAM_DIR}/mods/sotn-ultimate/src/garden/rgdn")
+set(SOTN3DS_STAGE_SRC_PRS "${UPSTREAM_DIR}/mods/sotn-ultimate/src/prison/prs")
+set(SOTN3DS_STAGE_SRC_RPRS "${UPSTREAM_DIR}/mods/sotn-ultimate/src/prison/rprs")
+
 set(SOTN3DS_LINKED_STAGES
     SEL
     NZ0
@@ -69,6 +74,8 @@ set(SOTN3DS_LINKED_STAGES
     ARE
     WRP
     DRE
+    GDN
+    PRS
     MAD
     ST0
     TOP
@@ -215,8 +222,21 @@ foreach(stage ${SOTN3DS_LINKED_STAGES})
         set_property(SOURCE ${src} APPEND PROPERTY COMPILE_DEFINITIONS ${defs})
         # `#include <gen/...>` in the stage sources resolves against its own
         # stage directory (per-source, so stages cannot cross-wire headers).
+        # Mod-only stages live outside src/st (see SOTN3DS_STAGE_SRC_<NAME>)
+        if(DEFINED SOTN3DS_STAGE_SRC_${stage})
+            set(stage_src_dir "${SOTN3DS_STAGE_SRC_${stage}}")
+        else()
+            set(stage_src_dir "${REPO}/src/st/${stage_dir}")
+        endif()
         set_property(SOURCE ${src} APPEND PROPERTY INCLUDE_DIRECTORIES
-            "${REPO}/src/st/${stage_dir}")
+            "${stage_src_dir}")
+        # Mod stages share vanilla headers that resolve paths like
+        # "../pad2_anim_debug.h" against a child of src/st, so give them one
+        # (the reparenting is what makes those includes resolve).
+        if(DEFINED SOTN3DS_STAGE_SRC_${stage})
+            set_property(SOURCE ${src} APPEND PROPERTY INCLUDE_DIRECTORIES
+                "${REPO}/src/st/st0")
+        endif()
     endforeach()
 endforeach()
 
