@@ -308,10 +308,15 @@ Final design, on hardware:
   otherwise a second pass draws `GFX_RIGHT`;
 - `STEREO_MAX_PX 5.0f` = screen pixels of parallax at the extreme plane,
   slider-scaled;
-- **HUD/UI pinned to the screen plane**: OT slots >= `0x1E0` get depth 0
-  (`SOTN3DS_HUD_SLOT_MIN`). `DrawHud()` creates its primitives at priority
-  `0x1EE`-`0x1F0` (`src/dra/5F60C.c`) against 0x10-0xC0 for gameplay, and the
-  map screen/menus/dim overlays share the band, so they are pinned too.
+- **HUD/UI at one fixed front-most plane**: OT slots >= `0x1E0` get depth
+  `+0.5` (`SOTN3DS_HUD_SLOT_MIN` / `SOTN3DS_HUD_DEPTH`). `DrawHud()` creates its
+  primitives at priority `0x1EE`-`0x1F0` (`src/dra/5F60C.c`) against 0x10-0xC0
+  for gameplay, and the map screen/menus/dim overlays share the band.
+  Pinning the HUD to the *screen plane* (depth 0) was tried first and rejected
+  on hardware: sharing the scene's middle plane made the HUD visually squash
+  every element that popped forward. In front, the separation is unambiguous
+  (the 3DS convention), and one fixed value keeps the whole HUD on a single
+  plane instead of the slightly different slot-derived depths it had before.
 
 Measured on hardware: **60 fps with the slider up**, same as with it down. The
 occasional slowdowns also happen with 3D off and predate this work, so they are

@@ -102,9 +102,11 @@ static int u_stereo = -1;
 #define STEREO_MAX_PX 5.0f
 // Depth of the primitive being recorded, from the OT slot (0 .. 0.5).
 static float cur_depth;
-// OT slots at or above this belong to the HUD/UI, which is pinned to the
-// screen plane. See draw_depth() in C3D_PushPrim.
+// OT slots at or above this belong to the HUD/UI (see C3D_PushPrim): they get
+// one fixed front-most depth so the HUD reads as a plane in front of the
+// scene. +/-0.5 is the full depth range, so 0.5 is "closest to the viewer".
 #define SOTN3DS_HUD_SLOT_MIN 0x1E0
+#define SOTN3DS_HUD_DEPTH 0.5f
 static DVLB_s* dvlb;
 static shaderProgram_s program;
 static C3D_AttrInfo attr;
@@ -1042,12 +1044,15 @@ static int C3D_PushPrim(u_long* words, int max_len) {
     // (z in [0, w] like Direct3D); a negative-only or positive-only range
     // tells us which half survives, and the parallax sign is carried by the
     // uniform, so the mapping choice does not affect the stereo direction.
-    // HUD and UI are pinned to the screen plane (depth 0): DrawHud() creates
-    // its primitives with priority 0x1EE-0x1F0 (src/dra/5F60C.c) while
-    // gameplay layers and entities use 0x10-0xC0, so the band is unambiguous.
-    // The map screen, menus and dim overlays share it and are pinned too.
+    // HUD and UI get a single fixed FRONT-most depth: DrawHud() creates its
+    // primitives with priority 0x1EE-0x1F0 (src/dra/5F60C.c) while gameplay
+    // layers and entities use 0x10-0xC0, so the band is unambiguous. Fixed
+    // (not slot-derived) so the whole HUD is one clean plane, and in front of
+    // the scene rather than on its middle plane - at depth 0 the HUD visually
+    // squashed everything that popped forward (hardware report). The map
+    // screen, menus and dim overlays share the band and come along.
     if (slot >= SOTN3DS_HUD_SLOT_MIN) {
-        cur_depth = 0.0f;
+        cur_depth = SOTN3DS_HUD_DEPTH;
     } else {
         cur_depth = (float)slot * (0.5f / 511.0f);
     }
