@@ -156,3 +156,39 @@ mul r0, u_stereo.xyyy, inpos.zzzz
 add outpos.xy, inpos.xy, r0.xy
 mov outpos.zw, inpos.zw
 ```
+
+## Hardware test 3: black again (fixed in 3D4) - the second output-register rule
+
+`SOTN3DSGPU3D3.3dsx` was black on both screens again, with the shader
+corrected to write `outpos.xy` and `outpos.zw` in two instructions and never
+read the output. Comparing the three shaders that have been on hardware:
+
+| shader shape | result |
+|---|---|
+| `add outpos.xy, inpos.xy, r0.xy` + `mov outpos.zw, inpos.zw` (partial writes) | **black** |
+| `mov outpos, inpos` + `add outpos.xy, outpos.xy, r0.xy` (full write, but reads the output) | renders, **garbled** half-triangles |
+| `mov outpos, r1` alone (full write from a temp) | correct (3D4) |
+
+So the PICA200 vertex shader needs **both**:
+
+1. output registers are **write-only** - never use `outpos` as a source, and
+2. an output register must be written **whole, in a single instruction** -
+   masking the write across two instructions (`outpos.xy` then `outpos.zw`)
+   leaves the output undefined, and every vertex is clipped away (black).
+
+The working form computes into temps and ends with one `mov`:
+
+```
+mul r0, u_stereo, inpos.zzzz   ; .zw of the uniform are 0, so z/w survive
+add r1, inpos, r0
+mov outpos, r1
+```
+
+Gotchas hit on the way, worth remembering:
+
+- `xy00` is **not** a valid swizzle for picasso (constants in swizzles are
+  limited); relying on the uniform's own zero `.zw` avoids needing it.
+- **A picasso failure does not fail the build**: `vshader_shbin.h` stays at
+  the previous version and the binary silently ships the old shader. Always
+  regenerate the header with `set -e` and verify the shader bytes are in the
+  ELF's `.rodata` before flashing (done for 3D4: found at +0x23c).
