@@ -277,3 +277,33 @@ overlay is not enough, the engine globals the stage's own code writes must be
 assigned too** - the vanilla `stage_*.c` files show which.
 
 Build `dist/SOTN3DSGPULink9.3dsx`.
+
+## Crash approaching the Garden door: an out-of-bounds red-door index
+
+Dump `dumps/crash_dump_00000003.dmp` decoded (faulting code words located in
+the ELF) to `EntityRedDoor`, `src/st/e_red_door.h:371` - the loop that paints a
+red door's tiles into the tilemap.
+
+Cause: the mod's Entrance -> Underground Garden shaft
+
+```c
+// src/st/no3/mod_layout2.h (NP3's shaft layout, shared)
+{0x00F8, 0x0361, E_RED_DOOR | 0x0000, 0x0090, 0x0100},
+```
+
+carries **`params = 0x0090`** - a marker, not a tile-set index - while the door
+code does `params = self->params & 0xFF` and indexes
+`g_RedDoorTiles[params][i]`. NO3's table has **2 rows**, so it read 144 rows out
+of bounds and wrote the resulting garbage tile ids into `g_Tilemap.fg`. This
+crash predates the stage-linking work (it is triggered by the door being *on
+screen*, before entering anything), and NP3's shaft uses the same layout with
+the same 2-row table, so it will hit there too.
+
+Fix (port-side guard in the shared header): no retail table exceeds 6 rows
+(NO1/RNO1 have 6), so any larger `params` is clamped to row 0 and logged as
+`REDDOOR params=N clamped`. The door draws its default tiles instead of the
+shaft's - cosmetic, and a follow-up once the mod's intended marker semantics
+(0x90 = "mod shaft door") are known: most likely the mod's own `e_red_door.h`
+masks a narrower field than `0xFF`.
+
+Build `dist/SOTN3DSGPULink10.3dsx`.
