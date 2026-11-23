@@ -307,3 +307,22 @@ shaft's - cosmetic, and a follow-up once the mod's intended marker semantics
 masks a narrower field than `0xFF`.
 
 Build `dist/SOTN3DSGPULink10.3dsx`.
+
+### Same door, second crash: `g_Tilemap.fg` null/stale
+
+The next dump (`crash_dump_00000004.dmp`) faulted one line further down the same
+function (the tilemap write) - the params clamp had done its job and the crash
+moved to `g_Tilemap.fg[tileIdx] = ...`.
+
+`g_Tilemap.fg` is set from `layerDef->layout` in `LoadTilemap`-style code
+(`src/dra/4CE2C.c`), and a room whose layer def carries **no layout** leaves
+either NULL or the *previous room's* pointer in place. The mod's Garden shaft
+room has no foreground layer, so the write went through a null (or stale)
+pointer.
+
+Fix in the shared header: skip the whole paint when `g_Tilemap.fg` is NULL, and
+bound each write by the tilemap's own size
+(`(hSize*0x10) * (vSize*0x10)`), keeping the original closed/open tile
+semantics (only out-of-range writes are dropped).
+
+Build `dist/SOTN3DSGPULink12.3dsx`.
