@@ -218,3 +218,31 @@ its C implementation is 2-arg. Fixing it properly means either teaching
 mod's 3-arg semantics (the third parameter is its "explosion" variant) - not a
 one-liner, so it is parked. `rgdn`/`rprs` source lists and wrappers stay in the
 tree, one `LINKED_STAGES` line away once that is solved.
+
+## Why NO0 -> PRS / NO0 -> NO1 "loaded a glitched Marble Gallery"
+
+Hardware report: walking into the Cursed Prison door (and the Outer Wall door)
+from Marble Gallery re-loaded a broken Marble Gallery - the classic
+"module open failed, so `g_api.o` keeps the previous stage" symptom.
+
+- **Outer Wall (NO1)** is simply not linked yet (decomp gap), so that one is
+  expected - nothing to fix until its data exists.
+- **Cursed Prison (PRS)** *was* linked, which exposed a name mismatch: the
+  loader asks for the overlay by `g_StagesLba[g_StageId].ovlName`, and the mod
+  registers its new areas in the disc table under the **unused TE1/TE2**
+  names (`LBA_NAMES("F_TE2", "TE2", "prs", TE2)`). `LoadStagePrg` lowercases
+  that field, so the module requested is `"te2"`, not `"prs"` - the registry
+  had `"prs"` only, the open failed and the old stage stayed.
+
+Fix (3DS registry): register both names for the mod areas -
+
+```c
+{"gdn", GDN_ModuleStart, GDN_ModuleStop},
+{"te1", GDN_ModuleStart, GDN_ModuleStop},   // g_StagesLba[].ovlName
+{"prs", PRS_ModuleStart, PRS_ModuleStop},
+{"te2", PRS_ModuleStart, PRS_ModuleStop},
+```
+
+Build `dist/SOTN3DSGPULink8.3dsx`. **Lesson for every future stage: the registry
+key must be the disc table's `ovlName` (lowercased), not the stage's directory
+name.**
