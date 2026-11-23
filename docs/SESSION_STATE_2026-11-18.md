@@ -33,7 +33,18 @@ same md5) contains, verified on hardware:
   (346-entry sheet indirection), attacks/specials, voices per dub (JP /
   PSP-English / PS1 copy), enemies with their own sounds, saves.
 
-## NEXT: stereoscopic 3D (user's chosen next feature)
+## NEXT: pending features (stereo 3D is DONE - see docs/STEREO3D_RESEARCH.md)
+
+Stereoscopic 3D shipped: per-primitive depth from the OT slot, CPU parallax,
+slider driven, HUD pinned, 60 fps with the slider up. Future stereo polish
+(normalisation, entity bias, per-room tuning) is parked and documented in
+`docs/STEREO3D_RESEARCH.md`.
+
+Next targets, in the user's order: **room connections** (Cursed Prison `prs`,
+Underground Garden `gdn`, boss overlays, decomp-gap stages) and the **PSP Maria
+items** (her subweapon graphics variants, Circle second-subweapon toggle).
+
+## HISTORY: stereoscopic 3D (the plan that shipped)
 
 Plan agreed with the user, researched sufficiently to start:
 

@@ -290,3 +290,79 @@ diagonal garbage), while the left eye was perfect.
 Lesson for this renderer: `GpuVertex` is filled field by field, so any code
 that duplicates a vertex has to run at the very end of `add_vertex`, not in the
 middle - and `cmds[]` bookkeeping at the end must still run only once.
+
+## Working stereoscopic 3D (2026-11-22)
+
+Final design, on hardware:
+
+- depth per primitive = **ordering table slot** (psyz patch 0014), which
+  covers tile layers, entities and the retail's own pseudo-3D prims (the big
+  room in Olrox's Quarters, Castle Keep, the Royal Chapel/Keep clouds,
+  Alucard's mist, the Sword familiar) with the composition the game itself
+  authored;
+- **parallax on the CPU**: the right eye is a second, double-buffered vertex
+  buffer (`vertices_r[2]`) shifted by each primitive's depth; the shader is the
+  original pass-through;
+- **3D slider driven**, sampled in `C3D_FrameReset` (both eyes are built while
+  the frame is recorded): 0 = single pass, no cost, bit-identical to before;
+  otherwise a second pass draws `GFX_RIGHT`;
+- `STEREO_MAX_PX 5.0f` = screen pixels of parallax at the extreme plane,
+  slider-scaled;
+- **HUD/UI pinned to the screen plane**: OT slots >= `0x1E0` get depth 0
+  (`SOTN3DS_HUD_SLOT_MIN`). `DrawHud()` creates its primitives at priority
+  `0x1EE`-`0x1F0` (`src/dra/5F60C.c`) against 0x10-0xC0 for gameplay, and the
+  map screen/menus/dim overlays share the band, so they are pinned too.
+
+Measured on hardware: **60 fps with the slider up**, same as with it down. The
+occasional slowdowns also happen with 3D off and predate this work, so they are
+unrelated (see the open items).
+
+### The five GPU lessons this feature cost (do not relearn them)
+
+1. **Unwritten float uniforms read as NaN** - a shader that reads a uniform
+   nobody writes poisons every vertex (both screens black).
+2. **Output registers are write-only**: `add outpos.xy, outpos.xy, r0.xy`
+   assembles fine and produces garbage vertices.
+3. **An output register must be written whole in one instruction**: masked
+   writes (`outpos.xy` then `outpos.zw`) leave it undefined and every vertex is
+   clipped (black).
+4. **The vertex `z` is not a data channel on this GPU**: a non-zero `z`
+   breaks rendering even with depth testing disabled and `z` inside
+   [-0.5, 0.5]; PICA's depth/clip convention is Direct3D-like. Depth rides on
+   the CPU instead.
+5. **Anything the GPU reads must be double buffered** under
+   `C3D_FRAME_NONBLOCK`, and a duplicated vertex must be copied at the *end*
+   of `add_vertex`, after every field is written (copying early shipped stale
+   UVs and colours - the colour-flashing right eye).
+
+Process lessons: a **picasso failure does not fail the build** (the stale
+`vshader_shbin.h` silently ships the old shader - always regenerate with
+`set -e` and verify the bytes landed in `.rodata`), and this session lost the
+CPU-parallax implementation once by restoring a backup over the working tree
+after committing - check `git diff` against the built binary, not just the
+build result.
+
+## Stereo 3D - future work (parked)
+
+Parked by decision 2026-11-22, to resume after other features. In rough value
+order, all CPU-side and effectively free:
+
+1. **Per-frame depth normalisation**: today depth = slot / 511 *absolute*, so a
+   room whose layers span a narrow slot range only uses a fraction of the depth
+   budget and feels flat, while a wide room feels deep. Track the min/max slot
+   used in a frame and remap that range onto the full budget (one frame of lag,
+   invisible). This is the single biggest fidelity win left.
+2. **Entity bias**: sprites inherit their `zPriority`, which can sit close to
+   the background layer's slot, making platforms/enemies look coplanar with the
+   background. A small constant nudge toward the viewer fixes it.
+3. **Non-linear depth curve**: compress the background end, expand the mid
+   range where most gameplay action is.
+4. **Per-room tuning table**: explicit depth per (stage, priority band) so
+   specific rooms (Olrox's big room, Castle Keep, Royal Chapel clouds) can be
+   art-directed instead of accepting the global mapping.
+5. **Layer vs entity vs foreground as separate scales**: e.g. foreground
+   layers always strictly in front, regardless of slot collisions.
+
+Not possible: per-vertex depth for the pseudo-3D prims (the GTE discarded Z
+before the port sees the vertices), and any depth from sprite scale - both
+would need the retail's transform pipeline.
