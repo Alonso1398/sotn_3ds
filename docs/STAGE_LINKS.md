@@ -246,3 +246,34 @@ Fix (3DS registry): register both names for the mod areas -
 Build `dist/SOTN3DSGPULink8.3dsx`. **Lesson for every future stage: the registry
 key must be the disc table's `ovlName` (lowercased), not the stage's directory
 name.**
+
+## Crash entering the Cursed Prison: the mod wrappers were incomplete
+
+Dump `dumps/crash_dump_00000002.dmp`, decoded by locating the faulting code
+words in the ELF (file offset -> vaddr): the fault was at
+`EntityDiplocephalusTorso` (`src/st/no0/e_diplocephalus.c:622`), i.e. **an NO0
+entity update running after the stage had already changed**, with a garbage
+`self` (the first `ldrh r3,[r0,#0x2c]` faulted).
+
+Cause: the mod areas' wrappers copied the overlay descriptor but **not the
+engine-facing globals**. Vanilla wrappers end with
+
+```c
+PfnEntityUpdates = EntityUpdates;
+g_pStObjLayoutHorizontal = entityLayoutHorizontal;
+g_pStObjLayoutVertical = entityLayoutVertical;
+```
+
+and that is essential: the mod's sources are written against the *engine's*
+globals (on the PC build the stage is a shared object, so its references bind
+to the engine's symbols at load). In a static link those become
+`PRS_PfnEntityUpdates` etc., so nothing updates the engine's table and it kept
+pointing at NO0's - PRS entity ids then indexed NO0's update table and called
+a Diplocephalus routine with an entity that was never set up for it.
+
+The wrappers now set the three globals (with NULL layouts - these stages have
+no BgLayout). **Rule for any future statically linked stage: copying the
+overlay is not enough, the engine globals the stage's own code writes must be
+assigned too** - the vanilla `stage_*.c` files show which.
+
+Build `dist/SOTN3DSGPULink9.3dsx`.
