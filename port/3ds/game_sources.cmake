@@ -1398,7 +1398,6 @@ set(GAME_SOURCE_FILES_STAGE_RNO3
     ${REPO}/src/st/rno3/graphics_banks.c
     ${REPO}/src/st/rno3/header.c
     ${REPO}/src/st/rno3/layers.c
-    ${REPO}/src/st/rno3/palette_def.c
     ${REPO}/src/st/rno3/popup.c
     ${REPO}/src/st/rno3/prim_helpers.c
     ${REPO}/src/st/rno3/sprite_banks.c
@@ -1472,7 +1471,6 @@ set(GAME_SOURCE_FILES_STAGE_RNO4
     ${REPO}/src/st/rno4/graphics_banks.c
     ${REPO}/src/st/rno4/header.c
     ${REPO}/src/st/rno4/layers.c
-    ${REPO}/src/st/rno4/palette_def.c
     ${REPO}/src/st/rno4/popup.c
     ${REPO}/src/st/rno4/prim_helpers.c
     ${REPO}/src/st/rno4/sprite_banks.c

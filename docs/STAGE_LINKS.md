@@ -120,3 +120,26 @@ breakable walls, so RLIB stays out until the data exists.
 Next: **RNO4/RNO3** (sprite/palette type wiring), then the mod areas
 (**GDN/RGDN/PRS**), then the boss overlays. The four data-less stages
 (NO1, TEK, RARE, RDAI) remain blocked.
+
+### RNO3/RNO4 attempted: the known type wiring, not a linking issue
+
+Adding them fails at compile time with
+
+```
+error: conflicting types for 'RNO3_spriteBanks'; have 's16 **[]'
+error: gen/us/palette_def.h: No such file or directory
+```
+
+i.e. exactly the `s16**` vs `SpriteParts*` sprite/palette table wiring those
+two stages need, plus their `gen/us/` palette header. Both were reverted (the
+build is back to the 29 linked stages, md5 `d366021f0e8c` = `Link5`).
+
+That makes the remaining work clearly separable:
+
+| group | blocker | kind of work |
+|---|---|---|
+| RNO4, RNO3 | `s16**`/`SpriteParts*` tables, `gen/us/palette_def.h` | code (type wiring) |
+| RLIB | `D_us_8018xxxx` data tables absent | data (decomp gap) |
+| NO1, TEK, RARE, RDAI | no layers/tilemaps | data (decomp gap) |
+| GDN, RGDN, PRS, RPRS | mod areas, no `src/st/` wrapper | code + include wiring |
+| BO0-BO7, MAR | no PC wrappers | code |
