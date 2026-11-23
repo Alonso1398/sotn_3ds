@@ -427,3 +427,29 @@ Also verified for this build: the file is `ver 7`, so the engine uses 0x80
 program slots; her vag-offset table really does sit at 0xE20 (bank A) /
 0xC20 (bank B) - the "compact" position holds 0xFFFF garbage - so copying
 the padded VH (0x1020 / 0xE20) is correct.
+
+### Dub selection + summon voices (build MariaSat15)
+
+Two fixes, both from reading the mod's own tables:
+
+1. **Dub ignored (always Japanese)**: the loader always read MARIA_SD.BIN
+   (her Japanese clips). The sim now picks the file the way `cd.c` picks the
+   sector offsets on the disc - the port has them as separate files with the
+   same layout:
+   | dub (Saturn Maria) | file |
+   |---|---|
+   | JP | `MARIA_SD.BIN` |
+   | PSP (English) | `MARIA_SD_PSP.BIN` |
+   | PS1 | `MARIA_SD_PS1.BIN` (a copy of the PSP one - her select panel has
+   no PS1 dub) |
+   and for the PSP Maria `MARIA2_SD.BIN` (JP falls back to the Saturn bank,
+   since the PSP's JP clips live inside JP_SD.BIN, which the port does not
+   have as a separate file).
+
+2. **Summon lines were Alucard's familiars**: the sim's VAB table
+   (`D_800A036C`) entries 6..11 are the **servant banks** (SD_BAT,
+   SD_GHOST, SD_FAIRY, ...) and they load into **`aPbav_1` = vab 2** - the
+   slot that holds her bank B (SD_MAR). Her animal companions reuse the
+   familiar machinery, so summoning one clobbered her bank with Alucard's
+   familiar voices. She has no real familiars, so those loads are now
+   skipped for Maria (`Vh`/`Vb`, indices 6..11) and her vab 2 survives.
