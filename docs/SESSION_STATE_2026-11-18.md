@@ -9,7 +9,7 @@
 ## Stable build (2026-11-22)
 
 `dist/SOTN3DSGPU.3dsx` (and the SD copy `dist/sd/3ds/sotn/SOTN3DS.3dsx`,
-same md5) contains, verified on hardware:
+same md5 `aba22ed89f13`, promoted 2026-11-22) contains, verified on hardware:
 
 - **60 fps** GPU renderer (C3D, NONBLOCK, flush coalescing/range), audio
   (XA batching, loops, voices), HOME close/exit.
@@ -27,13 +27,18 @@ same md5) contains, verified on hardware:
   retail reveal painter (`func_800F1B08`: 5x5 window, 2->1, index 14
   borders, partial 13/3), red save rooms, 1 px outlines, player marker,
   FPS digits. Own renderer - it does NOT sample the game's map page.
+- **Stereoscopic 3D** (New 3DS): per-primitive depth from the ordering table
+  slot, CPU parallax into a double-buffered right eye, driven by the 3D slider
+  (0 = single pass, zero cost), HUD on one fixed front-most plane. 60 fps with
+  the slider up. Full design + the GPU lessons + the parked polish list in
+  `docs/STEREO3D_RESEARCH.md`.
 - **Playable Maria, both variants**: Saturn (second compile of `src/ric`
   with `MOD_MARIA_SAT`, option `SOTN3DS_MARIA_SAT`) and PSP (`src/maria`),
   chosen by the select's Version row (`MOD_MARIA_PSP`). Correct sprites
   (346-entry sheet indirection), attacks/specials, voices per dub (JP /
   PSP-English / PS1 copy), enemies with their own sounds, saves.
 
-## NEXT: pending features (stereo 3D is DONE - see docs/STEREO3D_RESEARCH.md)
+## NEXT: pending features (stereo 3D is DONE and in stable - see docs/STEREO3D_RESEARCH.md)
 
 Stereoscopic 3D shipped: per-primitive depth from the OT slot, CPU parallax,
 slider driven, HUD pinned, 60 fps with the slider up. Future stereo polish
