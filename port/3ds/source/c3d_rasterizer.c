@@ -1012,7 +1012,11 @@ static int C3D_PushPrim(u_long* words, int max_len) {
     int slot = g_psyz_ot_slot;
     if (slot < 0) slot = 0;
     if (slot > 511) slot = 511;
-    cur_depth = (float)slot * (1.0f / 511.0f) - 0.5f;
+    // TEST: non-negative depth only. PICA's clip volume may be one-sided
+    // (z in [0, w] like Direct3D); a negative-only or positive-only range
+    // tells us which half survives, and the parallax sign is carried by the
+    // uniform, so the mapping choice does not affect the stereo direction.
+    cur_depth = (float)slot * (0.5f / 511.0f);
     int code = (int)(words[0] >> 24);
     int textured = (code & 0x04) != 0;
     int gouraud = (code & 0x10) != 0;

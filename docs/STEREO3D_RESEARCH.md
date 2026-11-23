@@ -216,3 +216,33 @@ Note that the report says the bugs appear with 3D **off** too, in which case
 the shader is a pure pass-through (zero uniform) and the remaining differences
 are only the vertex z and `gfxSet3D(true)` + the extra render target. A
 bisect build without 3D mode exists for that: `dist/SOTN3DSGPU3D5No3DMode.3dsx`.
+
+## Hardware test 5: the vertex z is what breaks rendering (depth must not ride in z)
+
+Bisect builds, everything else identical:
+
+| build | vertex z | shader | result |
+|---|---|---|---|
+| **6A** | forced 0 | stereo (reads depth, no effect at 0) | **fine** |
+| **6B** | real depth | original pass-through | **broken** (walls black, no sprites/HUD) |
+
+6A also proves the shader and the present refactor are innocent: with the
+uniform path fully active the image is correct. So any non-zero vertex z
+corrupts rendering on this GPU even with depth testing disabled and z inside
+[-0.5, 0.5] - which points at the PICA clip/normalised-depth convention
+(PICA is Direct3D-like, z in [0, w]) clipping one half of the range.
+
+Two builds went out to settle it and to have a shader-free fallback ready:
+
+- `dist/SOTN3DSGPU3D7-PositiveZ.3dsx` - depth mapped to [0, 0.5] only.
+  If this is correct, one half of the range is unrenderable and the sign is
+  carried by the parallax vector, so the fix is just that mapping.
+- `dist/SOTN3DSGPU3D8-CpuParallax.3dsx` - **no depth in the vertex data at
+  all**: the right eye is a second vertex buffer (`vertices_r`), written in
+  `add_vertex` with the opposite shift, and the shader is back to the original
+  pass-through. The slider is sampled in `C3D_FrameReset` (before the frame is
+  recorded, since both eyes are built then). Cost: one extra 2.6 MB buffer and
+  a second vertex write per primitive, no GPU change.
+
+D8 is the safe candidate: it cannot be affected by any of the PICA shader or
+z quirks above.
