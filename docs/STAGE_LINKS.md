@@ -355,3 +355,36 @@ Alchemy Laboratory, but the report said "this room" - we need the room), plus
 `sdmc:/3ds/sotn/trace.log` right after the crash. With `fg`, `h`, `v`, `idx` and
 `max` from the last line before it dies we can tell a stale pointer (fg from the
 previous room) from an undersized buffer (idx < max but still past the data).
+
+### The NZ0 door in NO3: a stale stage module, not a room-data bug
+
+The user's location report (the Saturn's Garden-shaft room in the **Entrance**,
+one square below the start room, extended one row downwards) is decisive,
+because dump 5 faults inside **`NZ0_EntityRedDoor`** - the *Alchemy Laboratory*
+copy - while the player is in NO3.
+
+Under static linking every stage's `e_red_door.c` is compiled separately and
+renamed (`<STAGE>_EntityRedDoor`), and each copy reads **its own** renamed
+`g_Tilemap`/`g_RedDoorTiles`. So an NO3 door entity must never call NZ0's
+function; if it does, it consults NZ0's tilemap globals - stale dimensions and a
+stale `fg` pointer - and the write goes out of bounds. That explains both the
+"extended room" coincidence and why my size guard (computed from the *current*
+room) could not prevent it.
+
+Why a stale function: entity `pfnUpdate`s are resolved from `PfnEntityUpdates`
+when the entity is created, and the engine's copy of that table is only
+repointed by a stage module's start. If the stage started by the character
+select / attract-mode path leaves the table pointing at another stage (the title
+demo runs NZ0), every entity created in the next stage inherits the wrong
+stage's code. This is the same family as the first-boot stats bug.
+
+`Link14-DoorDiag` traces both halves so the next test settles it:
+
+- `MODULE open=<name>` - in `Psyz_ModuleOpen`, i.e. every stage module start;
+- `REDDOOR fg=... h=... v=... idx=... max=...` - the door paint inputs.
+
+If the log shows `MODULE open=nz0` as the last start before the crash (and no
+`open=no3` after it), the fix is to ensure the starting stage's module starts
+before its entities are created; if instead the last module is `no3` but the
+door still runs NZ0's copy, the entity was created under the wrong table
+earlier and the fix moves to entity creation.
