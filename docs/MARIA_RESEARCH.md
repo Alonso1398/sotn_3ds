@@ -549,3 +549,15 @@ g_api.MakeAll) plus the port-side Saturn second compilation
    state likely in `MOD_FLAG_MARIA_SUB2` / that same overlay code.
 3. Dub edge case: the PSP Maria's Japanese clips live inside `JP_SD.BIN`
    (not a separate file in the port), so JP falls back to the Saturn bank.
+
+### Workarounds touched during the Maria work (see docs/WORKAROUNDS.md)
+
+- `ModApplyDubText()` skips its per-frame menu-string patch on 3DS (the
+  destinations are `.rodata`; the early `return` avoids a crash). Consequence:
+  the Dub row does not switch menu text live. Proper fix: boot-time writable
+  string mirror (option B).
+- `Play_Reset` runs `InitStatsAndGear(false)` when a new game starts with a
+  zeroed status, because the character-select start bypasses
+  `Play_WaitStagePrg` (the retail stage-change path). Proper fix: one shared
+  stats-init entry point at character commit.
+- No silent save repair: poisoned saves are only logged (`ST BAD-SAVE`).

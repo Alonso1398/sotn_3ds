@@ -206,3 +206,15 @@ the full-boot work. Summary of where things stand:
   Always verify the build tree copy after repo-side edits.
 - The budget/phase prints are REMOVED (user request); only gpu_fps
   remains. Re-add behind a flag if needed.
+
+---
+
+## Tech debt register
+
+`docs/WORKAROUNDS.md` lists every place we made something *work* by avoiding
+a problem instead of fixing it - with the proper fix for each: dub-text
+early return (.rodata menu strings), first-boot stats init, poisoned-save
+policy, subweapon clamp, NP3 palette patch, the mod's PS1-layout tables,
+the generic module plumbing and the minimap's own map painter.
+
+Read it before touching balancing/dub/menu code, saves, or the map.

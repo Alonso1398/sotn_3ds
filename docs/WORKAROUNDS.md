@@ -1,0 +1,188 @@
+# Workarounds / technical debt
+
+Places where the port or the mod-tree integration was made to **work** by
+avoiding a problem instead of fixing it. Each entry says what the workaround
+is, why it exists, what it costs today, and what the proper fix looks like.
+Nothing here is a bug in gameplay (the workarounds keep the game playable);
+they are the things to revisit when there is room.
+
+---
+
+## 1. Dub text: per-frame menu-string patch skipped on 3DS (early return)
+
+**Where**: `mods/sotn-ultimate/src/menu/game_handlers_mod_balance.h`,
+`ModApplyDubText()`, called every frame of play from `HandlePlay()`
+(next to `ModApplyBalance()`).
+
+**Workaround**:
+
+```c
+#if defined(SOTN3DS)
+    (void)t; (void)s; (void)d; (void)i; (void)n; (void)psp;
+    return;                       // ← skip the whole per-frame patch
+#endif
+```
+
+**Why**: the mod writes the chosen dub's version of each menu string over
+the PS1 string in place (`t->e[i].dst`). Those destinations are string
+*literals* and item/enemy names, which are in read-only `.rodata` on the
+3DS. Writing them is a permission fault - the port crashed on the first
+gameplay frame after the character select set the dub magic.
+
+**Cost today**: menu text does not switch languages live with the Dub row;
+the menus keep whatever variant they had at init. Gameplay voices are
+unaffected (those come from the sound banks - see the Maria work).
+
+**Proper fix (option B from docs/NO3_BOOT_CRASH_RESEARCH.md)**: a
+boot-time **writable string mirror**: at init, copy every string the mod
+patches into a RAM table and repoint the menu/defs tables at the copies.
+Then `ModApplyDubText()` can write freely, and the Dub row behaves as on
+the mod's own builds. This is the same class as the writable
+sprite/clut tables we already made for Ric/NP3.
+
+---
+
+## 2. Stats initialisation on the first-boot path (Play_Reset)
+
+**Where**: `src/dra/game_handlers.c`, `Play_Reset` (guarded
+`#if defined(SOTN3DS)`), plus the `SOTN3DS_MARIA_SAT` dispatch in
+`src/pc/pl_maria.c`.
+
+**Workaround**:
+
+```c
+if (D_8003C730 == 0 && g_Status.hpMax == 0) {
+    InitStatsAndGear(false);
+}
+```
+
+**Why**: `InitStatsAndGear()` - the only place that gives a character its
+starting HP, hearts, MP and base stats - is called from
+`Play_WaitStagePrg`, i.e. only in the *stage-change* chain
+(`Play_PrepareNextStage` → …). The character select starts the game at
+`Play_Reset`, which skips that chain entirely, so the first stage of a new
+game began with a zeroed `g_Status`: 0 HP/hearts, zero base stats (zero
+defence = one-hit deaths), and saves written from that state were poisoned.
+
+**Cost today**: none visible - the call is a no-op for stage changes
+(`hpMax` is already set) and for save loads (that branch is separate,
+`D_8003C730 != 0`).
+
+**Proper fix**: move the stats init to the place the *character* is
+committed (character select start), or make `Play_Reset` always run the
+initialisation for a new game through a single well-defined entry point,
+so the retail stage-change path and the 3DS start path share one code
+path. Worth doing when the select screen work is revisited.
+
+---
+
+## 3. Poisoned saves: report, never repair
+
+**Where**: `src/dra/game_handlers.c`, `Play_Reset` (was a repair, now a
+`ST BAD-SAVE` trace line only).
+
+**History**: saves written while workaround #2 was active contain
+`hp = hpMax = hearts = heartsMax = 0` and `statsBase = 0`. A repair was
+implemented, then removed on the user's request so corrupt data is never
+masked: the trace logs `ST BAD-SAVE hp=…/…` and the game plays as saved
+(empty bar, no hearts). Old saves must be re-made or deleted.
+
+**Proper fix**: a save-format version/migration that recognises the
+degenerate status and rebuilds it from the character's defaults at load,
+*visibly* (log + an in-game notice).
+
+---
+
+## 4. Subweapon index clamp for old saves
+
+**Where**: `src/dra/5F60C.c` (`DrawHudSubweapon` / load path).
+
+**Workaround**: `if ((u32)g_Status.subWeapon >= 11) g_Status.subWeapon = 0;`
+
+**Why**: early-build saves could hold an out-of-range subweapon index,
+which walked past the 11-entry `D_800C52F8` icon table (read as pixel
+data → crash).
+
+**Proper fix**: validate and migrate on load in the save layer (see #3),
+then drop the gameplay-side clamp.
+
+---
+
+## 5. NP3: PC-only palette fix skipped on 3DS
+
+**Where**: `src/pc/stages/stage_np3.c`, `PatchSlograPalettePc()` behind
+`#if !defined(SOTN3DS)`.
+
+**Why**: the PC port patches a PAL_BULK colour count (0x90 → 0x30) in a
+palette table that lives in `.rodata`; on 3DS that write faults. The
+native loader reads exact file sizes, so the over-long count does not
+overflow anything.
+
+**Proper fix**: bake the correct count into the generated table (an
+upstream/mod-data fix) instead of patching at runtime.
+
+---
+
+## 6. Mod tables that assume the PS1 memory layout
+
+**Where**: `src/st/no3/header.c`, `src/st/np3/header.c` (gfx/sprite/clut
+tables → `MOD_RO`, raw PS1 pointers) and NO0/NO4/RNO0/RNO4's generated
+room-def tables (`gen_prs_links.py`, byte offsets before `rooms_layers`).
+
+**Workarounds**:
+- native writable copies filled at module start
+  (`ModGfxBanksNativeInit`, `g_ModRoomsLayersNative`) instead of using the
+  mod's tables directly;
+- `patches/sotn-ultimate/0033` and `0035`/`0037` document the details.
+
+**Why**: the mod's tables are PS1 artefacts: absolute overlay addresses
+(dereferencing them is a data abort) and linker-layout assumptions that
+LTO/`--gc-sections` do not preserve.
+
+**Proper fix**: have the mod's generators emit *relative* references (or
+native-pointer tables) so no runtime translation is needed. That is an
+upstream (mod) change, not a port one - worth proposing upstream.
+
+---
+
+## 7. Generic stage/player module plumbing
+
+**Where**: `port/3ds/CMakeLists.txt` + `stage_dup_syms.cmake` +
+`ric_maria_rename.cmake` + the `port/3ds/ric_maria/` wrappers.
+
+**What it does**: every statically linked stage (and the Saturn Maria's
+second compilation of `src/ric`) is compiled with per-module symbol
+renaming, and the Maria copy with `-fno-lto` (LTO section-type conflict in
+the mod's generated menu-text arrays).
+
+**Cost**: build complexity, longer link times, and the wrappers rely on
+`#include`-ing the original sources (a second object per source).
+
+**Proper fix**: make the module symbols uniformly prefixed in the source
+tree (as the Saturn decomp does with `mar_`/`ric_`), or build the modules
+as real separate objects with a manifest instead of `-D` bulk renames.
+
+---
+
+## 8. Bottom-screen minimap renders its own map image
+
+**Where**: `src/dra/5087C.c` (`Sotn3dsMapCursor`, `Sotn3dsMapFlags`,
+`Sotn3dsMapBuild`) + `port/3ds/source/c3d_rasterizer.c`.
+
+**Workaround**: instead of sampling the retail map page (as the top-screen
+map does), the port re-implements the retail reveal painter
+(`func_800F1B08`'s 5×5 window, 2→1 conversion, index 14 borders) in
+software and uploads its own texture.
+
+**Why**: the retail map page's palette (clut `0x1C0`) has **no loader
+anywhere in this tree** - the DRA palette ops cover `0x000/0x100/0x1A1/
+0x1D0/0x1F0` and the 4A538 re-upload loop targets rows `0xF0+`. Sampling it
+therefore yields black.
+
+**Cost**: a second implementation of the map painter to keep in sync with
+the mod's map data (and the 512×512 texture it lives in).
+
+**Proper fix**: locate/restore the retail map-palette load (it must come
+from the disc-loaded palette bulk) and sample the page instead; or move
+this painter into the mod as the canonical implementation for both
+screens.
