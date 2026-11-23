@@ -274,3 +274,19 @@ the left one uses the established double buffer.
 Note for future work: 3D7 (`z` in [0, 0.5]) was "differently broken", which
 confirms that the vertex z is unusable as a data channel on this GPU and the
 CPU path is the way to go.
+
+## Hardware test 7: right eye still glitched - the copy was in the wrong place
+
+3D9 (double-buffered right eye) looked the same as 3D8, so the race was not the
+(only) cause. The real bug was in `add_vertex`: the right-eye copy was placed
+*before* the u/v and colour fields were written, i.e. `*r = *out` copied a
+half-filled vertex. The right eye therefore got stale texture coordinates and
+colours - which is exactly what the photo shows (wrong colours flashing,
+diagonal garbage), while the left eye was perfect.
+
+3D10 moves the copy to the end of `add_vertex`, after every field is written
+(both the double buffering from 3D9 and the full-strength parallax stay).
+
+Lesson for this renderer: `GpuVertex` is filled field by field, so any code
+that duplicates a vertex has to run at the very end of `add_vertex`, not in the
+middle - and `cmds[]` bookkeeping at the end must still run only once.

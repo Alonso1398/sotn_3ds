@@ -641,17 +641,6 @@ static void add_vertex(const SwVertex* v, int tex, int u, int vv, int r, int g,
     }
     out->z = 0.0f; // depth is carried on the CPU, never in the vertex z
     out->w = 1.0f;
-    {
-        GpuVertex* rb = vertices_r[gpu_frame & 1];
-        if (stereo_active && rb && vcount <= MAX_VTX) {
-            // cmds[] are shared: the two buffers have identical layouts
-            float d = cur_depth;
-            GpuVertex* r = &rb[vcount - 1];
-            *r = *out;
-            r->x -= stereo_sx * d;
-            r->y -= stereo_sy * d;
-        }
-    }
     out->u = (float)u / 256.0f;
     // C3D texture V=0 is the bottom of the texture; PS1 pages decode with
     // row 0 at the top. Flip V when sampling page textures.
@@ -660,6 +649,20 @@ static void add_vertex(const SwVertex* v, int tex, int u, int vv, int r, int g,
     out->g = (float)g / 255.0f;
     out->b = (float)b / 255.0f;
     out->a = (float)a / 255.0f;
+    {
+        // Right eye: the SAME vertex, shifted by its depth. This has to come
+        // after every field is written - copying earlier shipped stale
+        // texture coordinates and colours (the garbled, colour-flashing right
+        // eye). cmds[] are shared: both buffers have identical layouts.
+        GpuVertex* rb = vertices_r[gpu_frame & 1];
+        if (stereo_active && rb && vcount <= MAX_VTX) {
+            float d = cur_depth;
+            GpuVertex* r = &rb[vcount - 1];
+            *r = *out;
+            r->x -= stereo_sx * d;
+            r->y -= stereo_sy * d;
+        }
+    }
     if (ccount == 0 || cmds[ccount - 1].tex != tex ||
         cmds[ccount - 1].blend != blend) {
         if (ccount >= MAX_CMD) {
