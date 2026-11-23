@@ -1,7 +1,103 @@
-# SESSION STATE — READ THIS FIRST after compaction (2026-11-18, evening update)
+# SESSION STATE - READ THIS FIRST after compaction
 
-> **If you are resuming after compaction: read this file, then
-> `docs/C3D_60FPS_RESEARCH.md` (the active plan), then `docs/CURRENT_STATE.md`.**
+> **Last updated 2026-11-22 (supersedes the 2026-11-18 header below, which is
+> kept as history).** If you are resuming: read this, then
+> `docs/WORKAROUNDS.md` (tech debt), then the doc for whatever you touch
+> (`docs/MARIA_RESEARCH.md`, `docs/BOTTOM_SCREEN_MAP.md`,
+> `docs/NO3_BOOT_CRASH_RESEARCH.md`, `docs/CURRENT_STATE.md`).
+
+## Stable build (2026-11-22)
+
+`dist/SOTN3DSGPU.3dsx` (and the SD copy `dist/sd/3ds/sotn/SOTN3DS.3dsx`,
+same md5) contains, verified on hardware:
+
+- **60 fps** GPU renderer (C3D, NONBLOCK, flush coalescing/range), audio
+  (XA batching, loops, voices), HOME close/exit.
+- **24 stage modules** linked: SEL NZ0 NO3 NP3 NO0 LIB CAT NO2 CHI NO4 ARE
+  WRP DRE MAD ST0 RNO0 RNO2 RCHI RCEN RTOP RNZ0 DAI RWRP CEN. Warp-room
+  marker fix (retail tables use `tilesetId 1`), native room-def tables for
+  the mod's NO0/NO4/RNO0/RNO4, NP3 native gfx tables.
+- **Save/load** with the mod's layout conversion (SAT4 + retail fallback);
+  no silent save repair - a poisoned save is logged as `ST BAD-SAVE`.
+- **PS1 semi-transparency** modes 0-3 and **per-texel STP blending**
+  (opaque candles, correct map dimming, menu approximation).
+- **F_MAP.BIN** loaded at init (the map screen shows the real castle).
+- **Bottom-screen minimap** (3DS exclusive): always on, 5 px per map tile
+  pre-rendered at 320x320 (512x512 pow2 texture), faithful port of the
+  retail reveal painter (`func_800F1B08`: 5x5 window, 2->1, index 14
+  borders, partial 13/3), red save rooms, 1 px outlines, player marker,
+  FPS digits. Own renderer - it does NOT sample the game's map page.
+- **Playable Maria, both variants**: Saturn (second compile of `src/ric`
+  with `MOD_MARIA_SAT`, option `SOTN3DS_MARIA_SAT`) and PSP (`src/maria`),
+  chosen by the select's Version row (`MOD_MARIA_PSP`). Correct sprites
+  (346-entry sheet indirection), attacks/specials, voices per dub (JP /
+  PSP-English / PS1 copy), enemies with their own sounds, saves.
+
+## NEXT: stereoscopic 3D (user's chosen next feature)
+
+Plan agreed with the user, researched sufficiently to start:
+
+- **Two render targets** (`GFX_LEFT`/`GFX_RIGHT`) and the scene drawn twice
+  with a horizontal offset; today `gfxSet3D(false)` everywhere and a single
+  target in `port/3ds/source/c3d_rasterizer.c`.
+- **Depth model: per-layer parallax**, not per-object (SOTN is 2D layers):
+  backgrounds far, play plane at the screen, foreground near; **HUD pinned
+  at zero** to avoid eye strain. Vertex Z is currently 0 for everything; the
+  layer/priority information is available where prims are pushed
+  (`C3D_PushPrim`, the primitive's tpage/priority/OT slot).
+- **Honour the 3D slider**: `osGet3DSliderState()`; 0 = off (skip the
+  second pass entirely, no cost).
+- **Measure before choosing the fallback**: doubling the draws may or may
+  not hold 60 fps (there is ~2x headroom at 60 today). Instrument the
+  frame budget (`gpu_fps`, the `bud_*` counters already in the renderer)
+  *before* deciding between "30 fps with 3D" and "60 fps, 3D disabled".
+- The bottom-screen map pass needs no stereo (it is not part of the scene).
+
+## Open items (in rough priority order)
+
+1. **PSP Maria specifics** (user reports): her subweapon graphics variants
+   do not load (regular ones show; the mod picks hers in
+   `mods/sotn-ultimate/src/maria_psp/mar2.c` via `g_ModSubwpnIcons`/
+   `g_ModMar2HudIcons`, CD path only); **Circle** should toggle her second
+   subweapon (state likely `MOD_FLAG_MARIA_SUB2` in that same overlay code);
+   PSP Maria's JP clips live inside `JP_SD.BIN` (no separate file in the
+   port, so JP falls back to the Saturn bank).
+2. **Stage transitions still missing**: Cursed Prison (`prs`), Underground
+   Garden (`gdn`) - the mod's new areas, sources under
+   `mods/sotn-ultimate/src/{prison,garden}`, no PC wrapper yet; the ~18
+   **boss overlays** (`bo0-bo7`, `mar`, `rbo0-rbo8`, no wrappers); the
+   decomp-gap stages NO1, NZ1, TOP and the inverted
+   RCAT/RLIB/RNO1/RARE/RDAI/RNZ1/RNO3/RNO4.
+3. **Cosmetics**: main menu slightly dark (GPU only; needs a frame diff
+   against the SW build), candle jitter (sub-pixel rounding in
+   `add_vertex`), Konami logo / raw-VRAM screens black (no OT primitives).
+4. **Tech debt**: `docs/WORKAROUNDS.md` - read before touching
+   balance/dub/menu code, saves, or the map. The dub-text early return is
+   the one the user wants revisited (writable string mirror, option B).
+
+## Build / test workflow
+
+- Build: `cd build/upstream && export DEVKITPRO=/opt/devkitpro &&
+  cmake --build build/3ds-gpu --target sotn3ds-game_3dsx --parallel 8`
+  (adding `-DSOTN3DS_MARIA_SAT=ON` on the configure line for Saturn Maria,
+  which is already the cached default in `build/3ds-gpu`).
+- **Always `cp -a port/3ds/. build/upstream/port/3ds/` after editing
+  `port/3ds`** - a missed copy silently built the old binary twice this
+  session.
+- Software renderer for A/B comparisons:
+  `cmake -S port/3ds -B build/3ds-sw -DCMAKE_TOOLCHAIN_FILE=/opt/devkitpro/cmake/3DS.cmake`
+  (+ `SOTN3DS_GPU` OFF).
+- Crash dumps: `cd /tmp/luma3ds_exception_dump_parser && python3 -m
+  luma3ds_exception_dump_parser <dmp>`, then
+  `arm-none-eabi-addr2line -f -C -e build/upstream/build/3ds-gpu/sotn3ds-game.elf <pc>`.
+  A `pc=0` with `r9 = &g_api` means a NULL `g_api` callback: look up the
+  offset in `GameApi` (that is how `MakeAll` was found).
+- Patches 0035-0040 capture the session's build-tree work; `port/3ds`
+  carries the port side (stage registry, minimap, Maria second compile).
+
+---
+
+# HISTORY (2026-11-18): the 60 fps work
 
 ## What we are working on RIGHT NOW
 
