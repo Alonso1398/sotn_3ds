@@ -84,6 +84,15 @@ static u16 vram[VRAM_W * VRAM_H];
 // C3D_FRAME_NONBLOCK the GPU renders frame N-1 while the CPU builds N.
 static GpuVertex* vertices[2];
 static C3D_BufInfo vbuf[2];
+// Right-eye geometry (stereo, CPU side): the same vertices shifted by their
+// depth, so the shader stays a pass-through. Double-buffered for the same
+// reason as vertices[] - a single buffer is overwritten by the CPU while the
+// GPU still draws the previous frame's right eye (tearing, colour flashes).
+static GpuVertex* vertices_r[2];
+static C3D_BufInfo vbuf_r[2];
+static int have_right;
+static int stereo_active;              // build the right eye this frame
+static float stereo_sx, stereo_sy;     // clip-space shift per unit depth
 static GpuCmd cmds[MAX_CMD];
 static int vcount, ccount;
 static C3D_RenderTarget* top;
@@ -630,8 +639,19 @@ static void add_vertex(const SwVertex* v, int tex, int u, int vv, int r, int g,
         out->x = px / (tw * 0.5f) - 1.0f;
         out->y = 1.0f - py / (th * 0.5f);
     }
-    out->z = cur_depth;
+    out->z = 0.0f; // depth is carried on the CPU, never in the vertex z
     out->w = 1.0f;
+    {
+        GpuVertex* rb = vertices_r[gpu_frame & 1];
+        if (stereo_active && rb && vcount <= MAX_VTX) {
+            // cmds[] are shared: the two buffers have identical layouts
+            float d = cur_depth;
+            GpuVertex* r = &rb[vcount - 1];
+            *r = *out;
+            r->x -= stereo_sx * d;
+            r->y -= stereo_sy * d;
+        }
+    }
     out->u = (float)u / 256.0f;
     // C3D texture V=0 is the bottom of the texture; PS1 pages decode with
     // row 0 at the top. Flip V when sampling page textures.
@@ -1159,6 +1179,27 @@ static int C3D_ExequeSync(void) { return 0; }
 static void C3D_FrameReset(void) {
     vcount = 0;
     ccount = 0;
+    // Runs right after the previous frame was presented, i.e. before this
+    // frame's primitives are recorded - both eyes are built while recording,
+    // so the slider has to be sampled here.
+    stereo_active = 0;
+    stereo_sx = stereo_sy = 0.0f;
+    if (top_right && have_right) {
+        float slider = osGet3DSliderState();
+        if (slider > 0.02f) {
+            float px = slider * STEREO_MAX_PX;
+            int tw = top->frameBuf.width;
+            int th = top->frameBuf.height;
+            stereo_active = 1;
+            // 4x = 2 (clip space is 2.0 across) / 0.5 (depth spans +/-0.5),
+            // so a depth of +/-0.5 moves +/-px screen pixels
+            if (tw < th) {
+                stereo_sy = -4.0f * px / (float)th; // portrait: x maps to -y
+            } else {
+                stereo_sx = 4.0f * px / (float)tw;
+            }
+        }
+    }
 }
 
 void Sotn3dsGpuInit(void) {
@@ -1173,24 +1214,7 @@ void Sotn3dsGpuInit(void) {
     dvlb = DVLB_ParseFile((u32*)vshader_shbin, vshader_shbin_size);
     shaderProgramInit(&program);
     shaderProgramSetVsh(&program, &dvlb->DVLE[0]);
-    u_stereo = shaderInstanceGetUniformLocation(program.vertexShader,
-                                                "u_stereo");
-    if (u_stereo < 0) {
-        // Name lookup is not guaranteed (it depends on the names being in the
-        // DVLE); u_stereo is the only float uniform, so picasso's generated
-        // index is authoritative. Leaving it unwritten is what made both
-        // screens black: unset float uniform registers read as NaN, and
-        // NaN * depth poisons every vertex.
-        u_stereo = VSH_FVEC_u_stereo;
-    }
-    printf("renderer: stereo uniform %d\n", u_stereo);
-    {
-        extern void Sotn3dsTrace(const char* fmt, ...)
-            __attribute__((weak));
-        if (Sotn3dsTrace) {
-            Sotn3dsTrace("GPU stereo uniform idx=%d", u_stereo);
-        }
-    }
+    (void)u_stereo; // CPU parallax: the shader has no uniform
     AttrInfo_Init(&attr);
     AttrInfo_AddLoader(&attr, 0, GPU_FLOAT, 4);
     AttrInfo_AddLoader(&attr, 1, GPU_FLOAT, 2);
@@ -1199,6 +1223,19 @@ void Sotn3dsGpuInit(void) {
         vertices[i] = linearAlloc(MAX_VTX * sizeof(GpuVertex));
         BufInfo_Init(&vbuf[i]);
         BufInfo_Add(&vbuf[i], vertices[i], sizeof(GpuVertex), 3, 0x210);
+    }
+    have_right = 1;
+    for (int i = 0; i < 2; i++) {
+        vertices_r[i] = linearAlloc(MAX_VTX * sizeof(GpuVertex));
+        if (!vertices_r[i]) {
+            have_right = 0;
+            break;
+        }
+        BufInfo_Init(&vbuf_r[i]);
+        BufInfo_Add(&vbuf_r[i], vertices_r[i], sizeof(GpuVertex), 3, 0x210);
+    }
+    if (!have_right) {
+        printf("renderer: stereo disabled (no memory for the eye buffers)\n");
     }
     bverts = linearAlloc(512 * sizeof(GpuVertex));
     BufInfo_Init(&bbuf);
@@ -1250,12 +1287,13 @@ void Sotn3dsGpuInit(void) {
     g_sotn3ds_gpu = true;
 }
 
-static void draw_top_scene(C3D_RenderTarget* tgt, float sx, float sy) {
+static void draw_top_scene(C3D_RenderTarget* tgt, C3D_BufInfo* info,
+                          GpuVertex* base) {
     C3D_FrameDrawOn(tgt);
     C3D_RenderTargetClear(tgt, C3D_CLEAR_ALL, 0x000000FF, 0);
     C3D_BindProgram(&program);
     C3D_SetAttrInfo(&attr);
-    C3D_SetBufInfo(&vbuf[gpu_frame & 1]);
+    C3D_SetBufInfo(info);
     C3D_TexEnv* env = C3D_GetTexEnv(0);
     C3D_TexEnvInit(env);
     C3D_TexEnvSrc(env, C3D_Both, GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
@@ -1265,13 +1303,7 @@ static void draw_top_scene(C3D_RenderTarget* tgt, float sx, float sy) {
                    GPU_ONE_MINUS_SRC_ALPHA);
     C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
     C3D_CullFace(GPU_CULL_NONE);
-    // Stereo parallax: the shader shifts each vertex along the axis this
-    // framebuffer maps the screen x to, by its recorded depth (z).
-    if (u_stereo >= 0) {
-        C3D_FVUnifSet(GPU_VERTEX_SHADER, u_stereo, sx, sy, 0.0f, 0.0f);
-    }
-    DSP_FlushDataCache(
-        vertices[gpu_frame & 1], vcount * sizeof(GpuVertex));
+    DSP_FlushDataCache(base, vcount * sizeof(GpuVertex));
     // Match Software's draw-area clipping. The draw area and vertices use PS1
     // buffer coordinates; normalize the current draw buffer, then map the area
     // through the same portrait transform as the vertices.
@@ -1464,36 +1496,16 @@ void Sotn3dsGpuPresent(void) {
         }
     }
     // ---- top screen: the scene, once per eye when the 3D slider is up ----
-    // The vertex buffer is built once per frame (depth in z); each eye is the
-    // same geometry with a different parallax uniform, so the second pass
-    // costs GPU draws only. Slider at 0 = single pass, exactly as before.
-    {
-        float slider = osGet3DSliderState();
-        float sx = 0.0f, sy = 0.0f;
-        int stereo = 0;
-        if (u_stereo >= 0 && slider > 0.02f) {
-            int tw = top->frameBuf.width;
-            int th = top->frameBuf.height;
-            float px = slider * STEREO_MAX_PX;
-            if (tw < th) {
-                // portrait: screen x maps to framebuffer -y, so a positive
-                // screen-x shift is a negative y shift
-                sy = -2.0f * px / (float)th;
-            } else {
-                sx = 2.0f * px / (float)tw;
-            }
-            stereo = 1;
-            bud_stereo++;
-        }
-        // depth measures -0.5 (farthest) .. +0.5 (nearest), so the uniform is
-        // doubled: far prims then shift the way that puts them BEHIND the
-        // screen, near ones in front
-        sx *= 2.0f;
-        sy *= 2.0f;
-        draw_top_scene(top, sx, sy);
-        if (stereo) {
-            draw_top_scene(top_right, -sx, -sy);
-        }
+    // Both eyes were built during primitive recording (see add_vertex); the
+    // right-eye pass is the same geometry with the opposite shift. Slider at 0
+    // = single pass, exactly as before.
+    if (stereo_active) {
+        bud_stereo++;
+    }
+    draw_top_scene(top, &vbuf[gpu_frame & 1], vertices[gpu_frame & 1]);
+    if (stereo_active) {
+        draw_top_scene(top_right, &vbuf_r[gpu_frame & 1],
+                       vertices_r[gpu_frame & 1]);
     }
     // ---- bottom screen: minimap + FPS ----
     {

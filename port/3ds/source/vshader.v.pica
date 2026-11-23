@@ -1,12 +1,7 @@
-; Simple 2D textured vertex shader.
-;
-; Stereo: the vertex depth (inpos.z) is a per-primitive value the rasterizer
-; derives from the GPU ordering table slot (slot / 511 scaled to [-1, 1]).
-; u_stereo carries the per-eye parallax as a clip-space vector: the same
-; amount lands on x in landscape and on y in the portrait framebuffer (where
-; screen x maps to -y), so the caller sets the axis. All zero = no effect,
-; which is what the 2D path and the bottom screen use.
-.fvec u_stereo
+; Simple 2D textured vertex shader (pass-through).
+; Stereo 3D is done on the CPU: the right eye is a second vertex buffer shifted
+; by each primitive's depth. Depth must NOT ride in the vertex z on this GPU
+; (see docs/STEREO3D_RESEARCH.md), so this shader has no uniform at all.
 .in inpos v0
 .in intex v1
 .in incol v2
@@ -14,20 +9,7 @@
 .out outtex texcoord0
 .out outclr color
 .proc main
-    ; Two PICA200 rules this shader must respect (both learned the hard way -
-    ; picasso accepts the violations silently and the screen goes black or
-    ; the vertices come out garbled):
-    ;   1. output registers are WRITE-ONLY: never use outpos as a source;
-    ;   2. an output register must be written as a WHOLE in ONE instruction:
-    ;      masked writes ("add outpos.xy, ..." plus "mov outpos.zw, ...")
-    ;      leave the output undefined and every vertex is clipped away.
-    ; So: compute into temps, then one full write.
-    ; The caller always sets u_stereo = (shiftX, shiftY, 0, 0), so multiplying
-    ; the whole uniform by the depth leaves r0.z/w at 0: the depth and the
-    ; perspective divisor (w) pass through untouched.
-    mul r0, u_stereo, inpos.zzzz       ; r0.xy = per-eye shift * depth
-    add r1, inpos, r0                  ; z and w pass through unchanged
-    mov outpos, r1
+    mov outpos, inpos
     mov outtex, intex
     mov outclr, incol
     end
