@@ -1,0 +1,40 @@
+Stages whose palettes live in the mod's native bank tables
+
+NZ1, RNO1 and RNZ1 have no gen/palette_def.h in this tree: their palette data
+is in the mod's native graphics/sprite bank tables (graphics_banks.c,
+sprite_banks.c), which the 3DS module reads. Their stage headers still publish
+a cluts[] table, and header.c references it, so the symbol has to exist.
+
+NZ1's source list included palette_def.c (dropped from the list instead, it
+cannot compile without the header); RNO1/RNZ1 never listed it. All three get an
+empty table from the PC wrapper, which is compiled with the stage's renaming
+definitions, so it resolves as <STAGE>_cluts like the rest.
+
+--- a/src/pc/stages/stage_nz1.c
++++ b/src/pc/stages/stage_nz1.c
+@@
++// NZ1 has no gen/palette_def.h in this tree (the palette data lives in the
++// mod's native graphics/sprite bank tables, graphics_banks.c/sprite_banks.c),
++// while the stage header still publishes a cluts[] table. An empty one keeps
++// the header valid; the 3DS renderer never dereferences it for this stage.
++u_long* cluts[] = { 0 };
++
+ extern Overlay g_Overlay;
+
+--- a/src/pc/stages/stage_rno1.c
++++ b/src/pc/stages/stage_rno1.c
+@@
++// No gen/palette_def.h for this stage in this tree (palette data comes
++// from the mod native bank tables); the stage header still publishes
++// cluts[], so give it an empty table.
++u_long* cluts[] = { 0 };
++
+
+--- a/src/pc/stages/stage_rnz1.c
++++ b/src/pc/stages/stage_rnz1.c
+@@
++// No gen/palette_def.h for this stage in this tree (palette data comes
++// from the mod native bank tables); the stage header still publishes
++// cluts[], so give it an empty table.
++u_long* cluts[] = { 0 };
++

@@ -71,11 +71,13 @@ set(SOTN3DS_LINKED_STAGES
     MAD
     ST0
     RNO0
+    RNO1
     RNO2
     RCHI
     RCEN
     RTOP
     RNZ0
+    RNZ1
     DAI
     RWRP
     CEN
@@ -84,6 +86,7 @@ set(SOTN3DS_LINKED_STAGES
 add_executable(sotn3ds-game
     source/game_main.c
     source/iso_3ds.c
+    source/gte_compat.c
     source/cdtrace.c
     ${GAME_SOURCE_FILES_WEAPONS}
     "${UPSTREAM_DIR}/tools/psyz/psyz/src/platform/3ds/3ds_module.c"
