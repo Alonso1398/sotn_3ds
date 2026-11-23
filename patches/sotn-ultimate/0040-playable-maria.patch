@@ -1,0 +1,527 @@
+Subject: [PATCH] 0040: playable Maria (Saturn + PSP) on the sim path
+
+The mod offers Maria in the character select with a "Version | Saturn /
+PSP" row (MOD_SATURN_MARIA, MOD_FLAG_MARIA_PSP) and loads her as an
+overlay: BIN/MARIA.BIN (the Saturn Maria = src/ric built a second time with
+-MOD_MARIA_SAT) or BIN/MARIA2.BIN (src/maria). This patch makes the sim
+(no-CD) path behave like that:
+
+1. src/pc/pl_maria.c - dispatch on MOD_MARIA_PSP(): PSP -> MARIA_Load()
+   (src/maria), Saturn -> the MAR_RIC_player overlay (memcpy into g_PlOvl,
+   as pl_ric.c does for Ric).
+2. src/pc/sim_pc.c - case 5 loads her overlay file (BIN/MARIA.BIN or
+   MARIA2.BIN - via a local playerFile so the shared "BIN/RIC.BIN" line
+   cannot overwrite it), and case 99 parses its spritesheet
+   (InitPlayerArc) for PLAYER_MARIA too.
+3. Hermesheet indirection: include/game.h / src/pc/pl_arc.c /
+   src/maria/ovl_load.c - g_PlOvlSpritesheet is a POINTER again (PS1
+   semantics: SPRITESHEET_PTR is the player overlay's own table). Ric and
+   Alucard use the 256-entry file-parsed table; PSP Maria its own copy;
+   the Saturn Maria her overlay's 346-entry table (MarDecodeSprites
+   unpacks LZSS images into it and repoints entries per frame). Without
+   this the renderer read Ric's(197) table for her: garbled sprites and
+   out-of-range indices crashing RenderEntities.
+4. Her voice banks: src/pc/sim_pc.c substitutes the VAB table entries
+   2/3 (SD_RIH -> vab 1, her voice/sounds) and 4/5 (SD_MAR -> vab 2, her
+   specials' lines) with her data, with the mod's sector layout
+   (gen_mar_sounds.py: VH at 0x0000/0x10000, VB at 0x1800/0x11000; padded
+   VH sizes 0x1020/0xE20; CD-path body sizes 0xE190/0xFBF0), and skips the
+   servant banks (6..11) that would clobber vab 2. The bank file follows
+   the dub (MARIA_SD.BIN JP, MARIA_SD_PSP.BIN English, MARIA_SD_PS1.BIN
+   PS1 copy; PSP Maria MARIA2_SD.BIN).
+5. src/dra/game_handlers.c - load the SD_MAR bank (vab 2) for a Maria game:
+   retail only does it in ST0 (the prologue Maria), but the mod's Saturn
+   Maria keeps her specials' lines there, which is why they played the
+   Alucard familiars' English lines instead.
+6. src/st/sel/34048.c - the boot log prints through the sheet pointer.
+
+The Saturn second compilation itself is port-side
+(port/3ds/ric_maria_rename.cmake + the ric_maria wrappers, patch 0039's
+sibling work) and needs g_api.MakeAll wired in src/pc/sotn.c, which the mod's
+Saturn Maria calls at the end of MarInit (it was NULL -> pc=0 crash).
+
+diff --git a/include/game.h b/include/game.h
+index fe7c540..be43a87 100644
+--- a/include/game.h
++++ b/include/game.h
+@@ -1826,7 +1826,12 @@ typedef struct {
+ } PlayerOvl;
+ extern PlayerOvl g_PlOvl;
+ extern u8** g_PlOvlAluBatSpritesheet[1];
+-extern u8* g_PlOvlSpritesheet[];
++// Points at the active player overlay's sprite table: Ric/Alucard's
++// file-parsed one, or (Saturn Maria) her overlay's 346-entry table.
++// On PS1 SPRITESHEET_PTR is the overlay address 0x8013C020, i.e. the
++// same thing; the PC port used a fixed 256-entry array, which is too
++// small for her and invisible to her repointing writes.
++extern u8** g_PlOvlSpritesheet;
+ 
+ /**** Helper signatures - used for M2C, not in main repo ****/
+ extern void (*g_api_FreePrimitives)(s32);
+diff --git a/src/dra/game_handlers.c b/src/dra/game_handlers.c
+index 876e286..92b4069 100644
+--- a/src/dra/game_handlers.c
++++ b/src/dra/game_handlers.c
+@@ -25,6 +25,7 @@ void SetGameState(GameState gameState) {
+     g_cameraOffsetY = 0;
+ }
+ 
++
+ void func_800E414C(void) {
+     RoomTeleport* tele;
+ 
+@@ -477,6 +478,16 @@ void HandlePlay(void) {
+         func_800FDE00();
+         ClearStatBuffs();
+         ApplyJosephsCloakPalette();
++#if defined(SOTN3DS)
++        // The character select starts the game at Play_Reset, which skips
++        // Play_PrepareNextStage -> Play_WaitStagePrg, the only other caller of
++        // InitStatsAndGear: a new game would otherwise start with zeroed stats
++        // (0 HP, no hearts, zero base stats -> zero defence -> 1-hit deaths,
++        // and saves written from that state stay broken).
++        if (D_8003C730 == 0 && g_Status.hpMax == 0) {
++            InitStatsAndGear(false);
++        }
++#endif
+         func_800EAD0C();
+         g_GameStep++;
+         break;
+@@ -1523,7 +1534,15 @@ void HandleNowLoading(void) {
+                     if (LOADFILESIM_PSPALT(0x8003, SimFileType_Vb) < 0) {
+                         break;
+                     }
+-                    if (g_StageId == STAGE_ST0) {
++                    // Retail loads the SD_MAR bank (vab 2) only in the
++                    // prologue, where it is the prologue Maria's. The mod
++                    // puts the *Saturn Maria player's* voices and specials in
++                    // vab 2 (src/dra/cd.c loads both of her banks), so for a
++                    // Maria game it must load here too - otherwise her
++                    // specials play whatever stale bank sits in vab 2 (the
++                    // Alucard familiars' lines, in the sim path).
++                    if (g_StageId == STAGE_ST0 ||
++                        g_PlayableCharacter == PLAYER_MARIA) {
+ #ifdef VERSION_PSP
+                         // BUGS: wrong signature
+                         if (LoadFileSim(0x8004, SimFileType_Vh, true) < 0) {
+diff --git a/src/maria/ovl_load.c b/src/maria/ovl_load.c
+index 19d7ea9..9625b56 100644
+--- a/src/maria/ovl_load.c
++++ b/src/maria/ovl_load.c
+@@ -231,7 +231,12 @@ extern PlayerOvl MARIA_player;
+ void MARIA_Load(void) {
+ #if defined(VERSION_PSP) || defined(VERSION_PC)
+     memcpy(&g_PlOvl, &MARIA_player, sizeof(PlayerOvl));
+-    memcpy(&g_PlOvlSpritesheet, maria_sprites, sizeof(maria_sprites));
++    {
++        // the sheet is a pointer now: give PSP Maria her own writable copy
++        static u8* s_mariaSheet[LEN(maria_sprites)];
++        memcpy(s_mariaSheet, maria_sprites, sizeof(maria_sprites));
++        g_PlOvlSpritesheet = s_mariaSheet;
++    }
+ #endif
+     func_psp_091040A0(wpn_owl_img);
+     func_psp_091040A0(wpn_turtle_img);
+diff --git a/src/pc/pl_arc.c b/src/pc/pl_arc.c
+index 34d303d..f284313 100644
+--- a/src/pc/pl_arc.c
++++ b/src/pc/pl_arc.c
+@@ -6,7 +6,8 @@
+ #include <string.h>
+ 
+ static const int BaseAddr = 0x8013C000;
+-u8* g_PlOvlSpritesheet[256];
++static u8* s_playerSheet[256];
++u8** g_PlOvlSpritesheet = s_playerSheet;
+ u8** g_PlOvlAluBatSpritesheet[1];
+ static u8* g_batSpritesheetData[256];
+ static u8* sprite_data = NULL;
+@@ -39,7 +40,13 @@ void InitPlayerArc(const struct FileUseContent* file) {
+     memcpy(sprite_data, file->content, file->length);
+ 
+     // clean-up previously allocated data, only useful for memory sanity checks
+-    memset(g_PlOvlSpritesheet, 0, sizeof(g_PlOvlSpritesheet));
++    memset(s_playerSheet, 0, sizeof(s_playerSheet));
++    // Maria's overlays set the sheet themselves (MARIA_Load for PSP, her own
++    // 346-entry table for Saturn) and this parse runs AFTER their init, so it
++    // must not undo it. Ric/Alucard use the table parsed here.
++    if (g_PlayableCharacter != PLAYER_MARIA) {
++        g_PlOvlSpritesheet = s_playerSheet;
++    }
+     memset(g_batSpritesheetData, 0, sizeof(g_batSpritesheetData));
+ 
+     u32* header = (u32*)sprite_data;
+@@ -50,6 +57,9 @@ void InitPlayerArc(const struct FileUseContent* file) {
+     }
+     g_PlOvlAluBatSpritesheet[0] = g_batSpritesheetData;
+ 
+-    ParseSpritesheetTable(8 * sizeof(u32), file->length, g_PlOvlSpritesheet,
+-                          LEN(g_PlOvlSpritesheet));
++    ParseSpritesheetTable(8 * sizeof(u32), file->length, s_playerSheet,
++                          (int)LEN(s_playerSheet));
++    if (g_PlayableCharacter != PLAYER_MARIA) {
++        g_PlOvlSpritesheet = s_playerSheet;
++    }
+ }
+diff --git a/src/pc/pl_maria.c b/src/pc/pl_maria.c
+index 5b292a8..d46ffd7 100644
+--- a/src/pc/pl_maria.c
++++ b/src/pc/pl_maria.c
+@@ -5,8 +5,32 @@
+ // To use Maria as a playable character, add -DUSE_PLAYER_MARIA=1 in cmake
+ 
+ void MARIA_Load();
++
++#if defined(SOTN3DS_MARIA_SAT)
++// Saturn Maria: src/ric compiled a second time with -DMOD_MARIA_SAT
++// (mods/sotn-ultimate/tools/build_mar.sh) - its symbols are renamed so both
++// player modules live in one binary (port/3ds/ric_maria_rename.cmake).
++extern PlayerOvl MAR_RIC_player;
++// her overlay's sprite table (346 entries, LZSS images unpacked into it at
++// init). On PS1 SPRITESHEET_PTR is the overlay's own table (0x8013C020); the
++// port's renderer reads g_PlOvlSpritesheet, so point it here - otherwise it
++// reads the 256-entry file-parsed table (Ric's images, out-of-range indices
++// for her later frames).
++extern u8* MAR_richter_sprites[];
++#endif
++
+ void InitPlayerMaria(void) {
+     g_CurrentEntity = &PLAYER;
++#if defined(SOTN3DS_MARIA_SAT)
++    // the select screen's "Version" row: Saturn (default) or PSP
++    if (!MOD_MARIA_PSP()) {
++        // src/ric's static overlay (its OvlLoad is not part of the port: the
++        // spritesheet comes from MARIA.BIN through pl_arc.c, as for Ric)
++        memcpy(&g_PlOvl, &MAR_RIC_player, sizeof(PlayerOvl));
++        g_PlOvlSpritesheet = MAR_richter_sprites;
++        return;
++    }
++#endif
+     MARIA_Load();
+ }
+ 
+diff --git a/src/pc/sim_pc.c b/src/pc/sim_pc.c
+index c0fd178..4d48a04 100644
+--- a/src/pc/sim_pc.c
++++ b/src/pc/sim_pc.c
+@@ -14,6 +14,10 @@
+ 
+ s32 g_SimVabId = 0;
+ 
++// Ultimate mod: DRA's sim-loader buffers became g_ModDub (src/dra/47BB8.c).
++// The PC target uses sim_pc.c instead, so define the state here.
++ModDubState g_ModDub;
++
+ SimFile D_800A024C[] = {
+     {"sim:c:\\bin\\f_title1.bin", 13}, {"sim:c:\\bin\\f_game.bin", 1},
+     {"sim:c:\\bin\\f_title0.bin", 2},  {"sim:c:\\bin\\face.bin", 6},
+@@ -343,8 +347,14 @@ bool LoadFilePc(const struct FileUseContent* file) {
+         switch (g_PlayableCharacter) {
+         case PLAYER_ALUCARD:
+         case PLAYER_RICHTER:
+-            // Both Richter and Alucard sprites needs to be loaded straight
+-            // from the PSX binary file
++#ifdef USE_PLAYER_MARIA
++        case PLAYER_MARIA:
++#endif
++            // All player sprites are loaded straight from the PSX binary
++            // file. Maria's overlay (MARIA.BIN / MARIA2.BIN) has the same
++            // pointer-table layout as Ric's, which is what her module's
++            // MarInit/Maria init unpacks from (skipping it left her sprite
++            // pointers pointing at leftovers, i.e. the glitched Alucard).
+             InitPlayerArc(file);
+             break;
+         }
+@@ -404,6 +414,69 @@ static void LoadStagePrg(const char* name) {
+     }
+ }
+ 
++#ifdef USE_PLAYER_MARIA
++// Maria's voice banks. On the CD path her overlay's load reads the four
++// consecutive CdFiles g_LbaSdRihVh..g_LbaSdMarVb (VAB/SD_RIH = vab 1,
++// VAB/SD_MAR = vab 2, the prologue's Maria) out of BIN/MARIA_SD.BIN
++// ("her two banks laid out as those files are", src/dra/cd.c). The sim
++// substitutes the same two banks here: MARIA2_SD.BIN for the PSP Maria.
++// File layout (mods/sotn-ultimate/tools/gen_mar_sounds.py:
++//   data = pad(vh1, LAYOUT_SECTORS[0]=3 sectors) + pad(vb1, 29)
++//        + pad(vh2, 2) + pad(vb2)
++// so the OFFSETS are sector-based while the CD path's transfer SIZES are the
++// VH/VB lengths from src/dra/cd.c (g_LbaSdRihVh 0x1020, g_LbaSdRihVb 0xE190,
++// g_LbaSdMarVh 0xE20, and vab2Len 0xFBF0 for her larger second bank).
++#define MARIA_SD_VH_A_OFF 0x0000
++#define MARIA_SD_VB_A_OFF 0x1800
++#define MARIA_SD_VH_B_OFF 0x10000
++#define MARIA_SD_VB_B_OFF 0x11000
++#define MARIA_SD_VH_A_LEN 0x1020
++#define MARIA_SD_VB_A_LEN 0xE190
++#define MARIA_SD_VH_B_LEN 0x0E20
++#define MARIA_SD_VB_B_LEN 0xFBF0
++#define MARIA_SD_SIZE 0x21000
++
++static u8* s_mariaSd;
++static int s_mariaSdTried;
++
++// Reads her two banks once; NULL if the file is unavailable.
++static u8* MariaSdLoad(void) {
++    extern int FileReadToBuf(const char*, void*, int, size_t);
++    char path[64];
++
++    if (s_mariaSdTried) {
++        return s_mariaSd;
++    }
++    s_mariaSdTried = 1;
++    // Dub selection, as src/dra/cd.c does for her (it picks sector offsets
++    // inside these files on the disc; the port has them as separate files
++    // with the same layout):
++    //   Saturn Maria: JP dub -> MARIA_SD.BIN (her Japanese clips),
++    //                 PSP dub -> MARIA_SD_PSP.BIN (English PSP clips),
++    //                 PS1 dub -> MARIA_SD_PS1.BIN (a copy of the PSP one,
++    //                 her select panel has no PS1 dub)
++    //   PSP Maria:    MARIA2_SD.BIN, JP dub falls back to the Saturn bank
++    const char* file;
++    if (MOD_MARIA_PSP()) {
++        file = MOD_JP_DUB_ON() ? "MARIA_SD.BIN" : "MARIA2_SD.BIN";
++    } else if (MOD_JP_DUB_ON()) {
++        file = "MARIA_SD.BIN";
++    } else if (MOD_PSP_DUB_ON()) {
++        file = "MARIA_SD_PSP.BIN";
++    } else {
++        file = "MARIA_SD_PS1.BIN";
++    }
++    snprintf(path, sizeof(path), "disks/us/BIN/%s", file);
++    s_mariaSd = malloc(MARIA_SD_SIZE);
++    if (!s_mariaSd ||
++        FileReadToBuf(path, s_mariaSd, 0, MARIA_SD_SIZE) < MARIA_SD_SIZE) {
++        free(s_mariaSd);
++        s_mariaSd = NULL;
++    }
++    return s_mariaSd;
++}
++#endif
++
+ s32 LoadFileSim(s32 fileId, SimFileType type) {
+     char smolbuf[48];
+     char buf[128];
+@@ -429,7 +502,10 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
+             sim.path = "BIN/ARC_F.BIN";
+             sim.kind = 99;
+             break;
+-        case 5:
++        case 5: {
++            // the player overlay file: Ric's, or Maria's (her images and
++            // animation tables; cd.c picks the same pair on the CD path)
++            const char* playerFile = "BIN/RIC.BIN";
+             switch (g_PlayableCharacter) {
+             case PLAYER_ALUCARD:
+                 if (g_StageId == STAGE_ST0) {
+@@ -441,13 +517,18 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
+                 break;
+ #ifdef USE_PLAYER_MARIA
+             case PLAYER_MARIA:
++                // her player overlay: src/maria for PSP, src/ric built with
++                // MOD_MARIA_SAT for Saturn (MOD_MARIA_PSP() picks)
+                 InitPlayerMaria();
+-                return;
++                playerFile =
++                    MOD_MARIA_PSP() ? "BIN/MARIA2.BIN" : "BIN/MARIA.BIN";
++                break;
+ #endif
+             }
+-            sim.path = "BIN/RIC.BIN";
++            sim.path = playerFile;
+             sim.kind = 99;
+             break;
++        }
+         case 6:
+             sim.path = "BIN/F_PROLO0.BIN";
+             sim.kind = SIM_11;
+@@ -532,6 +613,44 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
+             sim.size = D_800A036C[actualFileId].size;
+             sim.addr = D_800A036C[actualFileId].addr;
+             sim.kind = SIM_VH;
++#ifdef USE_PLAYER_MARIA
++            // her voice banks replace VAB/SD_RIH (vab 1) and VAB/SD_MAR
++            // (vab 2) - the same two CdFiles cd.c redirects for her
++            // D_800A036C: 2 = SD_RIH.VH (her voice, vab 1), 4 = SD_MAR.VH
++            // (prologue Maria, vab 2). The VB entries stage at D_80280000, so
++            // the bank must be identified by index, not by address.
++#ifdef USE_PLAYER_MARIA
++            // her companions reuse the familiar machinery, and the servant
++            // banks (table 6..11: SD_BAT/SD_GHOST/SD_FAIRY...) load into
++            // aPbav_1 = vab 2, which holds HER bank B - that is what
++            // replaced her summon lines with Alucard's familiar voices.
++            // Maria has no real familiars, so skip those loads for her.
++            if (g_PlayableCharacter == PLAYER_MARIA && actualFileId >= 6 &&
++                actualFileId <= 11) {
++                return 0;
++            }
++#endif
++            if (g_PlayableCharacter == PLAYER_MARIA &&
++                (actualFileId == 2 || actualFileId == 4) && MariaSdLoad()) {
++                if (actualFileId == 2) {
++                    memcpy((void*)aPbav_0, s_mariaSd + MARIA_SD_VH_A_OFF,
++                           MARIA_SD_VH_A_LEN);
++                } else {
++                    memcpy((void*)aPbav_1, s_mariaSd + MARIA_SD_VH_B_OFF,
++                           MARIA_SD_VH_B_LEN);
++                }
++                g_SimVabId = actualFileId == 2 ? 1 : 2;
++                SsVabClose(g_SimVabId);
++                while (SsVabTransCompleted(SS_IMEDIATE) != 1) {
++                }
++                if (SsVabOpenHeadSticky(actualFileId == 2 ? aPbav_0 : aPbav_1,
++                                        g_SimVabId,
++                                        g_VabAddrs[g_SimVabId]) < 0) {
++                    return -1;
++                }
++                return 0;
++            }
++#endif
+             snprintf(buf, sizeof(buf), "disks/us/%s", sim.path);
+             if (FileReadToBuf(buf, sim.addr, 0, sim.size) < 0) {
+                 return -1;
+@@ -554,6 +673,8 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
+             }
+             return 0;
+         } else {
++#ifdef USE_PLAYER_MARIA
++#endif
+             sim.path = smolbuf;
+             if (IsBossOvl(g_StagesLba[g_StageId].ovlName)) {
+                 if (g_StageId & STAGE_INVERTEDCASTLE_FLAG) {
+@@ -607,6 +728,28 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
+             sim.size = D_800A036C[actualFileId].size;
+             sim.addr = D_800A036C[actualFileId].addr;
+             sim.kind = SIM_VB;
++#ifdef USE_PLAYER_MARIA
++            // 3 = SD_RIH.VB (her voice body), 5 = SD_MAR.VB
++#ifdef USE_PLAYER_MARIA
++            if (g_PlayableCharacter == PLAYER_MARIA && actualFileId >= 6 &&
++                actualFileId <= 11) {
++                return 0; // servant banks: keep her vab 2 (see the Vh case)
++            }
++#endif
++            if (g_PlayableCharacter == PLAYER_MARIA &&
++                (actualFileId == 3 || actualFileId == 5) && MariaSdLoad()) {
++                u8* body = actualFileId == 3 ? s_mariaSd + MARIA_SD_VB_A_OFF
++                                             : s_mariaSd + MARIA_SD_VB_B_OFF;
++                u32 len = actualFileId == 3 ? MARIA_SD_VB_A_LEN
++                                            : MARIA_SD_VB_B_LEN;
++                if (SsVabTransBodyPartly(body, len, g_SimVabId) == -1) {
++                    return -1;
++                }
++                while (SsVabTransCompleted(SS_IMEDIATE) != 1) {
++                }
++                return 0;
++            }
++#endif
+             snprintf(buf, sizeof(buf), "disks/us/%s", sim.path);
+             if (FileReadToBuf(buf, sim.addr, 0, sim.size) < 0) {
+                 return -1;
+@@ -618,6 +761,8 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
+             }
+             return 0;
+         } else {
++#ifdef USE_PLAYER_MARIA
++#endif
+             sim.path = smolbuf;
+             if (IsBossOvl(g_StagesLba[g_StageId].ovlName)) {
+                 if (g_StageId & STAGE_INVERTEDCASTLE_FLAG) {
+diff --git a/src/st/sel/34048.c b/src/st/sel/34048.c
+index a7e50a5..34133a5 100644
+--- a/src/st/sel/34048.c
++++ b/src/st/sel/34048.c
+@@ -1,5 +1,10 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ #include "sel.h"
++#include <stdio.h>
++#include <string.h>
++#include "../../pc/pc.h"
++#include "../../dra/dra.h"
++extern u8** g_PlOvlSpritesheet;
+ 
+ void InitSel() {
+     switch (g_GameEngineStep) {
+@@ -19,6 +24,30 @@ void InitSel() {
+ #else
+         func_801B9C80();
+ #endif
++#if defined(SOTN3DS)
++        // Debug boot: the title/menu graphics and text are still stubs, so
++        // boot straight into NZ0 unless sdmc:/3ds/sotn/title exists.
++        {
++            FILE* title = fopen("sdmc:/3ds/sotn/title", "rb");
++            if (title != NULL) {
++                fclose(title);
++            } else {
++                printf("boot: direct NZ0\n");
++                SetGameState(Game_NowLoading);
++                g_StageId = STAGE_NZ0;
++                g_PlayableCharacter = PLAYER_ALUCARD;
++                strcpy(g_Status.saveName, "alucard ");
++                g_GameClearFlag = SAVE_FLAG_NORMAL;
++                printf("boot: RIC load %d\n",
++                       (int)LoadFileSim(5, SimFileType_System));
++                printf("boot: ARC load %d\n",
++                       (int)LoadFileSim(4, SimFileType_System));
++                printf("boot: spritesheet0=%p\n",
++                   (void*)(g_PlOvlSpritesheet ? g_PlOvlSpritesheet[0] : 0));
++                return;
++            }
++        }
++#endif
+ #ifndef VERSION_PC // skip Konami logo
+         if (D_8003C728) {
+             break;
+
+diff --git a/src/pc/sotn.c b/src/pc/sotn.c
+index 8566890..950f1ef 100644
+--- a/src/pc/sotn.c
++++ b/src/pc/sotn.c
+@@ -66,7 +66,7 @@ void LoadGfxAsync(s32 gfxId);
+ void PlaySfx(s16 sfxId);
+ void func_800EA538(s32 arg0);
+ void func_800EA5AC(u16 a, u8 r, u8 g, u8 b);
+-void SetFadeMode(u32 arg0);
++void SetFadeMode(FadeModes fadeMode);
+ void func_800EB758(s16 px, s16 py, Entity* e, u8 flags, POLY_GT4* p, u8 flipX);
+ bool func_80131F68(void);
+ DR_ENV* func_800EDB08(Primitive* prim);
+@@ -125,6 +125,17 @@ bool InitGame(struct InitGameParams* params) {
+     g_GameParams = *params;
+     Replay_Init(params);
+     SpawnPoint_Init(params);
++    {
++        // The PS1 boot code reads F_MAP.BIN (the castle blueprint bitmap,
++        // 0x8000 bytes) into CASTLE_MAP_PTR (src/main/main.c). Without it
++        // g_BmpCastleMap stays a zero-filled buffer, so the map screen paints
++        // every room tile with colour index 0 and shows white squares.
++        extern int FileReadToBuf(const char*, void*, int, size_t);
++        if (FileReadToBuf("disks/us/F_MAP.BIN", g_BmpCastleMap, 0, 0x8000) <=
++            0) {
++            WARNF("F_MAP.BIN not loaded: the map screen will be blank");
++        }
++    }
+     Psyz_SetVSyncCb(GameLoopCallback);
+     if (params->diskPath) {
+         if (Psyz_CdSetDiskPath(params->diskPath) < 0) {
+@@ -137,6 +148,7 @@ bool InitGame(struct InitGameParams* params) {
+     }
+ 
+     // These two are necessary to make HandleTitle working
++    void make_all(void);
+     GameApi api;
+     api.FreePrimitives = FreePrimitives;
+     api.AllocPrimitives = AllocPrimitives;
+@@ -181,7 +193,10 @@ bool InitGame(struct InitGameParams* params) {
+     api.InitStatsAndGear = InitStatsAndGear;
+     api.PlaySfxVolPan = PlaySfxVolPan;
+     api.SetVolumeCommand22_23 = SetVolumeCommand22_23;
+-    api.MakeAll = NULL;
++    // The Saturn Maria's MarInit (src/ric compiled with MOD_MARIA_SAT, the
++    // mod's mar_attacks.h) recomputes her stats after its table edits; the
++    // PC port left this NULL, which crashed her init with a NULL call.
++    api.MakeAll = make_all;
+     api.CheckEquipmentItemCount = CheckEquipmentItemCount;
+     api.GetPlayerSensor = GetPlayerSensor;
+     api.RevealSecretPassageAtPlayerPositionOnMap =
