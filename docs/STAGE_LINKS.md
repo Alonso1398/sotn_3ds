@@ -326,3 +326,32 @@ bound each write by the tilemap's own size
 semantics (only out-of-range writes are dropped).
 
 Build `dist/SOTN3DSGPULink12.3dsx`.
+
+### Third crash on the same door path (NZ0), and the user's layout hint
+
+`crash_dump_00000005.dmp` decodes to `NZ0_EntityRedDoor`
+(`src/st/e_red_door.h:399/406`, the tile write added by the previous guard) - so
+the next fault is the `strh` into `g_Tilemap.fg` with an index the guard
+considered in range.
+
+The user's observation is the important clue: **the mod extended that room one
+square larger vertically towards the bottom, exactly where the crash happens.**
+That fits a size mismatch: the door's tile index is computed from the room's
+`hSize`/`vSize` (which now describe the *extended* room), while `g_Tilemap.fg`
+may still point at the previous (smaller) buffer - or the extended row exists in
+the room def but not in the layer data. Either way the write lands past the end
+of the buffer, and my size bound (computed from the same hSize/vSize) cannot
+see the difference.
+
+To settle it from data rather than guess, `Link13-RedDoorTrace` logs one line
+per door paint:
+
+```
+REDDOOR fg=%p h=%d v=%d idx=%d max=%d pos=%d,%d scr=%d,%d
+```
+
+Requested from the next test: **which stage/room** (the door is in NZ0 =
+Alchemy Laboratory, but the report said "this room" - we need the room), plus
+`sdmc:/3ds/sotn/trace.log` right after the crash. With `fg`, `h`, `v`, `idx` and
+`max` from the last line before it dies we can tell a stale pointer (fg from the
+previous room) from an undersized buffer (idx < max but still past the data).
