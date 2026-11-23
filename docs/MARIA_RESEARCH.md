@@ -492,3 +492,31 @@ step is one instrumented build, not more static reading:
 Everything else about her voices is settled: correct bank files per dub,
 correct sector offsets (VH 0x0000 / 0x10000, VB 0x1800 / 0x11000), correct
 padded VH sizes (0x1020 / 0xE20) and the CD path's body sizes.
+
+### ROOT CAUSE of the summon voices: vab 2 was never loaded in a Maria game
+
+Deep research, with the actual data:
+
+1. Her sounds' ids map to two banks (`src/dra/gen/us/sfx_config.h`,
+   `g_SfxData[sfxId - SFX_START]`, struct `{vabid, prog, note, ...}`):
+   | ids | vab | prog |
+   |---|---|---|
+   | `MAR_SFX_ATK_A/B/C` 0x6F9-0x6FB, `KICK` 0x6FC (0xF9, 0xFC) | **1** | 0 |
+   | `FOUR` 0x87E, `CUE` 0x87F, `SPELL*` 0x8A1-0x8A5, `GENBU` 0x887, `BYAKKO_FLAME` 0x888, `SEIRYU`/`ROAR` 0x889/0x88A | **2** | 0 or 1 |
+2. Load path (src/dra/game_handlers.c, non-Alucard branch):
+   - always: `0x8002/0x8003` = **SD_RIH** (vab 1) -> her bank A;
+   - **only `if (g_StageId == STAGE_ST0)`**: `0x8004/0x8005` = **SD_MAR**
+     (vab 2).
+   Retail loads SD_MAR only in the prologue (it is "the prologue's Maria"),
+   but the mod puts her player specials' lines in vab 2 and its CD path
+   (`cd.c`) loads *both* banks for her. On the sim path a Maria game starts
+   at NO3, so vab 2 was never loaded - her special ids then played whatever
+   stale bank occupied that slot, i.e. the **Alucard familiars' English
+   lines, regardless of the selected dub**.
+
+Fix: load the SD_MAR pair for a Maria game as well
+(`g_StageId == STAGE_ST0 || g_PlayableCharacter == PLAYER_MARIA`); the sim's
+substitution then fills vab 2 with her bank B (normally, or her PSP/PS1 dub
+variant).
+
+Build: `dist/SOTN3DSGPUMariaSat16.3dsx`.
