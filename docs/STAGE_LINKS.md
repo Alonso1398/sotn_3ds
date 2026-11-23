@@ -143,3 +143,45 @@ That makes the remaining work clearly separable:
 | NO1, TEK, RARE, RDAI | no layers/tilemaps | data (decomp gap) |
 | GDN, RGDN, PRS, RPRS | mod areas, no `src/st/` wrapper | code + include wiring |
 | BO0-BO7, MAR | no PC wrappers | code |
+
+## Generating the missing data from the disc - it is possible
+
+The missing gen tables (NO1, TEK, RARE, RDAI layers/tilemaps, RLIB's
+`D_us_8018xxxx` tables, RNO3/RNO4's `gen/us/`) are not hand-written: the
+decomp's asset pipeline produces them from the disc, and everything needed is
+already in this tree.
+
+Verified on this machine:
+
+- `tools/sotn-assets` **builds** (`go build -o /tmp/sotn-assets .`, Go 1.27) and
+  is what writes `src/st/<stage>/gen/*.h`;
+- `config/assets.us.yaml` already has stage entries for every missing stage,
+  including `no1`, `nz1`, `rare`, `rdai`, `tek`, `rlib`, `rno3`, `rno4`;
+- each has its splat config (e.g. `config/splat.us.stno1.yaml`) whose
+  `target_path` is `disks/us/ST/NO1/NO1.BIN`;
+- the US disc image is present locally
+  (`Castlevania - Symphony of the Night (USA) (Track 1).bin`).
+
+Steps per stage (NO1 as the example):
+
+1. **Extract the overlay** to `disks/us/ST/NO1/NO1.BIN` from the disc image
+   (our builder already knows how to walk the ISO - `builder/sotn3ds_builder/disc.py`
+   - or use the decomp's own extract step).
+2. **splat** the overlay with `config/splat.us.stno1.yaml` (needs the splat
+   Python tool; it is *not* installed here yet - the one missing prerequisite:
+   `pip install splat64` into a venv, plus `tools/splat_ext` for the custom
+   segments).
+3. **sotn-assets** with `config/assets.us.yaml` to emit
+   `src/st/no1/gen/*.h` (layers, tilemaps, cutscene data, sprite/palette
+   banks).
+4. Re-run the stage linking recipe (source list + `LINKED_STAGES`), then check
+   for the usual per-stage snags (cluts stub, static globals, `SetMulMatrix`).
+
+Because the generated `.h` files are decomp outputs of the user's own disc,
+they must **not** be committed to the repo - generate them at build time or
+keep them in the ignored build tree, exactly like the rest of `gen/`.
+
+Order of value: **NO1** first (9 dead connections - the single biggest win),
+then RLIB (its tables are all that block it), then RNO3/RNO4 (also need the
+`s16**`/`SpriteParts*` wiring, so data alone is not enough), then TEK/RARE/RDAI
+(little or no content value).
