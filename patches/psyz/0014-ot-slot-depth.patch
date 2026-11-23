@@ -1,0 +1,50 @@
+Stereo 3D: publish the ordering-table slot of each primitive
+
+The 3DS port needs a per-primitive depth for stereoscopic rendering. SOTN is a
+2D game - the GTE has already projected every vertex, so there is no Z left by
+the time a primitive reaches the rasterizer. What the game does have is a flat
+0x200-entry ordering table (g_CurrentOT): every primitive is linked into a slot
+by its zPriority (tile layers via BgLayer.order, entities via
+entity->zPriority, the pseudo-3D keep/cloud/mist/sword prims at their own
+priorities), and DrawOTag walks the table in order.
+
+So the index of the OT entry being walked IS the primitive's depth. The walk in
+GPU_Enqueue visits the OT entries themselves (they land inside
+[packets, packets + 0x200)) between the primitives chained to each one, which
+is how the slot is tracked; primitives inherit the last slot seen.
+
+The slot is clamped to 0..0x1FF: a walk whose base is not the OT array
+(DrawOTag on a DR_ENV as the font code does, sub-ranges, DrawPrim) must never
+produce a wild depth, because the rasterizer turns it into the vertex z and a
+z outside the clip volume silently culls the primitive.
+
+See docs/STEREO3D_RESEARCH.md.
+
+--- a/psyz/src/psyz/libgpu.c
++++ b/psyz/src/psyz/libgpu.c
+@@
++// Depth for the stereo 3D renderer: the ordering table slot a primitive
++// belongs to (see SOTN3DS 3D notes in docs/STEREO3D_RESEARCH.md). The game
++// builds one flat OT array and DrawOTag walks it in order, so the index of
++// the OT entry being walked is the primitive's depth. The walker visits the
++// OT entries themselves (inside [packets, packets + 0x200)) between the
++// primitives chained to each one, which is how the slot is tracked.
++int g_psyz_ot_slot = 0;
++
+ static void GPU_Enqueue(u_long* packets) {
+     DR_ENV* env = (DR_ENV*)packets;
++    u_long* ot_base = packets;
+     if (sizeof(u_long) == 4) {
+         // fast path for 32-bit systems
+         while (1) {
++            if ((u_long*)env >= ot_base && (u_long*)env < ot_base + 0x200) {
++                int slot = (int)((u_long*)env - ot_base);
++                // clamp: a walk whose base is not the OT array (DrawOTag on a
++                // DR_ENV, sub-ranges) must never produce a wild depth
++                if (slot < 0) slot = 0;
++                if (slot > 0x1FF) slot = 0x1FF;
++                g_psyz_ot_slot = slot;
++            }
+             if (env->len > 0) {
+                 DispatchPackets((u_long*)env->code, (int)env->len);
+             }
