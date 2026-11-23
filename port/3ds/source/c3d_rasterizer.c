@@ -29,6 +29,7 @@ static unsigned long long bud_sync;      // ms waiting in C3D_FrameBegin
 static unsigned long long bud_loop;      // ms between present starts
 static unsigned long long bud_last_present;
 static unsigned bud_frames;
+static unsigned bud_stereo; // frames that ran the two-eye pass
 #define MAX_VTX 65536
 #define MAX_CMD 8192
 #define MAX_TEX 160
@@ -86,6 +87,12 @@ static C3D_BufInfo vbuf[2];
 static GpuCmd cmds[MAX_CMD];
 static int vcount, ccount;
 static C3D_RenderTarget* top;
+static C3D_RenderTarget* top_right;
+static int u_stereo = -1;
+// Parallax of the farthest plane, in screen pixels, at slider = 1.0.
+#define STEREO_MAX_PX 5.0f
+// Depth of the primitive being recorded ([-1, 1], from the OT slot).
+static float cur_depth;
 static DVLB_s* dvlb;
 static shaderProgram_s program;
 static C3D_AttrInfo attr;
@@ -107,6 +114,12 @@ static int texture_window[4] = {0, 0, 0, 0};
 static u8 twin_and_x = 0xff, twin_and_y = 0xff;
 static u8 twin_or_x, twin_or_y;
 
+// Set by the GPU dispatch walk (tools/psyz libgpu.c): the ordering table slot
+// the primitive being pushed belongs to. SOTN builds a flat 0x200-entry OT and
+// walks it in order, so the slot is the primitive's depth - this is what gives
+// the stereo renderer per-layer parallax for free (tile layers, entities, the
+// pseudo-3D keep/cloud/mist/sword prims each sit in their own slot).
+extern int g_psyz_ot_slot;
 extern const DrawBackend* g_draw_backend;
 extern bool g_sotn3ds_gpu;
 extern int g_GameState;
@@ -617,7 +630,7 @@ static void add_vertex(const SwVertex* v, int tex, int u, int vv, int r, int g,
         out->x = px / (tw * 0.5f) - 1.0f;
         out->y = 1.0f - py / (th * 0.5f);
     }
-    out->z = 0.0f;
+    out->z = cur_depth;
     out->w = 1.0f;
     out->u = (float)u / 256.0f;
     // C3D texture V=0 is the bottom of the texture; PS1 pages decode with
@@ -992,6 +1005,8 @@ static int bounds_intersects_area(int min_x, int min_y, int max_x,
 
 static int C3D_PushPrim(u_long* words, int max_len) {
     if (max_len <= 0) return 0;
+    // Depth from the OT slot: lower slot = drawn earlier = farther back.
+    cur_depth = (float)g_psyz_ot_slot * (2.0f / 511.0f) - 1.0f;
     int code = (int)(words[0] >> 24);
     int textured = (code & 0x04) != 0;
     int gouraud = (code & 0x10) != 0;
@@ -1141,10 +1156,16 @@ void Sotn3dsGpuInit(void) {
     C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
     C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
     top = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
+    // 3D is enabled at boot (game_main calls gfxSet3D(true)) so both eye
+    // targets exist; the slider decides whether the second pass runs.
+    top_right = C2D_CreateScreenTarget(GFX_TOP, GFX_RIGHT);
     bottom = C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
     dvlb = DVLB_ParseFile((u32*)vshader_shbin, vshader_shbin_size);
     shaderProgramInit(&program);
     shaderProgramSetVsh(&program, &dvlb->DVLE[0]);
+    u_stereo = shaderInstanceGetUniformLocation(program.vertexShader,
+                                                "u_stereo");
+    printf("renderer: stereo uniform %d\n", u_stereo);
     AttrInfo_Init(&attr);
     AttrInfo_AddLoader(&attr, 0, GPU_FLOAT, 4);
     AttrInfo_AddLoader(&attr, 1, GPU_FLOAT, 2);
@@ -1204,6 +1225,110 @@ void Sotn3dsGpuInit(void) {
     g_sotn3ds_gpu = true;
 }
 
+static void draw_top_scene(C3D_RenderTarget* tgt, float sx, float sy) {
+    C3D_FrameDrawOn(tgt);
+    C3D_RenderTargetClear(tgt, C3D_CLEAR_ALL, 0x000000FF, 0);
+    C3D_BindProgram(&program);
+    C3D_SetAttrInfo(&attr);
+    C3D_SetBufInfo(&vbuf[gpu_frame & 1]);
+    C3D_TexEnv* env = C3D_GetTexEnv(0);
+    C3D_TexEnvInit(env);
+    C3D_TexEnvSrc(env, C3D_Both, GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
+    C3D_TexEnvFunc(env, C3D_Both, GPU_MODULATE);
+    C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA,
+                   GPU_ONE_MINUS_SRC_ALPHA, GPU_SRC_ALPHA,
+                   GPU_ONE_MINUS_SRC_ALPHA);
+    C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
+    C3D_CullFace(GPU_CULL_NONE);
+    // Stereo parallax: the shader shifts each vertex along the axis this
+    // framebuffer maps the screen x to, by its recorded depth (z).
+    if (u_stereo >= 0) {
+        C3D_FVUnifSet(GPU_VERTEX_SHADER, u_stereo, sx, sy, 0.0f, 0.0f);
+    }
+    DSP_FlushDataCache(
+        vertices[gpu_frame & 1], vcount * sizeof(GpuVertex));
+    // Match Software's draw-area clipping. The draw area and vertices use PS1
+    // buffer coordinates; normalize the current draw buffer, then map the area
+    // through the same portrait transform as the vertices.
+    if (tgt->frameBuf.width < tgt->frameBuf.height) {
+        int src_w = content_w();
+        int src_h = content_h();
+        int origin = area_x0;
+        int oy = area_y0;
+        int ax0 = CLAMP(area_x0 - origin, 0, src_w - 1);
+        int ax1 = CLAMP(area_x1 - origin, 0, src_w - 1);
+        int ay0 = CLAMP(area_y0 - oy, 0, src_h - 1);
+        int ay1 = CLAMP(area_y1 - oy, 0, src_h - 1);
+        if (ax0 <= ax1 && ay0 <= ay1) {
+            int tw = tgt->frameBuf.width;
+            int th = tgt->frameBuf.height;
+            int px0 = 40 + ax0 * 320 / src_w;
+            int px1 = 40 + ax1 * 320 / src_w;
+            int py0 = ay0 * 240 / src_h;
+            int py1 = ay1 * 240 / src_h;
+            // Portrait target: screen x maps to framebuffer -y, screen y to -x.
+            int left = CLAMP(tw - py1, 0, tw);
+            int right = CLAMP(tw - py0, 0, tw);
+            int top_ = CLAMP(th - px1, 0, th);
+            int bottom = CLAMP(th - px0, 0, th);
+            C3D_SetScissor(GPU_SCISSOR_NORMAL, left, top_, right, bottom);
+        }
+    }
+    for (int i = 0; i < texture_count; i++) {
+        TexCache* t = &textures[i];
+        if (t->used && t->needs_flush && t->last_used_frame == gpu_frame) {
+            flush_texture(t);
+        }
+    }
+    for (int i = 0; i < ccount; i++) {
+        // Split the command list if the ring fills mid-frame (menus with
+        // many texture switches). FrameSplit submits synchronously and
+        // restarts the ring, preventing GPUCMD overflow svcBreaks.
+        if ((i & 255) == 0 && i > 0) {
+            u32 *dontcare; u32 sz, off;
+            GPUCMD_GetBuffer(&dontcare, &sz, &off);
+            if (off + 0x1000 > sz) {
+                C3D_FrameSplit(0);
+            }
+        }
+        int texid = cmds[i].tex;
+        // Harden against stale/evicted ids: character select can fill the
+        // texture cache and reuse entries between command recording and
+        // present. Never bind an out-of-range or unused texture.
+        if (texid < 0 || texid >= texture_count || !textures[texid].used) {
+            C3D_TexBind(0, &white_tex);
+        } else {
+            C3D_TexBind(0, &textures[texid].tex);
+        }
+        // PS1 semi-transparency modes. Mode 0 (0.5B+0.5F) is the default
+        // src-alpha over (the vertex alpha is 0.5); 1 is additive B+F, 2 is
+        // subtractive B-F (the dim overlays), 3 is B+0.25F (alpha 0.25).
+        switch (cmds[i].blend) {
+        case 1:
+            // B + F, with F weighted by the vertex alpha (1.0 here)
+            C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA,
+                           GPU_ONE, GPU_SRC_ALPHA, GPU_ONE);
+            break;
+        case 2:
+            // B - F (the map dim quad); alpha 1.0, so the texel mask decides
+            C3D_AlphaBlend(GPU_BLEND_REVERSE_SUBTRACT,
+                           GPU_BLEND_REVERSE_SUBTRACT, GPU_SRC_ALPHA, GPU_ONE,
+                           GPU_SRC_ALPHA, GPU_ONE);
+            break;
+        case 3:
+            C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA,
+                           GPU_ONE, GPU_SRC_ALPHA, GPU_ONE);
+            break;
+        default:
+            C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA,
+                           GPU_ONE_MINUS_SRC_ALPHA, GPU_SRC_ALPHA,
+                           GPU_ONE_MINUS_SRC_ALPHA);
+            break;
+        }
+        C3D_DrawArrays(GPU_TRIANGLES, cmds[i].first, cmds[i].count);
+    }
+}
+
 void Sotn3dsGpuPresent(void) {
     unsigned long long fr_t0 = osGetTime();
     if (bud_last_present) bud_loop += fr_t0 - bud_last_present;
@@ -1234,6 +1359,7 @@ void Sotn3dsGpuPresent(void) {
         bud_sync = 0;
         bud_loop = 0;
         bud_frames = 0;
+        bud_stereo = 0;
         fps_last = now_ms;
         dbg_ovf = 0;
     }
@@ -1301,101 +1427,33 @@ void Sotn3dsGpuPresent(void) {
         }
     }
     bud_sync += osGetTime() - sync_t0;
-    C3D_FrameDrawOn(top);
-    C3D_RenderTargetClear(top, C3D_CLEAR_ALL, 0x000000FF, 0);
-    C3D_BindProgram(&program);
-    C3D_SetAttrInfo(&attr);
-    C3D_SetBufInfo(&vbuf[gpu_frame & 1]);
-    C3D_TexEnv* env = C3D_GetTexEnv(0);
-    C3D_TexEnvInit(env);
-    C3D_TexEnvSrc(env, C3D_Both, GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
-    C3D_TexEnvFunc(env, C3D_Both, GPU_MODULATE);
-    C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA,
-                   GPU_ONE_MINUS_SRC_ALPHA, GPU_SRC_ALPHA,
-                   GPU_ONE_MINUS_SRC_ALPHA);
-    C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
-    C3D_CullFace(GPU_CULL_NONE);
-    DSP_FlushDataCache(
-        vertices[gpu_frame & 1], vcount * sizeof(GpuVertex));
-    // Match Software's draw-area clipping. The draw area and vertices use PS1
-    // buffer coordinates; normalize the current draw buffer, then map the area
-    // through the same portrait transform as the vertices.
-    if (top->frameBuf.width < top->frameBuf.height) {
-        int src_w = content_w();
-        int src_h = content_h();
-        int origin = area_x0;
-        int oy = area_y0;
-        int ax0 = CLAMP(area_x0 - origin, 0, src_w - 1);
-        int ax1 = CLAMP(area_x1 - origin, 0, src_w - 1);
-        int ay0 = CLAMP(area_y0 - oy, 0, src_h - 1);
-        int ay1 = CLAMP(area_y1 - oy, 0, src_h - 1);
-        if (ax0 <= ax1 && ay0 <= ay1) {
+    // ---- top screen: the scene, once per eye when the 3D slider is up ----
+    // The vertex buffer is built once per frame (depth in z); each eye is the
+    // same geometry with a different parallax uniform, so the second pass
+    // costs GPU draws only. Slider at 0 = single pass, exactly as before.
+    {
+        float slider = osGet3DSliderState();
+        float sx = 0.0f, sy = 0.0f;
+        int stereo = 0;
+        if (u_stereo >= 0 && slider > 0.02f) {
             int tw = top->frameBuf.width;
             int th = top->frameBuf.height;
-            int px0 = 40 + ax0 * 320 / src_w;
-            int px1 = 40 + ax1 * 320 / src_w;
-            int py0 = ay0 * 240 / src_h;
-            int py1 = ay1 * 240 / src_h;
-            // Portrait target: screen x maps to framebuffer -y, screen y to -x.
-            int left = CLAMP(tw - py1, 0, tw);
-            int right = CLAMP(tw - py0, 0, tw);
-            int top_ = CLAMP(th - px1, 0, th);
-            int bottom = CLAMP(th - px0, 0, th);
-            C3D_SetScissor(GPU_SCISSOR_NORMAL, left, top_, right, bottom);
-        }
-    }
-    for (int i = 0; i < texture_count; i++) {
-        TexCache* t = &textures[i];
-        if (t->used && t->needs_flush && t->last_used_frame == gpu_frame) {
-            flush_texture(t);
-        }
-    }
-    for (int i = 0; i < ccount; i++) {
-        // Split the command list if the ring fills mid-frame (menus with
-        // many texture switches). FrameSplit submits synchronously and
-        // restarts the ring, preventing GPUCMD overflow svcBreaks.
-        if ((i & 255) == 0 && i > 0) {
-            u32 *dontcare; u32 sz, off;
-            GPUCMD_GetBuffer(&dontcare, &sz, &off);
-            if (off + 0x1000 > sz) {
-                C3D_FrameSplit(0);
+            float px = slider * STEREO_MAX_PX;
+            if (tw < th) {
+                // portrait: screen x maps to framebuffer -y
+                sy = 2.0f * px / (float)th;
+            } else {
+                sx = 2.0f * px / (float)tw;
             }
+            stereo = 1;
+            bud_stereo++;
         }
-        int texid = cmds[i].tex;
-        // Harden against stale/evicted ids: character select can fill the
-        // texture cache and reuse entries between command recording and
-        // present. Never bind an out-of-range or unused texture.
-        if (texid < 0 || texid >= texture_count || !textures[texid].used) {
-            C3D_TexBind(0, &white_tex);
-        } else {
-            C3D_TexBind(0, &textures[texid].tex);
+        // depth < 0 (farther) shifts with the eye, depth > 0 against it:
+        // backgrounds land behind the screen, the play plane on it
+        draw_top_scene(top, -sx, -sy);
+        if (stereo) {
+            draw_top_scene(top_right, sx, sy);
         }
-        // PS1 semi-transparency modes. Mode 0 (0.5B+0.5F) is the default
-        // src-alpha over (the vertex alpha is 0.5); 1 is additive B+F, 2 is
-        // subtractive B-F (the dim overlays), 3 is B+0.25F (alpha 0.25).
-        switch (cmds[i].blend) {
-        case 1:
-            // B + F, with F weighted by the vertex alpha (1.0 here)
-            C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA,
-                           GPU_ONE, GPU_SRC_ALPHA, GPU_ONE);
-            break;
-        case 2:
-            // B - F (the map dim quad); alpha 1.0, so the texel mask decides
-            C3D_AlphaBlend(GPU_BLEND_REVERSE_SUBTRACT,
-                           GPU_BLEND_REVERSE_SUBTRACT, GPU_SRC_ALPHA, GPU_ONE,
-                           GPU_SRC_ALPHA, GPU_ONE);
-            break;
-        case 3:
-            C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA,
-                           GPU_ONE, GPU_SRC_ALPHA, GPU_ONE);
-            break;
-        default:
-            C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA,
-                           GPU_ONE_MINUS_SRC_ALPHA, GPU_SRC_ALPHA,
-                           GPU_ONE_MINUS_SRC_ALPHA);
-            break;
-        }
-        C3D_DrawArrays(GPU_TRIANGLES, cmds[i].first, cmds[i].count);
     }
     // ---- bottom screen: minimap + FPS ----
     {

@@ -1,0 +1,104 @@
+# Stereoscopic 3D
+
+Status: **first implementation** (`dist/SOTN3DSGPU3D1.3dsx`), on hardware test
+pending. Design decided 2026-11-22.
+
+## The problem, and why "per-layer" is the right model
+
+SOTN is a 2D game: every sprite and tile is drawn as a flat quad at screen
+coordinates. There is no per-object depth available at draw time - the GTE
+already projected everything to screen space, so by the time a primitive
+reaches the renderer its Z is gone.
+
+But the game *does* have a complete depth ordering: it builds a flat
+**0x200-entry ordering table** (`g_CurrentOT`) and every primitive is linked
+into a slot by its `zPriority` (`AddPrim(&ot[i + order], prim)`), tile layers
+via `BgLayer.order`, entities via `entity->zPriority`, HUD and overlays at
+their own priorities. `DrawOTag(g_CurrentOT)` then walks the table in order.
+
+**So the OT slot index is a per-primitive depth, already computed, for free.**
+
+## How it is captured
+
+`tools/psyz/psyz/src/psyz/libgpu.c`, `GPU_Enqueue` (the 32-bit fast path that
+dispatches immediately on 3DS): while walking the OT chain, when the walked
+address lands inside `[ot_base, ot_base + 0x200)` it is an OT **entry**, so the
+slot is `env - ot_base`. Primitives chained to that entry keep the last slot
+seen. The slot is published in `int g_psyz_ot_slot`, which
+`port/3ds/source/c3d_rasterizer.c` reads at the top of `C3D_PushPrim` and
+normalises into `cur_depth = slot * 2/511 - 1` (lower slot = drawn first =
+farther back = -1). `add_vertex` stores it in the vertex's unused `z`.
+
+Cost: one pointer comparison per OT entry, one float per vertex. No extra
+state, no game hooks, no per-primitive bookkeeping.
+
+## How it is rendered
+
+`port/3ds/source/vshader.v.pica` now shifts the vertex along the axis the
+framebuffer maps the screen x to, scaled by its depth:
+
+```
+mul r0, u_stereo.xyyy, inpos.zzzz
+add outpos.xy, inpos.xy, r0.xy
+```
+
+`u_stereo` is a per-eye clip-space vector, so the same code handles both
+orientations: the framebuffer is portrait, and screen x maps to **-y**, so the
+portrait case puts the parallax in `u_stereo.y` with the opposite sign.
+
+`Sotn3dsGpuPresent` runs the scene pass (`draw_top_scene`) once for
+`GFX_LEFT` and, when the slider is up, again for `GFX_RIGHT` with the opposite
+vector. The vertex buffer is built **once**: the second eye is the same
+geometry with a different uniform, so the extra cost is GPU draw calls only
+(no second CPU vertex build, no second decode/upload).
+
+- `gfxSet3D(true)` at boot (`game_main.c`), because the right-eye render
+  target only exists if 3D mode was on when citro3d created it.
+- Slider (`osGet3DSliderState()`) `> 0.02` runs the second pass; at 0 the
+  frame is exactly what it was before this feature (single pass, no cost).
+- `STEREO_MAX_PX 5.0f` = parallax of the extreme planes at slider 1.0.
+- Depth sign: `depth < 0` (farther) shifts with the eye, `> 0` against it,
+  which places tile backgrounds **behind** the screen and the play plane on
+  it.
+
+## The pseudo-3D rooms and 3D models come out right for free
+
+The rooms that "combine 2D sprites in a 3D environment" are, on the PS1,
+`GT3`/`GT4` primitives whose vertices the GTE scaled/rotated: Olrox's big
+room, the Castle Keep, and the parallaxing clouds in the Royal Chapel and the
+Keep. Alucard's mist and the Sword familiar are the same thing - real 3D
+models rendered as projected quads.
+
+All of them are ordinary primitives in the OT, so they get their `zPriority`
+as depth like everything else, and the scaling/rotation the game already
+applied is untouched. Nothing special-cases them, and that is the point:
+**we read the game's own depth ordering instead of inventing one**, so the
+parallax follows the retail composition (a scaled backdrop that the game
+pushes far back is a backdrop on the 3DS too).
+
+Detected (`code & 0x20` = 3D polygon) only for tracing, not for behaviour.
+
+## What to watch in the hardware test
+
+1. **Slider at 0 must be indistinguishable** from the current stable build
+   (single pass; if it is not, the uniform is being applied on the 2D path).
+2. **Depth ordering** in the Entrance and Marble Gallery: backgrounds behind,
+   the play plane on the screen. If it looks inverted (backgrounds popping
+   out), flip both signs in `Sotn3dsGpuPresent`.
+3. **HUD**: it is drawn in high OT slots, so it will currently sit at
+   near-plane parallax and may pop. Pinning it needs the HUD passes
+   identified (they are the prims drawn after the scene in `RenderPrimitives`
+   / the `D_8003C0EC` HUD path) and forced to depth 0.
+4. **The pseudo-3D rooms**: Olrox's big room, Castle Keep, chapel clouds.
+   Expect them to keep their own composition; report anything that fights.
+5. **Cost**: FPS with slider up vs down (the bottom screen shows it).
+   `bud_stereo` counts second-pass frames. Decide 60 vs 30 with these numbers,
+   not before.
+
+## Next steps
+
+- Pin the HUD/UI to depth 0.
+- Per-eye cost measurement; if the second pass cannot hold ~50 fps, consider
+  shrinking `STEREO_MAX_PX` before dropping the framerate.
+- Possibly give `GT3`/`GT4` prims a depth from their own projected geometry
+  (needs the Z the GTE dropped - not available; the OT slot stays the model).

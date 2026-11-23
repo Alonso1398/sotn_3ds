@@ -1,4 +1,12 @@
-; simple 2D textured vertex shader
+; Simple 2D textured vertex shader.
+;
+; Stereo: the vertex depth (inpos.z) is a per-primitive value the rasterizer
+; derives from the GPU ordering table slot (slot / 511 scaled to [-1, 1]).
+; u_stereo carries the per-eye parallax as a clip-space vector: the same
+; amount lands on x in landscape and on y in the portrait framebuffer (where
+; screen x maps to -y), so the caller sets the axis. All zero = no effect,
+; which is what the 2D path and the bottom screen use.
+.fvec u_stereo
 .in inpos v0
 .in intex v1
 .in incol v2
@@ -6,7 +14,9 @@
 .out outtex texcoord0
 .out outclr color
 .proc main
-    mov outpos, inpos
+    mul r0, u_stereo.xyyy, inpos.zzzz  ; r0.xy = per-eye shift * depth
+    add outpos.xy, inpos.xy, r0.xy
+    mov outpos.zw, inpos.zw
     mov outtex, intex
     mov outclr, incol
     end

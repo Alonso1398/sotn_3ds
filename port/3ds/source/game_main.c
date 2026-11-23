@@ -29,7 +29,10 @@ int main(int argc, char** argv) {
 #if defined(SOTN3DS_GPU)
     // C3D/citro2d render targets expect the normal BGR8 framebuffer.
     gfxInitDefault();
-    gfxSet3D(false);
+    // Stereo is decided per frame by the slider (osGet3DSliderState); the
+    // right-eye render target only exists if 3D mode was on at init, so it
+    // stays enabled. Slider at 0 = one pass, as before. See docs/STEREO3D_RESEARCH.md
+    gfxSet3D(true);
 #else
     // The software presenter writes RGB565; keep the bottom BGR8 for the
     // libctru console.
