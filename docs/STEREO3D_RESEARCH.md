@@ -102,3 +102,28 @@ Detected (`code & 0x20` = 3D polygon) only for tracing, not for behaviour.
   shrinking `STEREO_MAX_PX` before dropping the framerate.
 - Possibly give `GT3`/`GT4` prims a depth from their own projected geometry
   (needs the Z the GTE dropped - not available; the OT slot stays the model).
+
+## Hardware test 1: both screens black (fixed in 3D2)
+
+`SOTN3DSGPU3D1.3dsx` rendered **both screens black** in menus and gameplay
+while the game ran (audio kept playing). Both screens use the same vertex
+shader, which is the tell: the failure was in the shader's uniform, not in the
+scene logic.
+
+Cause: `u_stereo` was located by name and, when the lookup failed, nothing ever
+wrote it. **An unwritten float uniform register reads as garbage/NaN**, and
+`NaN * depth` poisons every output position - so every draw (scene *and*
+the bottom-screen map, which sets z = 0 and also multiplies) was discarded.
+
+Fixes in 3D2:
+
+1. the index falls back to picasso's generated `VSH_FVEC_u_stereo` (it is the
+   only float uniform, so index 0 is authoritative);
+2. the uniform is explicitly zeroed for the bottom pass (and at every scene
+   pass), so a stale eye vector can never leak;
+3. the shader keeps the original `mov outpos, inpos` and adds the parallax
+   afterwards, so a zero uniform is bit-identical to the pre-3D shader;
+4. corrected the portrait sign (screen x maps to -y);
+5. `GPU stereo uniform idx=` is written to `sdmc:/3ds/sotn/trace.log` at init,
+   so the next report shows whether the name lookup works (-1 = it does not,
+   and the fallback index is in use).

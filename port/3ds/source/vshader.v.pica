@@ -14,9 +14,9 @@
 .out outtex texcoord0
 .out outclr color
 .proc main
+    mov outpos, inpos
     mul r0, u_stereo.xyyy, inpos.zzzz  ; r0.xy = per-eye shift * depth
-    add outpos.xy, inpos.xy, r0.xy
-    mov outpos.zw, inpos.zw
+    add outpos.xy, outpos.xy, r0.xy
     mov outtex, intex
     mov outclr, incol
     end

@@ -1165,7 +1165,22 @@ void Sotn3dsGpuInit(void) {
     shaderProgramSetVsh(&program, &dvlb->DVLE[0]);
     u_stereo = shaderInstanceGetUniformLocation(program.vertexShader,
                                                 "u_stereo");
+    if (u_stereo < 0) {
+        // Name lookup is not guaranteed (it depends on the names being in the
+        // DVLE); u_stereo is the only float uniform, so picasso's generated
+        // index is authoritative. Leaving it unwritten is what made both
+        // screens black: unset float uniform registers read as NaN, and
+        // NaN * depth poisons every vertex.
+        u_stereo = VSH_FVEC_u_stereo;
+    }
     printf("renderer: stereo uniform %d\n", u_stereo);
+    {
+        extern void Sotn3dsTrace(const char* fmt, ...)
+            __attribute__((weak));
+        if (Sotn3dsTrace) {
+            Sotn3dsTrace("GPU stereo uniform idx=%d", u_stereo);
+        }
+    }
     AttrInfo_Init(&attr);
     AttrInfo_AddLoader(&attr, 0, GPU_FLOAT, 4);
     AttrInfo_AddLoader(&attr, 1, GPU_FLOAT, 2);
@@ -1440,8 +1455,9 @@ void Sotn3dsGpuPresent(void) {
             int th = top->frameBuf.height;
             float px = slider * STEREO_MAX_PX;
             if (tw < th) {
-                // portrait: screen x maps to framebuffer -y
-                sy = 2.0f * px / (float)th;
+                // portrait: screen x maps to framebuffer -y, so a positive
+                // screen-x shift is a negative y shift
+                sy = -2.0f * px / (float)th;
             } else {
                 sx = 2.0f * px / (float)tw;
             }
@@ -1465,6 +1481,9 @@ void Sotn3dsGpuPresent(void) {
         C3D_BindProgram(&program);
         C3D_SetAttrInfo(&attr);
         C3D_SetBufInfo(&bbuf);
+        if (u_stereo >= 0) {
+            C3D_FVUnifSet(GPU_VERTEX_SHADER, u_stereo, 0.0f, 0.0f, 0.0f, 0.0f);
+        }
         C3D_TexEnv* env2 = C3D_GetTexEnv(0);
         C3D_TexEnvInit(env2);
         C3D_TexEnvSrc(env2, C3D_Both, GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
