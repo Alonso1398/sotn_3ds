@@ -889,7 +889,6 @@ set(GAME_SOURCE_FILES_STAGE_NZ1
     ${REPO}/src/st/nz1/graphics_banks.c
     ${REPO}/src/st/nz1/header.c
     ${REPO}/src/st/nz1/layers.c
-    ${REPO}/src/st/nz1/palette_def.c
     ${REPO}/src/st/nz1/popup.c
     ${REPO}/src/st/nz1/prim_helpers.c
     ${REPO}/src/st/nz1/sprite_banks.c

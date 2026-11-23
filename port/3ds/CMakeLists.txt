@@ -56,6 +56,7 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/ric_maria_rename.cmake")
 set(SOTN3DS_LINKED_STAGES
     SEL
     NZ0
+    NZ1
     NO3
     NP3
     NO0

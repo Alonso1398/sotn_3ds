@@ -53,3 +53,39 @@ Inbound teleports to **unlinked** stages: **52**.
   index; `IsWarpRoom()` accepts both the retail (`tilesetId 1`) and mod
   (`0xFF`) markers.
 
+
+## Batch 1 progress: NZ1 linked (build `dist/SOTN3DSGPU+NZ1.3dsx`)
+
+Linking a stage turned out to be mostly mechanical: `game_sources.cmake`
+already carries a `GAME_SOURCE_FILES_STAGE_<NAME>` list for **35** stages (all
+the wrappers in `src/pc/stages/` exist too), so a stage needs only
+
+1. a line in `SOTN3DS_LINKED_STAGES` (`port/3ds/CMakeLists.txt`),
+2. a registry entry in `tools/psyz/psyz/src/platform/3ds/3ds_module.c`
+   (`extern` + `{"nz1", NZ1_ModuleStart, NZ1_ModuleStop},`).
+
+NZ1 specifics: its list includes `src/st/nz1/palette_def.c`, which needs
+`gen/palette_def.h` - **absent in this tree**. The palette data for NZ1 lives
+in the mod's native bank tables (`graphics_banks.c`, `sprite_banks.c`, both in
+the list), so `palette_def.c` was dropped and the header's `cluts[]` symbol
+satisfied with an empty stub in `src/pc/stages/stage_nz1.c`:
+
+```c
+u_long* cluts[] = { 0 };
+```
+
+(the file is compiled with the stage's renaming definitions, so it becomes
+`NZ1_cluts` like the rest). Build is clean.
+
+**Still to verify on hardware**: NZ1 is Clock Tower, reached from NO1#43,
+TOP#45, NZ1#129 and `?45#131` - three of those four sources are themselves
+unlinked, so the practical entry point to test is *Clock Tower's own rooms*
+(the NZ1 warp rooms among its 136 teleports) and the reverse direction once
+TOP/RNO1/RNZ1 follow.
+
+Next in this batch: **RNO1** and **RNZ1** (same recipe, check for their own
+`palette_def.h`), then **TOP/RCAT/RLIB**.
+
+Note: the registry entry and the stage wrapper stub live in the build tree
+(gitignored) - capture them as a patch before the next session (see
+`patches/sotn-ultimate/` for the pattern).
