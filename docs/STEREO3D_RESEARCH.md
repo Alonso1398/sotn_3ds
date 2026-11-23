@@ -127,3 +127,32 @@ Fixes in 3D2:
 5. `GPU stereo uniform idx=` is written to `sdmc:/3ds/sotn/trace.log` at init,
    so the next report shows whether the name lookup works (-1 = it does not,
    and the fallback index is in use).
+
+## Hardware test 2: garbled geometry (fixed in 3D3)
+
+`SOTN3DSGPU3D2.3dsx` rendered *something* but every tile was split along its
+diagonal with one triangle stretched away, the player/HUD were missing, and on
+the bottom screen the map was fine while the marker and FPS digits were
+garbled (they are the white-texture draws that come after the map).
+
+Diagnosis from the photo: that pattern is an **undefined read**, not a depth
+problem. The "conservative" shader I wrote in 3D2 read an **output register**:
+
+```
+mov outpos, inpos
+add outpos.xy, outpos.xy, r0.xy   ; outpos is WRITE-ONLY on the PICA200
+```
+
+picasso assembles it without complaint, and the hardware then produces
+garbage for part of the vertices (a stale/undefined source), which is exactly
+the half-triangle stretching seen on both screens. The 3D2 black screen had
+been the NaN uniform; the garbling was introduced by this shader edit.
+
+Rule for this renderer's shader: **every source operand must be an input, a
+uniform or a temp - never an output register**. The working form is
+
+```
+mul r0, u_stereo.xyyy, inpos.zzzz
+add outpos.xy, inpos.xy, r0.xy
+mov outpos.zw, inpos.zw
+```

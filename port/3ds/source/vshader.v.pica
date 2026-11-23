@@ -14,9 +14,12 @@
 .out outtex texcoord0
 .out outclr color
 .proc main
-    mov outpos, inpos
+    ; NOTE: output registers are WRITE-ONLY on the PICA200 - reading outpos
+    ; (e.g. "add outpos.xy, outpos.xy, r0.xy") assembles but produces garbage
+    ; vertices on hardware. Every source here must be an input or a temp.
     mul r0, u_stereo.xyyy, inpos.zzzz  ; r0.xy = per-eye shift * depth
-    add outpos.xy, outpos.xy, r0.xy
+    add outpos.xy, inpos.xy, r0.xy
+    mov outpos.zw, inpos.zw
     mov outtex, intex
     mov outclr, incol
     end
