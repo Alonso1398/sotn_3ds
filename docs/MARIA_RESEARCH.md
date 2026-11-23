@@ -520,3 +520,32 @@ substitution then fills vab 2 with her bank B (normally, or her PSP/PS1 dub
 variant).
 
 Build: `dist/SOTN3DSGPUMariaSat16.3dsx`.
+
+## STABLE (2026-11-22)
+
+`dist/SOTN3DSGPU.3dsx` (and the SD copy) now includes playable Maria, both
+variants, verified on hardware:
+
+- **Saturn Maria** (`-DSOTN3DS_MARIA_SAT=ON`): correct sprites (her
+  346-entry sheet), no crashes, attacks + specials, correct voices in both
+  dubs (her own lines for attacks in vab 1 and specials in vab 2), enemies
+  with their own sounds, save/load.
+- **PSP Maria**: playable, correct sprites, correct voices.
+- Save format unchanged; `MOD_STATUS_FLAGS` (saveName[11]) keeps the
+  character and the Saturn/PSP choice.
+
+Captured as `patches/sotn-ultimate/0040-playable-maria.patch` (sim loader,
+spritesheet indirection, voice banks, SD_MAR load for Maria games,
+g_api.MakeAll) plus the port-side Saturn second compilation
+(`port/3ds/ric_maria/` wrappers + `ric_maria_rename.cmake`, option
+`SOTN3DS_MARIA_SAT`).
+
+### Remaining Maria items (user-reported, PSP variant)
+
+1. Her **subweapon graphics variants** do not load (regular subweapons show);
+   the mod picks hers in `mods/sotn-ultimate/src/maria_psp/mar2.c` via
+   `g_ModSubwpnIcons`/`g_ModMar2HudIcons`, CD-path only.
+2. **Circle toggles her second subweapon** (Saturn/PSP ability) does not work;
+   state likely in `MOD_FLAG_MARIA_SUB2` / that same overlay code.
+3. Dub edge case: the PSP Maria's Japanese clips live inside `JP_SD.BIN`
+   (not a separate file in the port), so JP falls back to the Saturn bank.
