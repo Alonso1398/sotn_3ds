@@ -192,3 +192,27 @@ Gotchas hit on the way, worth remembering:
   the previous version and the binary silently ships the old shader. Always
   regenerate the header with `set -e` and verify the shader bytes are in the
   ELF's `.rodata` before flashing (done for 3D4: found at +0x23c).
+
+## Hardware test 4: 3D visible; missing sprites/HUD + black wall tiles; depth inverted
+
+`SOTN3DSGPU3D4.3dsx`: background tiles and background elements render, the
+bottom screen is perfect, the menu is fine - but in gameplay the wall tiles are
+black squares, enemies/player sprites and the HUD are absent, and the depth
+reads inverted (backgrounds feel in front). Both with 3D on *and* off.
+
+3D5 changes:
+
+1. **Depth narrowed to |z| <= 0.5** (was up to +/-1.0). z outside [-w, w] is
+   clipped, and a clipped prim is simply gone - that is the shape of "some
+   prims never appear". The parallax vector is doubled to compensate.
+2. **`g_psyz_ot_slot` clamped to 0..511** in the walk, so a walk whose base is
+   not the OT array (DrawOTag on a DR_ENV, sub-ranges, DrawPrim) can never hand
+   out a wild depth.
+3. **Sign flipped**: far prims (low slots) now land *behind* the screen, per
+   the hardware report.
+4. `GPU ot last_slot=` traced once to `sdmc:/3ds/sotn/trace.log`.
+
+Note that the report says the bugs appear with 3D **off** too, in which case
+the shader is a pure pass-through (zero uniform) and the remaining differences
+are only the vertex z and `gfxSet3D(true)` + the extra render target. A
+bisect build without 3D mode exists for that: `dist/SOTN3DSGPU3D5No3DMode.3dsx`.

@@ -1006,7 +1006,13 @@ static int bounds_intersects_area(int min_x, int min_y, int max_x,
 static int C3D_PushPrim(u_long* words, int max_len) {
     if (max_len <= 0) return 0;
     // Depth from the OT slot: lower slot = drawn earlier = farther back.
-    cur_depth = (float)g_psyz_ot_slot * (2.0f / 511.0f) - 1.0f;
+    // Kept within +/-0.5 so it can never leave the clip volume (z outside
+    // [-w, w] is culled, which silently dropped whole prims); the parallax
+    // vector is scaled by 2 in Sotn3dsGpuPresent to compensate.
+    int slot = g_psyz_ot_slot;
+    if (slot < 0) slot = 0;
+    if (slot > 511) slot = 511;
+    cur_depth = (float)slot * (1.0f / 511.0f) - 0.5f;
     int code = (int)(words[0] >> 24);
     int textured = (code & 0x04) != 0;
     int gouraud = (code & 0x10) != 0;
@@ -1442,6 +1448,17 @@ void Sotn3dsGpuPresent(void) {
         }
     }
     bud_sync += osGetTime() - sync_t0;
+    {
+        static int traced;
+        if (!traced) {
+            extern void Sotn3dsTrace(const char* fmt, ...)
+                __attribute__((weak));
+            if (Sotn3dsTrace) {
+                Sotn3dsTrace("GPU ot last_slot=%d", g_psyz_ot_slot);
+                traced = 1;
+            }
+        }
+    }
     // ---- top screen: the scene, once per eye when the 3D slider is up ----
     // The vertex buffer is built once per frame (depth in z); each eye is the
     // same geometry with a different parallax uniform, so the second pass
@@ -1464,11 +1481,14 @@ void Sotn3dsGpuPresent(void) {
             stereo = 1;
             bud_stereo++;
         }
-        // depth < 0 (farther) shifts with the eye, depth > 0 against it:
-        // backgrounds land behind the screen, the play plane on it
-        draw_top_scene(top, -sx, -sy);
+        // depth measures -0.5 (farthest) .. +0.5 (nearest), so the uniform is
+        // doubled: far prims then shift the way that puts them BEHIND the
+        // screen, near ones in front
+        sx *= 2.0f;
+        sy *= 2.0f;
+        draw_top_scene(top, sx, sy);
         if (stereo) {
-            draw_top_scene(top_right, sx, sy);
+            draw_top_scene(top_right, -sx, -sy);
         }
     }
     // ---- bottom screen: minimap + FPS ----
