@@ -453,3 +453,42 @@ Two fixes, both from reading the mod's own tables:
    familiar machinery, so summoning one clobbered her bank with Alucard's
    familiar voices. She has no real familiars, so those loads are now
    skipped for Maria (`Vh`/`Vb`, indices 6..11) and her vab 2 survives.
+
+### Still open: her specials' voice lines play Alucard's familiars
+
+After MariaSat15 (per-dub banks + servant-bank loads 6..11 skipped), her
+normal lines are right and the dub switch works, but the **special
+summons** still speak with Alucard's familiar voices (English, regardless
+of the selected dub).
+
+What has been ruled out by reading the code:
+
+- the servant banks (`D_800A036C` 6..11 = SD_BAT/SD_GHOST/SD_FAIRY...)
+  load into `aPbav_1` = vab 2, which holds her bank B - they ARE skipped
+  for Maria now and the symptom persists, so they are not the source;
+- `VAB/SD_ALK` (Alucard's own voice/familiar bank, table 0/1 -> aPbav_0 =
+  vab 1, i.e. her bank A's slot) is only substituted/loaded for an
+  **Alucard game** in `cd.c` (the `CdFile_AlucardPrg` branch), so it should
+  not be reloaded in Maria mode either.
+
+Where the sound actually comes from is undetermined. The concrete next
+step is one instrumented build, not more static reading:
+
+1. Trace `PlaySfx(sfxId)` for the summon ids (`mar_sfx.h`:
+   `MAR_SFX_SPELL* 0x8A1-0x8A5`, `MAR_SFX_FOUR 0x87E`, `MAR_SFX_CUE 0x87F`,
+   `MAR_SFX_GENBU 0x887`, `MAR_SFX_BYAKKO_FLAME 0x888`, `MAR_SFX_SEIRYU`
+   0x889/1, `MAR_SFX_ROAR 0x88A`) together with the resolved vab/program
+   (`sfxId - SFX_START` indexes the SFX definition table; the audio consumer
+   in `src/dra/sound.c` turns it into a vab/prog/tone).
+2. Log every VAB open/body transfer (`SsVabOpenHeadSticky` id and address,
+   `SsVabTransBodyPartly` id/size) so the trace shows which load put
+   Alucard's familiar data into which slot, and when relative to the summon.
+3. The suspects to confirm with that data: her summon ids may target
+   **vab 0/1** (whose slot is loaded from SD_ALK in this port at some point),
+   or the summon code loads a familiar bank through a path other than the
+   `fileId & 0x8000` Vh/Vb ids (e.g. `SimFileType_FamiliarPrg`/`Chr`, or a
+   `CdFile_`-driven load the sim maps differently).
+
+Everything else about her voices is settled: correct bank files per dub,
+correct sector offsets (VH 0x0000 / 0x10000, VB 0x1800 / 0x11000), correct
+padded VH sizes (0x1020 / 0xE20) and the CD path's body sizes.
