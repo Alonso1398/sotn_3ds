@@ -246,3 +246,31 @@ Two builds went out to settle it and to have a shader-free fallback ready:
 
 D8 is the safe candidate: it cannot be affected by any of the PICA shader or
 z quirks above.
+
+## Hardware test 6: right eye tearing while moving (fixed in 3D9)
+
+`SOTN3DSGPU3D8-CpuParallax.3dsx` was correct with 3D off and correct standing
+still with 3D on, but the right eye tore and flashed colours as soon as the
+player moved (photo `dumps/photo_2026-11-22_21-12-23.jpg`: horizontal
+streaking, colour garbage).
+
+That is the classic **buffer race**: `vertices[]` is double-buffered precisely
+because `C3D_FRAME_NONBLOCK` lets the GPU draw frame N-1 while the CPU builds
+frame N, but the right-eye buffer was a single array, so the CPU overwrote the
+geometry the GPU was still reading. Only the right eye was affected because
+the left one uses the established double buffer.
+
+3D9:
+
+- `vertices_r[2]` / `vbuf_r[2]`, indexed by `gpu_frame & 1`, allocated at
+  init; if the allocation fails stereo is disabled with a message rather than
+  rendering garbage (`have_right`);
+- parallax restored: the CPU path was giving half the earlier strength
+  (`STEREO_MAX_PX` at the extreme plane). The factor is 4x now - 2.0 per
+  framebuffer width (clip space) divided by 0.5 (depth spans +/-0.5) - so a
+  depth of +/-0.5 moves +/-`STEREO_MAX_PX` screen pixels, matching the earlier
+  uniform version.
+
+Note for future work: 3D7 (`z` in [0, 0.5]) was "differently broken", which
+confirms that the vertex z is unusable as a data channel on this GPU and the
+CPU path is the way to go.
