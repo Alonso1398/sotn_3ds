@@ -826,7 +826,6 @@ set(GAME_SOURCE_FILES_STAGE_TOP
     ${REPO}/src/st/top/graphics_banks.c
     ${REPO}/src/st/top/header.c
     ${REPO}/src/st/top/layers.c
-    ${REPO}/src/st/top/palette_def.c
     ${REPO}/src/st/top/popup.c
     ${REPO}/src/st/top/post_richter_cutscene.c
     ${REPO}/src/st/top/prim_helpers.c
@@ -1172,7 +1171,6 @@ set(GAME_SOURCE_FILES_STAGE_RLIB
     ${REPO}/src/st/rlib/graphics_banks.c
     ${REPO}/src/st/rlib/header.c
     ${REPO}/src/st/rlib/layers.c
-    ${REPO}/src/st/rlib/palette_def.c
     ${REPO}/src/st/rlib/popup.c
     ${REPO}/src/st/rlib/prim_helpers.c
     ${REPO}/src/st/rlib/sprite_banks.c
@@ -1218,7 +1216,6 @@ set(GAME_SOURCE_FILES_STAGE_RCAT
     ${REPO}/src/st/rcat/graphics_banks.c
     ${REPO}/src/st/rcat/header.c
     ${REPO}/src/st/rcat/layers.c
-    ${REPO}/src/st/rcat/palette_def.c
     ${REPO}/src/st/rcat/popup.c
     ${REPO}/src/st/rcat/prim_helpers.c
     ${REPO}/src/st/rcat/sprite_banks.c

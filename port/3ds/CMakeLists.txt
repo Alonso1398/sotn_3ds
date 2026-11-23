@@ -62,6 +62,7 @@ set(SOTN3DS_LINKED_STAGES
     NO0
     LIB
     CAT
+    RCAT
     NO2
     CHI
     NO4
@@ -70,6 +71,7 @@ set(SOTN3DS_LINKED_STAGES
     DRE
     MAD
     ST0
+    TOP
     RNO0
     RNO1
     RNO2

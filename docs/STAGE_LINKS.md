@@ -89,3 +89,34 @@ Next in this batch: **RNO1** and **RNZ1** (same recipe, check for their own
 Note: the registry entry and the stage wrapper stub live in the build tree
 (gitignored) - capture them as a patch before the next session (see
 `patches/sotn-ultimate/` for the pattern).
+
+## Batch 2 progress: TOP + RCAT linked (`dist/SOTN3DSGPULink5.3dsx`)
+
+Linked so far this session: **NZ1, RNO1, RNZ1, TOP, RCAT** (29 stages total).
+RLIB was attempted and **removed again** - see below.
+
+### Fixes each group needed
+
+- **`SetMulMatrix`** did not exist as C (the decomp only declares it;
+  `tools/psyz/decomp/src/libgte/mtx_00b.c` is `INCLUDE_ASM`). `rnz1/e_dw_batwings.c`
+  calls it, so the link failed. The PSP port carries the implementation in
+  `src/main_psp/28A90.c`; port-side `port/3ds/source/gte_compat.c` now provides
+  it on top of psyz's `MulMatrix`/`SetRotMatrix`. Any 3D-prim stage needs this.
+- **`cluts[]` stubs** in the PC wrapper for NZ1/TOP/RCAT (their
+  `gen/palette_def.h` is missing; palette data lives in the mod's native bank
+  tables). NZ1's source list also listed `palette_def.c`, dropped.
+- **TOP's `g_CutsceneFlags` was `static`** in `src/st/top/cutscene.c` while other
+  TUs reference it, so it never exported (`TOP_g_CutsceneFlags` undefined).
+  Now non-static.
+
+### RLIB: blocked on missing data tables
+
+Linking RLIB fails with ~13 undefined `D_us_8018xxxx` symbols, e.g.
+`D_us_8018082C` declared in `src/st/rlib/e_breakable.c` (animation frame data)
+with **no definition anywhere in the tree**. Those tables are part of the
+decomp gap, not a linking problem - stubbing them would silently break the
+breakable walls, so RLIB stays out until the data exists.
+
+Next: **RNO4/RNO3** (sprite/palette type wiring), then the mod areas
+(**GDN/RGDN/PRS**), then the boss overlays. The four data-less stages
+(NO1, TEK, RARE, RDAI) remain blocked.
