@@ -9,14 +9,18 @@
 ## Stable build (2026-11-22)
 
 `dist/SOTN3DSGPU.3dsx` (and the SD copy `dist/sd/3ds/sotn/SOTN3DS.3dsx`,
-same md5 `aba22ed89f13`, promoted 2026-11-22) contains, verified on hardware:
+same md5 `4524e435efe0`, promoted 2026-11-23) contains, verified on hardware:
 
 - **60 fps** GPU renderer (C3D, NONBLOCK, flush coalescing/range), audio
   (XA batching, loops, voices), HOME close/exit.
-- **24 stage modules** linked: SEL NZ0 NO3 NP3 NO0 LIB CAT NO2 CHI NO4 ARE
-  WRP DRE MAD ST0 RNO0 RNO2 RCHI RCEN RTOP RNZ0 DAI RWRP CEN. Warp-room
-  marker fix (retail tables use `tilesetId 1`), native room-def tables for
-  the mod's NO0/NO4/RNO0/RNO4, NP3 native gfx tables.
+- **31 stage modules** linked: SEL NZ0 **NZ1** NO3 NP3 NO0 LIB CAT NO2 CHI
+  NO4 ARE WRP DRE **MAD** ST0 RNO0 **RNO1** RNO2 RCHI RCEN RTOP RNZ0 RNZ1
+  DAI **TOP** **RCAT** RWRP CEN, plus the mod's own areas **GDN** (Underground
+  Garden) and **PRS** (Cursed Prison), registered under both their directory
+  names and the disc table's `ovlName` (`te1`/`te2`). Warp-room marker fix
+  (retail tables use `tilesetId 1`), native room-def tables for the mod's
+  NO0/NO4/RNO0/RNO4, NP3 native gfx tables. Full audit, progress and remaining
+  blockers in `docs/STAGE_LINKS.md`.
 - **Save/load** with the mod's layout conversion (SAT4 + retail fallback);
   no silent save repair - a poisoned save is logged as `ST BAD-SAVE`.
 - **PS1 semi-transparency** modes 0-3 and **per-texel STP blending**
@@ -37,6 +41,20 @@ same md5 `aba22ed89f13`, promoted 2026-11-22) contains, verified on hardware:
   chosen by the select's Version row (`MOD_MARIA_PSP`). Correct sprites
   (346-entry sheet indirection), attacks/specials, voices per dub (JP /
   PSP-English / PS1 copy), enemies with their own sounds, saves.
+
+## Fixed since the last promotion (2026-11-23)
+
+- **Red doors / any fg-layer write crashed** on native builds: the foreground
+  layer is generated `const` data (`.rodata`) while the game *writes* it at
+  runtime (doors paint tiles, breakables erase them, boss doors and secret
+  walls too - 74 sites). Now copied to a RAM buffer per room load
+  (`port/3ds/source/fg_layer_ram.c`).
+- **Statically linked stages needed more than their overlay copied**: the
+  engine globals the stage's own code writes (`PfnEntityUpdates`,
+  `g_pStObjLayout*`) must be assigned in the wrapper, and the registry key must
+  be the disc table's `ovlName` (`te1`/`te2` for the mod areas).
+- `SetMulMatrix` implemented (libgte stub the stages call), `cluts[]` stubs for
+  stages without `gen/palette_def.h`, TOP's `g_CutsceneFlags` exported.
 
 ## NEXT: pending features (stereo 3D is DONE and in stable - see docs/STEREO3D_RESEARCH.md)
 
