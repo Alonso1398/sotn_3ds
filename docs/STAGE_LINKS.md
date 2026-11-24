@@ -535,3 +535,34 @@ the search moves to the door's primitive/animation code.
    its tables through `g_api.o` (the overlay the engine loads per stage)
    instead of renamed globals, exactly like the PS1 does. Correct long-term
    fix, touches the mod's data model.
+
+## ROOT CAUSE of the Garden-shaft door crash: writing a const layer
+
+`Link17`'s log settled it in one line:
+
+```
+REDDOOR enter self=0xb96f84 pfn=0x258d90 this=0x258d90 fg=0x56e03c h=1 v=4
+REDDOOR write i=0 idx=879 max=1024 y=295
+```
+
+- **`pfn == this`** - the entity runs the *current* stage's own copy, so the
+  stale-`PfnEntityUpdates` theory is **wrong** (it was a good hypothesis: the
+  dump carried two code windows, one per stage's copy).
+- **`fg = 0x56e03c`** is inside `.rodata` (0x54a000-0x5b438c).
+
+That is the whole story: the foreground layer is generated C data, so it is
+`const` and lands in read-only memory, while the game **writes** into it at
+runtime - a red door paints its own tiles into `g_Tilemap.fg[tileIdx]`,
+breakables erase tiles the same way. On the PS1 that layer lives in the stage
+overlay's *data* section, i.e. in RAM. The write was therefore a permission
+fault at a perfectly valid index, which is why every bounds guard passed and
+every earlier line-number lead moved as guards were added.
+
+Fix: `port/3ds/source/fg_layer_ram.c` keeps a 64 KB static buffer
+(`Sotn3dsFgWritable`), and `SetRoomForegroundLayer` (`src/dra/4CE2C.c`) copies
+the room's layer into it once per room load and points `g_Tilemap.fg` at the
+copy - PS1 semantics, no per-write checks, and it fixes *every* stage that
+mutates its foreground (doors, breakables, hidden walls), not just this one.
+The copy is skipped with a trace line if a room ever exceeds 32768 tiles.
+
+Build `dist/SOTN3DSGPULink18-FgRam.3dsx`.
