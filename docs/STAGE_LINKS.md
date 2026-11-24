@@ -388,3 +388,44 @@ If the log shows `MODULE open=nz0` as the last start before the crash (and no
 before its entities are created; if instead the last module is `no3` but the
 door still runs NZ0's copy, the entity was created under the wrong table
 earlier and the fix moves to entity creation.
+
+### Log analysis (Link14): the crash is *before* the paint loop
+
+`dumps/trace.log` from `Link14-DoorDiag` contains, in full:
+
+```
+boot: ...
+GPU ot last_slot=0
+MODULE open=sel
+MODULE open=np3
+```
+
+Two facts worth writing down:
+
+1. **No `REDDOOR` line at all** - the door's paint loop never ran, so the fault
+   is *earlier* in `EntityRedDoor` than the code my guard covers (and the
+   address attribution to the paint path was one instruction too deep). The
+   likely target is the very first field read, i.e. a bad `self`.
+2. **The last module opened is `np3`, not `no3`** - yet the faulting code is
+   `NZ0_EntityRedDoor` (address 0x1ee980 falls inside NZ0's copy, which starts
+   at 0x1ee32c, well before NP3's at 0x258f40). So while the engine's stage is
+   NP3, an entity is running *NZ0's* door code. That means `pfnUpdate` came
+   from NZ0's update table (or was read out of range of the current one), not
+   from the stage's own.
+
+`Link15-DoorEntryDiag` therefore logs on *entry*, before any dereference:
+
+```
+REDDOOR enter self=%p fg=%p h=%d v=%d
+```
+
+- **line present** -> `self` is valid and the tilemap state is wrong for the
+  room (dimensions/fg belong to another stage);
+- **line missing** -> `self` itself is garbage, i.e. an entity was created from
+  a wrong/out-of-range `PfnEntityUpdates` entry - the fix then belongs in
+  entity creation (re-resolve `pfnUpdate` when a stage module starts).
+
+Also to confirm with the user: the trace says the last stage module opened was
+**np3**, while the room described is the Entrance shaft - worth double-checking
+where the run actually was, because that changes which stage's tables are
+expected.
