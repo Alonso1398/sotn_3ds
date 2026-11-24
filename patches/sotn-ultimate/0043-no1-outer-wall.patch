@@ -1,0 +1,39 @@
+NO1 (Outer Wall): the stage the decomp never finished
+
+Upstream leaves NO1 incomplete in tree: config/assets.us.yaml marks its
+sprite_banks / layers / gfx_banks / cutscene_data extraction as commented out,
+src/st/no1/header.c has the gen includes commented, and the gen/ directory has
+no headers at all. Its entity code was also never updated to the per-stage
+sprite-bank naming ("#define SPRITE_BANK sprites_3").
+
+Linking NO1 therefore needed the asset pipeline to be run for this stage, which
+is now documented in docs/STAGE_LINKS.md. What the tree needs afterwards:
+
+1. gen data (generated from the user's own disc, never committed):
+   layers.h, no1_tilemap_0..15.h, no1_tiledef_{load,no1,save}.h,
+   sprite_banks.h, sprites.c
+2. the small C wrappers the generated data lives in (same shape as NZ1's):
+   src/st/no1/layers.c, tilemaps.c, sprite_banks.c
+3. bss.c: NO1 has no bss.c upstream; the globals its unk_40E98.c references
+   (D_us_801D6FFC..D_us_801D7020) are declared there
+4. graphics_banks.c: the extractor refuses NO1's gfx bank table ("gap between
+   data detected", the reason upstream keeps it commented out), so the table is
+   provided empty for now - enemy sprite pages may need this revisited
+5. stage_no1.c: empty cluts[] (no gen/palette_def.h upstream, issue #2401)
+6. e_blue_axe_knight.c: SPRITE_BANK sprites_3 -> sprites_no1_3
+
+--- a/src/st/no1/e_blue_axe_knight.c
++++ b/src/st/no1/e_blue_axe_knight.c
+@@
+-#define SPRITE_BANK sprites_3
++#define SPRITE_BANK sprites_no1_3
+
+--- a/src/st/no1/header.c
++++ b/src/st/no1/header.c
+@@
+-// #include "gen/sprite_banks.h"
++// provided by sprite_banks.c (the gen include collides with the SpriteParts*
++// declaration above)
+@@
+-// #include "gen/layers.h"
++// provided by layers.c

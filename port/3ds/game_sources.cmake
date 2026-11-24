@@ -388,6 +388,12 @@ set(GAME_SOURCE_FILES_STAGE_NO1
     ${REPO}/src/st/no1/gen/e_laydef.c
     ${REPO}/src/st/no1/gen/e_layout.c
     ${REPO}/src/st/no1/gen/rooms.c
+    ${REPO}/src/st/no1/bss.c
+    ${REPO}/src/st/no1/layers.c
+    ${REPO}/src/st/no1/tilemaps.c
+    ${REPO}/src/st/no1/sprite_banks.c
+    ${REPO}/src/st/no1/graphics_banks.c
+    ${REPO}/src/st/no1/gen/sprites.c
 )
 
 set(GAME_SOURCE_FILES_STAGE_LIB

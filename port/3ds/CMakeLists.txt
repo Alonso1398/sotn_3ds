@@ -62,6 +62,7 @@ set(SOTN3DS_LINKED_STAGES
     SEL
     NZ0
     NZ1
+    NO1
     NO3
     NP3
     NO0
