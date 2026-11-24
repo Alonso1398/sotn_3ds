@@ -585,3 +585,59 @@ gated by a one-shot flag, never rely on the consecutive-dedupe.
 
 `Link19-NoDoorTrace` is the build to validate: the fg RAM copy (the real fix)
 is retained, the diagnostics are not.
+
+## Batch 4: NO1 (Outer Wall) LINKED - the asset pipeline runs after all
+
+The trace from a failed Marble Gallery -> Outer Wall attempt contained
+`MODULE open=no1` (the trace logs the *requested* name; NO1 was not linked, so
+the open failed and the previous stage stayed - exactly the symptom).
+
+NO1 turned out not to be a hard decomp gap but an **unfinished one**: upstream
+comments out NO1's extraction in `config/assets.us.yaml` (sprite_banks, layers,
+gfx_banks, cutscene_data), leaves `src/st/no1/header.c`'s gen includes
+commented, ships no `gen/*.h` at all, and its entity code still uses the
+pre-rename sprite bank name. The data is all on the disc.
+
+### The pipeline, verified end to end on this machine
+
+```sh
+# 1. toolchain (network once)
+python3 -m venv /tmp/splatvenv
+/tmp/splatvenv/bin/pip install splat64 spimdisasm n64img pygfxd crunch64
+(cd tools/sotn-assets && go build -o /tmp/sotn-assets .)
+
+# 2. extract the overlay from the disc (our own ISO reader)
+python3 -c "import sys;sys.path.insert(0,'builder');from sotn3ds_builder import iso;\
+iso.extract('Castlevania - Symphony of the Night (USA) (Track 1).bin',\
+'build/upstream/disks/us', force=True)"
+
+# 3. split + convert (NO1 entry of config/assets.us.yaml, with sprite_banks /
+#    layers uncommented; gfx_banks still refused, see below)
+PYTHONPATH=tools /tmp/splatvenv/bin/python -m splat split config/splat.us.stno1.yaml
+/tmp/sotn-assets extract-assets /tmp/no1_assets.yaml   # disc -> *.json
+/tmp/sotn-assets build-assets   /tmp/no1_assets.yaml   # *.json -> gen/*.h
+```
+
+Result: `layers.h`, `no1_tilemap_0..15.h`, `no1_tiledef_{load,no1,save}.h`,
+`sprite_banks.h`, `sprites.c` - i.e. the stage's tilemaps and sprite banks.
+
+### What the tree still needed
+
+1. `src/st/no1/layers.c`, `tilemaps.c`, `sprite_banks.c` - the same tiny
+   `#include <gen/...>` wrappers NZ1 uses (the gen includes must NOT go into
+   `header.c`: they define `s16** spriteBanks[]`, which collides with its
+   `SpriteParts*` declaration - that was one of the build errors on the way);
+2. `bss.c` - upstream has none for NO1; the ten `D_us_801D6FFC..7020` globals
+   its `unk_40E98.c` writes are declared there;
+3. `graphics_banks.c` - the extractor refuses NO1's gfx bank table ("gap
+   between data detected: 0x801805DC != 0x801805FC", which is why upstream
+   keeps it commented out). The table is **empty for now**: the stage links and
+   runs, but enemy sprite pages may be incomplete - to revisit;
+4. `stage_no1.c` gets an empty `cluts[]` (no `gen/palette_def.h`, upstream
+   issue #2401);
+5. `e_blue_axe_knight.c`: `SPRITE_BANK sprites_3` -> `sprites_no1_3` (the file
+   predates the per-stage rename pass).
+
+**32 stages linked.** Test build `dist/SOTN3DSGPULink20-No1.3dsx`; captured as
+`patches/sotn-ultimate/0043-no1-outer-wall.patch` (the generated gen data itself
+is the user's disc output and must never be committed - generate it as above).
