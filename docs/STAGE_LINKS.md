@@ -721,3 +721,35 @@ shared symbols.
 
 Build `dist/SOTN3DSGPULink24-No1Full.3dsx` - NO1 now has its real sprite/gfx
 bank tables, so `LoadGfxAsync` gets valid pointers.
+
+## NO1 hardware report (first visit): what works and what is left
+
+Working: **Marble Gallery -> Outer Wall loads**, background tiles correct,
+**Outer Wall -> Long Library** works. Not working yet, in the order they should
+be attacked:
+
+1. **Wrong colours on enemies and candlesticks.** Expected: NO1's palette
+   definition is not extractable (upstream #2401), so `cluts[]` is the safe
+   dummy and no palette is uploaded. Fixing this means resolving #2401 - either
+   teach sotn-assets' `paldef` handler the interleaved layout, or derive
+   `cluts[]` from the tiledef clut binaries. Until then NO1 renders with the
+   wrong palettes but does not crash.
+2. **Some rooms crash** (the bottom room of Outer Wall, the room before the
+   Doppelganger). Needs a dump: the Luma format is now decoded properly (see
+   above), so a single `crash_dump` names PC/LR/FAR and the translation vs
+   permission fault - no more guessing.
+3. **Outer Wall -> Clock Tower crashed**: this one is very likely the *same bug
+   NO1 had*, because NZ1 (and TOP, RCAT, RNO1, RNZ1) still carried the
+   one-element `cluts[] = { 0 }` stub. All five now use
+   `Sotn3dsClutsFill()` (`port/3ds/source/cluts_safe.c`): 256 entries pointing
+   at one zeroed palette, so `clut[0] == 0` short-circuits the palette code
+   exactly like the NO1 fix. `LoadGfxAsync`/`func_800EA5E4` can no longer read
+   a garbage pointer in those stages.
+4. **Saving in Outer Wall and loading it shows invisible enemies until the room
+   is re-entered.** Not yet diagnosed. The stage-level gfx load happens in
+   `case Play_Init:` (`game_handlers.c:497`: `LoadGfxAsync(ANIMSET_OVL(0))` +
+   `func_800EA5E4(ANIMSET_OVL(0))`), reached from `Play_WaitStagePrg`; a save
+   load evidently reaches the play state without that step, and re-entering the
+   room runs the room-level `LoadGfxAsync` calls that fix it. Next step is a
+   trace of the save-load game-step sequence (`Play_*` steps) versus a room
+   change, then to force the missing load for the restore path.
