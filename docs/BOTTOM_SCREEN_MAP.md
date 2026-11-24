@@ -406,3 +406,34 @@ Final stack, all driven by data the port owns:
   save rooms (index 4), white borders (14), dim partial borders (13),
 - red marker framing the player's tile (1 px ring), FPS digits bottom-left,
 - rebuilds only when the reveal flags change (0x400 memcmp per frame).
+
+## Inverted-castle map bug: data space vs display space (fixed)
+
+Hardware report: in the inverted castle the minimap tried to draw the *normal*
+castle's tiles, with white squares wherever the normal blueprint is empty, and
+the revealed (blue) parts only appearing once enough was explored - "it knows
+how to draw the inverted map but interprets the explored data wrongly".
+
+Diagnosis, from the retail map code rather than guesswork:
+
+- `func_800F2014` (the reveal writer) computes the flag index from the room's
+  own tile coordinates and merely adds `0x400` for the inverted castle; it does
+  **not** mirror them. `Sotn3dsMapFlags()` already applies that `+0x400`.
+- `func_800F2120` (the map painter) iterates the 64x64 grid in normal order,
+  reads the inverted half for the inverted castle, and paints in the same
+  coordinates.
+- The mirroring lives in the *room* layer (`func_800F14CC` mirrors a room's x
+  and y against its own extents), i.e. the inverted castle's rooms sit in the
+  normal grid but are mirrored inside their rects; the **view** is what reads
+  as rotated.
+
+Our builder was mirroring the *lookups* (`fx = 0x3F - x`, same for y) for both
+the flags and the blueprint - mixing data space with display space. A tile
+revealed in inverted space was therefore looked up against the normal
+blueprint, which is why unexplored-looking white borders (index 14) covered the
+picture.
+
+Fix: build the page from **unmirrored** coordinates (matching retail) and apply
+the 180-degree rotation only when writing the display tile (`dx = 0x3F - x`,
+`dy = 0x3F - y`). `Sotn3dsMapCursor()` keeps returning the rotated tile, so the
+player marker stays consistent with the rotated picture.
