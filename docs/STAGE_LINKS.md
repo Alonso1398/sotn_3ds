@@ -566,3 +566,22 @@ mutates its foreground (doors, breakables, hidden walls), not just this one.
 The copy is skipped with a trace line if a room ever exceeds 32768 tiles.
 
 Build `dist/SOTN3DSGPULink18-FgRam.3dsx`.
+
+## The "<10 fps near every red door" regression: my own diagnostic logging
+
+After `Link18` fixed the crash, every red door in the game dropped the frame
+rate below 10 fps. That was **the temporary door tracing**, not the fg RAM
+copy:
+
+`Sotn3dsTrace` does `fputs` + **`fflush` per line**, and its dedupe only drops
+*consecutive* identical lines. The per-frame sequence was
+`enter / write i=0 / write i=1 / write i=2 / write i=3`, so the next frame's
+`enter` never matched the previous line - 5 SD-card flushes *per door per
+frame*, which is fatal for a 60 fps target.
+
+Fix: the per-write and per-entry traces are gone; the remaining clamp message
+fires once (static flag). Lesson: any trace inside a per-frame path must be
+gated by a one-shot flag, never rely on the consecutive-dedupe.
+
+`Link19-NoDoorTrace` is the build to validate: the fg RAM copy (the real fix)
+is retained, the diagnostics are not.
