@@ -196,3 +196,37 @@ Options:
 
 The user prefers the pixel-perfect look but wants the aspect/mode decision
 deferred; do not make it the default until confirmed.
+
+## Stereo 3D evidence for the seam cause (hardware observation, 2026-11-23)
+
+The user noticed something that confirms the analysis above and is worth
+recording: with stereoscopic 3D enabled, **the seams appear in one eye but not
+the other**, and which ones show changes with the position of the 3D slider.
+
+Why that matters: the stereo pass shifts the right eye's vertices by a
+**fractional** amount per depth plane (`u_stereo`/CPU copies move each prim by
+`depth * px`, rarely an integer number of screen pixels). A 1-pixel gap between
+two tiles can only exist when the shared edge lands on a fractional position
+and is rounded *apart*; moving the geometry by a non-integer amount changes
+that rounding between the eyes. So:
+
+- the seams are a **sub-pixel rounding** artefact of the ×1.25 horizontal
+  scale, exactly as `SOTN3DSGPU1to1.3dsx` showed - not texture bleed, not a UV
+  problem;
+- each eye can land on a different rounding phase, which is why one eye is
+  clean and the other shows the lines at the same instant, and why the slider
+  (which scales the sub-pixel offset) changes which ones appear;
+- in practice the two eyes *fuse* these away, so 3D mode can look cleaner than
+  2D on the same content - a free, if accidental, benefit.
+
+The corollary for a real fix is the same as before: remove the fractional
+geometry phase. Options, cheapest first:
+
+1. **Snap vertex positions** to the sub-pixel grid (`round(px * 2) / 2`, i.e.
+   half-pixel) so neighbouring quads share an exact edge;
+2. **expand each quad by half a pixel** on the right/bottom edge so the seam is
+   covered by the neighbour's texel (a 1 px overlap; harmless for a 2D game);
+3. keep the integer-scaled / 1:1 option described above.
+
+Option 1 or 2 would fix seams *and* keep the current 320-wide look, so they are
+the ones worth trying first when the aspect decision is revisited.
