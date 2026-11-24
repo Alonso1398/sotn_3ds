@@ -753,3 +753,23 @@ be attacked:
    room runs the room-level `LoadGfxAsync` calls that fix it. Next step is a
    trace of the save-load game-step sequence (`Play_*` steps) versus a room
    change, then to force the missing load for the restore path.
+
+### NO1 room crashes: NULL `entity->anim` (guarded)
+
+`crash_dump_00000009` (bottom room of the Outer Wall) and `00000010` (room
+before the Doppelganger) are identical:
+
+```
+pc=0x00152fac  lr=0x00000000  dfsr=0x5 (Translation)  far=0x0 write=no
+```
+
+`pc` -> `UpdateAnim` (`src/dra/alu_anim.c:290`), the `ldrh` of the current
+animation frame, and the faulting base is `g_CurrentEntity->anim` = **NULL**:
+the entity's sprite bank never loaded. NO1's `spriteBanks[]` still has empty
+slots (indices 16..23) that this tree cannot fill yet.
+
+The code already carries exactly this guard for the PSP build
+(`if (!g_CurrentEntity->anim) return -1;`), so it is now enabled for SOTN3DS
+too: those entities simply have no animation instead of taking the game down.
+Their sprites will be missing/static until the sprite banks are complete - a
+data problem, not a crash.

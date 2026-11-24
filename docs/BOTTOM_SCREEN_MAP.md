@@ -437,3 +437,20 @@ Fix: build the page from **unmirrored** coordinates (matching retail) and apply
 the 180-degree rotation only when writing the display tile (`dx = 0x3F - x`,
 `dy = 0x3F - y`). `Sotn3dsMapCursor()` keeps returning the rotated tile, so the
 player marker stays consistent with the rotated picture.
+
+### Inverted map, second attempt: no rotation at all
+
+With the lookups unmirrored but the *display* rotated, the picture still
+disagreed with the in-game map (hardware photo). The retail painter
+(`func_800F2120`) walks the 64x64 grid in the same order for both castles,
+picks the flag half with `idx += 0x400`, and paints in place - the inverted
+castle therefore occupies **the same map cells as the normal castle**, and the
+map screen shows it unrotated.
+
+So the minimap now uses that convention end to end:
+
+- flags: `Sotn3dsMapFlags()` (+0x400 for inverted), indexed unmirrored;
+- blueprint: `g_BmpCastleMap`, same coordinates;
+- display: same tile, no rotation;
+- cursor (`Sotn3dsMapCursor`): the room-grid tile, unmirrored - the same
+  coordinates `func_800F2014` uses when it records a reveal.
