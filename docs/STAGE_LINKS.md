@@ -464,3 +464,74 @@ Two separate things are in play, and they should not be conflated:
 2. **the actual fault** - still to be located precisely. `Link16-WriteDiag`
    logs `REDDOOR write i=%d idx=%d max=%d y=%d` *before* each store, so the log
    names the exact iteration that dies instead of us needing another dump.
+
+## Research: the Garden-shaft door crash (does not add up to a plain OOB)
+
+Evidence collected so far, in order of confidence.
+
+### What the trace proves (`Link16-WriteDiag`)
+
+```
+MODULE open=sel
+MODULE open=np3
+REDDOOR enter self=0xb96f84 fg=0x56e03c h=1 v=4
+REDDOOR write i=0 idx=879 max=1024 y=295
+```
+
+- `Sotn3dsTrace` drops only *consecutive* duplicates and `fflush`es every line,
+  so this ordering is exact: the door entered, the i=0 write was about to
+  happen, and the crash came before the i=1 line.
+- The room is `h=1, v=4` pages = 16 x 64 tiles = **1024** entries, which is
+  exactly `maxTile`; `idx=879` is 54 rows down and one column from the right,
+  i.e. **legitimately inside** the buffer. `879*2 + 0x56e03c = 0x56e71a`, well
+  within `fg`'s 2 KB.
+- Therefore this write is *not* an out-of-bounds write - the earlier "the room
+  was extended one row" theory explains the geometry but not the fault.
+
+### The real anomaly: two stages' copies of the same function execute
+
+`crash_dump_00000006.dmp` contains **two code windows**: one inside
+`NZ0_EntityRedDoor` (0x1ee550-0x1ee588) and one inside `NP3_EntityRedDoor`
+(0x258fb4-0x258fc0) - the *same instruction offset* in both copies (the trace
+call site added in Link16). With `e_red_door.c` compiled once per stage and
+renamed, only one copy can be running in a stage at a time.
+
+So an entity in an NP3 room holds `pfnUpdate` pointing at **NZ0's** copy. That
+is the bug worth fixing, and it explains the sequence of "impossible" dumps
+(NZ0 code in NO3/NP3 rooms, crashes whose line numbers moved as guards were
+added).
+
+### Why a stale pfn can crash at all
+
+`g_Tilemap` is a single engine global (not renamed), so the *tilemap* state is
+correct - but each copy reads **its own renamed stage data** (`g_RedDoorTiles`,
+the door tile graphics and the room's `EntityUpdates` neighbours). A door
+entity created under another stage's table therefore paints with another
+stage's tables, and any pointer-derived access inside them can fault even
+though the index is in range for the tilemap.
+
+`Link17-PfnDiag` logs the decisive number:
+
+```
+REDDOOR enter self=%p pfn=%p this=%p fg=%p h=%d v=%d
+```
+
+`pfn != this` proves the stale-table theory outright (and names which stage's
+copy: compare the pointer against `nm` addresses of `<STAGE>_EntityRedDoor`).
+`pfn == this` would mean the fault is something else inside the function and
+the search moves to the door's primitive/animation code.
+
+### Candidate fixes (in order, once confirmed)
+
+1. **Re-resolve `pfnUpdate` when a stage module starts.** Nothing should
+   survive a stage change, but a room initialised *during* the transition (the
+   mod's shaft is entered from a CD room, not a stage load) can be created
+   before the module start. Cheap: walk the entity array in the wrapper's
+   module start and re-resolve every `pfnUpdate` from the new table.
+2. **Resolve at call time.** `UpdateEntity` looks the pointer up from
+   `PfnEntityUpdates` each frame instead of caching it in the entity. Correct
+   by construction, small cost per entity per frame.
+3. **Make the door data stage-agnostic.** Have the shared `e_red_door.h` read
+   its tables through `g_api.o` (the overlay the engine loads per stage)
+   instead of renamed globals, exactly like the PS1 does. Correct long-term
+   fix, touches the mod's data model.
