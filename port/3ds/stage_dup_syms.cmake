@@ -734,4 +734,5 @@ set(STAGE_DUP_SYMS
     stage_title_wrp_jp
     EntityModGargoyle
     EntityModGargoyleDebris
-    EntityModGargoylePedestal)
+    EntityModGargoylePedestal
+    D_801905E4)

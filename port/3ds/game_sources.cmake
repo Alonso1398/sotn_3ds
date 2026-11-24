@@ -394,6 +394,7 @@ set(GAME_SOURCE_FILES_STAGE_NO1
     ${REPO}/src/st/no1/sprite_banks.c
     ${REPO}/src/st/no1/graphics_banks.c
     ${REPO}/src/st/no1/gen/sprites.c
+    ${REPO}/src/st/no1/gfx_blobs.c
 )
 
 set(GAME_SOURCE_FILES_STAGE_LIB

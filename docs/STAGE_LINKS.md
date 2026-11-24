@@ -671,3 +671,53 @@ Proper fix later: resolve the interleaved clut (#2401) - either by extending the
 sotn-assets `paldef` handler for an interleaved layout, or by deriving the table
 from the tiledef clut binaries (`assets/st/no1/no1_tiledef_*_cluts.bin`) that
 the layers extraction already wrote.
+
+## NO1 crash, studied properly: it was the empty gfx-bank table, not the palettes
+
+Dumps 7 and 8 are **byte-identical in effect** (same PC/LR/DFSR/FAR), which is
+the first hint that the `cluts` change was irrelevant. Decoding them with the
+real Luma dump layout (`magic, [8 words of header], registers[r0..r12, sp, lr,
+pc, cpsr, dfsr, ifsr, far, ...]`, code dump, stack dump):
+
+```
+pc=0x001270fc  lr=0x00133c34  dfsr=0x5 (Translation - Section)  far=0x0 write=no
+```
+
+- `pc` -> `LoadGfxAsync`, `src/dra/4AEA4.c:70`; `lr` -> `UpdateGame`
+  (`game_handlers.c:497`).
+- The faulting instruction is `ldrb r0, [r1]` right after
+  `ldr r1, [r3, r0, lsl #2]` - i.e. **`gfxBanks[i]` was NULL** and the code
+  dereferenced it (`far = 0`).
+- `gfxBanks` was my **empty stub** for NO1 (the asset the extractor refused).
+
+So: no palette involvement at all. Lesson recorded: decode the dump properly
+(registers + DFSR/FAR) *before* trusting the code-window heuristic - the window
+match had pointed at palette code in the two previous rounds.
+
+### The gfx-bank table was extractable after all - the config offset was wrong
+
+The extractor's rule (`tools/sotn-assets/assets/gfxbanks/handler.go`): scan
+forward from the configured start until a word points *back* into the already
+scanned range - that word is the first entry of the `gfxBanks[]` pointer array -
+then validate that bank data and the array are contiguous ("gap between data
+detected" otherwise).
+
+NO1's raw data at the configured `0x5A4` starts **mid-bank** (an entry, not a
+kind word), and the pointer array's own entries point at `0x3AC, 0x3C0, 0x3E0,
+0x538, 0x5A0, ...` - the bank data really begins at **0x3AC**. With the offset
+corrected (`[0x3AC, gfx_banks, graphics_banks]`) the extraction succeeds and
+emits `graphics_banks.h` (10 banks) plus the referenced animation-set symbols.
+
+Those symbols (`D_801844FC` ... `D_8019519C`, 25 blobs) still had no data
+because upstream's splat config for NO1 has no segments for them. They are
+recoverable mechanically: `graphics_banks.json` names each blob by its VRAM
+address, so `offset = addr - 0x80180000` and `size = next symbol - addr` gives
+the bytes straight from the user's disc; `src/st/no1/gfx_blobs.c` includes them
+as `u8 <sym>[]` arrays.
+
+One collision surfaced: `D_801905E4` is also defined by RNO2's `stage_data.c`
+(the inverted-twin stage), so it joins `stage_dup_syms.cmake` like the other
+shared symbols.
+
+Build `dist/SOTN3DSGPULink24-No1Full.3dsx` - NO1 now has its real sprite/gfx
+bank tables, so `LoadGfxAsync` gets valid pointers.
