@@ -429,3 +429,38 @@ Also to confirm with the user: the trace says the last stage module opened was
 **np3**, while the room described is the Entrance shaft - worth double-checking
 where the run actually was, because that changes which stage's tables are
 expected.
+
+### Log analysis (Link15): the entity is fine, the shaft's tilemap is 1x4 pages
+
+`Link15` trace, in full:
+
+```
+MODULE open=sel
+MODULE open=np3
+REDDOOR enter self=0xb97f84 fg=0x56f03c h=1 v=4
+```
+
+So, on this run:
+
+- `self` is a plausible entity pointer (in `.bss`), so the entity is **not**
+  garbage - it was created properly, just with a `pfnUpdate` from another
+  stage's copy (the faulting code is `NZ0_EntityRedDoor`, address 0x1ee980,
+  while NP3's copy sits at 0x258f40);
+- `g_Tilemap` is a **single engine global** (not per stage - only
+  `g_RedDoorTiles` is renamed), so the dimensions printed are the *current*
+  room's: **h=1, v=4 pages**, i.e. one page wide and four pages tall - the
+  vertical shaft the user described ("the Saturn's Garden shaft, extended one
+  square downwards");
+- the tile cap is therefore `(1*0x10) * (4*0x10) = 1024` entries, and a door at
+  the *bottom* of that shaft sits exactly at the boundary.
+
+Two separate things are in play, and they should not be conflated:
+
+1. **wrong stage's door code** - `g_RedDoorTiles` is renamed per stage, so an
+   entity whose `pfnUpdate` came from another stage's table paints that stage's
+   door art. Here it is NZ0's copy in an NP3 room. Fix belongs in entity
+   creation / module start ordering (a stale `PfnEntityUpdates` when the room's
+   entities are created).
+2. **the actual fault** - still to be located precisely. `Link16-WriteDiag`
+   logs `REDDOOR write i=%d idx=%d max=%d y=%d` *before* each store, so the log
+   names the exact iteration that dies instead of us needing another dump.
