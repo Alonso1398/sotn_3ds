@@ -641,3 +641,33 @@ Result: `layers.h`, `no1_tilemap_0..15.h`, `no1_tiledef_{load,no1,save}.h`,
 **32 stages linked.** Test build `dist/SOTN3DSGPULink20-No1.3dsx`; captured as
 `patches/sotn-ultimate/0043-no1-outer-wall.patch` (the generated gen data itself
 is the user's disc output and must never be committed - generate it as above).
+
+### NO1 crash on load: the empty `cluts[]` table
+
+`crash_dump_00000007.dmp` decodes to `func_800EA720` (the per-component colour
+stepper) reached from the palette path, and the culprit is the empty table the
+previous step used as a stopgap:
+
+```c
+clut = g_api.o.cluts[arg0];   // src/dra/4A538.c:51
+if (clut[0] == 0) return 1;
+```
+
+With `cluts[] = { 0 }` any `arg0 > 0` read out of bounds and produced a garbage
+pointer, which `clut[0]` then dereferenced.
+
+NO1's real palette table cannot be generated: the extractor reports
+**"no palette defs found at 0x8018008C"**, exactly the upstream
+`paldef` issue (#2401, "embedded interleaved clut") that keeps the asset
+disabled in `config/assets.us.yaml`.
+
+Stopgap that is safe rather than crash-prone: `cluts[]` now has 256 entries,
+all pointing at one zeroed palette. `clut[0] == 0` is the "nothing animating"
+case the palette code already returns early on, so NO1's palette *animations*
+become no-ops; the stage's display colours come from the tiledef cluts, which
+the layers extraction did produce, so the room renders normally.
+
+Proper fix later: resolve the interleaved clut (#2401) - either by extending the
+sotn-assets `paldef` handler for an interleaved layout, or by deriving the table
+from the tiledef clut binaries (`assets/st/no1/no1_tiledef_*_cluts.bin`) that
+the layers extraction already wrote.
