@@ -454,3 +454,40 @@ So the minimap now uses that convention end to end:
 - display: same tile, no rotation;
 - cursor (`Sotn3dsMapCursor`): the room-grid tile, unmirrored - the same
   coordinates `func_800F2014` uses when it records a reveal.
+
+### Third attempt: what is still open, and the exact question to answer
+
+After removing all rotation the coordinates are right, but on hardware the
+minimap still shows blue only where the *normal* castle's rooms are, and the
+player marker looks outside the drawn shape - i.e. the picture disagrees with
+where the player actually is.
+
+The candidates, now that the geometry is out of the way:
+
+1. the reveal flags for the inverted castle are not in the half we read
+   (`g_CastleMap + 0x400`): `func_800F2014` adds `2 * 4 *
+   WIDTH_OF_MAP_ROW_IN_BYTES` = 0x400 when inverted, so the half is right in
+   the retail code - unless `g_StageId` in this port does not carry
+   `STAGE_INVERTEDCASTLE_FLAG` for the inverted stages;
+2. the flags are right but the *blueprint* used for the inverted castle is not
+   the plain `F_MAP.BIN` (the disc only ships one map file, so retail must
+   derive it - `repaintMapTilesOnCastleBlueprint()` only repaints 6 tiles,
+   which is too few to explain a wrong picture);
+3. the cursor's tile is right but the *page* is drawn from a different origin.
+
+`Link28-MapDiag` answers (1) and (3) directly - it logs once:
+
+```
+MAP stage=%02x inv=%d lo=%d hi=%d cursor=%d,%d
+```
+
+`lo`/`hi` are the number of non-zero flag bytes in the normal and inverted
+halves. Interpretation:
+
+- `inv=1, hi>0, lo≈hi-of-normal-castle` -> the flags are where we read them and
+  the mismatch is the blueprint (case 2);
+- `inv=1, hi==0, lo>0` -> the inverted castle's reveals are being written to the
+  *normal* half in this build, so `g_StageId`/the reveal path is the bug (case 1);
+- `inv=0` while in the inverted castle -> the stage id never carries the flag,
+  same conclusion as above;
+- `cursor` vs the drawn shape then says whether the page origin is right.
