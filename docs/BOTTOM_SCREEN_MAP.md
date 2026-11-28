@@ -527,3 +527,34 @@ That single line decides:
 - whether the reveal data sits in the half we read (`hi` vs `lo`),
 - and therefore whether the remaining fix is in the cursor space, the flag half,
   or the blueprint.
+
+### Correction from hardware: the marker is fine
+
+The red marker **is** drawn and in the right place (it was washed out in the
+photo, not missing). So `Sotn3dsMapCursor()` returns a valid tile in the
+inverted castle, i.e. the *cursor space* is the unmirrored room grid - that
+question is settled, and the `0x3F - x/y` fallback added in Link30 is now only
+dead safety code (it can be dropped once this is closed).
+
+What remains is the *content*:
+
+- the revealed tiles are drawn at the right cells, and blue appears as the
+  player moves through the inverted castle;
+- the *shapes* look like the normal castle's rooms, because the blueprint is
+  `F_MAP.BIN` - the only map image on the disc - and retail uses the same image
+  for both castles (`repaintMapTilesOnCastleBlueprint()` repaints just 6 tiles
+  for the asymmetry in the Underground Caverns).
+
+So the open question is no longer "is our space wrong" but **does the in-game
+map show the same thing in the same spot?** Two pieces of evidence settle it:
+
+1. a photo of the in-game map screen (SELECT) in the inverted castle at the
+   same location as the bottom-screen minimap, and
+2. `trace.log` from `Link30-MapDiag3`, whose one-shot line gives
+   `lo`/`hi` (non-zero bytes per flag half) and the reveal byte at both cursor
+   candidates.
+
+If the in-game map matches the minimap, the renderer is correct and the
+remaining difference is only that retail draws the *revealed* subset (so an
+inverted room looks like its normal counterpart's outline). If they differ, the
+`lo`/`hi` numbers name the wrong half/space immediately.
