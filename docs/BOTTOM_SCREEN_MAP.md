@@ -491,3 +491,39 @@ halves. Interpretation:
 - `inv=0` while in the inverted castle -> the stage id never carries the flag,
   same conclusion as above;
 - `cursor` vs the drawn shape then says whether the page origin is right.
+
+### Fourth attempt: the marker was missing, which narrows it down a lot
+
+Hardware photo (inverted castle): the revealed cluster is drawn, but there is
+**no red player marker** - and the marker is only drawn when
+`Sotn3dsMapCursor()` returns 0. It returns -1 when the computed tile is outside
+0..63, so in the inverted castle:
+
+```
+x = g_Tilemap.left + (g_PlayerX >> 8)
+y = g_Tilemap.top  + (g_PlayerY >> 8)
+```
+
+must be out of range. That means the inverted stage's *room coordinates* are not
+in the same 64x64 grid the flags use - which is why the revealed tiles appear
+"somewhere else" (they are the tiles the game did reveal, but for cells the
+cursor is not in), and why the picture reads as the normal castle.
+
+Two things are now in the build (`Link30-MapDiag3`):
+
+1. **the cursor falls back to the mirrored tile** (`0x3F - x/y`) when the
+   unmirrored one is out of range, so the marker is at least visible and near;
+2. **a one-shot MAP diagnostic** that prints the truth:
+
+```
+MAP stage=%02x inv=%d lo=%d hi=%d raw=%d,%d(inrange/flags) mir=%d,%d(inrange/flags) cursor=%d,%d
+```
+
+`raw` and `mir` are both candidate cursor spaces with their range test and the
+reveal byte at that cell, `lo`/`hi` count the non-zero bytes of each flag half.
+That single line decides:
+
+- which cursor space is valid (`raw` or `mir` inrange=1),
+- whether the reveal data sits in the half we read (`hi` vs `lo`),
+- and therefore whether the remaining fix is in the cursor space, the flag half,
+  or the blueprint.
