@@ -706,3 +706,37 @@ therefore at the mirrored cell relative to the normal castle's coordinates - is
 the intended one. What a follow-up should check is whether retail's own marker
 sits at the same *relative* place on its upside-down map; if it does, this is
 finished.
+
+### Status: separating proven facts from guesses (and the test that ends it)
+
+Proven from the code, no inference:
+
+1. `func_800F2120` paints the map page **unrotated** for both castles
+   (`func_800F1B08(tileX, tileY)`), selecting the inverted flag half with
+   `idx += 0x400`;
+2. the map *display* quad is a 180-degree rotation for the inverted castle
+   (`SetMapOpacity`, `src/dra/624DC.c`: fixed UVs, mirrored vertices);
+3. `DrawMapCursor` does **not** rotate its tile (only `x -= 1; y -= 17`).
+
+Not proven, and the source of the last several rounds of churn: whether 2 + 3
+actually puts retail's marker on its room (they look inconsistent), and
+therefore whether our marker should share the image's rotation. That cannot be
+settled by more reading - it needs either a reference frame or a decisive log.
+
+Decisive test (`Link37-MapRevealTrace`): **load a save that starts in the
+inverted castle**, walk a room, then send `trace.log`. The map diagnostic now
+re-prints whenever either castle's reveal set changes:
+
+```
+MAP stage=%02x inv=%d lo=%d hi=%d raw=…(c%02x) mir=…(c%02x) cursor=%d,%d
+```
+
+- `hi` growing while walking in the inverted castle -> the reveal path writes
+  the +0x400 half correctly, and the map content is right (whatever remains is
+  presentation);
+- `hi` frozen at 0 while `lo` grows -> reveals are going to the *normal* half
+  even in the inverted castle; that is a code bug in the reveal path (the
+  offset is right, so it would be `g_StageId`/`g_canRevealMap` state at the
+  time of the write) and it explains "the map shows the normal castle".
+
+That single line removes the remaining guesswork.
