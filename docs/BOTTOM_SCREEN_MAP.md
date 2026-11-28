@@ -797,3 +797,29 @@ the picture stayed empty until a new reveal happened to change the flags.
 Fix: the cache key now includes `g_StageId` (`saved_stage`), so the image is
 rebuilt on a castle change as well. (A code-side change to the mapping still
 needs a reboot to be picked up, which is expected.)
+
+### Offline verification of the final model (no hardware needed)
+
+Simulated the pipeline with the real `F_MAP.BIN` and the flag cells the hardware
+trace reported for the inverted Castle Keep:
+
+| flag cell (logged) | blueprint texels there | image cell (63-x,63-y) | pixel row | window | visible |
+|---|---|---|---|---|---|
+| (39,9) | 10/16 non-zero | (24,54) | 270 | 80..320 | yes |
+| (37,10) | 16/16 | (26,53) | 265 | 80..320 | yes |
+| (37,11) | 16/16 | (26,52) | 260 | 80..320 | yes |
+| (38,12) | 13/16 | (25,51) | 255 | 80..320 | yes |
+
+So with the model in place:
+
+- the blueprint *does* contain rooms at the flag cells the reveal writer uses
+  (the reveal cell and the blueprint cell agree, as retail assumes);
+- the 180-degree display rotation lands each room exactly on its **raw** tile -
+  the same tile the cursor returns (24,54), (26,53), ... - so the marker sits on
+  the room;
+- those rows fall inside the 240px window, so the content is on screen.
+
+The earlier black result was therefore the stale-texture cache (flags-only key),
+not the mapping: on a save loaded straight into the inverted castle the stage
+changes (`sel`/`top` -> `rtop`), the new `saved_stage` key differs, and the image
+is rebuilt on the first play frame.
