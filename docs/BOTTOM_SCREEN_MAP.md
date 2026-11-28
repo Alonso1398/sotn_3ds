@@ -740,3 +740,44 @@ MAP stage=%02x inv=%d lo=%d hi=%d raw=…(c%02x) mir=…(c%02x) cursor=%d,%d
   time of the write) and it explains "the map shows the normal castle".
 
 That single line removes the remaining guesswork.
+
+### RESOLVED by the reveal trace: the exact model
+
+`Link37`'s log, walking in the inverted Castle Keep (stage 0x2b, `inv=1`):
+
+```
+MAP stage=2b inv=1 lo=230 hi=6  raw=24,54(1/c00) mir=39,9(1/c55) cursor=39,9
+MAP stage=2b inv=1 lo=230 hi=7  raw=26,53(1/c00) mir=37,10(1/c05) cursor=37,10
+MAP stage=2b inv=1 lo=230 hi=8  raw=26,52(1/c00) mir=37,11(1/c05) cursor=37,11
+MAP stage=2b inv=1 lo=230 hi=9  raw=25,51(1/c00) mir=38,12(1/c05) cursor=38,12
+```
+
+Three facts, none of them guesses:
+
+1. **`hi` grows** (6 -> 7 -> 8 -> 9): the reveal writer *does* fill the inverted
+   half (`idx += 0x400`), so the flag half, the offset and `g_canRevealMap` are
+   all correct. The "normal castle" appearance was **stale normal-castle data**
+   at the same cells (`lo=230` never changes), not a broken reveal path.
+2. **the flag cell is the rotated room cell**: for raw room tile `(24,54)` the
+   flag sits at `(39,9)`, and `63-24 = 39`, `63-54 = 9` - exactly, in every
+   logged row. So the inverted castle is the normal castle **rotated 180
+   degrees**, and its reveals are recorded at the rotated cell.
+3. therefore the map image must be rotated back for display (retail's
+   `SetMapOpacity` quad) and the room then appears at its **raw** tile - which
+   is where the marker and the follow-the-marker window must be. The cursor
+   therefore returns the **unrotated** tile: this is display space, not data
+   space.
+
+Final renderer model (`Link38-InvModel`, and the one to keep):
+
+| step | inverted castle |
+|---|---|
+| flags | `flags[(x>>2) + y*16]` from the +0x400 half, unmirrored |
+| blueprint | `g_BmpCastleMap` at the same `(x, y)` |
+| page -> display | tile written to `(0x3F - x, 0x3F - y)` (180 degrees) |
+| cursor / window | **raw** room tile `(x, y)` - the rotated image already puts the room there |
+
+Earlier attempts, in hindsight: mirroring the flag read (E) sampled cells that
+hold nothing; rotating the cursor (D/F mixups) moved the marker *and* the
+window off the room. Both were the same mistake - treating the flag cell as if
+it were the room's display cell.
