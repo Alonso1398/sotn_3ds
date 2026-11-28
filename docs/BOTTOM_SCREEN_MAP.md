@@ -672,3 +672,37 @@ MAP stage=%02x inv=%d lo=%d hi=%d raw=%d,%d(inrange/c%02x) mir=%d,%d(inrange/c%0
 `c%02x` is the raw flag byte at the player's tile in the unmirrored cell (`raw`)
 and the mirrored cell (`mir`). Whichever is non-zero is the space the flags live
 in - that decides the last variable without another visual round.
+
+### The normal-castle log, and why the inverted one was missing
+
+`trace.log` from `Link35-InvDiag` contained one map line, from the *normal*
+castle:
+
+```
+MODULE open=top
+MAP stage=0b inv=0 lo=229 hi=0 raw=39,9(1/c55) mir=24,54(1/c00) cursor=39,9
+MODULE open=rtop
+```
+
+Two things read out of it: the diagnostic fires only once per **boot**, so it
+never re-printed after entering the inverted castle (now fixed: it fires once
+per *stage id*), and `hi=0` is expected there - no inverted reveals yet.
+
+`c55` at the player's own cell vs `c00` at the mirrored cell also confirms the
+flag lookup for the normal castle is the unmirrored one.
+
+### The window constraint decides the marker
+
+Because the bottom window scrolls with the marker
+(`win_y = tile_y * 5 - 120`), the marker's tile and the image's orientation must
+agree. That makes the *only* self-consistent way to show the inverted castle
+upside down (as retail's map screen does) one where the **marker is rotated with
+the image** - which is what `Link36` does. An unrotated marker over a rotated
+image puts the window on the opposite half of the map and the level disappears
+(two rounds of that).
+
+So the current behaviour - castle upside down, marker on its room, marker
+therefore at the mirrored cell relative to the normal castle's coordinates - is
+the intended one. What a follow-up should check is whether retail's own marker
+sits at the same *relative* place on its upside-down map; if it does, this is
+finished.
