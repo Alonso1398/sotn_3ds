@@ -558,3 +558,33 @@ If the in-game map matches the minimap, the renderer is correct and the
 remaining difference is only that retail draws the *revealed* subset (so an
 inverted room looks like its normal counterpart's outline). If they differ, the
 `lo`/`hi` numbers name the wrong half/space immediately.
+
+### SOLVED by research: the inverted castle's map is rotated 180 degrees
+
+The answer was in the retail map-screen quad, not in the map painting logic.
+`src/dra/624DC.c` -> `SetMapOpacity()` builds the on-screen map primitive, and
+for the inverted castle it moves the *vertices* while the UVs stay
+`(0,0) (0xFF,0) (0,0xFF) (0xFF,0xFF)`:
+
+```c
+if (!(g_StageId & STAGE_INVERTEDCASTLE_FLAG)) {
+    SetPrimRect(prim, 0, 1, 255, 255);          // plain upright quad
+} else {
+    prim->x0 = prim->x2 = 255;  prim->x1 = prim->x3 = 0;
+    prim->y0 = prim->y1 = 240;  prim->y2 = prim->y3 = -15;
+}
+```
+
+So texture u=0 lands on screen x=255 and v=0 on y=240: **both axes inverted**
+- an upside-down (180 degree) presentation. That is what the in-game map shows,
+and it is what the minimap now does:
+
+- **data**: flags read from the castle's own half (`Sotn3dsMapFlags()` adds
+  0x400), the blueprint from `g_BmpCastleMap`, both in retail coordinates
+  (the reveal writer `func_800F2014` never mirrors);
+- **display**: the finished tile is written to `(0x3F - x, 0x3F - y)` for the
+  inverted castle;
+- **cursor**: the same 180 degree rotation, so the marker stays on its room.
+
+Earlier attempts are now explainable: rotating the *data lookups* mixed the two
+spaces (white borders everywhere), and doing nothing left the castle upright.
