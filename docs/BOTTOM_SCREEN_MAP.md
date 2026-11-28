@@ -588,3 +588,29 @@ and it is what the minimap now does:
 
 Earlier attempts are now explainable: rotating the *data lookups* mixed the two
 spaces (white borders everywhere), and doing nothing left the castle upright.
+
+### Iteration log for the inverted castle (what each attempt showed)
+
+| attempt | data lookups | display | cursor | hardware result |
+|---|---|---|---|---|
+| A | flags+blueprint mirrored | as data | mirrored | white borders everywhere (spaces mixed in the *lookup*) |
+| B | unmirrored | 180 degrees | mirrored | "renders the regular castle", blue in the wrong places |
+| C | unmirrored | none | unmirrored | position + tiles fine, castle upright instead of upside down |
+| D | unmirrored | 180 degrees | 180 degrees | **blueprint shape now correct**, revealed tiles 180 degrees off |
+
+D's result is the informative one: with *everything* rotated, the blueprint's
+shape lands right while the revealed (blue) tiles do not - so the blueprint and
+the reveal flags are stored in **opposite spaces** in this build. The page is
+therefore built by reading the flag of the mirrored cell while the blueprint is
+read straight:
+
+```c
+s32 ffx = inverted ? 0x3F - fx : fx;   // flags: mirrored
+s32 ffy = inverted ? 0x3F - fy : fy;
+u8 bits = flags[(ffx >> 2) + ffy * 16]; // blueprint still at (fx, fy)
+```
+
+with the display and the cursor rotated 180 degrees (retail's `SetMapOpacity`
+quad, `src/dra/624DC.c`). `Link33-InvFlagsMirror` is this configuration; if it
+matches the in-game map, the page build is settled and the diagnostic trace can
+be dropped.
