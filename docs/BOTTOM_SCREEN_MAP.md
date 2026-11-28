@@ -861,3 +861,58 @@ flags are empty at build time (reveal/state bug).
 
 Until that file exists, NO further rotation/mirror experiments - the last
 six rounds of churn came from exactly that.
+
+## SOLVED with the console dump: two bugs, and a correction to my earlier claim
+
+`sdmc:/3ds/sotn/mapdump.bin` (stage 0x2b, cursor at tile (24,54), image 320x320)
+settled everything with pixels instead of photos.
+
+### Bug 1: the blueprint was never loaded on 3DS
+
+The image held only **two** colours: black and `0xE8E8F0FF` = palette index 14,
+the reveal *border*. Index 14 is written exactly when the blueprint texel is
+**0** (`page = bp ? ... : 14`), i.e. `g_BmpCastleMap` was all zeros at runtime.
+
+Cause: `src/pc/sotn.c` loads the blueprint with
+
+```c
+FileReadToBuf("disks/us/F_MAP.BIN", g_BmpCastleMap, 0, 0x8000);
+```
+
+A PC-only path. On the 3DS there is no `disks/us/` tree - every game file comes
+out of the user's Track 1 image through the ISO reader - so the read failed and
+the warning went to a log nobody was reading. That is why the minimap showed a
+scatter of white squares on black: the reveal was painting borders into empty
+space.
+
+Fixed: on `SOTN3DS` the blueprint is read with
+`Sotn3dsIsoReadFile("F_MAP.BIN;1", …)`.
+
+### Bug 2 (my mistake): the flags are NOT at rotated cells
+
+The reveal trace I used two rounds ago computed *both* cursor candidates from
+the **normal** half (`g_CastleMap[...]`, missing the `+0x400`), so its
+"mirrored cell has the flag" reading was the normal castle's data. The dump
+shows the inverted half's actual contents:
+
+```
+byte 0x366 = 0x54 -> tiles (24,54) (25,54) (26,54)
+byte 0x377 = 0x55 -> tiles (28..31, 55)
+...
+```
+
+Those are the tiles the player is standing in (cursor (24,54)) - **the reveal
+flags are stored in the same space the player moves in**. Rotating the image
+sent them to y=7..9, far from the player, which is precisely the "it draws the
+other castle / I am out of bounds" symptom.
+
+So the minimap renders the page with **no rotation** and the marker/window at
+the raw tile: marker, window and rooms all agree, and the blueprint fix gives
+the rooms real shapes and colours instead of empty borders.
+
+Note on retail: its map screen *does* rotate its page 180 degrees
+(`SetMapOpacity`, `src/dra/624DC.c`), but that page is built from page-space
+data. With the data this port produces, the unrotated image is the one that
+matches what the player sees; matching retail's upside-down *look* would mean
+rotating the image and the marker together, which moves the marker off the
+castle's real tile - a presentation choice, not a correctness one.
