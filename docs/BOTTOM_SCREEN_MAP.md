@@ -614,3 +614,30 @@ with the display and the cursor rotated 180 degrees (retail's `SetMapOpacity`
 quad, `src/dra/624DC.c`). `Link33-InvFlagsMirror` is this configuration; if it
 matches the in-game map, the page build is settled and the diagnostic trace can
 be dropped.
+
+### Attempt E was informative too: flags are NOT mirrored, cursor must NOT rotate
+
+`Link33-InvFlagsMirror` (flags mirrored, blueprint straight, display + cursor
+rotated) produced the worst result: **no map at all** and an upside-down
+marker. That settles two things at once:
+
+- mirroring the flag lookup makes every cell read as unexplored -> the flags
+  live in the **unmirrored** space (attempt D's lookup), so the flag read is
+  back to `flags[(fx >> 2) + fy * 16]`;
+- the marker must **not** be rotated. Retail agrees: `DrawMapCursor()`
+  (`src/dra/5087C.c`) computes its tile from the room coordinates and only
+  nudges it (`x -= 1; y -= 17`) for the inverted castle - it is drawn *over* the
+  map, and it is the map image (the `SetMapOpacity` quad) that is turned
+  upside down, not the marker.
+
+Final configuration (`Link34-InvCursorFix`):
+
+| part | inverted castle |
+|---|---|
+| flags | read unmirrored (this grid) |
+| blueprint | read unmirrored, same cells |
+| display tile | `(0x3F - x, 0x3F - y)` - 180 degrees |
+| cursor | **not** rotated |
+
+If the in-game map and the minimap now agree, the renderer is faithful for both
+castles and the one-shot `MAP …` diagnostic can be removed.
