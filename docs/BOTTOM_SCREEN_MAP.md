@@ -823,3 +823,41 @@ The earlier black result was therefore the stale-texture cache (flags-only key),
 not the mapping: on a save loaded straight into the inverted castle the stage
 changes (`sel`/`top` -> `rtop`), the new `saved_stage` key differs, and the image
 is rebuilt on the first play frame.
+
+## RESEARCH PASS (research mode): full audit of the inverted-castle minimap
+
+Everything statically auditable has been verified, end to end, offline:
+
+1. **Data space** (measured, hardware trace): the reveal writer records the
+   inverted castle's reveals at the ROTATED cell - every logged row satisfies
+   `flag cell = (63 - raw_x, 63 - raw_y)`; `hi` (the +0x400 half) grows while
+   walking. The stale-looking "normal castle" data was `lo` (the normal half)
+   at the same cells, which never changes.
+2. **Blueprint agreement** (offline, real F_MAP.BIN): the blueprint has rooms
+   at exactly the flag cells the trace reported (10-16 of 16 texels non-zero).
+3. **Display rotation**: the 180-degree image rotation lands each revealed
+   room on its raw tile: flag (39,9) -> image (24,54), which is the cursor's
+   raw tile. Marker, window and room coincide by arithmetic, and the window
+   clamp keeps rows 255..270 on screen (window 80..320 of 320).
+4. **Window/UV math** (offline): `win_y = 5*tile_y - 120` clamped to
+   [0, 80]; bquad's v0/v1 = win_y/2 and (win_y+240)/2 in 256-space maps to
+   texture rows win_y..win_y+240 of the 512px texture - correct.
+5. **Cache**: keyed on flags AND stage id now; entering the inverted castle
+   forces a rebuild (flags halves differ even if both were empty).
+6. **in_play/have_marker consistency**: both call `Sotn3dsMapCursor()` in the
+   same frame, so the rebuild condition and the draw condition cannot
+   disagree.
+
+Conclusion: every link in the chain that can be verified without hardware
+checks out, yet hardware shows black. Therefore the remaining fault is in
+runtime state that no static audit can see (what `Sotn3dsMapBuild` actually
+produced, or what the texture actually holds). `Link40-MapDump` settles it:
+it writes `sdmc:/3ds/sotn/mapdump.bin` on the first map build after entering
+play - a header (magic 'MAP1', stage id, cursor tile, image size, game state),
+the 0x400 flag bytes, and the full 320x320 RGBA8 image. Inspecting that file
+on the host will show whether the image is empty (build bug: we see the flags
+it was given), the image is full but the screen black (upload/UV bug), or the
+flags are empty at build time (reveal/state bug).
+
+Until that file exists, NO further rotation/mirror experiments - the last
+six rounds of churn came from exactly that.
