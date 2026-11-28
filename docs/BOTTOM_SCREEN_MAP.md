@@ -641,3 +641,34 @@ Final configuration (`Link34-InvCursorFix`):
 
 If the in-game map and the minimap now agree, the renderer is faithful for both
 castles and the one-shot `MAP …` diagnostic can be removed.
+
+### The window follows the marker - which invalidated two of the experiments
+
+`c3d_rasterizer.c` scrolls the 240px tall bottom window with
+`win_y = tile_y * MAP_TILE_PX - 120`, i.e. **centred on the marker's tile**, and
+the marker is drawn at that same tile in image space. So the marker's tile and
+the image's orientation must agree, otherwise the window looks at the wrong
+half of the 320px image and the revealed rooms fall outside it.
+
+That explains two rounds that were mis-read as data bugs:
+
+- attempt F (flags unmirrored, display rotated, **cursor unrotated**): marker
+  "fine" but **no map** - the window was centred on the unrotated tile while the
+  content had been rotated to the opposite end;
+- attempt E (flags mirrored, **cursor rotated**): "**no map**" was very likely
+  the same window mismatch, not an empty flag half - so E's conclusion ("the
+  flags are unmirrored") is **not** proven.
+
+Conclusion: marker and image must share the rotation (as in attempt D), and the
+flag-space question must be answered by data, not by what is on screen.
+
+`Link35-InvDiag` is attempt D's geometry with the one-shot diagnostic kept. It
+prints (from `Sotn3dsMapBuild`):
+
+```
+MAP stage=%02x inv=%d lo=%d hi=%d raw=%d,%d(inrange/c%02x) mir=%d,%d(inrange/c%02x) cursor=%d,%d
+```
+
+`c%02x` is the raw flag byte at the player's tile in the unmirrored cell (`raw`)
+and the mirrored cell (`mir`). Whichever is non-zero is the space the flags live
+in - that decides the last variable without another visual round.
