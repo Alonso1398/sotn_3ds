@@ -1471,6 +1471,35 @@ void Sotn3dsGpuPresent(void) {
                 static u32 tiled[MAP_TEX_DIM * MAP_TEX_DIM];
                 static u8 tiled_zeroed;
                 Sotn3dsMapBuild(linear);
+                {
+                    // One-shot diagnostic dump: the built image plus the state
+                    // that produced it, so the map can be inspected pixel by
+                    // pixel on the host instead of through photos of a screen.
+                    static int dumped;
+                    if (!dumped) {
+                        FILE* f = fopen("sdmc:/3ds/sotn/mapdump.bin", "wb");
+                        if (f) {
+                            int tx = -1, ty = -1;
+                            int header[8];
+                            extern int Sotn3dsMapCursor(int*, int*)
+                                __attribute__((weak));
+                            if (Sotn3dsMapCursor) Sotn3dsMapCursor(&tx, &ty);
+                            header[0] = 0x4D415031; // 'MAP1'
+                            header[1] = g_StageId;
+                            header[2] = tx;
+                            header[3] = ty;
+                            header[4] = MAP_IMG_W;
+                            header[5] = MAP_IMG_H;
+                            header[6] = MAP_TILE_PX;
+                            header[7] = (int)g_GameState;
+                            fwrite(header, sizeof(int), 8, f);
+                            fwrite(flags, 1, 0x400, f);
+                            fwrite(linear, 4, MAP_IMG_W * MAP_IMG_H, f);
+                            fclose(f);
+                            dumped = 1;
+                        }
+                    }
+                }
                 if (!tiled_zeroed) {
                     memset(tiled, 0, sizeof(tiled));
                     tiled_zeroed = 1;
