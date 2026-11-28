@@ -781,3 +781,19 @@ Earlier attempts, in hindsight: mirroring the flag read (E) sampled cells that
 hold nothing; rotating the cursor (D/F mixups) moved the marker *and* the
 window off the room. Both were the same mistake - treating the flag cell as if
 it were the room's display cell.
+
+### "Black map after the model change": the texture was stale
+
+With the corrected model the picture stayed black except the marker, which
+looked like a renderer regression. It was the **cache**: `Sotn3dsMapPresent`
+rebuilds the map texture only when the reveal flags change (a `memcmp` of the
+0x400 bytes), but the image also depends on the **stage** - the normal and
+inverted castles map their tiles differently - and on any change to the
+mapping code itself.
+
+So entering the inverted castle served a texture built for the normal one, and
+the picture stayed empty until a new reveal happened to change the flags.
+
+Fix: the cache key now includes `g_StageId` (`saved_stage`), so the image is
+rebuilt on a castle change as well. (A code-side change to the mapping still
+needs a reboot to be picked up, which is expected.)

@@ -1448,6 +1448,10 @@ void Sotn3dsGpuPresent(void) {
         extern void Sotn3dsMapBuild(u32*) __attribute__((weak));
         static u8 saved_flags[0x400];
         static u8 have_saved;
+        // The image also depends on the STAGE (the normal and inverted castles
+        // map their tiles differently), so a flags-only cache served a stale
+        // picture after a castle change - the minimap looked empty.
+        static int saved_stage = -1;
         if (Sotn3dsMapFlags && Sotn3dsMapBuild) {
             const u8* flags = Sotn3dsMapFlags();
             int in_play = 0;
@@ -1459,7 +1463,8 @@ void Sotn3dsGpuPresent(void) {
                 }
             }
             if (in_play &&
-                (!have_saved || memcmp(saved_flags, flags, 0x400) != 0)) {
+                (!have_saved || saved_stage != g_StageId ||
+                 memcmp(saved_flags, flags, 0x400) != 0)) {
                 static u32 linear[MAP_IMG_W * MAP_IMG_H];
                 // full pow2 texture buffer: the image's 40x40 blocks sit
                 // at the top-left of the 64x64-block layout, the rest black
@@ -1489,6 +1494,7 @@ void Sotn3dsGpuPresent(void) {
                 C3D_TexFlush(&map_cache.tex);
                 map_cache.initialized = 1;
                 memcpy(saved_flags, flags, 0x400);
+                saved_stage = g_StageId;
                 have_saved = 1;
             }
         }
