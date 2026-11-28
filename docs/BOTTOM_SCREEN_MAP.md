@@ -916,3 +916,36 @@ data. With the data this port produces, the unrotated image is the one that
 matches what the player sees; matching retail's upside-down *look* would mean
 rotating the image and the marker together, which moves the marker off the
 castle's real tile - a presentation choice, not a correctness one.
+
+## Final fix: the blueprint must be sampled rotated for the inverted castle
+
+After the blueprint started loading (ISO fix) the picture came back, but the
+user's description was precise: "cursor and location fine, but it draws the
+upside castle map on top of our revealed tiles". That is exactly a blueprint
+orientation problem, and the real `F_MAP.BIN` confirms it numerically:
+
+| flag cell (from the dump) | blueprint straight | blueprint rotated 180 |
+|---|---|---|
+| (24,54) | **0/16 texels** | 10/16 |
+| (25,54) | **0/16** | 11/16 |
+| (26,55) | **0/16** | 16/16 |
+
+The reveal flags are stored in the player's (inverted) space, while the
+blueprint is the *normal* castle's image, so at the player's cells the straight
+blueprint is empty - which is why the minimap painted white borders
+(index 14, the "blueprint empty" case) and looked like the wrong castle.
+
+Fix: read the blueprint texel at `(0xFF - x, 0xFF - y)` when the castle is
+inverted (a 180-degree rotation of the whole 256x256 bitmap), keeping the flags,
+the page write and the cursor unrotated. Offline replay of the dumped state now
+finds room shapes at every revealed tile instead of empty ones.
+
+So the final model, with each piece traced to evidence:
+
+| step | inverted castle | evidence |
+|---|---|---|
+| flags | `+0x400` half at the player's own tiles | `mapdump.bin` flag contents |
+| blueprint | `g_BmpCastleMap` sampled at `0xFF - texel` | 0/16 vs 10-16/16 above |
+| page -> display | no rotation | flags already in player space |
+| cursor / window | raw tile | cursor (24,54) is a revealed tile |
+| blueprint load | `Sotn3dsIsoReadFile("F_MAP.BIN;1")` | image had only index 14 before |
