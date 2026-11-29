@@ -1577,6 +1577,39 @@ void Sotn3dsGpuPresent(void) {
         // main pass's cmds[].
         bcount = 0;
         int s_map = -1, n_map = 0;
+        {
+            // One-shot dump of the RETAIL map page (painted by func_800F2120
+            // into VRAM at 0x340,0x100) next to our own image, so the two can
+            // be compared on the host instead of through photos. Opens the map
+            // screen (SELECT) once in the castle you care about.
+            extern int Sotn3dsMapPageDump(void) __attribute__((weak));
+            static int page_dumped;
+            if (!page_dumped && have_marker &&
+                g_GameState == 2 /* Game_Play */) {
+                FILE* f = fopen("sdmc:/3ds/sotn/mappage.bin", "wb");
+                if (f) {
+                    int header[4];
+                    int x, y;
+                    header[0] = 0x50414731; // 'PAG1'
+                    header[1] = g_StageId;
+                    header[2] = 256;
+                    header[3] = 256;
+                    fwrite(header, sizeof(int), 4, f);
+                    // 4bpp page at VRAM (0x340, 0x100): 128 bytes per row
+                    for (y = 0; y < 256; y++) {
+                        u8 row[128];
+                        for (x = 0; x < 128; x++) {
+                            u16 lo = vram[(0x100 + y) * VRAM_W + 0x340 + x * 2];
+                            u16 hi = vram[(0x100 + y) * VRAM_W + 0x340 + x * 2 + 1];
+                            row[x] = ((lo & 0xF) << 4) | (hi & 0xF);
+                        }
+                        fwrite(row, 1, sizeof(row), f);
+                    }
+                    fclose(f);
+                    page_dumped = 1;
+                }
+            }
+        }
         if (have_marker && map_cache.initialized) {
             u32 white = 0xFFFFFFFF;
             s_map = bcount;

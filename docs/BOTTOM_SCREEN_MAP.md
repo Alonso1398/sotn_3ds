@@ -1088,3 +1088,32 @@ upright again, matching the in-game map.
 
 Verified on the dumped cluster: the save-room tile now reports
 `top=True left=True` (before: both False) with a single-pixel border.
+
+### Getting the authoritative reference: dump retail's own page
+
+Two mirror hypotheses now disagree with the hardware reports in opposite ways:
+
+- **whole-bitmap 180** (`0xFF - t`): the room *shapes* matched the in-game map
+  ("very close") but the outline landed on the bottom/right and was 2px thick;
+- **tile mirror** (`(63 - t/4)*4 + t%4`): the outline landed top/left as the
+  in-game map shows, but the shapes then had "walls where there are none",
+  i.e. the content is wrong.
+
+That means the two questions are separate: *which shape* to paint and *where the
+outline* comes from. Photos cannot answer it any more.
+
+The authoritative reference is the retail painter itself, which this port runs:
+`func_800F2120` paints the map page into VRAM at `(0x340, 0x100)` using
+`func_800F1B08`. So `SOTN3DSGPUMapPageDump` writes that page - the exact bytes
+retail produced - to `sdmc:/3ds/sotn/mappage.bin` (magic 'PAG1', stage id, then
+256x256 4bpp indices), once per boot after entering play.
+
+Comparing that page with our own image (`mapdump.bin`, re-enabled for the same
+run) removes every remaining assumption:
+
+- if retail's page has the room at the mirrored tile with the *whole-bitmap*
+  orientation, our "shape" answer is A and only the border pass needs changing;
+- if it matches the tile-mirror orientation, A's apparent match was a
+  coincidence and the content sampling must change;
+- and the border's own position in retail's page shows exactly which side its
+  5x5 window writes, so the outline can be reproduced rather than guessed.
