@@ -1240,3 +1240,19 @@ same commit - or 1:1 (4px) mode will corrupt memory exactly like this.
 Reverted to the 5px/320 build (the verified 100% page match) and, per the user's
 reading that the last nudge went the wrong way, the marker nudge is flipped to
 +1/+1.
+
+### The remaining 1px: now tunable on the SD, not per rebuild
+
+The image itself is settled (100% match against retail's own painted page), so
+what is left is a one-pixel placement of the whole image (and, with it, the
+marker). Rather than a rebuild per direction and another round of photos, the
+present path reads it from the SD card:
+
+```
+sdmc:/3ds/sotn/mapnudge.txt     ->   "<dx> <dy>"   e.g.  "-1 1"
+```
+
+values clamped to -4..+4, applied to the map quad and the marker together, so
+they stay aligned. Default (no file) is 0,0 which is the verified 100%-match
+placement. The file is read once at boot, so changing it needs a restart, not a
+new build.

@@ -515,6 +515,10 @@ static GpuVertex* bverts;
 static TexCache map_cache;
 static C3D_BufInfo bbuf;
 static int bcount;
+// One-pixel alignment nudge for the map image and its marker, read from
+// sdmc:/3ds/sotn/mapnudge.txt ("<dx> <dy>", each -4..4). Written so the last
+// pixel can be settled on hardware without a rebuild per direction.
+static float map_nudge_x, map_nudge_y;
 
 // Game-side hook: player position in map-tile units (room left/top plus the
 // sub-tile offset), or -1 if the map should not be shown. Weak so the
@@ -1221,6 +1225,25 @@ static void C3D_FrameReset(void) {
     }
 }
 
+static void LoadMapNudge(void) {
+    FILE* f = fopen("sdmc:/3ds/sotn/mapnudge.txt", "r");
+    int dx = 0, dy = 0;
+
+    if (!f) {
+        return;
+    }
+    if (fscanf(f, "%d %d", &dx, &dy) == 2) {
+        if (dx < -4) dx = -4;
+        if (dx > 4) dx = 4;
+        if (dy < -4) dy = -4;
+        if (dy > 4) dy = 4;
+        map_nudge_x = (float)dx;
+        map_nudge_y = (float)dy;
+        printf("minimap nudge %d,%d\n", dx, dy);
+    }
+    fclose(f);
+}
+
 void Sotn3dsGpuInit(void) {
     printf("renderer: C3D GPU\n");
     C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
@@ -1266,6 +1289,7 @@ void Sotn3dsGpuInit(void) {
     map_cache.page_y = ((MAP_TPAGE >> 4) & 1) * 256; // 0x100
     (void)MAP_TPAGE;
     (void)MAP_CLUT;
+    LoadMapNudge();
     map_cache.used = 1;
     map_cache.dirty = 2;
     map_cache.variant = 0;
@@ -1612,7 +1636,8 @@ void Sotn3dsGpuPresent(void) {
                 // image px of the 512-wide texture, into the 256-space
                 // bquad divides by (bquad is shared with the 8x8
                 // white_tex quads): 256/512 = 0.5
-                bquad(0.0f, 0.0f, MAP_BOTTOM_W, MAP_BOTTOM_H, win_x * 0.5f,
+                bquad(map_nudge_x, map_nudge_y, MAP_BOTTOM_W, MAP_BOTTOM_H,
+                      win_x * 0.5f,
                       win_y * 0.5f, (win_x + MAP_BOTTOM_W) * 0.5f,
                       (win_y + MAP_BOTTOM_H) * 0.5f, white, 1);
             }
@@ -1634,15 +1659,9 @@ void Sotn3dsGpuPresent(void) {
             // marker has to move with it - the image itself is a verified 100%
             // match against retail's own painted page (sdmc:/
             // 3ds/sotn/mappage.bin) and must not be shifted.
-            float mx = (float)tile_x * MAP_TILE_PX;
-            float my = (float)tile_y * MAP_TILE_PX - win_y;
-            if (g_StageId & 0x20) { // STAGE_INVERTEDCASTLE_FLAG
-                // Opposite sign of the previous attempt (which read as "moved
-                // the wrong way"): the marker is drawn 1px right/down of the
-                // tile grid instead of 1px left/up.
-                mx += 1.0f;
-                my += 1.0f;
-            }
+            float mx = (float)tile_x * MAP_TILE_PX + map_nudge_x;
+            float my = (float)tile_y * MAP_TILE_PX - win_y + map_nudge_y;
+
             if (my > -MAP_TILE_PX && my < MAP_BOTTOM_H) {
                 bquad(mx - 1.0f, my - 1.0f, 7.0f, 1.0f, 0, 0, 8, 8, red, 0);
                 bquad(mx - 1.0f, my + 5.0f, 7.0f, 1.0f, 0, 0, 8, 8, red, 0);
