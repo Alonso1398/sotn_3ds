@@ -1055,3 +1055,36 @@ If exact 1:1 parity ever becomes desirable, the clean way is `MAP_TILE_PX 4`
 and a 256px-wide image centred in the 320px screen - that makes every tile 4px
 like retail, removes the fractional scaling, and would let the two maps be
 diffed pixel for pixel. It costs 32px of empty margin on each side.
+
+### The white outline was on the wrong edges - fixed by mirroring per TILE
+
+The user's observation was exact: on the save room (the red square) the white
+outline was **missing on the top and left** and the bottom edge came out **2px**
+thick. That is not a scale issue and not a 1px shift of the whole map: the
+outline was landing on the wrong *sides of each tile*.
+
+Cause: the blueprint was mirrored as a whole 256x256 bitmap
+(`btx = 0xFF - btx`). That mirrors the tile *and* the texel's position inside
+it, so a tile whose content sits in texels 0..2 with an empty margin in texel 3
+becomes content in 1..3 with the margin in texel 0 - the room's margin moves to
+the tile's bottom/right, and that is exactly where the reveal's 5x5 window
+writes the index-14 border. Measured on the dumped save-room tile:
+
+```
+whole-bitmap 180:   4 4 4 .      margin at right  -> outline bottom/right
+                    4 4 4 1
+                    4 4 4 .
+                    . . . .
+tile mirror only:   . . . .      margin at top    -> outline top/left
+                    . 4 4 4
+                    1 4 4 4
+                    . 4 4 4
+```
+
+Fix: mirror only the *tile index*, keeping the texel's position inside the tile
+(`btx = (0x3F - (btx>>2))*4 + (btx & 3)`, same for y). The room layout is
+unchanged (rooms still sit on the mirrored tiles), only each tile's content is
+upright again, matching the in-game map.
+
+Verified on the dumped cluster: the save-room tile now reports
+`top=True left=True` (before: both False) with a single-pixel border.
