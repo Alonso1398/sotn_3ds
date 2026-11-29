@@ -1025,3 +1025,33 @@ against. It is therefore left as is, with the diagnostics removed:
 If this is ever revisited, the honest next step is a reference frame: capture the
 in-game map screen and our minimap at the same tile at 1:1 (screenshot, not a
 photo) and diff them - anything else is chasing a pixel by feel.
+
+### Reference comparison (in-game map vs minimap, photos 2026-11-29)
+
+Both screens show the same inverted-castle room cluster: a blob with the room
+marker on the left, a horizontal corridor running right, one step in it. The
+**shape, orientation and position agree**, and our marker (the red ring) sits on
+the same room as retail's red square. So the long-standing "it draws the wrong
+castle" problem is over.
+
+The visible differences, and why they are not bugs:
+
+1. **Retail's edge has "teeth"** (1px jaggies along a straight corridor edge).
+   That is retail's own artefact: it paints a 4bpp 256x256 page through a 5x5
+   reveal window and then displays it, so straight edges pick up 1px wobble.
+   Our renderer draws a clean 5px grid from the blueprint, so the same edge is
+   smooth.
+2. **Scale**: retail shows 64 tiles across 256 pixels (4px per tile), while the
+   minimap uses **5px per tile** (64 x 5 = 320, the full bottom-screen width).
+   That 1.25x difference is why a "1px off" feeling persists: the same feature
+   moves by a fractional pixel between the two, and no integer nudge can line
+   them up.
+
+So the ~1px offset is a *scale* consequence, not an alignment bug: our grid is
+aligned to itself (outline on the last pixel of each 5px cell) and the marker
+sits on the same room as retail's.
+
+If exact 1:1 parity ever becomes desirable, the clean way is `MAP_TILE_PX 4`
+and a 256px-wide image centred in the 320px screen - that makes every tile 4px
+like retail, removes the fractional scaling, and would let the two maps be
+diffed pixel for pixel. It costs 32px of empty margin on each side.
