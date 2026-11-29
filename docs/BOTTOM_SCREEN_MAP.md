@@ -968,3 +968,31 @@ right/bottom**, which reads exactly as "each tile is one pixel low and right".
 
 Fixed to 7x7 (1 px on all four sides). The builder's own output has no bias:
 each tile's outline lands on its last pixel of the 5 px cell.
+
+### One-pixel alignment nudge (the only remaining cosmetic issue)
+
+With the working configuration (blueprint rotated about 0xFF, flags and marker
+in player space, no display rotation, symmetric marker ring) the map renders
+correctly on hardware; what remains is that every tile reads **one pixel low and
+one pixel left** in the inverted castle.
+
+Because the builder's output is grid-aligned, a correction cannot be applied
+inside the page build without also moving the marker (the marker is positioned
+from the tile index and would separate from the image). It is therefore an
+explicit, single place in the present path:
+
+```c
+int inverted_stage = (g_StageId & 0x20) != 0;   // STAGE_INVERTEDCASTLE_FLAG
+float nudge_x = inverted_stage ?  1.0f : 0.0f;  // +1 px right
+float nudge_y = inverted_stage ? -1.0f : 0.0f;  // -1 px up
+```
+
+applied to **both** the map quad and the marker, so they cannot drift apart.
+Flipping either term changes one axis only - the cheapest way to settle the
+last pixel without touching the builder again.
+
+Measured facts that constrain this (from the dumped flags):
+- mirroring the *window* by -1 changes nothing, +1 breaks the tile edges;
+- the builder's own output has each outline on the last pixel of its 5px cell;
+- the marker ring was 8px on a 5px tile (2px thick right/bottom) and is now a
+  symmetric 7px.
