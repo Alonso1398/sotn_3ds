@@ -1305,3 +1305,28 @@ bquad(mx + 4,  my,      1, 5)   right
 
 i.e. 5x5 instead of 7x7, so it frames the tile rather than overhanging it, and it
 no longer consumes the map nudge (that applies to the image only).
+
+## Reverted to 87464ce (the last satisfying state)
+
+Seven commits of map experiment followed `87464ce` and none of them improved the
+result; several were wrong on their own terms (the 4px/tile build overflowed the
+image buffer because the builder's `SOTN3DS_MAP_PX`/`SOTN3DS_MAP_IMG` constants
+still said 5px/320). Verified that the range `87464ce..HEAD` touched only
+`port/3ds/source/c3d_rasterizer.c` and this document - no other work was in
+flight - and reverted:
+
+- `port/3ds/source/c3d_rasterizer.c` restored with `git checkout 87464ce --`;
+- the one build-tree edit from that range (`src/dra/5087C.c`, the reveal-window
+  shift of -1 texel from `c3d8ea4`) reversed by hand, since the build tree is
+  not tracked.
+
+State of the minimap in `87464ce`:
+
+- 5px per tile, 320px image = full screen width;
+- blueprint sampled with the whole-bitmap 180-degree mirror (`0xFF - t`);
+- reveal window at the tile's page origin (no shift);
+- marker: the original 7x7 ring;
+- the two diagnostic dumps (`mapdump.bin`, `mappage.bin`) are present, and the
+  page dump waits for the retail painter (raw u16, `PAG2`).
+
+`dist/SOTN3DSGPU-Map87464ce.3dsx` is exactly that state.
