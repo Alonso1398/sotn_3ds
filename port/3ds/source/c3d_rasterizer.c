@@ -1240,6 +1240,13 @@ static void LoadMapNudge(void) {
         map_nudge_x = (float)dx;
         map_nudge_y = (float)dy;
         printf("minimap nudge %d,%d\n", dx, dy);
+        {
+            extern void Sotn3dsTrace(const char* fmt, ...)
+                __attribute__((weak));
+            if (Sotn3dsTrace) {
+                Sotn3dsTrace("minimap nudge dx=%d dy=%d (right/down)", dx, dy);
+            }
+        }
     }
     fclose(f);
 }
@@ -1636,7 +1643,11 @@ void Sotn3dsGpuPresent(void) {
                 // image px of the 512-wide texture, into the 256-space
                 // bquad divides by (bquad is shared with the 8x8
                 // white_tex quads): 256/512 = 0.5
-                bquad(map_nudge_x, map_nudge_y, MAP_BOTTOM_W, MAP_BOTTOM_H,
+                // The bottom framebuffer is portrait: canvas +x is screen UP
+                // and canvas +y is screen LEFT, so the file's "+x right,
+                // +y down" is applied with both signs flipped and the axes
+                // swapped.
+                bquad(-map_nudge_y, -map_nudge_x, MAP_BOTTOM_W, MAP_BOTTOM_H,
                       win_x * 0.5f,
                       win_y * 0.5f, (win_x + MAP_BOTTOM_W) * 0.5f,
                       (win_y + MAP_BOTTOM_H) * 0.5f, white, 1);
@@ -1659,8 +1670,8 @@ void Sotn3dsGpuPresent(void) {
             // marker has to move with it - the image itself is a verified 100%
             // match against retail's own painted page (sdmc:/
             // 3ds/sotn/mappage.bin) and must not be shifted.
-            float mx = (float)tile_x * MAP_TILE_PX + map_nudge_x;
-            float my = (float)tile_y * MAP_TILE_PX - win_y + map_nudge_y;
+            float mx = (float)tile_x * MAP_TILE_PX - map_nudge_y;
+            float my = (float)tile_y * MAP_TILE_PX - win_y - map_nudge_x;
 
             if (my > -MAP_TILE_PX && my < MAP_BOTTOM_H) {
                 bquad(mx - 1.0f, my - 1.0f, 7.0f, 1.0f, 0, 0, 8, 8, red, 0);

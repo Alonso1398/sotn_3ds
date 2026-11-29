@@ -1256,3 +1256,33 @@ values clamped to -4..+4, applied to the map quad and the marker together, so
 they stay aligned. Default (no file) is 0,0 which is the verified 100%-match
 placement. The file is read once at boot, so changing it needs a restart, not a
 new build.
+
+### Which change actually moved the map, and why the nudge felt inert
+
+Only **one** commit in the whole saga moved the map image:
+`c3d8ea4 "shift the reveal window -1 texel for the inverted castle"`. Everything
+else changed *what* is drawn (blueprint orientation `0xFF` / per-tile / `0x100`,
+display rotation added and removed, ISO blueprint load) or was a placement nudge
+of 1px, which on a full-bleed image is invisible (it only shows as a 1px line at
+one border).
+
+The file-driven nudge appeared to do nothing for a second reason: **the bottom
+framebuffer is portrait**. In `bvert`:
+
+```
+clip.x = 1 - canvas.y / (w/2)      clip.y = 1 - canvas.x / (h/2)
+```
+
+so `canvas +x` is screen **UP** and `canvas +y` is screen **LEFT**. Applying the
+file's `dx dy` directly therefore moved the image up/left on swapped axes - the
+opposite of the name and along the axis nobody was looking at.
+
+Fixed in `SOTN3DSGPUMapNudge2`: the file now reads naturally
+(`+dx = right, +dy = down`) with the swap and sign flips applied inside, and the
+loaded value is written to `trace.log` as
+
+```
+minimap nudge dx=… dy=… (right/down)
+```
+
+so a run proves whether the file was read at all.
