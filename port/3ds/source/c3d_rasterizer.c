@@ -1577,34 +1577,6 @@ void Sotn3dsGpuPresent(void) {
         // main pass's cmds[].
         bcount = 0;
         int s_map = -1, n_map = 0;
-        {
-            // One-shot dump of the RETAIL map page (painted by func_800F2120
-            // into VRAM at 0x340,0x100), written only after the painter has
-            // actually run - opening the map screen (SELECT) in the castle you
-            // care about. Raw 16-bit VRAM words, so there is no nibble-order
-            // ambiguity on the host side.
-            extern int g_Sotn3dsMapPagePaints;
-            static int dumped_paints;
-            if (g_Sotn3dsMapPagePaints > 0 &&
-                dumped_paints != g_Sotn3dsMapPagePaints) {
-                FILE* f = fopen("sdmc:/3ds/sotn/mappage.bin", "wb");
-                if (f) {
-                    int header[4];
-                    int y;
-                    header[0] = 0x50414732; // 'PAG2' - raw u16 rows
-                    header[1] = g_StageId;
-                    header[2] = 256;
-                    header[3] = 256;
-                    fwrite(header, sizeof(int), 4, f);
-                    for (y = 0; y < 256; y++) {
-                        fwrite(&vram[(0x100 + y) * VRAM_W + 0x340], sizeof(u16),
-                               256, f);
-                    }
-                    fclose(f);
-                    dumped_paints = g_Sotn3dsMapPagePaints;
-                }
-            }
-        }
         if (have_marker && map_cache.initialized) {
             u32 white = 0xFFFFFFFF;
             s_map = bcount;

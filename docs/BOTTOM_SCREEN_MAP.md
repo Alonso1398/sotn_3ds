@@ -1,3 +1,68 @@
+# Bottom-screen minimap - SUMMARY (read this first)
+
+> The rest of this file is a chronological research log: many hypotheses were
+> tried and some were wrong. This summary is the current truth.
+
+## What the minimap is
+
+An always-on 3DS-exclusive map on the bottom screen, drawn by our own code
+(`Sotn3dsMapBuild` in `src/dra/5087C.c`) from two inputs, not by sampling the
+game's VRAM map page:
+
+- the castle blueprint `F_MAP.BIN` (loaded once at init into `g_BmpCastleMap`);
+- the reveal flags `g_CastleMap` (0x800 bytes: normal castle at +0, inverted at
+  +0x400).
+
+The retail map page cannot be sampled because its palette (clut `0x1C0`) has no
+loader anywhere in this tree - that is documented in
+`docs/BOTTOM_MAP_BLACK_DIAGNOSIS.md`.
+
+## Current rendering (state of commit 87464ce, minus diagnostics)
+
+- **5 px per map tile**, 64 tiles = 320 px = exactly the bottom screen width;
+  the image is 320x320, held in the top-left of a 512x512 pow2 texture.
+- **Page build**: for every revealed tile, the retail painter `func_800F1B08`
+  is simulated - a 5x5 texel window at the tile's page origin, blueprint index
+  `2 -> 1`, empty blueprint -> index 14 (the white border), partial reveal ->
+  13/3.
+- **Inverted castle**: the blueprint is sampled mirrored 180 degrees
+  (`0xFF - texel`) and the reveal flags come from the `+0x400` half. The flags
+  live in the *player's* space (proven with a console dump: cells
+  `(24..32, 54..56)` for a cursor at `(24,54)`), so the page is written and
+  displayed unrotated; only the blueprint lookup is mirrored.
+- Marker: 1 px ring around the tile, drawn from the tile index.
+- FPS digits bottom-left.
+
+## Verified facts (measured, not inferred)
+
+| fact | evidence |
+|---|---|
+| retail's page can be compared against | `Sotn3dsMapPageDump` wrote `func_800F2120`'s own output; the inverted builder matched it at 2559/2560 texels with blueprint `0xFF` mirror + window at the tile origin |
+| the blueprint was never loaded on 3DS | the dumped image held only index 14 (palette `0xE8E8F0FF`); the loader used the PC path `disks/us/F_MAP.BIN` |
+| inverted flags are in player space | flag dump: `(24,54)`, `(25,54)`, `(26,55)` ... for cursor `(24,54)` |
+| the inverted blueprint must be mirrored | at those cells the straight blueprint has 0/16 texels, the mirrored one 10..16/16 |
+| map texture cache must key on the stage | a flags-only cache served the normal castle's image after a castle change |
+
+## The one open item
+
+A ~1 px placement difference in the inverted castle (outline/edge placement),
+which could not be resolved because there is no observable reference at that
+scale. Rules learned while trying:
+
+- the image size lives in **two** places (port `MAP_IMG_W`/`MAP_TILE_PX` and the
+  builder's `SOTN3DS_MAP_IMG`/`SOTN3DS_MAP_PX`) - changing one without the other
+  overflows the buffer (that is what crashed the 4 px/tile attempt);
+- the bottom framebuffer is **portrait**: `canvas +x` is screen UP and
+  `canvas +y` is screen LEFT, so any nudge must swap axes and flip signs;
+- any trace inside a per-frame path must be one-shot gated (per-frame `fflush`
+  to the SD card dropped the game below 10 fps);
+- a 7x7 marker ring overhangs a 5x5 tile on every side (the original 8x8 was
+  shrunk to 7x7 in `625d2b6`; a 5x5 variant exists in `95dcffc`, reverted).
+
+To revisit: capture the in-game map screen and the minimap at the same tile as
+actual screenshots (not photos) and diff them 1:1. That is the only remaining
+path, and it is cheap once the map itself is otherwise correct.
+
 # Feature: bottom-screen minimap (3DS-exclusive)
 
 First 3DS-exclusive quality-of-life feature. Build:
