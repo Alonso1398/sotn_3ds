@@ -1217,3 +1217,26 @@ nudge because the tile grid and the content coincide again.
 Trade-off: the map no longer spans the full screen width. In exchange it is a
 literal copy of what retail paints, so borders are 1px and nothing is
 sub-pixel - which is what the last several rounds were fighting.
+
+### The 4px/tile build crashed at load: buffer overflow by design flaw
+
+`SOTN3DSGPUMap1to1b` crashed while loading the game, and the cause is plain
+arithmetic - two sets of constants that must agree but do not:
+
+- the rasterizer allocates the image buffer as
+  `linear[MAP_IMG_W * MAP_IMG_H]`, which the experiment set to **256x256**
+  (65536 u32);
+- the builder in `src/dra/5087C.c` still draws at its own `SOTN3DS_MAP_PX 5`
+  and `SOTN3DS_MAP_IMG 320`, so it writes **102400 u32** - 36864 u32 (144 KB)
+  past the end of the buffer.
+
+That is memory corruption, hence a crash on load rather than a visual bug.
+
+Lesson: the image size lives in **two** places (the port's rasterizer and the
+game-side builder) with no shared header. Any change to `MAP_TILE_PX` /
+`MAP_IMG_W` must change `SOTN3DS_MAP_PX` / `SOTN3DS_MAP_IMG` in `5087C.c` in the
+same commit - or 1:1 (4px) mode will corrupt memory exactly like this.
+
+Reverted to the 5px/320 build (the verified 100% page match) and, per the user's
+reading that the last nudge went the wrong way, the marker nudge is flipped to
++1/+1.
