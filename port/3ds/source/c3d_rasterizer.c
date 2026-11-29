@@ -1627,8 +1627,19 @@ void Sotn3dsGpuPresent(void) {
             // starts one pixel out on every side. The old 8px ring reached one
             // pixel further right/bottom than left/top, which reads as the whole
             // tile being 1px low and right.
+            // The inverted castle's image is retail's map page rotated, and
+            // that page's reveal window is asymmetric (it paints one texel past
+            // the tile on the right/bottom). After the rotation the room's
+            // content therefore sits one pixel up/left of the tile grid, so the
+            // marker has to move with it - the image itself is a verified 100%
+            // match against retail's own painted page (sdmc:/
+            // 3ds/sotn/mappage.bin) and must not be shifted.
             float mx = (float)tile_x * MAP_TILE_PX;
             float my = (float)tile_y * MAP_TILE_PX - win_y;
+            if (g_StageId & 0x20) { // STAGE_INVERTEDCASTLE_FLAG
+                mx -= 1.0f;
+                my -= 1.0f;
+            }
             if (my > -MAP_TILE_PX && my < MAP_BOTTOM_H) {
                 bquad(mx - 1.0f, my - 1.0f, 7.0f, 1.0f, 0, 0, 8, 8, red, 0);
                 bquad(mx - 1.0f, my + 5.0f, 7.0f, 1.0f, 0, 0, 8, 8, red, 0);

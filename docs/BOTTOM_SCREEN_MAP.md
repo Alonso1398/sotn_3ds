@@ -1177,3 +1177,24 @@ none" (fill painted one texel into the neighbouring tile).
 
 Verified: the builder now reproduces retail's page for the inverted castle at
 2559/2560 texels.
+
+### After the 100% match: only the MARKER needed moving
+
+With the window at `-1` the image reproduces retail's page rotated (2559/2560
+texels), but the picture "moved a bit in the wrong direction" on hardware. The
+reason is arithmetic: retail's reveal window paints one texel **past** the tile
+on the right/bottom, and after the 180-degree rotation that overhang lands on
+the tile's **left/top** side - i.e. the room's content sits one pixel up/left of
+the tile grid.
+
+So the image is correct and must not be shifted; what lagged behind was the
+marker, which is positioned from `tile * 5`. It is now drawn one pixel up/left
+in the inverted castle so it sits on the room:
+
+```c
+if (g_StageId & 0x20) { mx -= 1.0f; my -= 1.0f; }
+```
+
+(The earlier nudge attempt moved the *image* as well, which is why it appeared
+to do nothing useful: it shifted a already-correct picture and the marker
+together.)
