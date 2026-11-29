@@ -56,7 +56,49 @@ same md5 `4524e435efe0`, promoted 2026-11-23) contains, verified on hardware:
 - `SetMulMatrix` implemented (libgte stub the stages call), `cluts[]` stubs for
   stages without `gen/palette_def.h`, TOP's `g_CutsceneFlags` exported.
 
-## NEXT: pending features (stereo 3D is DONE and in stable - see docs/STEREO3D_RESEARCH.md)
+## NEXT SESSION: performance / graphics pass
+
+Agenda agreed with the user:
+
+1. **Performance / graphics** (the main topic):
+   - text rendering is garbled everywhere (menus, HUD, save slot names) - a
+     rendering-path bug, most likely 4bpp glyph CLUT decode;
+   - main menu slightly darker than the software renderer (needs a frame diff);
+   - candle jitter (sub-pixel rasterisation in `add_vertex`);
+   - Konami logo / raw-VRAM screens are black (no OT primitives: they are VRAM
+     images, need a presentation path);
+   - MP-recovery blend equations unimplemented;
+   - optional: 1:1 (4px/tile) or 5px/tile minimap decision - see the summary at
+     the top of `docs/BOTTOM_SCREEN_MAP.md`.
+2. **PSP Maria** (graphics + voices):
+   - her subweapon graphics variants do not load (regular icons show); the mod
+     selects them in `mods/sotn-ultimate/src/maria_psp/mar2.c` via
+     `g_ModSubwpnIcons`/`g_ModMar2HudIcons`, CD path only;
+   - **Circle** should toggle her second subweapon (`MOD_FLAG_MARIA_SUB2`);
+   - her JP clips live inside `JP_SD.BIN`, which this port has no separate file
+     for, so JP falls back to the Saturn bank.
+3. **Boss rooms / connections**:
+   - the ~18 boss overlays (`bo0-bo7`, `mar`, `rbo0-rbo8`) have no PC wrappers,
+     so every boss door teleport that targets them fails silently;
+   - RGDN/RPRS (inverted mod areas) are blocked on the mod enemies' 3-argument
+     `AnimateEntity`;
+   - RLIB is blocked on missing `D_us_8018xxxx` data tables (the asset pipeline
+     can regenerate them - see `docs/STAGE_LINKS.md`);
+   - RNO3/RNO4 need the `s16**` vs `SpriteParts*` sprite/palette wiring.
+
+## DONE since the last handoff: minimap (both castles)
+
+The inverted-castle minimap now renders the right rooms with the marker on the
+player: retail's own painted page was used as the reference and the builder
+matches it at 2559/2560 texels. One ~1px placement question is documented as
+open (see the summary at the top of `docs/BOTTOM_SCREEN_MAP.md`); all diagnostic
+dumps have been removed from the build.
+
+`dist/SOTN3DSGPU-Candidate.3dsx` (md5 `f73ea596c769`) is the build to promote:
+it is the promoted stable plus NO1/NZ1/TOP/RCAT/RNO1/RNZ1/GDN/PRS stage links,
+the safe `cluts[]` tables, the fg-layer RAM copy and the current minimap.
+
+## HISTORICAL: stereo 3D plan (shipped)
 
 Stereoscopic 3D shipped: per-primitive depth from the OT slot, CPU parallax,
 slider driven, HUD pinned, 60 fps with the slider up. Future stereo polish
