@@ -1117,3 +1117,33 @@ run) removes every remaining assumption:
   coincidence and the content sampling must change;
 - and the border's own position in retail's page shows exactly which side its
   5x5 window writes, so the outline can be reproduced rather than guessed.
+
+### The image dump settled the content question (variant A), and the page dump needed a fix
+
+Reconstructing our own dumped image as ASCII (1 char per tile, from
+`mapdump.bin`, cursor at (24,54)):
+
+```
+y=54 |                        RBB                                     |
+y=55 |                          BBBBBBB                               |
+y=56 |                          B     B                               |
+```
+
+The corridor's middle row is **empty** - those are the "walls/open spaces where
+they shouldn't be". That is the tile-mirror sampling: the blueprint at a
+mirrored *tile* belongs to a different room, so cells the player walked come out
+as walls. The whole-bitmap 180-degree sampling does not have this problem (its
+shape matched the in-game map), so the content sampling is back to it.
+
+The first `mappage.bin` was useless for its own reason: it held 1146 tiles of
+index 6 - unrelated VRAM - because
+1. the dump fired as soon as the player was in play, i.e. before the retail
+   painter had ever run (the page is only painted when the map screen opens or
+   the castle is switched), and
+2. it packed nibbles in an ambiguous order.
+
+Both fixed: `func_800F2120` now bumps `g_Sotn3dsMapPagePaints`, and the dump
+waits for it and writes **raw 16-bit VRAM words** (`PAG2`), re-dumping on every
+paint. So the procedure is: enter the inverted castle, walk, **press SELECT**
+to open the map, then copy `mappage.bin` (retail's page) and `mapdump.bin` (our
+image) off the SD.
