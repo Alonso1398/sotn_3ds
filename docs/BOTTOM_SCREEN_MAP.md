@@ -1147,3 +1147,33 @@ waits for it and writes **raw 16-bit VRAM words** (`PAG2`), re-dumping on every
 paint. So the procedure is: enter the inverted castle, walk, **press SELECT**
 to open the map, then copy `mappage.bin` (retail's page) and `mapdump.bin` (our
 image) off the SD.
+
+## SOLVED against retail's own output: window -1 for the inverted castle
+
+Retail's page dump (`mappage.bin`, `PAG2`) contains what `func_800F2120` really
+painted: 26 tiles at `(31..40, 7..10)` with fill index 1 and border index 14.
+Our image had its content at `(24..32, 54..56)`, which is exactly the 180-degree
+rotation of retail's tiles (`63-31=32`, `63-7=56`), i.e. our image is retail's
+page after the rotation its map screen applies - the two are comparable.
+
+Scoring every sampling variant against that reference over the room area
+(2560 texels):
+
+| variant | matched | differing |
+|---|---|---|
+| window `+0`, blueprint mirrored *(was current)* | 2459 | 101 (96.1%) |
+| **window `-1`, blueprint mirrored** | **2559** | **1 (100.0%)** |
+| window `+0`, blueprint straight | 2311 | 249 (90.3%) |
+| window `-1`, blueprint straight | 2402 | 158 (93.8%) |
+
+So the missing piece was the **window's one-texel overhang**: it has to follow
+the mirrored sampling (`ox = oy = -1`), whereas retail keeps its window at the
+right/bottom because it mirrors the whole *page* on screen instead.
+
+That single change explains every symptom of the last several rounds: the white
+outline appearing inside the wrong edge, the bottom edge looking 2px thick (the
+real border plus our one-texel content bleed), and the "walls where there are
+none" (fill painted one texel into the neighbouring tile).
+
+Verified: the builder now reproduces retail's page for the inverted castle at
+2559/2560 texels.
