@@ -1659,25 +1659,18 @@ void Sotn3dsGpuPresent(void) {
         int s_mark = bcount;
         u32 red = 0xFF3020FFu;
         if (have_marker) {
-            // marker: one map tile is 5px, so a 1px ring around it is 7x7 and
-            // starts one pixel out on every side. The old 8px ring reached one
-            // pixel further right/bottom than left/top, which reads as the whole
-            // tile being 1px low and right.
-            // The inverted castle's image is retail's map page rotated, and
-            // that page's reveal window is asymmetric (it paints one texel past
-            // the tile on the right/bottom). After the rotation the room's
-            // content therefore sits one pixel up/left of the tile grid, so the
-            // marker has to move with it - the image itself is a verified 100%
-            // match against retail's own painted page (sdmc:/
-            // 3ds/sotn/mappage.bin) and must not be shifted.
-            float mx = (float)tile_x * MAP_TILE_PX - map_nudge_y;
-            float my = (float)tile_y * MAP_TILE_PX - win_y - map_nudge_x;
-
+            // Marker: a plain 1px ring exactly around the tile's own 5x5
+            // cell - no nudge, no special-casing (it never needed any: the
+            // image carries the alignment, via mapnudge.txt). The old ring was
+            // 7x7, i.e. one pixel outside the tile on every side, which reads
+            // as "larger than it should".
+            float mx = (float)tile_x * MAP_TILE_PX;
+            float my = (float)tile_y * MAP_TILE_PX - win_y;
             if (my > -MAP_TILE_PX && my < MAP_BOTTOM_H) {
-                bquad(mx - 1.0f, my - 1.0f, 7.0f, 1.0f, 0, 0, 8, 8, red, 0);
-                bquad(mx - 1.0f, my + 5.0f, 7.0f, 1.0f, 0, 0, 8, 8, red, 0);
-                bquad(mx - 1.0f, my, 1.0f, 5.0f, 0, 0, 8, 8, red, 0);
-                bquad(mx + 5.0f, my, 1.0f, 5.0f, 0, 0, 8, 8, red, 0);
+                bquad(mx, my, 5.0f, 1.0f, 0, 0, 8, 8, red, 0);
+                bquad(mx, my + 4.0f, 5.0f, 1.0f, 0, 0, 8, 8, red, 0);
+                bquad(mx, my, 1.0f, 5.0f, 0, 0, 8, 8, red, 0);
+                bquad(mx + 4.0f, my, 1.0f, 5.0f, 0, 0, 8, 8, red, 0);
             }
         }
         // FPS, bottom-left (replaces the console print): 2 digits, 2x scale.

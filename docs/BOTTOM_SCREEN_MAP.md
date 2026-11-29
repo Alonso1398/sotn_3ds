@@ -1286,3 +1286,22 @@ minimap nudge dx=… dy=… (right/down)
 ```
 
 so a run proves whether the file was read at all.
+
+### Marker: reverted to a plain tile-sized ring
+
+The marker accreted changes that were never justified: a 7x7 ring (one pixel
+outside the tile on every side), a symmetric-ring fix, and two nudge experiments
+(-1/-1 then +1/+1). None of it was the actual problem - the alignment lives in
+the image (and now in `mapnudge.txt`).
+
+Now it is a plain 1px ring exactly around the tile's 5x5 cell:
+
+```
+bquad(mx,      my,      5, 1)   top
+bquad(mx,      my + 4,  5, 1)   bottom
+bquad(mx,      my,      1, 5)   left
+bquad(mx + 4,  my,      1, 5)   right
+```
+
+i.e. 5x5 instead of 7x7, so it frames the tile rather than overhanging it, and it
+no longer consumes the map nudge (that applies to the image only).
