@@ -1198,3 +1198,22 @@ if (g_StageId & 0x20) { mx -= 1.0f; my -= 1.0f; }
 (The earlier nudge attempt moved the *image* as well, which is why it appeared
 to do nothing useful: it shifted a already-correct picture and the marker
 together.)
+
+### Root cause of the last 1px: the 4->5 scaling itself
+
+After the window fix the page matched retail at 2559/2560 texels, yet hardware
+still showed doubled borders and a 1px feel. The image-level diff against
+retail's page explained it: the remaining disagreements were concentrated at
+`dy=3`, `dx=3`, `dy=0` - the tile edges - i.e. not placement but the **4->5
+scaling**, which must duplicate one texel per tile. A 1-texel border therefore
+becomes 2px wherever the duplicate lands on it, and the room's content sits one
+texel off the tile grid (which is why the marker needed nudging).
+
+So the map is drawn at **4px per tile** now: 64 tiles = 256px, 1:1 with retail's
+4bpp page, no duplication and no fractional placement. The image is centred in
+the 320-wide screen (32px margins either side), and the marker no longer needs a
+nudge because the tile grid and the content coincide again.
+
+Trade-off: the map no longer spans the full screen width. In exchange it is a
+literal copy of what retail paints, so borders are 1px and nothing is
+sub-pixel - which is what the last several rounds were fighting.

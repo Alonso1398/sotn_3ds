@@ -485,9 +485,9 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
 // The map image is pre-rendered at 5 px per map tile (64 tiles = 320 px,
 // exactly the screen width; the whole castle fits horizontally). The
 // bottom screen shows a 320x240 window of the 320x320 image.
-#define MAP_IMG_W 320
-#define MAP_IMG_H 320
-#define MAP_TILE_PX 5
+#define MAP_IMG_W 256
+#define MAP_IMG_H 256
+#define MAP_TILE_PX 4
 // PICA200 textures must be power-of-two: the 320x320 image lives in the
 // top-left of a 512x512 texture (the rest stays black) and the quads
 // sample only [0, 320/512].
@@ -497,8 +497,10 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
 // page with clut 0x1C0; 0x1A1 belongs to the map frame/window primitives and
 // yields an all-zero palette (a black map).
 #define MAP_CLUT 0x1C0
-#define MAP_BOTTOM_W 320
+#define MAP_BOTTOM_W 256
 #define MAP_BOTTOM_H 240
+// 320-wide screen, 256-wide image
+#define MAP_SIDE_MARGIN 32.0f
 #define MAP_TEX_SIZE 256
 
 static C3D_RenderTarget* bottom;
@@ -1612,7 +1614,8 @@ void Sotn3dsGpuPresent(void) {
                 // image px of the 512-wide texture, into the 256-space
                 // bquad divides by (bquad is shared with the 8x8
                 // white_tex quads): 256/512 = 0.5
-                bquad(0.0f, 0.0f, MAP_BOTTOM_W, MAP_BOTTOM_H, win_x * 0.5f,
+                bquad(MAP_SIDE_MARGIN, 0.0f, MAP_BOTTOM_W, MAP_BOTTOM_H,
+                      win_x * 0.5f,
                       win_y * 0.5f, (win_x + MAP_BOTTOM_W) * 0.5f,
                       (win_y + MAP_BOTTOM_H) * 0.5f, white, 1);
             }
@@ -1634,12 +1637,10 @@ void Sotn3dsGpuPresent(void) {
             // marker has to move with it - the image itself is a verified 100%
             // match against retail's own painted page (sdmc:/
             // 3ds/sotn/mappage.bin) and must not be shifted.
-            float mx = (float)tile_x * MAP_TILE_PX;
+            float mx = MAP_SIDE_MARGIN + (float)tile_x * MAP_TILE_PX;
             float my = (float)tile_y * MAP_TILE_PX - win_y;
-            if (g_StageId & 0x20) { // STAGE_INVERTEDCASTLE_FLAG
-                mx -= 1.0f;
-                my -= 1.0f;
-            }
+            // No nudge: at 4px per tile the image is a 1:1 copy of the
+            // rotated page, so the tile grid and the content coincide.
             if (my > -MAP_TILE_PX && my < MAP_BOTTOM_H) {
                 bquad(mx - 1.0f, my - 1.0f, 7.0f, 1.0f, 0, 0, 8, 8, red, 0);
                 bquad(mx - 1.0f, my + 5.0f, 7.0f, 1.0f, 0, 0, 8, 8, red, 0);
