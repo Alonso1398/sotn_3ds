@@ -949,3 +949,22 @@ So the final model, with each piece traced to evidence:
 | page -> display | no rotation | flags already in player space |
 | cursor / window | raw tile | cursor (24,54) is a revealed tile |
 | blueprint load | `Sotn3dsIsoReadFile("F_MAP.BIN;1")` | image had only index 14 before |
+
+### The "1px down and right" feeling: measured, and it is the MARKER ring
+
+Simulating the renderer over the dumped flags for the three window variants:
+
+```
+window +0 : |....#|.....|....#|....#|#####|
+window -1 : |....#|.....|....#|....#|#####|   identical to +0
+window +1 : |    | ....| ..##| ####| ####|   empty first column - breaks edges
+```
+
+So the survey window is **not** the knob (that also explains the confusing
+1 px/2 px reports). The real asymmetry was in the marker: a 5 px tile needs a
+7x7 ring starting one pixel out on every side, but the code drew an 8 px ring
+from `(mx-1, my-1)` - 1 px of reach on the left/top and **2 px on the
+right/bottom**, which reads exactly as "each tile is one pixel low and right".
+
+Fixed to 7x7 (1 px on all four sides). The builder's own output has no bias:
+each tile's outline lands on its last pixel of the 5 px cell.

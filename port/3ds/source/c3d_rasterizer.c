@@ -1624,16 +1624,17 @@ void Sotn3dsGpuPresent(void) {
         int s_mark = bcount;
         u32 red = 0xFF3020FFu;
         if (have_marker) {
-            // marker: one map tile is 5px, a 1px ring around it (the ring
-            // spans [tile-1, tile+7): one pixel of reach towards the right
-            // and bottom, matching how the scaled tile reads on screen)
+            // marker: one map tile is 5px, so a 1px ring around it is 7x7 and
+            // starts one pixel out on every side. The old 8px ring reached one
+            // pixel further right/bottom than left/top, which reads as the whole
+            // tile being 1px low and right.
             float mx = (float)tile_x * MAP_TILE_PX;
             float my = (float)tile_y * MAP_TILE_PX - win_y;
             if (my > -MAP_TILE_PX && my < MAP_BOTTOM_H) {
-                bquad(mx - 1.0f, my - 1.0f, 8.0f, 1.0f, 0, 0, 8, 8, red, 0);
-                bquad(mx - 1.0f, my + 6.0f, 8.0f, 1.0f, 0, 0, 8, 8, red, 0);
-                bquad(mx - 1.0f, my, 1.0f, 6.0f, 0, 0, 8, 8, red, 0);
-                bquad(mx + 6.0f, my, 1.0f, 6.0f, 0, 0, 8, 8, red, 0);
+                bquad(mx - 1.0f, my - 1.0f, 7.0f, 1.0f, 0, 0, 8, 8, red, 0);
+                bquad(mx - 1.0f, my + 5.0f, 7.0f, 1.0f, 0, 0, 8, 8, red, 0);
+                bquad(mx - 1.0f, my, 1.0f, 5.0f, 0, 0, 8, 8, red, 0);
+                bquad(mx + 5.0f, my, 1.0f, 5.0f, 0, 0, 8, 8, red, 0);
             }
         }
         // FPS, bottom-left (replaces the console print): 2 digits, 2x scale.
