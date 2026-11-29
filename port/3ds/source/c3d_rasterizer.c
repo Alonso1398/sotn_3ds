@@ -1471,35 +1471,6 @@ void Sotn3dsGpuPresent(void) {
                 static u32 tiled[MAP_TEX_DIM * MAP_TEX_DIM];
                 static u8 tiled_zeroed;
                 Sotn3dsMapBuild(linear);
-                {
-                    // One-shot diagnostic dump: the built image plus the state
-                    // that produced it, so the map can be inspected pixel by
-                    // pixel on the host instead of through photos of a screen.
-                    static int dumped;
-                    if (!dumped) {
-                        FILE* f = fopen("sdmc:/3ds/sotn/mapdump.bin", "wb");
-                        if (f) {
-                            int tx = -1, ty = -1;
-                            int header[8];
-                            extern int Sotn3dsMapCursor(int*, int*)
-                                __attribute__((weak));
-                            if (Sotn3dsMapCursor) Sotn3dsMapCursor(&tx, &ty);
-                            header[0] = 0x4D415031; // 'MAP1'
-                            header[1] = g_StageId;
-                            header[2] = tx;
-                            header[3] = ty;
-                            header[4] = MAP_IMG_W;
-                            header[5] = MAP_IMG_H;
-                            header[6] = MAP_TILE_PX;
-                            header[7] = (int)g_GameState;
-                            fwrite(header, sizeof(int), 8, f);
-                            fwrite(flags, 1, 0x400, f);
-                            fwrite(linear, 4, MAP_IMG_W * MAP_IMG_H, f);
-                            fclose(f);
-                            dumped = 1;
-                        }
-                    }
-                }
                 if (!tiled_zeroed) {
                     memset(tiled, 0, sizeof(tiled));
                     tiled_zeroed = 1;
@@ -1606,14 +1577,6 @@ void Sotn3dsGpuPresent(void) {
         // main pass's cmds[].
         bcount = 0;
         int s_map = -1, n_map = 0;
-        // One-pixel alignment nudge. The inverted castle's image is built from
-        // the blueprint sampled rotated, and on hardware every tile reads one
-        // pixel low and one pixel left; the correction is applied to the image
-        // and to the marker together so they stay aligned. Flip either term to
-        // try the opposite direction.
-        int inverted_stage = (g_StageId & 0x20) != 0; // STAGE_INVERTEDCASTLE_FLAG
-        float nudge_x = inverted_stage ? 1.0f : 0.0f;
-        float nudge_y = inverted_stage ? -1.0f : 0.0f;
         if (have_marker && map_cache.initialized) {
             u32 white = 0xFFFFFFFF;
             s_map = bcount;
@@ -1621,7 +1584,7 @@ void Sotn3dsGpuPresent(void) {
                 // image px of the 512-wide texture, into the 256-space
                 // bquad divides by (bquad is shared with the 8x8
                 // white_tex quads): 256/512 = 0.5
-                bquad(nudge_x, nudge_y, MAP_BOTTOM_W, MAP_BOTTOM_H, win_x * 0.5f,
+                bquad(0.0f, 0.0f, MAP_BOTTOM_W, MAP_BOTTOM_H, win_x * 0.5f,
                       win_y * 0.5f, (win_x + MAP_BOTTOM_W) * 0.5f,
                       (win_y + MAP_BOTTOM_H) * 0.5f, white, 1);
             }
@@ -1636,8 +1599,8 @@ void Sotn3dsGpuPresent(void) {
             // starts one pixel out on every side. The old 8px ring reached one
             // pixel further right/bottom than left/top, which reads as the whole
             // tile being 1px low and right.
-            float mx = (float)tile_x * MAP_TILE_PX + nudge_x;
-            float my = (float)tile_y * MAP_TILE_PX - win_y + nudge_y;
+            float mx = (float)tile_x * MAP_TILE_PX;
+            float my = (float)tile_y * MAP_TILE_PX - win_y;
             if (my > -MAP_TILE_PX && my < MAP_BOTTOM_H) {
                 bquad(mx - 1.0f, my - 1.0f, 7.0f, 1.0f, 0, 0, 8, 8, red, 0);
                 bquad(mx - 1.0f, my + 5.0f, 7.0f, 1.0f, 0, 0, 8, 8, red, 0);

@@ -996,3 +996,32 @@ Measured facts that constrain this (from the dumped flags):
 - the builder's own output has each outline on the last pixel of its 5px cell;
 - the marker ring was 8px on a 5px tile (2px thick right/bottom) and is now a
   symmetric 7px.
+
+### Closing the inverted-castle map (and why no 1px nudge)
+
+Final state, verified on hardware: the inverted castle renders with real room
+shapes, the revealed tiles are correct, and the marker and window sit on the
+player's tile.
+
+The last reported detail was a ~1px offset ("each tile looks one pixel low and
+one to the left"). Attempts to correct it, and what they showed:
+
+| attempt | result |
+|---|---|
+| survey window -1 | **pixel-identical** to +0 (measured offline) |
+| survey window +1 | breaks the tile edges (empty first column) |
+| mirror the blueprint about 0x100 instead of 0xFF | changes the shape by a whole texel (too much) |
+| 1px nudge on the image + marker | imperceptible on hardware (a full-bleed quad moved 1px only shows a 1px edge) |
+
+The builder's own output is grid-aligned (each outline lands on the last pixel of
+its 5px cell), so there is no *structural* bias left to fix - what remains is a
+sub-pixel/1px present-path detail with no measurable reference to correct it
+against. It is therefore left as is, with the diagnostics removed:
+
+- the one-shot `sdmc:/3ds/sotn/mapdump.bin` writer,
+- the `MAP stage=… lo/hi …` trace line,
+- the nudge code.
+
+If this is ever revisited, the honest next step is a reference frame: capture the
+in-game map screen and our minimap at the same tile at 1:1 (screenshot, not a
+photo) and diff them - anything else is chasing a pixel by feel.
