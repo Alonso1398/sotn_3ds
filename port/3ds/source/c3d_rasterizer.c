@@ -122,6 +122,10 @@ static unsigned dbg_class_calls, dbg_class_entries;
 // Primitives that needed the two-pass split (mixed opaque/STP CLUT), and the
 // total draws issued - the two numbers that show a doubling.
 static unsigned dbg_two_pass, dbg_draws;
+// Game-frame timing filled by the game loop (src/dra/42398.c): the two parts of
+// the frame that are NOT our present, so a slow room can be attributed.
+unsigned long long g_Sotn3dsTUpdate, g_Sotn3dsTRender;
+unsigned g_Sotn3dsTFrameCount;
 static C3D_Tex white_tex;
 static C3D_Tex perf_tex;
 static int perf_tex_ready;
@@ -1455,6 +1459,20 @@ void Sotn3dsGpuPresent(void) {
                     dbg_two_pass, (double)bud_loop / f, (double)bud_sync / f,
                     (double)bud_frame / f, (double)bud_dec / f,
                     (double)bud_ld / f, bud_ldcalls, bud_frames);
+                {
+                    unsigned n = g_Sotn3dsTFrameCount ?
+                                     g_Sotn3dsTFrameCount : 1;
+                    extern void Sotn3dsTrace(const char* fmt, ...)
+                        __attribute__((weak));
+                    if (Sotn3dsTrace) {
+                        Sotn3dsTrace(
+                            "PERF2 update=%.1f render=%.1f n=%u",
+                            (double)g_Sotn3dsTUpdate / n,
+                            (double)g_Sotn3dsTRender / n, n);
+                    }
+                    g_Sotn3dsTUpdate = g_Sotn3dsTRender = 0;
+                    g_Sotn3dsTFrameCount = 0;
+                }
             }
             dbg_hits = dbg_misses = dbg_decodes = dbg_uploads = dbg_dirty = 0;
             dbg_ovf = 0;

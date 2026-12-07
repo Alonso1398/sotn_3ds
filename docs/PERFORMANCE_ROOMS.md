@@ -84,3 +84,42 @@ PERF … | loop=… sync=… press=… dec=… ld=… ldc=… frames=…
 being the semi-transparent water covering the screen); `press ≈ loop` means
 CPU-bound in our recording code, and then the same decomposition with finer
 timers will find it.
+
+## Second measurement (Perf2): the renderer is NOT the bottleneck
+
+```
+PERF fps=11 cmds=66 verts=2148 tex=160 hit=668 miss=44 ovf=44 cls=294 clsel=4704
+     two=0 | loop=91.5 sync=0.0 press=11.6 dec=0.0 ld=0.7 ldc=98 frames=11
+```
+
+Reading it:
+
+- `loop ≈ 90 ms` = the frame budget at 11 fps;
+- `press ≈ 11 ms` = everything our renderer does, *including* primitive dispatch
+  (`C3D_PushPrim` runs inside `DrawOTag`, i.e. inside the present) and the
+  vblank wait;
+- `sync = 0` = never blocked in `C3D_FrameBegin`, so the GPU keeps up - **not
+  fill-rate bound**;
+- `dec = 0`, `ld ≈ 0.7 ms` = no decode storm, VRAM writes negligible;
+- the scene is tiny (`cmds ≈ 60`, `verts ≈ 2100`).
+
+So **~79 ms of the 90 ms frame happen outside the renderer**: in `UpdateGame`
+(game logic / entities) or in primitive *building*
+(`RenderTilemap`/`RenderEntities`/`RenderPrimitives`). That is why 3D makes no
+difference and why no draw-side counter moves.
+
+Perf3 attributes it: the game loop (`src/dra/42398.c`) now times
+
+- `update` = `UpdateGame()` (entity/logic updates),
+- `render` = `RenderTilemap` + `RenderEntities` + `RenderPrimitives`
+  (primitive building, before the OT is drawn),
+
+and the rasterizer logs a second line per second:
+
+```
+PERF2 update=… render=… n=…
+```
+
+If `update` dominates, the water room's *logic* is the cost (the water effects
+are entities with 8x8 primitive loops - plausible); if `render` dominates, it is
+primitive building (AddPrim/alloc) rather than rasterisation.
