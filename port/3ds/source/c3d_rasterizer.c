@@ -115,6 +115,13 @@ static int texture_count;
 static unsigned gpu_frame;
 static unsigned dbg_ovf;
 static unsigned dbg_hits, dbg_misses, dbg_decodes, dbg_uploads, dbg_dirty;
+// Semi-transparency classification cost: clut_mask_class() scans up to 256 CLUT
+// entries per textured semi-transparent primitive, which is exactly the load a
+// water-effect room generates.
+static unsigned dbg_class_calls, dbg_class_entries;
+// Primitives that needed the two-pass split (mixed opaque/STP CLUT), and the
+// total draws issued - the two numbers that show a doubling.
+static unsigned dbg_two_pass, dbg_draws;
 static C3D_Tex white_tex;
 static C3D_Tex perf_tex;
 static int perf_tex_ready;
@@ -313,6 +320,7 @@ static void decode_tile_fast(TexCache* t, int tex_x, int tex_y, u32 p[64]) {
 // behaves exactly like an opaque one), 2 = every non-cutout entry has STP
 // (whole-primitive blending is correct), 3 = mixed (needs the two-pass split).
 static int clut_mask_class(u16 tpage, u16 clut) {
+    dbg_class_calls++;
     int depth = (tpage >> 7) & 3;
     if (depth >= 2) {
         return 2; // direct 15bpp: keep the existing whole-prim behaviour
@@ -322,6 +330,7 @@ static int clut_mask_class(u16 tpage, u16 clut) {
     const u16* row = &vram[clut_y * VRAM_W];
     int n = depth == 0 ? 16 : 256;
     int stp = 0, plain = 0;
+    dbg_class_entries += (unsigned)n;
     for (int i = 0; i < n; i++) {
         u16 c = row[(clut_x + i) & 1023];
         if (c == 0) {
@@ -1100,6 +1109,9 @@ static int C3D_PushPrim(u_long* words, int max_len) {
         int blend = semi ? ((tpage >> 5) & 3) : 0;
         int factor = blend == 0 ? 0x80 : (blend == 3 ? 0x40 : 0xff);
         int cls = (semi && textured) ? clut_mask_class(tpage, clut) : 0;
+        if (cls == 3) {
+            dbg_two_pass++;
+        }
         int tex = textured ? get_texture(tpage, clut, raw, 0) : -1;
         if (cls != 3) {
             // opaque (cls 1: no STP bits), whole-prim blend (cls 2), or an
@@ -1421,6 +1433,22 @@ void Sotn3dsGpuPresent(void) {
         // Shown on the bottom screen instead of printed to the console (the
         // console's screen is the minimap now).
         fps_last_fps = fps_frames;
+        {
+            // One line per second: the numbers that identify a hot scene.
+            extern void Sotn3dsTrace(const char* fmt, ...)
+                __attribute__((weak));
+            if (Sotn3dsTrace) {
+                Sotn3dsTrace(
+                    "PERF fps=%u cmds=%d verts=%d tex=%d hit=%u miss=%u "
+                    "dec=%u up=%u dirty=%u ovf=%u cls=%u clsel=%u two=%u",
+                    fps_last_fps, ccount, vcount, texture_count, dbg_hits,
+                    dbg_misses, dbg_decodes, dbg_uploads, dbg_dirty, dbg_ovf,
+                    dbg_class_calls, dbg_class_entries, dbg_two_pass);
+            }
+            dbg_hits = dbg_misses = dbg_decodes = dbg_uploads = dbg_dirty = 0;
+            dbg_ovf = 0;
+            dbg_class_calls = dbg_class_entries = dbg_two_pass = 0;
+        }
 #if defined(SOTN3DS_GPU_PERF)
         printf("gpu_fps=%u\n", fps_frames);
         fflush(stdout);
