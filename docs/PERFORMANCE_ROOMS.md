@@ -197,3 +197,40 @@ PERF2 line, so one more run attributes the 70 ms to one of them:
 - `ea` -> palette animation, i.e. per-frame CLUT re-uploads and our
   `mark_textures_dirty`/`C3D_LoadImage` path;
 - `spu` -> the sound update, i.e. SFX bookkeeping in the audio layer.
+
+## Fourth measurement (Perf5): it is `DrawOTag`, definitively
+
+```
+PERF2 update=0.3 render=0.2 otag=76.1 ea=0.1 spu=0.3 n=12
+PERF  fps=12 … press=11.6 … ldc=68 …
+```
+
+- `otag = 76 ms` per frame; palette animation (`ea`) and the sound update
+  (`spu`) are both ~0.1-0.3 ms, i.e. innocent;
+- `press` (our present: flush, draw submission, vblank wait) is ~12 ms;
+- the scene is small: 68 draw commands, 2262 vertices.
+
+So ~76 ms are spent inside `DrawOTag(g_CurrentOT)` - the OT walk plus our
+`C3D_PushPrim` for every primitive. That is 34 microseconds **per vertex**,
+which is not a volume problem: something per primitive is pathological.
+
+Ruled out already by the counters: `clut_mask_class` (330 calls/s, 5.3k entries
+scanned/s), texture misses (44/s), the two-pass path (`two=0`), decode/upload
+(`dec=0`, `up=0`), and the `prim_trace.h` diagnostics (they stop after 320
+primitives and only hash VRAM 3 times).
+
+`SOTN3DSGPU-Perf6` therefore times `C3D_PushPrim` itself and prints
+
+```
+PERF2 … push=… pc=… n=…
+```
+
+- `push` = ms per frame inside `C3D_PushPrim` (the accumulator is reset each
+  second);
+- `pc` = calls per second.
+
+If `push ≈ otag`, the cost is inside our push (then it is one specific code path
+in there, and the same timing can be narrowed to `get_texture`,
+`clut_mask_class`, `add_triangle`). If `push` is small while `otag` is large, the
+cost is in the *packet walk* around it (psyz's `DispatchPackets`) rather than in
+our code - which would point at how the room builds its display lists.
