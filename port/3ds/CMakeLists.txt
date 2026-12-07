@@ -243,8 +243,13 @@ foreach(stage ${SOTN3DS_LINKED_STAGES})
     endforeach()
 endforeach()
 
+option(SOTN3DS_NO_DRAW "Diagnostic: skip the whole frame's graphics" OFF)
+
 if(SOTN3DS_GPU)
     target_sources(sotn3ds-game PRIVATE source/c3d_rasterizer.c)
+    if(SOTN3DS_NO_DRAW)
+        target_compile_definitions(sotn3ds-game PRIVATE SOTN3DS_NO_DRAW)
+    endif()
     target_compile_definitions(sotn3ds-game PRIVATE SOTN3DS_GPU)
     # Playable Maria (the mod offers Saturn and PSP variants in the character
     # select; the player overlay is statically linked like Ric's)

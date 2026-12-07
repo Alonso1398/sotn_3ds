@@ -125,6 +125,7 @@ static unsigned dbg_two_pass, dbg_draws;
 // Game-frame timing filled by the game loop (src/dra/42398.c): the two parts of
 // the frame that are NOT our present, so a slow room can be attributed.
 unsigned long long g_Sotn3dsTUpdate, g_Sotn3dsTRender;
+unsigned long long g_Sotn3dsTSubmit; // DrawOTag: our vertex building
 unsigned g_Sotn3dsTFrameCount;
 static C3D_Tex white_tex;
 static C3D_Tex perf_tex;
@@ -1465,12 +1466,15 @@ void Sotn3dsGpuPresent(void) {
                     extern void Sotn3dsTrace(const char* fmt, ...)
                         __attribute__((weak));
                     if (Sotn3dsTrace) {
+                        extern unsigned long long g_Sotn3dsTSubmit;
                         Sotn3dsTrace(
-                            "PERF2 update=%.1f render=%.1f n=%u",
+                            "PERF2 update=%.1f render=%.1f submit=%.1f n=%u",
                             (double)g_Sotn3dsTUpdate / n,
-                            (double)g_Sotn3dsTRender / n, n);
+                            (double)g_Sotn3dsTRender / n,
+                            (double)g_Sotn3dsTSubmit / n, n);
                     }
                     g_Sotn3dsTUpdate = g_Sotn3dsTRender = 0;
+                    g_Sotn3dsTSubmit = 0;
                     g_Sotn3dsTFrameCount = 0;
                 }
             }

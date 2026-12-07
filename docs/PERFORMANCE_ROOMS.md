@@ -123,3 +123,42 @@ PERF2 update=… render=… n=…
 If `update` dominates, the water room's *logic* is the cost (the water effects
 are entities with 8x8 primitive loops - plausible); if `render` dominates, it is
 primitive building (AddPrim/alloc) rather than rasterisation.
+
+## Filling the last unmeasured gap, and the "no graphics" control build
+
+The `render` checkpoint ends after `RenderPrimitives()`, but the OT dispatch
+(`DrawOTag` -> `C3D_PushPrim`, i.e. **all of our vertex building**) happens
+*after* it, before the present. So the 79 ms was still partly unmeasured. The
+game loop now also times that group
+
+- `submit` = `DrawOTag(g_CurrentOT)` + `func_800EA7CC` + `func_801361F8`,
+
+and the second trace line reports all three:
+
+```
+PERF2 update=… render=… submit=… n=…
+```
+
+- `update` = `UpdateGame()` (game logic, entities);
+- `render` = `RenderTilemap` + `RenderEntities` + `RenderPrimitives` (primitive
+  building);
+- `submit` = OT dispatch + our rasterizer's per-primitive work + the functions
+  right after it.
+
+`loop - press` should now equal `update + render + submit` plus a small
+remainder (VSync, ReadPads, UpdateCd). Whichever term owns the 79 ms is the
+culprit, with no ambiguity.
+
+### Control build: `-DSOTN3DS_NO_DRAW=ON`
+
+`dist/SOTN3DSGPU-PerfNoDraw.3dsx` skips the whole frame's graphics -
+`RenderTilemap`, `RenderEntities`, `RenderPrimitives` and `DrawOTag` - while
+`Sotn3dsPresent` still runs, so the vblank pacing (and therefore the FPS number)
+stays honest.
+
+Reading it (CMake option `SOTN3DS_NO_DRAW`, default OFF):
+
+- **fps jumps to ~60** in that room -> the cost is in graphics *somewhere* (then
+  `PERF2`'s three terms say where);
+- **fps stays ~11** -> the cost is game logic/audio, and the renderer is
+  innocent for good.
