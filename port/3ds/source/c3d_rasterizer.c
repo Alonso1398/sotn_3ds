@@ -130,6 +130,8 @@ unsigned long long g_Sotn3dsTDrawOTag, g_Sotn3dsTEa7cc, g_Sotn3dsT1361;
 // Time inside our own primitive push (the OT dispatch calls it for every prim).
 unsigned long long g_Sotn3dsTPushTime; // filled by the psyz call site
 unsigned g_Sotn3dsTPushCalls;
+unsigned g_Sotn3dsTPrimEnvs;    // OT entries with content, per second
+unsigned g_Sotn3dsTMultiDispatch; // entries that pushed more than one prim
 // Histogram of the primitive opcode class (code >> 5) seen this second, to see
 // which primitive type floods a slow room.
 static unsigned dbg_code_hist[8];
@@ -1486,6 +1488,19 @@ void Sotn3dsGpuPresent(void) {
                             (double)g_Sotn3dsT1361 / n,
                             (double)g_Sotn3dsTPushTime / n,
                             g_Sotn3dsTPushCalls, n);
+                        {
+                            extern void Sotn3dsTrace(const char* fmt, ...)
+                                __attribute__((weak));
+                            if (Sotn3dsTrace) {
+                                Sotn3dsTrace(
+                                    "PERF4 envs=%u multi=%u calls=%u",
+                                    g_Sotn3dsTPrimEnvs,
+                                    g_Sotn3dsTMultiDispatch,
+                                    g_Sotn3dsTPushCalls);
+                            }
+                            g_Sotn3dsTPrimEnvs = 0;
+                            g_Sotn3dsTMultiDispatch = 0;
+                        }
                     }
                     g_Sotn3dsTUpdate = g_Sotn3dsTRender = 0;
                     g_Sotn3dsTSubmit = 0;

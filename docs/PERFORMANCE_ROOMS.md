@@ -305,3 +305,41 @@ So the next run shows whether one class floods (e.g. sprites 0x60-0x7F vs 2D
 polys 0x20-0x3F), which selects the branch to inspect for a wrong consumed
 length - the only mechanism that can turn 65 draw commands into 390 dispatches
 per frame.
+
+## Seventh measurement (Perf8): sprite primitives dominate, 330 per frame
+
+`PERF3 codes 0 974 0 3964 0 0 0 0` (per second, at 12 fps) is the opcode
+histogram bucketed as `code >> 5`:
+
+| bucket | codes | per second | per frame |
+|---|---|---|---|
+| 1 | 0x20–0x3F (3D polys: GT3/GT4) | 974 | **81** |
+| 3 | 0x60–0x7F (sprites: SPRT 8x8/16x16/variable) | 3964 | **330** |
+| others | 2D poly / line / tile / fill | 0 | 0 |
+
+So the room is ~330 sprites + ~81 polys per frame, and
+`6 vertices per sprite x 330 = ~1980`, which matches `verts≈2142`. The vertex
+count is fully explained: the room simply has a lot of water sprite primitives.
+
+Two loose ends this closed and one it opened:
+
+- `push=0.0 pc=0` in that run: the psyz-side timer never compiled in, because
+  **`psyz` is not built with `-DSOTN3DS`** - the guard removed it. The counters
+  are now declared `__attribute__((weak))` and the checks are on their
+  addresses, so they work regardless of the build flags.
+- The remaining question is *why* a sprite costs ~180 us. Two candidate
+  mechanisms are now measured separately (`PERF4`):
+
+```
+PERF4 envs=… multi=… calls=…
+```
+
+- `envs` = OT entries that carry content per second;
+- `calls` = primitive pushes per second;
+- `multi` = OT entries where a **single packet needed more than one push**, i.e.
+  the walker re-dispatched it because a consumed length was too short.
+
+`multi ≈ 0` and `calls ≈ envs` means the walker is fine and the cost really is
+per-sprite work inside the push; `multi` large means a wrong consumed length for
+the sprite codes this room uses (0x60-0x7F), which both wastes time and would
+corrupt the geometry.
