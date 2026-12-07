@@ -132,6 +132,7 @@ unsigned long long g_Sotn3dsTPushTime; // filled by the psyz call site
 unsigned g_Sotn3dsTPushCalls;
 unsigned g_Sotn3dsTPrimEnvs;    // OT entries with content, per second
 unsigned g_Sotn3dsTMultiDispatch; // entries that pushed more than one prim
+unsigned g_Sotn3dsTWords;         // GPU words dispatched, per second
 // Histogram of the primitive opcode class (code >> 5) seen this second, to see
 // which primitive type floods a slow room.
 static unsigned dbg_code_hist[8];
@@ -786,6 +787,20 @@ static void C3D_Reset(void) {
     mask_set = mask_preserve = 0;
 }
 
+// Timing wrapper: measured in this TU so it cannot be elided by LTO, and the
+// duration is a true per-call value (a timer inside the callee would measure
+// the gaps between calls instead).
+static int C3D_PushPrimImpl(u_long* words, int max_len);
+
+static int C3D_PushPrim(u_long* words, int max_len) {
+    extern unsigned long long osGetTime(void);
+    unsigned long long t = osGetTime();
+    int ret = C3D_PushPrimImpl(words, max_len);
+    g_Sotn3dsTPushTime += osGetTime() - t;
+    g_Sotn3dsTPushCalls++;
+    return ret;
+}
+
 static void C3D_SetTexpageMode(ParamDrawTexpageMode* p) {
     cur_tpage = (*(u16*)p) & 0x1ff;
 }
@@ -1054,7 +1069,7 @@ static int bounds_intersects_area(int min_x, int min_y, int max_x,
            min_y <= area_y1;
 }
 
-static int C3D_PushPrim(u_long* words, int max_len) {
+static int C3D_PushPrimImpl(u_long* words, int max_len) {
     if (max_len <= 0) return 0;
     // Depth from the OT slot: lower slot = drawn earlier = farther back.
     // Kept within +/-0.5 so it can never leave the clip volume (z outside
@@ -1492,14 +1507,20 @@ void Sotn3dsGpuPresent(void) {
                             extern void Sotn3dsTrace(const char* fmt, ...)
                                 __attribute__((weak));
                             if (Sotn3dsTrace) {
+                                extern unsigned g_Sotn3dsTWords;
                                 Sotn3dsTrace(
-                                    "PERF4 envs=%u multi=%u calls=%u",
+                                    "PERF4 envs=%u multi=%u calls=%u "
+                                    "words=%u push=%.1f",
                                     g_Sotn3dsTPrimEnvs,
                                     g_Sotn3dsTMultiDispatch,
-                                    g_Sotn3dsTPushCalls);
+                                    g_Sotn3dsTPushCalls, g_Sotn3dsTWords,
+                                    (double)g_Sotn3dsTPushTime /
+                                        (g_Sotn3dsTFrameCount ?
+                                             g_Sotn3dsTFrameCount : 1));
                             }
                             g_Sotn3dsTPrimEnvs = 0;
                             g_Sotn3dsTMultiDispatch = 0;
+                            g_Sotn3dsTWords = 0;
                         }
                     }
                     g_Sotn3dsTUpdate = g_Sotn3dsTRender = 0;

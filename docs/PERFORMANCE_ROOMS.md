@@ -343,3 +343,54 @@ PERF4 envs=… multi=… calls=…
 per-sprite work inside the push; `multi` large means a wrong consumed length for
 the sprite codes this room uses (0x60-0x7F), which both wastes time and would
 corrupt the geometry.
+
+## Eighth measurement (Perf9) and the research question
+
+`PERF4 envs=7081 multi=0 calls=0` (15 fps):
+
+- **`envs ≈ 470` per frame**, i.e. the OT really does contain ~470 content
+  entries - consistent with the opcode histogram (330 sprites + 81 polys);
+- **`multi = 0`**: no entry needed more than one push, so the walker never
+  re-dispatches a packet. The "wrong consumed length" theory is dead;
+- `calls=0` / `push=0.0` was still my instrumentation: `Draw_PushPrim` is in the
+  psyz library, which is *not* built with `-DSOTN3DS`, and its weak externs did
+  not resolve (LTO). Timing now lives in the rasterizer TU as a wrapper around
+  `C3D_PushPrimImpl`, which cannot be elided.
+
+So the current picture is: `DrawOTag` = 56-73 ms/frame for ~470 primitives =
+**~120-180 us per primitive**, with a healthy walker and a small scene.
+
+### How emulators and other ports deal with this (research)
+
+The relevant prior art is about *what a renderer must do per primitive*:
+
+1. **PS1 emulators (DuckStation, PCSX-Redux, mednafen) never do per-primitive
+   work beyond parsing.** They walk the OT once, emit vertices into a growing
+   buffer, and flush only when *state* changes - tpage, CLUT, blend mode,
+   texture window, mask. That is exactly the batching this port already has
+   (`cmds` = 64 draw calls per frame for 470 prims), so batching is not the gap
+   here.
+2. **No emulator resolves a texture per primitive.** They keep a cache keyed by
+   `(tpage, clut)` with O(1) lookup and decode only on VRAM writes. This port
+   scans up to 160 entries on a miss (a *linear* search) and, worse, when the
+   cache is full and every entry was used this frame there is **no evictable
+   victim**, so the miss returns the white texture. That is a correctness bug in
+   the same code path.
+3. **Hardware ports (e.g. the Vita/PSP SOTN ports, mupen/parallel-style
+   renderers) treat a frame's worth of primitives as one vertex stream** and
+   only re-bind per texture; per-prim syscalls, file I/O, cache flushes or
+   allocation are budgeted per *frame*, not per primitive.
+
+The measured 120-180 us per primitive is 2-3 orders of magnitude above those
+budgets, so it is not a "many small prims" problem - it is one expensive call
+happening 470 times per frame. Perf11 adds the two numbers that identify it:
+
+```
+PERF4 envs=… multi=… calls=… words=… push=…
+```
+
+- `calls` = primitive pushes per second (should be ~envs);
+- `words` = GPU words dispatched per second (if this is enormous, the packets
+  are far larger than a primitive and the *walker* is the cost);
+- `push` = ms per frame inside `C3D_PushPrimImpl`, so `push ≈ otag` means the
+  cost is our own per-primitive code and everything else is exonerated.
