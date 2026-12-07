@@ -1438,12 +1438,23 @@ void Sotn3dsGpuPresent(void) {
             extern void Sotn3dsTrace(const char* fmt, ...)
                 __attribute__((weak));
             if (Sotn3dsTrace) {
+                unsigned f = bud_frames ? bud_frames : 1;
+                // Time decomposition per frame, in ms:
+                //   loop  = wall clock between presents (the frame budget)
+                //   sync  = waiting for the GPU in C3D_FrameBegin
+                //   press = our recording time inside Sotn3dsGpuPresent
+                //   dec   = texture decoding,  ld = VRAM image writes
+                // sync ~= loop means GPU-bound (fill/overdraw); press ~= loop
+                // means CPU-bound in our own draw recording.
                 Sotn3dsTrace(
                     "PERF fps=%u cmds=%d verts=%d tex=%d hit=%u miss=%u "
-                    "dec=%u up=%u dirty=%u ovf=%u cls=%u clsel=%u two=%u",
+                    "ovf=%u cls=%u clsel=%u two=%u | loop=%.1f sync=%.1f "
+                    "press=%.1f dec=%.1f ld=%.1f ldc=%u frames=%u",
                     fps_last_fps, ccount, vcount, texture_count, dbg_hits,
-                    dbg_misses, dbg_decodes, dbg_uploads, dbg_dirty, dbg_ovf,
-                    dbg_class_calls, dbg_class_entries, dbg_two_pass);
+                    dbg_misses, dbg_ovf, dbg_class_calls, dbg_class_entries,
+                    dbg_two_pass, (double)bud_loop / f, (double)bud_sync / f,
+                    (double)bud_frame / f, (double)bud_dec / f,
+                    (double)bud_ld / f, bud_ldcalls, bud_frames);
             }
             dbg_hits = dbg_misses = dbg_decodes = dbg_uploads = dbg_dirty = 0;
             dbg_ovf = 0;
