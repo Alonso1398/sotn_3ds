@@ -162,3 +162,38 @@ Reading it (CMake option `SOTN3DS_NO_DRAW`, default OFF):
   `PERF2`'s three terms say where);
 - **fps stays ~11** -> the cost is game logic/audio, and the renderer is
   innocent for good.
+
+## Third measurement (Perf4 + NoDraw): graphics is the cost, in the submit group
+
+Two facts, both decisive:
+
+- **`-DSOTN3DS_NO_DRAW=ON` runs smoothly** in that room (user report) - the game
+  logic alone is fine;
+- the three-way split names the group:
+
+```
+PERF2 update=0.4 render=0.3 submit=77.0 n=12
+PERF  fps=12 … press=9.2 …      <- our present is only ~9 ms
+```
+
+So `UpdateGame` (0.4 ms) and primitive building (0.3 ms) are irrelevant, the
+present is ~9 ms, and **~70 ms are inside the submit group**:
+
+1. `DrawOTag(g_CurrentOT)` - the OT walk, i.e. our `C3D_PushPrim` for every
+   primitive (clut_mask_class, get_texture, add_vertex);
+2. `func_800EA7CC()` - **palette animation**: walks 0x20 palette ops per frame,
+   steps animated CLUTs and re-uploads them (`LoadImage`) - water rooms animate
+   palettes heavily;
+3. `func_801361F8()` - **sound**: `ExecSfx`, `ExecSoundCommands`,
+   `ExecCdSoundCommands`, `SpuSetKey`, `SetCdVolume` - water rooms also spam
+   positional SFX.
+
+`SOTN3DSGPU-Perf5` splits exactly those three into `otag=`, `ea=`, `spu=` in the
+PERF2 line, so one more run attributes the 70 ms to one of them:
+
+- `otag` -> our primitive dispatch/vertex building (then the per-prim work needs
+  the same treatment, but note `cmds≈74`, `verts≈2300`, `cls≈330`: something
+  pathological rather than volume);
+- `ea` -> palette animation, i.e. per-frame CLUT re-uploads and our
+  `mark_textures_dirty`/`C3D_LoadImage` path;
+- `spu` -> the sound update, i.e. SFX bookkeeping in the audio layer.
