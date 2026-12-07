@@ -269,3 +269,39 @@ in `3ds_gpu.c`) now times the call itself, so
    `prim_c3d.log` is created);
 - `push` << `otag` -> the cost is in the walker around it, i.e. how this room's
    display lists are dispatched (possibly the same packet being re-walked).
+
+## Sixth measurement: the push count is the anomaly
+
+`pc = 4680` calls per second at 12 fps means **390 primitive pushes per frame**,
+while our merged draw list is only 65 commands / 2142 vertices. Two readings:
+
+1. the room really has ~390 primitives (plausible for water + tiles), and each
+   costs ~187 us - pathological per-primitive cost;
+2. the walker is **re-dispatching the same primitive**: `DispatchPackets` advances
+   by whatever `C3D_PushPrim` returns (`i += consumed - 1`), so if a primitive
+   reports a shorter length than its packet, the tail is parses again. That
+   inflates the call count and re-emits geometry.
+
+Facts that shape the search:
+
+- the primitive tracer is **compiled out** (no `prim_c3d.log` is produced; the
+  ones in `dumps/` are from November) and even compiled in it stops after 320
+  prims, so it is not the cost;
+- on a cache **miss with no evictable victim** the code returns *before* decoding
+  (`dbg_ovf++ ; return 0`), so the 48 misses/second do not decode or upload
+  anything - a full decode is ~1000 tiles x 64 texels and would be ~10 ms each,
+  which does not fit anyway;
+- `dec=`/`up=` in the PERF line were **dead counters** (nothing increments
+  `dbg_decodes`/`dbg_uploads`); the real decode work is tracked by
+  `bud_tiles`/`bud_fulls`, which the line did not print.
+
+Perf8 adds, per second:
+
+```
+PERF3 codes a b c d e f g h     (histogram of opcode>>5, i.e. the primitive class)
+```
+
+So the next run shows whether one class floods (e.g. sprites 0x60-0x7F vs 2D
+polys 0x20-0x3F), which selects the branch to inspect for a wrong consumed
+length - the only mechanism that can turn 65 draw commands into 390 dispatches
+per frame.

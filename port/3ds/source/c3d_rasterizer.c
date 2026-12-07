@@ -130,6 +130,9 @@ unsigned long long g_Sotn3dsTDrawOTag, g_Sotn3dsTEa7cc, g_Sotn3dsT1361;
 // Time inside our own primitive push (the OT dispatch calls it for every prim).
 unsigned long long g_Sotn3dsTPushTime; // filled by the psyz call site
 unsigned g_Sotn3dsTPushCalls;
+// Histogram of the primitive opcode class (code >> 5) seen this second, to see
+// which primitive type floods a slow room.
+static unsigned dbg_code_hist[8];
 unsigned g_Sotn3dsTFrameCount;
 static C3D_Tex white_tex;
 static C3D_Tex perf_tex;
@@ -1075,6 +1078,7 @@ static int C3D_PushPrim(u_long* words, int max_len) {
         cur_depth = (float)slot * (0.5f / 511.0f);
     }
     int code = (int)(words[0] >> 24);
+    dbg_code_hist[(code >> 5) & 7]++;
     int textured = (code & 0x04) != 0;
     int gouraud = (code & 0x10) != 0;
     int semi = (code & 0x02) != 0;
@@ -1488,6 +1492,19 @@ void Sotn3dsGpuPresent(void) {
                     g_Sotn3dsTDrawOTag = g_Sotn3dsTEa7cc = g_Sotn3dsT1361 = 0;
                     g_Sotn3dsTPushTime = 0;
                     g_Sotn3dsTPushCalls = 0;
+                    {
+                        extern void Sotn3dsTrace(const char* fmt, ...)
+                            __attribute__((weak));
+                        if (Sotn3dsTrace) {
+                            Sotn3dsTrace(
+                                "PERF3 codes %u %u %u %u %u %u %u %u",
+                                dbg_code_hist[0], dbg_code_hist[1],
+                                dbg_code_hist[2], dbg_code_hist[3],
+                                dbg_code_hist[4], dbg_code_hist[5],
+                                dbg_code_hist[6], dbg_code_hist[7]);
+                        }
+                        for (int k = 0; k < 8; k++) dbg_code_hist[k] = 0;
+                    }
                     g_Sotn3dsTFrameCount = 0;
                 }
             }
