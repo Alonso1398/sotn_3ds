@@ -128,8 +128,8 @@ unsigned long long g_Sotn3dsTUpdate, g_Sotn3dsTRender;
 unsigned long long g_Sotn3dsTSubmit; // DrawOTag: our vertex building
 unsigned long long g_Sotn3dsTDrawOTag, g_Sotn3dsTEa7cc, g_Sotn3dsT1361;
 // Time inside our own primitive push (the OT dispatch calls it for every prim).
-static unsigned long long s_push_acc, s_push_t0;
-static unsigned dbg_push_calls;
+unsigned long long g_Sotn3dsTPushTime; // filled by the psyz call site
+unsigned g_Sotn3dsTPushCalls;
 unsigned g_Sotn3dsTFrameCount;
 static C3D_Tex white_tex;
 static C3D_Tex perf_tex;
@@ -1051,15 +1051,6 @@ static int bounds_intersects_area(int min_x, int min_y, int max_x,
 
 static int C3D_PushPrim(u_long* words, int max_len) {
     if (max_len <= 0) return 0;
-    {
-        extern unsigned long long osGetTime(void);
-        unsigned long long now = osGetTime();
-        if (s_push_t0) {
-            s_push_acc += now - s_push_t0;
-        }
-        s_push_t0 = now;
-    }
-    dbg_push_calls++;
     // Depth from the OT slot: lower slot = drawn earlier = farther back.
     // Kept within +/-0.5 so it can never leave the clip volume (z outside
     // [-w, w] is culled, which silently dropped whole prims); the parallax
@@ -1489,13 +1480,14 @@ void Sotn3dsGpuPresent(void) {
                             (double)g_Sotn3dsTDrawOTag / n,
                             (double)g_Sotn3dsTEa7cc / n,
                             (double)g_Sotn3dsT1361 / n,
-                            (double)s_push_acc / n, dbg_push_calls, n);
+                            (double)g_Sotn3dsTPushTime / n,
+                            g_Sotn3dsTPushCalls, n);
                     }
                     g_Sotn3dsTUpdate = g_Sotn3dsTRender = 0;
                     g_Sotn3dsTSubmit = 0;
                     g_Sotn3dsTDrawOTag = g_Sotn3dsTEa7cc = g_Sotn3dsT1361 = 0;
-                    s_push_acc = 0;
-                    dbg_push_calls = 0;
+                    g_Sotn3dsTPushTime = 0;
+                    g_Sotn3dsTPushCalls = 0;
                     g_Sotn3dsTFrameCount = 0;
                 }
             }

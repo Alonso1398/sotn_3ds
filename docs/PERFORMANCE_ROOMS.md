@@ -234,3 +234,38 @@ in there, and the same timing can be narrowed to `get_texture`,
 `clut_mask_class`, `add_triangle`). If `push` is small while `otag` is large, the
 cost is in the *packet walk* around it (psyz's `DispatchPackets`) rather than in
 our code - which would point at how the room builds its display lists.
+
+## Fifth measurement (Perf6): 390 primitives/frame at 187 us each
+
+Re-reading the Perf6 log properly (the `push=` field was **invalid** - its timer
+was inside the callee and therefore accumulated the gaps *between* calls, which
+is why it exceeded `otag`), the solid numbers are:
+
+| fps | `otag` per frame | push calls per frame | per call |
+|---|---|---|---|
+| 12 | 73 ms | 390 | **~187 us** |
+
+A primitive should cost a few microseconds. 187 us is ~1000x that, which is the
+signature of a **syscall or file operation per primitive**, not of volume
+(`cmds=65`, `verts=2142`).
+
+Candidates inside that path, in order of suspicion:
+
+1. the primitive tracer (`prim_trace.h`) - it is compiled **out** unless
+   `-DSOTN3DS_TRACE_PRIMS` (default OFF), and even compiled in it stops after
+   320 prims, so this is almost certainly not it - but it is the only code in
+   the push that touches the SD card;
+2. a per-primitive path that does a *syscall* indirectly (e.g. cache flushes,
+   GPU command buffer queries);
+3. the psyz packet walk re-dispatching the same packet repeatedly (it would
+   inflate the call count, and `pc=4680/s` at 12 fps means 390/frame).
+
+`SOTN3DSGPU-Perf7` fixes the measurement: `Draw_PushPrim` (the single call site
+in `3ds_gpu.c`) now times the call itself, so
+
+- `push` ~= `otag` -> the cost is inside our push, and the tracer becomes the
+  prime suspect despite being compiled out (worth verifying with
+   `-DSOTN3DS_TRACE_PRIMS=OFF` explicitly, and by checking that no
+   `prim_c3d.log` is created);
+- `push` << `otag` -> the cost is in the walker around it, i.e. how this room's
+   display lists are dispatched (possibly the same packet being re-walked).
