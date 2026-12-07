@@ -792,11 +792,14 @@ static void C3D_Reset(void) {
 // the gaps between calls instead).
 static int C3D_PushPrimImpl(u_long* words, int max_len);
 
+static unsigned long long pust_ticks;
+
 static int C3D_PushPrim(u_long* words, int max_len) {
-    extern unsigned long long osGetTime(void);
-    unsigned long long t = osGetTime();
+    // ARM11 system tick: a cheap register read, unlike osGetTime(). The
+    // instrumentation must not dominate what it measures (430 calls/frame).
+    s64 t0 = svcGetSystemTick();
     int ret = C3D_PushPrimImpl(words, max_len);
-    g_Sotn3dsTPushTime += osGetTime() - t;
+    pust_ticks += (unsigned long long)(svcGetSystemTick() - t0);
     g_Sotn3dsTPushCalls++;
     return ret;
 }
@@ -1510,17 +1513,20 @@ void Sotn3dsGpuPresent(void) {
                                 extern unsigned g_Sotn3dsTWords;
                                 Sotn3dsTrace(
                                     "PERF4 envs=%u multi=%u calls=%u "
-                                    "words=%u push=%.1f",
+                                    "words=%u pushus=%.2f",
                                     g_Sotn3dsTPrimEnvs,
                                     g_Sotn3dsTMultiDispatch,
                                     g_Sotn3dsTPushCalls, g_Sotn3dsTWords,
-                                    (double)g_Sotn3dsTPushTime /
-                                        (g_Sotn3dsTFrameCount ?
-                                             g_Sotn3dsTFrameCount : 1));
+                                    g_Sotn3dsTPushCalls ?
+                                        (double)pust_ticks * 1000.0 /
+                                            268111856.0 * 1000.0 /
+                                            (double)g_Sotn3dsTPushCalls :
+                                        0.0);
                             }
                             g_Sotn3dsTPrimEnvs = 0;
                             g_Sotn3dsTMultiDispatch = 0;
                             g_Sotn3dsTWords = 0;
+                            pust_ticks = 0;
                         }
                     }
                     g_Sotn3dsTUpdate = g_Sotn3dsTRender = 0;

@@ -394,3 +394,43 @@ PERF4 envs=… multi=… calls=… words=… push=…
   are far larger than a primitive and the *walker* is the cost);
 - `push` = ms per frame inside `C3D_PushPrimImpl`, so `push ≈ otag` means the
   cost is our own per-primitive code and everything else is exonerated.
+
+## Ninth measurement (Perf11): the cost is inside our push, but the clock is suspect
+
+```
+PERF4 envs=5972 multi=0 calls=5156 words=24360 push=72.6
+PERF2 update=0.5 render=0.1 otag=73.3 ea=0.0 spu=0.2 push=72.6 pc=5156 n=12
+```
+
+Cross-checking the numbers:
+
+- 430 pushes per frame, 2030 GPU words per frame -> **4.7 words per push**, i.e.
+  ordinary primitives, not giant packets;
+- `push ≈ otag` -> inside `C3D_PushPrimImpl`, which was read line by line:
+  `add_vertex` and the sprite branch contain **no loops and no syscalls**, just
+  arithmetic and struct stores;
+- yet the measured cost is **167 us per push** (~33 us per vertex), which is
+  ~1000x a plausible value for that code.
+
+That contradiction has one obvious explanation left: **the timer itself**.
+`push` used `osGetTime()` twice per call; 860 clock reads per frame would show
+up as ~72 ms if `osGetTime()` costs ~84 us (a lock or an emulated syscall on
+this hardware). Note the earlier builds were already 11 fps *without* the push
+timer, so the room is genuinely slow too - but the *attribution* may be self
+inflicted.
+
+Perf12 removes that doubt:
+
+- the push timer now uses `svcGetSystemTick()` (an ARM11 register read, ~free)
+  and reports **microseconds per push call**:
+  `pushus=…`;
+- `osGetTime()` is no longer called per push at all.
+
+Interpretation:
+
+- `pushus` around a few us -> the push is fine and the 73 ms is *elsewhere* in
+  the OT dispatch (the walk), and the earlier `push=72.6` was the clock
+  overhead;
+- `pushus` still ~150 -> the push really does that much work per primitive and
+  the next step is to time its three blocks (`get_texture`, `add_sprite`,
+  `clut_mask_class`) individually, again with the tick counter.
