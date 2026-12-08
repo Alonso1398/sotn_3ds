@@ -55,6 +55,10 @@ typedef struct {
 
 typedef struct {
     u16 tpage, clut;
+    // Texture-window signature this entry was decoded with. The window changes
+    // *sampling*, so a different window needs a different decoded texture -
+    // it must be part of the cache key, not an invalidation of everything.
+    u32 win_sig;
     // 0 = plain (cutout only), 1 = opaque-mask, 2 = STP-mask. The two masks
     // split a mixed CLUT: PS1 blends per texel only where the CLUT entry's
     // STP bit (0x8000) is set, and draws the rest opaque.
@@ -149,6 +153,11 @@ static int mask_set, mask_preserve;
 static int texture_window[4] = {0, 0, 0, 0};
 static u8 twin_and_x = 0xff, twin_and_y = 0xff;
 static u8 twin_or_x, twin_or_y;
+
+static u32 win_signature(void) {
+    return (u32)twin_and_x | ((u32)twin_and_y << 8) | ((u32)twin_or_x << 16) |
+           ((u32)twin_or_y << 24);
+}
 
 // Set by the GPU dispatch walk (tools/psyz libgpu.c): the ordering table slot
 // the primitive being pushed belongs to. SOTN builds a flat 0x200-entry OT and
@@ -384,11 +393,14 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
     // Avoid the full cache scan on that hit (24k+ get_texture calls/s).
     static u16 last_tpage = 0xFFFF, last_clut;
     static int last_id = -1, last_variant = -1;
+    static u32 last_win = 0xFFFFFFFF;
+    u32 win = win_signature();
     if (last_id >= 0 && tpage == last_tpage && clut == last_clut &&
-        variant == last_variant && textures[last_id].used &&
+        variant == last_variant && win == last_win && textures[last_id].used &&
         textures[last_id].tpage == tpage &&
         textures[last_id].clut == clut &&
-        textures[last_id].variant == variant) {
+        textures[last_id].variant == variant &&
+        textures[last_id].win_sig == win) {
         textures[last_id].last_used_frame = gpu_frame;
         return last_id;
     }
@@ -423,7 +435,8 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
     int id = -1;
     for (int i = 0; i < texture_count; i++) {
         if (textures[i].used && textures[i].tpage == tpage &&
-            textures[i].clut == clut && textures[i].variant == variant) {
+            textures[i].clut == clut && textures[i].variant == variant &&
+            textures[i].win_sig == win) {
             id = i;
             textures[i].last_used_frame = gpu_frame;
             last_tpage = tpage;
@@ -465,6 +478,7 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
         t->tpage = tpage;
         t->clut = clut;
         t->variant = (u8)variant;
+        t->win_sig = win;
         t->used = 1;
         t->initialized = 0;
         t->dirty = 2;
@@ -843,7 +857,10 @@ static void C3D_SetTextureWindow(unsigned int mx, unsigned int my,
     twin_and_y = (u8) ~(my * 8);
     twin_or_x = (u8)((ox & mx) * 8);
     twin_or_y = (u8)((oy & my) * 8);
-    for (int i = 0; i < texture_count; i++) textures[i].dirty = 2;
+    // No invalidation: the window is part of the cache key now. Marking every
+    // entry dirty here made the next use of each texture re-decode a whole
+    // 256x256 page - four of those per frame is the Underground Caverns water
+    // room's 73 ms.
 }
 
 static void C3D_SetAreaStart(int x, int y) { area_x0 = x; area_y0 = y; }

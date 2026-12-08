@@ -551,3 +551,45 @@ Procedure (one session, editing the file and restarting):
 
 The switch reports itself in the trace as `primskip=N`, so the log confirms it
 was read.
+
+## FOUND IT: the texture window was invalidating the whole cache
+
+The practical bisect (`primskip.txt`) gave the answer in one session:
+
+- `primskip=1` (texture lookups skipped) -> **60 fps**;
+- `primskip=2` (geometry building skipped) -> still slow.
+
+So the cost is inside `get_texture()`, not vertex building or the packet walk.
+The log already contained the smoking gun: `fulls=48/s`, i.e. **four full-page
+decodes per frame**, each = 1024 tiles decoded + a 256 KB texture upload
+(~18 ms). 4 x 18 ms ~= the 73 ms frame.
+
+Where those four decodes come from: `C3D_SetTextureWindow()` ended with
+
+```c
+for (int i = 0; i < texture_count; i++) textures[i].dirty = 2;
+```
+
+i.e. **every** texture-window change (GPU command 0xE2) marked the **entire**
+cache as a dirty full page, so the next use of any texture re-decoded 256x256
+texels. The Underground Caverns water room changes the window far more often
+than any other room, which is exactly why it is the one place at 11 fps.
+
+### Fix: the window is part of the cache key, not an invalidation
+
+The texture window changes *sampling*, so a different window needs a different
+decoded texture - the correct model is one cache entry per
+`(tpage, clut, variant, window)`, not "invalidate everything":
+
+- `TexCache` gained `win_sig` (`twin_and_x/y`, `twin_or_x/y` packed into a u32);
+- `get_texture()` matches on it (fast path and full scan) and stores it on
+  creation;
+- `C3D_SetTextureWindow()` no longer marks anything dirty.
+
+Effect: a window change costs at most one decode per distinct
+`(page, palette, window)` combination actually used, instead of four full-page
+re-decodes every frame. Rooms that never touch the window behave exactly as
+before (signature 0 is one entry per page/palette).
+
+`dist/SOTN3DSGPU-Perf16-WinKey.3dsx` is the build to test; `primskip.txt` still
+works for further bisecting if needed.
