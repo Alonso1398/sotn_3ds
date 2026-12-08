@@ -229,19 +229,28 @@ static void decode_tile_fast(TexCache* t, int tex_x, int tex_y, u32 p[64]);
 
 static void decode_texture_full(TexCache* t) {
     bud_fulls++;
-    static u32 tiled[256 * 256];
+    int reuse = t->initialized; // re-decode (window/palette change) vs first use
+    u32* base = (u32*)t->tex.data;
     for (int ty = 0; ty < 32; ty++) {
         for (int tx = 0; tx < 32; tx++) {
+            int tile = ty * 32 + tx;
+            // On a re-decode only the tiles that actually hold content need
+            // re-expanding: tile_groups was filled by the previous decode.
+            // A full 1024-tile re-decode was the cost of every palette/window
+            // change; a water room uses a handful of tiles per page.
+            if (reuse && t->tile_groups[tile] == 0) {
+                continue;
+            }
             u32 p[64];
             decode_tile_fast(t, tx * 8, ty * 8, p);
-            memcpy(&tiled[(ty * 32 + tx) * 64], p, sizeof(p));
+            memcpy(base + tile * 64, p, sizeof(p));
         }
     }
-    C3D_TexUpload(&t->tex, tiled);
+    C3D_TexFlush(&t->tex);
     t->initialized = 1;
     t->dirty = 0;
-    t->needs_flush = 1;
-    t->flush_full = 1;
+    t->needs_flush = 0;
+    t->flush_full = 0;
 }
 
 static void decode_texture_rect(TexCache* t) {
@@ -443,11 +452,18 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
     static u32 last_win = 0xFFFFFFFF;
     u32 win = win_signature();
     if (last_id >= 0 && tpage == last_tpage && clut == last_clut &&
-        variant == last_variant && win == last_win && textures[last_id].used &&
+        variant == last_variant && textures[last_id].used &&
         textures[last_id].tpage == tpage &&
         textures[last_id].clut == clut &&
-        textures[last_id].variant == variant &&
-        textures[last_id].win_sig == win) {
+        textures[last_id].variant == variant) {
+        if (textures[last_id].win_sig != win) {
+            // Same page/palette, different sampling window: re-decode in place.
+            // Windowing is cheap to re-apply and must not create entries - the
+            // key space would grow without bound (that churn cost more than the
+            // re-decode).
+            textures[last_id].win_sig = win;
+            textures[last_id].dirty = 2;
+        }
         textures[last_id].last_used_frame = gpu_frame;
         return last_id;
     }
@@ -482,9 +498,12 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
     int id = -1;
     for (int i = 0; i < texture_count; i++) {
         if (textures[i].used && textures[i].tpage == tpage &&
-            textures[i].clut == clut && textures[i].variant == variant &&
-            textures[i].win_sig == win) {
+            textures[i].clut == clut && textures[i].variant == variant) {
             id = i;
+            if (textures[i].win_sig != win) {
+                textures[i].win_sig = win;
+                textures[i].dirty = 2;
+            }
             textures[i].last_used_frame = gpu_frame;
             last_tpage = tpage;
             last_clut = clut;

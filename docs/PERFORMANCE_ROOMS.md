@@ -673,3 +673,36 @@ step is to shrink entries instead of adding more (4/8-bit index textures with th
 CLUT baked at draw time is not possible on PICA200 - no dependent texture reads -
 so the realistic option is fewer distinct keys: e.g. drop `variant` by drawing
 mixed CLUTs with the STP mask only, and normalise trivial texture windows).
+
+## Perf18 result: 240 entries was still not enough (churn, not size)
+
+```
+PERF4 ... pushus=78.71 tiles=27282 fulls=60 dirty=520 evict=60 texsync=0
+PERF  fps=23 cmds=65 tex=240 hit=7771 miss=69 ovf=69
+```
+
+- `tex = 240/240` **and `evict = 60..76/s`**: the working set exceeds even 240
+  entries, so ~3 textures are created per frame;
+- each creation is `C3D_TexInit` (256 KB) + full decode + upload ≈ 9 ms, and
+  3 x 9 ms is again the whole `otag` time.
+
+The lesson: with the window in the cache key, the key space is unbounded - the
+water room sets windows often enough that it keeps minting new entries. Adding
+capacity only moves the threshold.
+
+Perf19 fixes the *key space* rather than the size:
+
+1. the cache key is `(tpage, clut, variant)` again - the texture window is **not**
+   key material. A window change re-decodes the existing entry in place
+   (`dirty = 2`), so alternating windows cost a re-decode, never a new 256 KB
+   texture;
+2. re-decodes (after a palette or window change) only touch tiles that
+   **contain content** (`tile_groups[tile] != 0`, filled by the previous
+   decode), instead of all 1024 tiles. A water page uses a handful of tiles;
+3. the decode writes straight into the texture and flushes once, instead of
+   building a 256 KB temp buffer and calling `C3D_TexUpload`.
+
+Expected: `evict` near zero, `tiles` far lower, and the per-primitive cost
+collapsing with it. If `evict` is still non-zero at 240 entries, the next lever
+is `variant` (drop the two-pass mixed-CLUT split by encoding STP in the alpha
+channel, which halves the key space again).
