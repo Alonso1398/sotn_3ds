@@ -1467,6 +1467,26 @@ void Sotn3dsGpuPresent(void) {
         // console's screen is the minimap now).
         fps_last_fps = fps_frames;
         {
+            // Clock calibration: cost of one svcGetSystemTick() call, in us.
+            // If this is not ~0.1 us, any timing that brackets work with it is
+            // dominated by the clock itself.
+            s64 c0 = svcGetSystemTick();
+            for (int i = 0; i < 1000; i++) {
+                (void)svcGetSystemTick();
+            }
+            s64 c1 = svcGetSystemTick();
+            static double tick_us;
+            tick_us = (double)(c1 - c0) * 1000.0 / 268111856.0 * 1000.0 /
+                      1000.0;
+            {
+                extern void Sotn3dsTrace(const char* fmt, ...)
+                    __attribute__((weak));
+                if (Sotn3dsTrace) {
+                    Sotn3dsTrace("PERF5 tick_us=%.4f", tick_us);
+                }
+            }
+        }
+        {
             // One line per second: the numbers that identify a hot scene.
             extern void Sotn3dsTrace(const char* fmt, ...)
                 __attribute__((weak));

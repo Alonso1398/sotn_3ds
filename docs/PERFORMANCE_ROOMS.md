@@ -479,3 +479,40 @@ stage, impossible on fixed-function-ish citro3d) or, pragmatically, **decode
 palette-only changes cheaply** - e.g. keep a per-page index texture and re-apply
 only the CLUT by CPU-swizzling 1024 tiles once per palette change instead of
 per primitive, and skip `DSP_FlushDataCache` per tile.
+
+## Eleventh measurement (Perf13): the decode counts do NOT explain the push time
+
+```
+PERF4 envs=5866 multi=0 calls=5050 words=23196 pushus=172.99 tiles=3422 fulls=48 dirty=14
+```
+
+Arithmetic check:
+
+- `fulls = 48/s` = 4 full-page decodes per frame. Even at a pessimistic 1.5 ms
+  each, that is ~6 ms/frame, not 73;
+- `tiles = 3422/s` = 285 tiles per frame. Each tile is 64 texel samples plus one
+  `DSP_FlushDataCache`; even generously that is well under 1 ms/frame;
+- so the decode path accounts for maybe 10% of the measured push time.
+
+And the push cost itself is suspicious in a specific way: `pushus ≈ 174` is
+almost exactly **2 x ~85 us**, and the same ~85 us figure appeared when the
+timer used `osGetTime()` (which also needs two reads per call). That pattern -
+"the measured cost equals two clock reads" - is the classic sign that **the
+clock read itself is the cost**, i.e. `svcGetSystemTick()` is expensive on this
+setup (it is an SVC, and with the audio thread and the emulated environment it
+appears to cost tens of microseconds).
+
+Perf14 measures it explicitly: once per second it calls `svcGetSystemTick()`
+1001 times and reports the average as
+
+```
+PERF5 tick_us=…
+```
+
+- `tick_us ≈ 0.1` -> the clock is cheap, `pushus=174` is real, and the push does
+  genuine work that has not yet been found (then the sub-blocks get the same
+  treatment *without* the clock, using a frame-level counter instead);
+- `tick_us ≈ 40-90` -> every per-call measurement in this whole investigation
+  has been dominated by the clock, `pushus` is meaningless, and the real 73 ms
+  must be located with frame-level accounting only (e.g. count calls and bytes,
+  not microseconds).
