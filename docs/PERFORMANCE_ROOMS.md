@@ -434,3 +434,48 @@ Interpretation:
 - `pushus` still ~150 -> the push really does that much work per primitive and
   the next step is to time its three blocks (`get_texture`, `add_sprite`,
   `clut_mask_class`) individually, again with the tick counter.
+
+## Tenth measurement (Perf12): the push really is ~180 us, per primitive
+
+With the cheap tick counter (no `osGetTime` in the path):
+
+```
+PERF4 envs=5724 multi=0 calls=5004 words=22896 pushus=174.73
+PERF2 … otag=75.0 … press=12.7
+```
+
+So `C3D_PushPrimImpl` genuinely costs **~180 us per primitive**, ~5000 pushes
+per second = ~900 ms per second of wall time, which is the whole frame budget.
+With 4.7 GPU words and ~5 vertices per push, and with `add_vertex`/`add_sprite`/
+`clut_mask_class` all measured cheap, the only callee that can cost hundreds of
+microseconds is the **texture decode** path:
+
+`get_texture()` -> when the entry is dirty -> `decode_texture_rect()` ->
+`decode_tile_fast()` for every tile in the rect (a full page is 1024 tiles x 64
+texels) -> `DSP_FlushDataCache` **per tile**.
+
+Why a water room would be dirty every frame: **this renderer bakes the CLUT into
+the RGBA texture**, so any palette write (`LoadImage` of a CLUT, i.e. palette
+animation - water shimmer, candles, and the transparency work that landed in the
+same batch as the candle fix) invalidates whole pages and forces them to be
+re-decoded. `ldc≈63/s` in that room is 63 palette uploads per second, each
+marking textures dirty.
+
+Perf13 prints the decode work next to the push cost:
+
+```
+PERF4 … pushus=… tiles=… fulls=… dirty=…
+```
+
+- `tiles` = 8x8 tiles decoded per second (1024 = one full page),
+- `fulls` = full-page decodes per second,
+- `dirty` = dirty marks per second.
+
+Expected reading in that room: `tiles` in the tens of thousands and `fulls` in
+the tens, which would mean the frame is decode/upload bound rather than
+primitive bound. The fix is then architectural rather than micro-optimisation:
+either keep palettes out of the texture (index texture + CLUT in the fragment
+stage, impossible on fixed-function-ish citro3d) or, pragmatically, **decode
+palette-only changes cheaply** - e.g. keep a per-page index texture and re-apply
+only the CLUT by CPU-swizzling 1024 tiles once per palette change instead of
+per primitive, and skip `DSP_FlushDataCache` per tile.

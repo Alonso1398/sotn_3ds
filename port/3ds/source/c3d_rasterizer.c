@@ -1513,7 +1513,8 @@ void Sotn3dsGpuPresent(void) {
                                 extern unsigned g_Sotn3dsTWords;
                                 Sotn3dsTrace(
                                     "PERF4 envs=%u multi=%u calls=%u "
-                                    "words=%u pushus=%.2f",
+                                    "words=%u pushus=%.2f tiles=%u "
+                                    "fulls=%u dirty=%u",
                                     g_Sotn3dsTPrimEnvs,
                                     g_Sotn3dsTMultiDispatch,
                                     g_Sotn3dsTPushCalls, g_Sotn3dsTWords,
@@ -1521,7 +1522,8 @@ void Sotn3dsGpuPresent(void) {
                                         (double)pust_ticks * 1000.0 /
                                             268111856.0 * 1000.0 /
                                             (double)g_Sotn3dsTPushCalls :
-                                        0.0);
+                                        0.0,
+                                    bud_tiles, bud_fulls, dbg_dirty);
                             }
                             g_Sotn3dsTPrimEnvs = 0;
                             g_Sotn3dsTMultiDispatch = 0;
