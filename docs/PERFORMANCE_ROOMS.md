@@ -643,3 +643,33 @@ If the water room is now fast, the diagnosis is confirmed. If it is still slow
 and `evict` is large, the next step is to stop the working set from exceeding
 the cache (bigger `MAX_TEX`, or 4/8-bit index textures with the CLUT applied in
 the fragment stage).
+
+## Perf17 result: 10 -> 20 fps (the stall was real), and what is left
+
+```
+PERF4 ... pushus=73.36 tiles=1140 fulls=84 dirty=60 evict=84 texsync=0
+PERF  fps=19 cmds=62 verts=2160 tex=160 hit=6865 miss=77 ovf=77 | loop=53.1 press=15.6
+```
+
+- `texsync = 0`: the `C3D_FrameSync()` stall is gone (that was worth 10 -> 20 fps);
+- `pushus` fell from 182 to ~73 us, so the remaining per-primitive cost is smaller
+  but still there;
+- `evict = 61..85/s` = **~4 evictions per frame**, again with `tex = 160/160`,
+  i.e. the cache cannot hold this room's working set.
+
+Each eviction is now cheap *in stalls* but still builds a new texture:
+`C3D_TexInit` (256 KB) + full page decode + `C3D_TexUpload` - about 1 MB of
+texture uploads per frame, which is the ~25 ms that remains.
+
+Why the working set is so large: the cache key is
+`(tpage, clut, variant, window)`, and this room multiplies all four -
+several pages, several CLUTs, `variant` 1 and 2 for mixed CLUTs
+(`two=38..54/s`), and distinct texture windows (the water sets them often).
+
+Perf18 raises `MAX_TEX` 160 -> 240 (60 MB of textures, and the init-failure path
+is already handled) so the working set fits and the churn should disappear. If
+`evict` drops to ~0 the room should reach 60 fps; if evictions persist, the next
+step is to shrink entries instead of adding more (4/8-bit index textures with the
+CLUT baked at draw time is not possible on PICA200 - no dependent texture reads -
+so the realistic option is fewer distinct keys: e.g. drop `variant` by drawing
+mixed CLUTs with the STP mask only, and normalise trivial texture windows).

@@ -32,7 +32,12 @@ static unsigned bud_frames;
 static unsigned bud_stereo; // frames that ran the two-eye pass
 #define MAX_VTX 65536
 #define MAX_CMD 8192
-#define MAX_TEX 160
+// 160 entries was not enough for rooms whose working set spans several pages x
+// CLUTs x STP variants x texture windows: the cache evicted ~4 times per frame
+// and every eviction builds a new 256 KB texture (init + full decode + upload).
+// Memory: MAX_TEX * 256 KB. 240 entries = 60 MB, acceptable on New 3DS; the
+// texture init failure path is already handled.
+#define MAX_TEX 240
 
 typedef struct {
     int x, y;
