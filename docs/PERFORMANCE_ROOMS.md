@@ -593,3 +593,53 @@ before (signature 0 is one entry per page/palette).
 
 `dist/SOTN3DSGPU-Perf16-WinKey.3dsx` is the build to test; `primskip.txt` still
 works for further bisecting if needed.
+
+## Research conclusion and the fix implemented (Perf17)
+
+### What the numbers force
+
+```
+tick_us = 0.25           the clock is cheap -> pushus is real
+pushus = 182 us x 400 pushes/frame = 72.8 ms   (the frame is ~83 ms)
+hits/frame = 358, misses/frame = 4, ovf/frame = 4, tex = 160/160
+fulls/s = 48 -> 4 full-page decodes per frame
+```
+
+1. The 4 misses per frame **cannot** be the decodes: with the cache at 160/160
+   and every entry used this frame, the LRU finds no victim and returns *before*
+   decoding (`return 0`), so those 4 primitives draw with the white texture. That
+   is a separate visual bug, not the cost.
+2. The 4 full-page decodes come instead from `mark_textures_dirty`'s palette
+   branch (`t->dirty = 2`) when the page is not yet initialised - palette writes
+   for pages that are about to be used.
+3. The remaining ~170 us per push is **not** decode work (5-6 ms/frame total).
+   Since `primskip=1` (skipping `get_texture`) restores 60 fps, the cost is
+   inside `get_texture` - and the only thing there that can cost tens of
+   milliseconds is the **`C3D_FrameSync()` on eviction**.
+
+`C3D_FrameSync()` waits for the GPU to finish everything queued. A room whose
+working set exceeds the 160-entry cache evicts several times per frame, and each
+eviction stalled the pipeline: 4 stalls x ~15 ms is exactly the missing 60-70 ms.
+It never appeared in any counter because it was not one.
+
+### The fix
+
+Evicted textures are no longer freed under a GPU stall. The handle is parked in a
+small ring (`pending_delete`, 16 slots) with a two-frame countdown and released
+in `process_pending_deletes()` right after `C3D_FrameEnd`, by which time the GPU
+has certainly moved past it. If the ring is ever full the old behaviour is kept
+as a fallback (and counted).
+
+New report fields:
+
+```
+PERF4 ... evict=… texsync=…
+```
+
+- `evict` = evictions per second (expected: several per frame in that room);
+- `texsync` = evictions that still needed a stall (expected: 0).
+
+If the water room is now fast, the diagnosis is confirmed. If it is still slow
+and `evict` is large, the next step is to stop the working set from exceeding
+the cache (bigger `MAX_TEX`, or 4/8-bit index textures with the CLUT applied in
+the fragment stage).

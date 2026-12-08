@@ -126,6 +126,8 @@ static unsigned dbg_class_calls, dbg_class_entries;
 // Primitives that needed the two-pass split (mixed opaque/STP CLUT), and the
 // total draws issued - the two numbers that show a doubling.
 static unsigned dbg_two_pass, dbg_draws;
+// Evictions that had to delete a texture, and how many needed a GPU stall.
+static unsigned dbg_evict, dbg_texsync;
 // Game-frame timing filled by the game loop (src/dra/42398.c): the two parts of
 // the frame that are NOT our present, so a slow room can be attributed.
 unsigned long long g_Sotn3dsTUpdate, g_Sotn3dsTRender;
@@ -352,6 +354,43 @@ static void decode_tile_fast(TexCache* t, int tex_x, int tex_y, u32 p[64]) {
 // Lets the expensive part be isolated without a rebuild per test.
 static int g_prim_skip;
 
+// Textures evicted during a frame cannot be freed immediately: with
+// C3D_FRAME_NONBLOCK the GPU may still be drawing with them, and freeing them
+// required a full C3D_FrameSync() - tens of milliseconds, several times per
+// frame in rooms whose working set exceeds the cache. Park the handle instead
+// and release it a couple of frames later.
+typedef struct {
+    C3D_Tex tex;
+    int frames_left;
+} PendingTexDelete;
+#define MAX_PENDING_DELETE 16
+static PendingTexDelete pending_delete[MAX_PENDING_DELETE];
+static int pending_delete_count;
+
+static int queue_texture_delete(const C3D_Tex* tex) {
+    if (pending_delete_count >= MAX_PENDING_DELETE) {
+        return 0;
+    }
+    pending_delete[pending_delete_count].tex = *tex;
+    pending_delete[pending_delete_count].frames_left = 2;
+    pending_delete_count++;
+    return 1;
+}
+
+static void process_pending_deletes(void) {
+    int i = 0;
+
+    while (i < pending_delete_count) {
+        if (--pending_delete[i].frames_left > 0) {
+            i++;
+            continue;
+        }
+        C3D_TexDelete(&pending_delete[i].tex);
+        pending_delete[i] = pending_delete[pending_delete_count - 1];
+        pending_delete_count--;
+    }
+}
+
 static int clut_mask_class(u16 tpage, u16 clut) {
     dbg_class_calls++;
     int depth = (tpage >> 7) & 3;
@@ -464,11 +503,16 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
                 dbg_ovf++;
                 return 0;
             }
-            // NONBLOCK frames may still reference this texture. Wait for
-            // the GPU before freeing; menu/character-select loads can evict
-            // many pages and crashed in C3Di_SetTex otherwise.
-            C3D_FrameSync();
-            C3D_TexDelete(&textures[victim].tex);
+            // NONBLOCK frames may still reference this texture, so it cannot
+            // be freed immediately - but stalling the GPU here (the old
+            // C3D_FrameSync) costs tens of ms and happens several times per
+            // frame when the cache is too small for a room.
+            dbg_evict++;
+            if (!queue_texture_delete(&textures[victim].tex)) {
+                dbg_texsync++;
+                C3D_FrameSync();
+                C3D_TexDelete(&textures[victim].tex);
+            }
             id = victim;
             dbg_ovf++;
         } else {
@@ -1591,7 +1635,7 @@ void Sotn3dsGpuPresent(void) {
                                 Sotn3dsTrace(
                                     "PERF4 envs=%u multi=%u calls=%u "
                                     "words=%u pushus=%.2f tiles=%u "
-                                    "fulls=%u dirty=%u",
+                                    "fulls=%u dirty=%u evict=%u texsync=%u",
                                     g_Sotn3dsTPrimEnvs,
                                     g_Sotn3dsTMultiDispatch,
                                     g_Sotn3dsTPushCalls, g_Sotn3dsTWords,
@@ -1600,7 +1644,8 @@ void Sotn3dsGpuPresent(void) {
                                             268111856.0 * 1000.0 /
                                             (double)g_Sotn3dsTPushCalls :
                                         0.0,
-                                    bud_tiles, bud_fulls, dbg_dirty);
+                                    bud_tiles, bud_fulls, dbg_dirty,
+                                    dbg_evict, dbg_texsync);
                             }
                             g_Sotn3dsTPrimEnvs = 0;
                             g_Sotn3dsTMultiDispatch = 0;
@@ -1630,6 +1675,7 @@ void Sotn3dsGpuPresent(void) {
                 }
             }
             dbg_hits = dbg_misses = dbg_decodes = dbg_uploads = dbg_dirty = 0;
+            dbg_evict = dbg_texsync = 0;
             dbg_ovf = 0;
             dbg_class_calls = dbg_class_entries = dbg_two_pass = 0;
         }
@@ -1845,6 +1891,7 @@ void Sotn3dsGpuPresent(void) {
         }
     }
     C3D_FrameEnd(0);
+    process_pending_deletes();
     C3D_FrameReset();
     // Removing the per-frame replay fflush also removed its accidental
     // pacing. Wait for the display's next VBlank so the game runs at its
