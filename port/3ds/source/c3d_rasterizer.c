@@ -372,7 +372,10 @@ static int queue_texture_delete(const C3D_Tex* tex) {
         return 0;
     }
     pending_delete[pending_delete_count].tex = *tex;
-    pending_delete[pending_delete_count].frames_left = 2;
+    // Three frames: the texture was last used this frame, C3D_FrameEnd only
+    // submits, and the present waits one vblank per frame - so by the time the
+    // countdown expires the GPU has provably moved past it.
+    pending_delete[pending_delete_count].frames_left = 3;
     pending_delete_count++;
     return 1;
 }
