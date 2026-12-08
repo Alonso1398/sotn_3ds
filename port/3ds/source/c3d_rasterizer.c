@@ -334,6 +334,15 @@ static void decode_tile_fast(TexCache* t, int tex_x, int tex_y, u32 p[64]) {
 // Classify the CLUT a textured primitive samples: 1 = no STP bits (the prim
 // behaves exactly like an opaque one), 2 = every non-cutout entry has STP
 // (whole-primitive blending is correct), 3 = mixed (needs the two-pass split).
+// Practical bisect switch for the slow-room investigation, read once at boot
+// from sdmc:/3ds/sotn/primskip.txt:
+//   0 = normal
+//   1 = skip texture lookups (no cache scan, no decode)
+//   2 = skip geometry building (no vertex writes)
+//   3 = both: the primitive is still parsed, then discarded
+// Lets the expensive part be isolated without a rebuild per test.
+static int g_prim_skip;
+
 static int clut_mask_class(u16 tpage, u16 clut) {
     dbg_class_calls++;
     int depth = (tpage >> 7) & 3;
@@ -368,6 +377,9 @@ static int clut_mask_class(u16 tpage, u16 clut) {
 
 static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
     (void)raw;
+    if (g_prim_skip & 1) {
+        return -1; // bisect: no cache lookups, no decode
+    }
     // Textured primitives overwhelmingly reuse the previous page/CLUT.
     // Avoid the full cache scan on that hit (24k+ get_texture calls/s).
     static u16 last_tpage = 0xFFFF, last_clut;
@@ -539,6 +551,7 @@ static GpuVertex* bverts;
 static TexCache map_cache;
 static C3D_BufInfo bbuf;
 static int bcount;
+
 
 // Game-side hook: player position in map-tile units (room left/top plus the
 // sub-tile offset), or -1 if the map should not be shown. Weak so the
@@ -715,6 +728,9 @@ static void add_triangle(SwVertex a, SwVertex b, SwVertex c, int tex, int raw,
                          int textured, int ua, int va, int ub, int vb, int uc,
                          int vc, int alpha, int blend) {
     int modulate = !(textured && raw);
+    if (g_prim_skip & 2) {
+        return; // bisect: no vertex building
+    }
     int cr = modulate ? a.r : 255;
     int cg = modulate ? a.g : 255;
     int cb = modulate ? a.b : 255;
@@ -744,6 +760,9 @@ static SwVertex vertex_xy(u32 word, u32 color) {
 
 static void add_sprite(SwVertex o, int w, int h, int u, int v, int tex, int raw,
                        int textured, int alpha, int blend) {
+    if (g_prim_skip & 2) {
+        return; // bisect: no vertex building
+    }
     SwVertex a = o;
     SwVertex b = {o.x + w, o.y, 0, 0, o.r, o.g, o.b};
     SwVertex c = {o.x + w, o.y + h, 0, 0, o.r, o.g, o.b};
@@ -1266,8 +1285,29 @@ static void C3D_FrameReset(void) {
     }
 }
 
+static void LoadPrimSkip(void) {
+    FILE* f = fopen("sdmc:/3ds/sotn/primskip.txt", "r");
+    int v = 0;
+
+    if (!f) {
+        return;
+    }
+    if (fscanf(f, "%d", &v) == 1 && v >= 0 && v <= 3) {
+        g_prim_skip = v;
+        {
+            extern void Sotn3dsTrace(const char* fmt, ...)
+                __attribute__((weak));
+            if (Sotn3dsTrace) {
+                Sotn3dsTrace("primskip=%d", g_prim_skip);
+            }
+        }
+    }
+    fclose(f);
+}
+
 void Sotn3dsGpuInit(void) {
     printf("renderer: C3D GPU\n");
+    LoadPrimSkip();
     C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
     C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
     top = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);

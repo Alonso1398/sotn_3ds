@@ -516,3 +516,38 @@ PERF5 tick_us=…
   has been dominated by the clock, `pushus` is meaningless, and the real 73 ms
   must be located with frame-level accounting only (e.g. count calls and bytes,
   not microseconds).
+
+## Practical bisect instead of more logs (Perf15)
+
+Eleven measurement rounds produced a contradiction (the push measures ~180 us
+per primitive while its code is trivial and the decode counters are small), so
+the next step is **isolation, not instrumentation**.
+
+`SOTN3DSGPU-Perf15` reads a switch once at boot from
+
+```
+sdmc:/3ds/sotn/primskip.txt        (a single digit)
+```
+
+| value | behaviour inside `C3D_PushPrimImpl` |
+|---|---|
+| `0` | normal |
+| `1` | texture lookups skipped (`get_texture` returns -1: no cache scan, no decode) |
+| `2` | geometry building skipped (`add_triangle`/`add_sprite` return immediately: no vertex writes) |
+| `3` | both: the primitive is parsed, then discarded |
+
+The primitive still reports its correct consumed length in every mode, so the
+packet walk is unchanged - which is the point: it separates *parsing/walking*
+from *texture* from *vertex building*, with no rebuild between tests.
+
+Procedure (one session, editing the file and restarting):
+
+1. `0` - confirm the room is still slow (baseline);
+2. `1` - if it becomes fast, the cost is the texture path (cache scan/decode);
+3. `2` - if it becomes fast, the cost is vertex building (writes to the
+   `linearAlloc` vertex buffers, i.e. uncached memory);
+4. `3` - if *this* is still slow, neither of the above is the cost and it is the
+   packet walk itself - which would point at psyz, not at the renderer.
+
+The switch reports itself in the trace as `primskip=N`, so the log confirms it
+was read.
