@@ -706,3 +706,30 @@ Expected: `evict` near zero, `tiles` far lower, and the per-primitive cost
 collapsing with it. If `evict` is still non-zero at 240 entries, the next lever
 is `variant` (drop the two-pass mixed-CLUT split by encoding STP in the alpha
 channel, which halves the key space again).
+
+## Perf19 -> still 20 fps: decoding per primitive, not per frame
+
+The remaining cost is that `get_texture()` decodes **inline, per primitive**.
+That was a deliberate design ("decode on use": content cannot be one frame
+ahead) but it means:
+
+- a palette animation marks the page dirty, and then *every* primitive that
+  references it re-decodes it in the same frame;
+- a flapping texture window does the same, once per mismatch;
+- the work is therefore proportional to primitives, not to pages - exactly the
+  shape of the 20 fps room (400 prims/frame, ~4 pages, but decodes following the
+  prims).
+
+Perf20 moves the decode to the **frame flush**:
+
+- `get_texture()` only creates/matches entries and marks them dirty;
+- `draw_top_scene()` walks the cache once, and for every texture used this frame
+  that is dirty it decodes it **once**, then flushes it.
+
+So the decode cost per frame is bounded by the number of dirty *pages in use*
+(a handful), not by the number of primitives - and it is still correct: VRAM
+writes recorded after a primitive only make the decoded page newer, never
+stale, because the decode happens after all recording.
+
+`Perf20` should be measured together with `evict`, `tiles` and `pushus`: if
+`pushus` collapses and `tiles` stays roughly constant, the fix landed.

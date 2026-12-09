@@ -584,11 +584,11 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
         last_clut = clut;
         last_variant = variant;
         last_id = id;
-        decode_texture_rect(t);
-    } else if (textures[id].dirty) {
-        // Decode at the moment a primitive references the page. This matches
-        // software rasterization timing: content cannot be one frame ahead.
-        decode_texture_rect(&textures[id]);
+        // Decoding is deferred to the frame flush (see draw_top_scene). Doing it
+        // here means once per *primitive*, and a room whose texture window
+        // flaps - or whose palette animates - paid a full page decode per use.
+        // One decode per texture per frame is both bounded and enough: VRAM
+        // writes that happened after recording are then picked up as well.
     }
     return id;
 #endif
@@ -1525,7 +1525,16 @@ static void draw_top_scene(C3D_RenderTarget* tgt, C3D_BufInfo* info,
     }
     for (int i = 0; i < texture_count; i++) {
         TexCache* t = &textures[i];
-        if (t->used && t->needs_flush && t->last_used_frame == gpu_frame) {
+        if (!t->used || t->last_used_frame != gpu_frame) {
+            continue;
+        }
+        if (t->dirty) {
+            // Frame-level decode: at most once per texture per frame, however
+            // many primitives referenced it and however often the window or the
+            // palette changed during recording.
+            decode_texture_rect(t);
+        }
+        if (t->needs_flush) {
             flush_texture(t);
         }
     }
