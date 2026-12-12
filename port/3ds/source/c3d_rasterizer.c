@@ -82,6 +82,7 @@ typedef struct {
     u64 pending_tiles[16]; // 32x32 page tiles needing decode (1024 tiles)
     int tile_pending;
     unsigned last_used_frame;
+    u8 referenced; // CLOCK second-chance bit
     u8 needs_flush; // decoder wrote data; flush once before this frame's draws
     u8 flush_full;  // full upload: C3D_TexFlush; else flush the tile range
     u16 flush_first, flush_last;
@@ -144,6 +145,7 @@ static unsigned dbg_texfail; // C3D_TexInit failures (out of linear memory)
 static u64 census_key[CENSUS_SLOTS];
 static u32 census_frame_of[CENSUS_SLOTS];
 static unsigned census_used, census_frame_count, census_peak;
+static unsigned census_sec, census_sec_count;
 static unsigned dbg_evict_age_sum, dbg_evict_age_n;
 
 static void census_touch(u32 key) {
@@ -153,6 +155,7 @@ static void census_touch(u32 key) {
             if (census_frame_of[h] != gpu_frame) {
                 census_frame_of[h] = gpu_frame;
                 census_frame_count++;
+                census_sec_count++;
             }
             return;
         }
@@ -167,6 +170,7 @@ static void census_touch(u32 key) {
                 census_frame_of[h] = gpu_frame;
                 census_used++;
                 census_frame_count++;
+                census_sec_count++;
                 return;
             }
         }
@@ -506,6 +510,7 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
         textures[last_id].variant == variant &&
         textures[last_id].win_sig == win) {
         textures[last_id].last_used_frame = gpu_frame;
+        textures[last_id].referenced = 1;
         return last_id;
     }
 #if defined(SOTN3DS_GPU_PERF)
@@ -543,6 +548,7 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
             textures[i].win_sig == win) {
             id = i;
             textures[i].last_used_frame = gpu_frame;
+            textures[i].referenced = 1;
             last_tpage = tpage;
             last_clut = clut;
             last_variant = variant;
@@ -555,14 +561,27 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
         dbg_misses++;
         if (texture_count >= MAX_TEX) {
             int victim = -1;
-            unsigned oldest = ~0u;
-            for (int i = 0; i < texture_count; i++) {
-                if (!textures[i].used) continue;
-                if (textures[i].last_used_frame == gpu_frame) continue;
-                if (textures[i].last_used_frame < oldest) {
-                    oldest = textures[i].last_used_frame;
+            // CLOCK / second-chance instead of LRU. LRU is worst-case for a
+            // *cyclic* working set - it evicts precisely the entry that is
+            // needed next - and this room cycles palettes (keys keep growing
+            // over a session while each frame only needs ~100). Second chance
+            // gives every recently-used entry one more round before eviction.
+            static int clock_hand;
+            for (int pass = 0; pass < 3 && victim < 0; pass++) {
+                for (int n = 0; n < texture_count; n++) {
+                    int i = (clock_hand + n) % texture_count;
+                    if (!textures[i].used) continue;
+                    if (textures[i].last_used_frame == gpu_frame) continue;
+                    if (textures[i].referenced && pass == 0) {
+                        textures[i].referenced = 0; // second chance
+                        continue;
+                    }
                     victim = i;
+                    break;
                 }
+            }
+            if (victim >= 0) {
+                clock_hand = (victim + 1) % (texture_count ? texture_count : 1);
             }
             if (victim < 0) {
                 // Cache full and every entry used this frame: return -1 (white
@@ -597,6 +616,7 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
         t->dirty = 2;
         t->updates = 0;
         t->last_used_frame = gpu_frame;
+        t->referenced = 1;
         t->tile_pending = 0;
         t->needs_flush = 0;
         t->flush_full = 0;
@@ -1756,10 +1776,11 @@ void Sotn3dsGpuPresent(void) {
                                     Sotn3dsTrace(
                                         "PERF6 novictim=%u texfail=%u "
                                         "parked=%d tex=%d keys=%u peak=%u "
-                                        "age=%.1f free=%uK",
+                                        "keys_sec=%u age=%.1f free=%uK",
                                         dbg_novictim, dbg_texfail,
                                         pending_delete_count, texture_count,
                                         census_used, census_peak,
+                                        census_sec_count,
                                         dbg_evict_age_n ?
                                             (double)dbg_evict_age_sum /
                                                 dbg_evict_age_n :
@@ -1801,6 +1822,8 @@ void Sotn3dsGpuPresent(void) {
             dbg_evict = dbg_texsync = 0;
             dbg_novictim = 0;
             dbg_texfail = 0;
+            census_sec_count = 0;
+            census_sec++;
             dbg_evict_age_sum = dbg_evict_age_n = 0;
             dbg_ovf = 0;
             dbg_class_calls = dbg_class_entries = dbg_two_pass = 0;

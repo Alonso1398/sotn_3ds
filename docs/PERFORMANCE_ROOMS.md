@@ -970,3 +970,36 @@ Reading it after a re-entry:
 | `parked` at 32 and growing | deletes not draining | (fixed by the start-of-frame drain; count confirms) |
 | `evict`/`fulls` ~4/frame again, `free` healthy | cache too small after other rooms | raise `MAX_TEX` / smaller entries |
 | everything healthy, low fps | not the cache | look at `press`/`otag` |
+
+## Re-entry lag: it is an LRU cliff, fixed with CLOCK (Perf29)
+
+Log after leaving and re-entering the water room:
+
+```
+PERF6 novictim=0 texfail=0 parked=8 tex=200 keys=830 peak=99 age=0.0 free=1924K
+PERF4 pushus=74 fulls=85 evict=85 texsync=0      fps 20-22
+```
+
+- **`texfail=0`** -> not out of linear memory (that theory is dead);
+- **`parked=8`** -> the deferred-delete ring is not accumulating;
+- `tex=200` (full), **`peak=99`** keys per frame but **`keys=830`** distinct over
+  the session, and `evict == fulls == 85/s` -> ~4 full page builds per frame.
+
+A per-frame working set of 99 inside a 200-entry cache should never evict, yet
+it evicts 4 times per frame. That is the classic **LRU behaviour on a cyclic
+working set**: the access order rotates (the falling-water palettes cycle), and
+LRU discards exactly the entry that is needed next, so every frame re-creates a
+few pages and the cycle repeats forever. On first entry the cache happens to hold
+the set; after visiting other rooms the rotation phase differs, and it thrashes.
+
+Fix: **CLOCK / second-chance eviction** instead of LRU. Each cache entry keeps a
+`referenced` bit (set on every lookup); the victim scan walks from a moving hand
+and clears bits, evicting the first entry that has not been used this frame and
+was not referenced in the previous sweep. A recently used entry therefore gets
+one more round before being discarded, which is exactly what a cyclic pattern
+needs.
+
+New field: `keys_sec=` (distinct keys touched in the last second - the churn
+metric). If CLOCK alone is not enough, `keys_sec >> peak` proves the palette
+rotation and the next lever is smaller entries (`GPU_RGBA5551`) so the cache can
+hold the whole cycle.
