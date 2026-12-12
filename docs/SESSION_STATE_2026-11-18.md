@@ -9,7 +9,7 @@
 ## Stable build (2026-11-22)
 
 `dist/SOTN3DSGPU.3dsx` (and the SD copy `dist/sd/3ds/sotn/SOTN3DS.3dsx`,
-same md5 `edea779b64d5`, promoted 2026-12) contains, verified on hardware:
+same md5 `8256c19a628a`, promoted 2026-12) contains, verified on hardware:
 
 - **60 fps** GPU renderer (C3D, NONBLOCK, flush coalescing/range), audio
   (XA batching, loops, voices), HOME close/exit.
@@ -64,7 +64,11 @@ Three separate causes, found by measurement:
    so an LRU with no slack thrashes. `MAX_VTX` was 65536 (10 MB across four
    vertex buffers) for a measured peak of ~2300 vertices; dropping it to 16384
    returned 13 MB, which paid for `MAX_TEX` 160 -> 200 (101 slots of slack).
-   Evictions then stop entirely: `miss=0 evict=0 fulls=0`.
+   Evictions then stop entirely: `miss=0 evict=0 fulls=0`... except on
+   **re-entry** into the room, where LRU is pathological for a *cyclic* working
+   set (it evicts exactly the entry needed next). Eviction is now **CLOCK /
+   second-chance** (`referenced` bit + moving hand), which fixed the re-entry
+   thrash: `evict=0 fulls=0` again, 47-55 fps including re-entry.
 
 Do **not** change the decode timing: `docs/C3D_TEMPORAL_SKEW_RESEARCH.md` records
 that decode-on-use inside `get_texture()` is what keeps the player/weapon pages

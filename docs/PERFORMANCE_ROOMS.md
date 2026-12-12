@@ -1003,3 +1003,28 @@ New field: `keys_sec=` (distinct keys touched in the last second - the churn
 metric). If CLOCK alone is not enough, `keys_sec >> peak` proves the palette
 rotation and the next lever is smaller entries (`GPU_RGBA5551`) so the cache can
 hold the whole cycle.
+
+## Result: 47-55 fps in the water room, including re-entry (Perf29 promoted)
+
+Steady state with CLOCK eviction:
+
+```
+PERF4  pushus=18.5  tiles=47k  dirty=240  fulls=0  evict=0     fps 52-55
+PERF6  novictim=0  texfail=0  parked=0  tex=200  peak=99  free=4228K
+```
+
+- **`evict = fulls = 0`** - no page builds at all, before or after leaving and
+  re-entering the room;
+- `free` also improved (4.2 MB vs 1.9 MB) because second-chance keeps a slightly
+  smaller live set;
+- the dips that remain (37-50 fps) coincide with `dirty` spikes 690-790/s, i.e.
+  palette/window re-decodes of the tiles that hold content - the room's palette
+  animation; `tiles` ~45-50k/s steady;
+- first entry into the room still warms up for ~1-2 s (`fulls/evict` 61-88/s
+  while the cache fills), then settles.
+
+Promoted: `dist/SOTN3DSGPU.3dsx` md5 `8256c19a628a` (tracing still opt-in via
+`perf.txt`).
+
+Known small instrument bug: `keys_sec` reads 0 (the per-second counter is reset
+before it accumulates); the useful churn evidence is `keys` vs `peak` instead.
