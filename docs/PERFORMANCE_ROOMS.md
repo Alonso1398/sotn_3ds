@@ -838,3 +838,49 @@ Hazards listed but not yet touched: dead `invalidate_textures()` that deletes
 live handles; `flush_texture` deriving one range from scattered tiles (can flush
 a whole page); the `SYNCDRAW` failure path returning before `C3D_FrameReset()`;
 `MAX_VTX 65536` (2.6 MB x 4 buffers) being ~28x the measured peak.
+
+## Perf23 result and the census (Perf25)
+
+The safe partial-decode fixes restored correct rendering, and the log is now
+unambiguous (Perf23):
+
+```
+PERF4 envs=8417 calls=7410 words=32015 pushus=84.68 tiles=13704
+      fulls=77 dirty=95 evict=77 texsync=0
+PERF6 novictim=0
+PERF  fps=19 ... tex=160 | loop=54.3 press=19.2
+PERF2 otag=33.3
+```
+
+- `novictim = 0` -> nothing falls back to the white texture;
+- `evict == fulls == 77/s` = **4 full page builds per frame**, which is the whole
+  `otag` (33 ms); each is a 256 KB decode + upload;
+- so the remaining cost is purely "the cache is too small for this room's key
+  set", and the only question was how small.
+
+`PERF6` now answers that with a key census (`keys` distinct cumulative, `peak`
+distinct per frame, `age` = how recently the evicted victim was used) plus
+`linearSpaceFree()`:
+
+```
+PERF6 novictim=0 keys=… peak=… age=… free=…K
+```
+
+First reading (select screen, `MAX_TEX 200`): **`free=13716K`** - only 13 MB of
+linear heap left. That is why raising the cache had stopped helping: at 256 KB
+per entry the budget, not the algorithm, was the limit.
+
+`MAX_VTX` was 65536 (2.5 MB x 4 buffers = 10 MB) while the measured peak is
+~2300 vertices per frame, so it is now **16384** (7x headroom). `free` rose to
+**26772K** - 13 MB back for textures.
+
+### Notable user observation
+
+The room's water is **falling water** - many small waterfall quads, foreground and
+background, all using the same small sprite with different palettes. That fits the
+key-space explosion exactly: same page, many CLUTs, each `(page, clut)` pair a
+256 KB cache entry.
+
+Expected reading in that room: `peak` around or below 200 -> no evictions and
+60 fps; `peak > 200` -> the entry size must halve (`GPU_RGBA5551`, 5-5-5-1, which
+matches PS1 CLUT data exactly) before the cache can hold it.

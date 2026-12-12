@@ -30,9 +30,13 @@ static unsigned long long bud_loop;      // ms between present starts
 static unsigned long long bud_last_present;
 static unsigned bud_frames;
 static unsigned bud_stereo; // frames that ran the two-eye pass
-#define MAX_VTX 65536
+// Measured peak is ~2300 vertices per frame (PERF: verts=2100-2400), so 16384
+// leaves 7x headroom. At 40 B per vertex and four buffers (two eye buffers,
+// double-buffered) the old 65536 cost 10 MB of linear heap for geometry that is
+// never used; that memory is needed by the texture cache instead.
+#define MAX_VTX 16384
 #define MAX_CMD 8192
-#define MAX_TEX 160
+#define MAX_TEX 200
 
 typedef struct {
     int x, y;
@@ -132,6 +136,41 @@ static unsigned dbg_evict, dbg_texsync;
 // successful-eviction path, which made "ovf == miss" look like every miss
 // failed. Split: novictim = the miss could not be served (white texture).
 static unsigned dbg_novictim;
+// Key census: the number of DISTINCT (tpage, clut, variant) keys the frame
+// touches, which is what MAX_TEX has to hold. Without this, "raise the cache"
+// is guesswork.
+#define CENSUS_SLOTS 2048
+static u64 census_key[CENSUS_SLOTS];
+static u32 census_frame_of[CENSUS_SLOTS];
+static unsigned census_used, census_frame_count, census_peak;
+static unsigned dbg_evict_age_sum, dbg_evict_age_n;
+
+static void census_touch(u32 key) {
+    u32 h = (key * 2654435761u) & (CENSUS_SLOTS - 1);
+    for (unsigned i = 0; i < 16; i++, h = (h + 1) & (CENSUS_SLOTS - 1)) {
+        if (census_key[h] == key) {
+            if (census_frame_of[h] != gpu_frame) {
+                census_frame_of[h] = gpu_frame;
+                census_frame_count++;
+            }
+            return;
+        }
+        if (census_frame_of[h] == 0xFFFFFFFFu) { // empty (frame ids never hit it)
+            break;
+        }
+    }
+    if (census_used < CENSUS_SLOTS) {
+        for (unsigned i = 0; i < 16; i++, h = (h + 1) & (CENSUS_SLOTS - 1)) {
+            if (census_frame_of[h] == 0xFFFFFFFFu || census_frame_of[h] == 0) {
+                census_key[h] = key;
+                census_frame_of[h] = gpu_frame;
+                census_used++;
+                census_frame_count++;
+                return;
+            }
+        }
+    }
+}
 // Game-frame timing filled by the game loop (src/dra/42398.c): the two parts of
 // the frame that are NOT our present, so a slow room can be attributed.
 unsigned long long g_Sotn3dsTUpdate, g_Sotn3dsTRender;
@@ -448,6 +487,7 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
     }
     // Textured primitives overwhelmingly reuse the previous page/CLUT.
     // Avoid the full cache scan on that hit (24k+ get_texture calls/s).
+    census_touch((u32)tpage | ((u32)clut << 9) | ((u32)variant << 18));
     static u16 last_tpage = 0xFFFF, last_clut;
     static int last_id = -1, last_variant = -1;
     static u32 last_win = 0xFFFFFFFF;
@@ -1355,6 +1395,10 @@ static void C3D_ResetBuffer(void) {}
 static void C3D_FlushBuffer(void) {}
 static int C3D_ExequeSync(void) { return 0; }
 static void C3D_FrameReset(void) {
+    if (census_frame_count > census_peak) {
+        census_peak = census_frame_count;
+    }
+    census_frame_count = 0;
     vcount = 0;
     ccount = 0;
     // Runs right after the previous frame was presented, i.e. before this
@@ -1684,8 +1728,17 @@ void Sotn3dsGpuPresent(void) {
                                 extern void Sotn3dsTrace(const char* fmt, ...)
                                     __attribute__((weak));
                                 if (Sotn3dsTrace) {
-                                    Sotn3dsTrace("PERF6 novictim=%u",
-                                                 dbg_novictim);
+                                    Sotn3dsTrace(
+                                        "PERF6 novictim=%u keys=%u peak=%u "
+                                        "age=%.1f free=%uK",
+                                        dbg_novictim, census_used, census_peak,
+                                        dbg_evict_age_n ?
+                                            (double)dbg_evict_age_sum /
+                                                dbg_evict_age_n :
+                                            0.0,
+                                        (unsigned)((unsigned long)
+                                                       linearSpaceFree() >>
+                                                   10));
                                 }
                             }
                             }
@@ -1719,6 +1772,7 @@ void Sotn3dsGpuPresent(void) {
             dbg_hits = dbg_misses = dbg_decodes = dbg_uploads = dbg_dirty = 0;
             dbg_evict = dbg_texsync = 0;
             dbg_novictim = 0;
+            dbg_evict_age_sum = dbg_evict_age_n = 0;
             dbg_ovf = 0;
             dbg_class_calls = dbg_class_entries = dbg_two_pass = 0;
         }
