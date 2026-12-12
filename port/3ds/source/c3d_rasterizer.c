@@ -408,6 +408,12 @@ static void decode_tile_fast(TexCache* t, int tex_x, int tex_y, u32 p[64]) {
 // Lets the expensive part be isolated without a rebuild per test.
 static int g_prim_skip;
 
+// Per-second performance lines (PERF..PERF6) are emitted only when
+// sdmc:/3ds/sotn/perf.txt exists. Stable builds therefore write nothing during
+// play, while the same build becomes a measurement build by dropping a file on
+// the card - no separate artifact, no SD writes unless asked for.
+static int g_perf_trace;
+
 // Textures evicted during a frame cannot be freed immediately: with
 // C3D_FRAME_NONBLOCK the GPU may still be drawing with them, and freeing them
 // required a full C3D_FrameSync() - tens of milliseconds, several times per
@@ -1424,6 +1430,22 @@ static void C3D_FrameReset(void) {
     }
 }
 
+static void LoadPerfTrace(void) {
+    FILE* f = fopen("sdmc:/3ds/sotn/perf.txt", "r");
+
+    if (!f) {
+        return;
+    }
+    fclose(f);
+    g_perf_trace = 1;
+    {
+        extern void Sotn3dsTrace(const char* fmt, ...) __attribute__((weak));
+        if (Sotn3dsTrace) {
+            Sotn3dsTrace("perf tracing on (perf.txt present)");
+        }
+    }
+}
+
 static void LoadPrimSkip(void) {
     FILE* f = fopen("sdmc:/3ds/sotn/primskip.txt", "r");
     int v = 0;
@@ -1447,6 +1469,7 @@ static void LoadPrimSkip(void) {
 void Sotn3dsGpuInit(void) {
     printf("renderer: C3D GPU\n");
     LoadPrimSkip();
+    LoadPerfTrace();
     C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
     C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
     top = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
@@ -1660,7 +1683,7 @@ void Sotn3dsGpuPresent(void) {
             {
                 extern void Sotn3dsTrace(const char* fmt, ...)
                     __attribute__((weak));
-                if (Sotn3dsTrace) {
+                if (g_perf_trace && Sotn3dsTrace) {
                     Sotn3dsTrace("PERF5 tick_us=%.4f", tick_us);
                 }
             }
@@ -1669,7 +1692,7 @@ void Sotn3dsGpuPresent(void) {
             // One line per second: the numbers that identify a hot scene.
             extern void Sotn3dsTrace(const char* fmt, ...)
                 __attribute__((weak));
-            if (Sotn3dsTrace) {
+            if (g_perf_trace && Sotn3dsTrace) {
                 unsigned f = bud_frames ? bud_frames : 1;
                 // Time decomposition per frame, in ms:
                 //   loop  = wall clock between presents (the frame budget)
@@ -1692,7 +1715,7 @@ void Sotn3dsGpuPresent(void) {
                                      g_Sotn3dsTFrameCount : 1;
                     extern void Sotn3dsTrace(const char* fmt, ...)
                         __attribute__((weak));
-                    if (Sotn3dsTrace) {
+                    if (g_perf_trace && Sotn3dsTrace) {
                         extern unsigned long long g_Sotn3dsTDrawOTag,
                             g_Sotn3dsTEa7cc, g_Sotn3dsT1361;
                         Sotn3dsTrace(
@@ -1708,7 +1731,7 @@ void Sotn3dsGpuPresent(void) {
                         {
                             extern void Sotn3dsTrace(const char* fmt, ...)
                                 __attribute__((weak));
-                            if (Sotn3dsTrace) {
+                            if (g_perf_trace && Sotn3dsTrace) {
                                 extern unsigned g_Sotn3dsTWords;
                                 Sotn3dsTrace(
                                     "PERF4 envs=%u multi=%u calls=%u "
@@ -1727,7 +1750,7 @@ void Sotn3dsGpuPresent(void) {
                             {
                                 extern void Sotn3dsTrace(const char* fmt, ...)
                                     __attribute__((weak));
-                                if (Sotn3dsTrace) {
+                                if (g_perf_trace && Sotn3dsTrace) {
                                     Sotn3dsTrace(
                                         "PERF6 novictim=%u keys=%u peak=%u "
                                         "age=%.1f free=%uK",
@@ -1756,7 +1779,7 @@ void Sotn3dsGpuPresent(void) {
                     {
                         extern void Sotn3dsTrace(const char* fmt, ...)
                             __attribute__((weak));
-                        if (Sotn3dsTrace) {
+                        if (g_perf_trace && Sotn3dsTrace) {
                             Sotn3dsTrace(
                                 "PERF3 codes %u %u %u %u %u %u %u %u",
                                 dbg_code_hist[0], dbg_code_hist[1],

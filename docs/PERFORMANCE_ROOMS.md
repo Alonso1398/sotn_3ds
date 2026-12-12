@@ -926,3 +926,11 @@ entries" - and it showed the memory was there, just wasted on vertex buffers.
   the alternative is the `RGBA5551` halving, which is also more colour-accurate.
 - `press = 11.7-13.6 ms` of the 18 ms frame is now the largest single item;
   worth a look once anything else needs the headroom.
+
+## Promoted to stable (2026-12)
+
+`dist/SOTN3DSGPU.3dsx` (md5 `edea779b64d5`) is the water-room fix. The
+per-second `PERF*` instrumentation is **opt-in**: it only runs when
+`sdmc:/3ds/sotn/perf.txt` exists, so the stable build writes nothing to the SD
+during play while the same binary is still a measurement build when needed
+(verified both ways in Azahar: 0 PERF lines without the file, 192 with it).

@@ -9,7 +9,7 @@
 ## Stable build (2026-11-22)
 
 `dist/SOTN3DSGPU.3dsx` (and the SD copy `dist/sd/3ds/sotn/SOTN3DS.3dsx`,
-same md5 `4524e435efe0`, promoted 2026-11-23) contains, verified on hardware:
+same md5 `edea779b64d5`, promoted 2026-12) contains, verified on hardware:
 
 - **60 fps** GPU renderer (C3D, NONBLOCK, flush coalescing/range), audio
   (XA batching, loops, voices), HOME close/exit.
@@ -41,6 +41,45 @@ same md5 `4524e435efe0`, promoted 2026-11-23) contains, verified on hardware:
   chosen by the select's Version row (`MOD_MARIA_PSP`). Correct sprites
   (346-entry sheet indirection), attacks/specials, voices per dub (JP /
   PSP-English / PS1 copy), enemies with their own sounds, saves.
+
+## Fixed since the last promotion: the water-room slowdown (2026-12)
+
+`docs/PERFORMANCE_ROOMS.md` has the whole investigation. Short version: the
+Underground Caverns room with **falling water** (foreground and background, the
+same small sprite with many palettes) ran at 10-11 fps and now runs at **55-60**.
+Three separate causes, found by measurement:
+
+1. **`C3D_FrameSync()` on every texture-cache eviction** - a full GPU pipeline
+   stall, ~4 times per frame in that room. Evicted textures are now parked for
+   three frames and freed after `C3D_FrameEnd` (`queue_texture_delete` /
+   `process_pending_deletes`). 10 -> 20 fps.
+2. **Full 1024-tile page re-decodes triggered by any page write**: the bulk
+   `C3D_LoadImage` path passed `changed_cols == NULL`, so a palette write that
+   overlapped a CLUT row promoted every intersecting entry to a full re-decode
+   plus a 256 KB upload. It now reports the changed columns, decodes write
+   straight into the texture, and cache maintenance is one flush per written
+   span instead of one syscall per 8x8 tile. `pushus` 84 -> 8 us.
+3. **Cache size vs a drifting key set**: the room uses ~100 distinct texture
+   keys per frame but **827** distinct keys over a session (palette rotation),
+   so an LRU with no slack thrashes. `MAX_VTX` was 65536 (10 MB across four
+   vertex buffers) for a measured peak of ~2300 vertices; dropping it to 16384
+   returned 13 MB, which paid for `MAX_TEX` 160 -> 200 (101 slots of slack).
+   Evictions then stop entirely: `miss=0 evict=0 fulls=0`.
+
+Do **not** change the decode timing: `docs/C3D_TEMPORAL_SKEW_RESEARCH.md` records
+that decode-on-use inside `get_texture()` is what keeps the player/weapon pages
+in step with the queued primitives; decoding at the frame flush reintroduces the
+Maria/Alucard "shake", and deferring marked tiles caused black geometry.
+
+### Diagnostics are now opt-in
+
+Per-second performance lines (`PERF`, `PERF2`, `PERF3`, `PERF4`, `PERF5`,
+`PERF6`) are only emitted when **`sdmc:/3ds/sotn/perf.txt` exists**. The stable
+build writes nothing during play; the same build becomes a measurement build by
+touching that file (and `sdmc:/3ds/sotn/primskip.txt` still selects the
+0-3 primitive bisect modes). Boot/crash/transition traces (`MODULE open=…`,
+`GPU ot last_slot=…`) remain unconditional because they are event-driven and
+cheap.
 
 ## Fixed since the last promotion (2026-11-23)
 
