@@ -128,6 +128,10 @@ static unsigned dbg_class_calls, dbg_class_entries;
 static unsigned dbg_two_pass, dbg_draws;
 // Evictions that had to delete a texture, and how many needed a GPU stall.
 static unsigned dbg_evict, dbg_texsync;
+// dbg_ovf used to be incremented on BOTH the no-victim return and the
+// successful-eviction path, which made "ovf == miss" look like every miss
+// failed. Split: novictim = the miss could not be served (white texture).
+static unsigned dbg_novictim;
 // Game-frame timing filled by the game loop (src/dra/42398.c): the two parts of
 // the frame that are NOT our present, so a slow room can be attributed.
 unsigned long long g_Sotn3dsTUpdate, g_Sotn3dsTRender;
@@ -224,15 +228,17 @@ static void decode_tile_fast(TexCache* t, int tex_x, int tex_y, u32 p[64]);
 
 static void decode_texture_full(TexCache* t) {
     bud_fulls++;
-    static u32 tiled[256 * 256];
+    // Decode straight into the texture: the old version built a 256 KB static
+    // buffer and then copied it again with C3D_TexUpload (two 256 KB passes).
+    u32* base = (u32*)t->tex.data;
     for (int ty = 0; ty < 32; ty++) {
         for (int tx = 0; tx < 32; tx++) {
             u32 p[64];
             decode_tile_fast(t, tx * 8, ty * 8, p);
-            memcpy(&tiled[(ty * 32 + tx) * 64], p, sizeof(p));
+            memcpy(base + (ty * 32 + tx) * 64, p, sizeof(p));
         }
     }
-    C3D_TexUpload(&t->tex, tiled);
+    DSP_FlushDataCache(base, 256 * 256 * 4);
     t->initialized = 1;
     t->dirty = 0;
     t->needs_flush = 1;
@@ -280,7 +286,9 @@ static void decode_texture_rect(TexCache* t) {
             decode_tile_fast(t, tx * 8, ty * 8, p);
             u32* dst = base + (ty * 32 + tx) * 64;
             memcpy(dst, p, sizeof(p));
-            DSP_FlushDataCache(dst, sizeof(p));
+            // Cache maintenance is done once for the whole written span below:
+            // one svcFlushProcessDataCache per 8x8 tile was up to 1024 syscalls
+            // for a full page.
             int tile = ty * 32 + tx;
             if (!t->needs_flush || t->flush_full) {
                 t->flush_first = t->flush_last = tile;
@@ -293,6 +301,13 @@ static void decode_texture_rect(TexCache* t) {
     }
     t->dirty = 0;
     t->needs_flush = 1;
+    // One flush for the contiguous byte span just written (tiles are linear in
+    // the citro3d layout).
+    {
+        u32 first = (u32)(ty0 * 32 + tx0);
+        u32 last = (u32)((ty1 - 1) * 32 + (tx1 - 1));
+        DSP_FlushDataCache(base + first * 64, (last - first + 1) * sizeof(u32) * 64);
+    }
 }
 
 static void decode_tile_fast(TexCache* t, int tex_x, int tex_y, u32 p[64]) {
@@ -363,7 +378,7 @@ typedef struct {
     C3D_Tex tex;
     int frames_left;
 } PendingTexDelete;
-#define MAX_PENDING_DELETE 16
+#define MAX_PENDING_DELETE 32
 static PendingTexDelete pending_delete[MAX_PENDING_DELETE];
 static int pending_delete_count;
 
@@ -503,8 +518,11 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
                 }
             }
             if (victim < 0) {
-                dbg_ovf++;
-                return 0;
+                // Cache full and every entry used this frame: return -1 (white
+                // texture). Returning 0 hands back a real cache entry, i.e.
+                // silently draws an unrelated page.
+                dbg_novictim++;
+                return -1;
             }
             // NONBLOCK frames may still reference this texture, so it cannot
             // be freed immediately - but stalling the GPU here (the old
@@ -512,9 +530,10 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
             // frame when the cache is too small for a room.
             dbg_evict++;
             if (!queue_texture_delete(&textures[victim].tex)) {
+                // Never stall in the record path (that was the 10 fps bug).
+                // Dropping the delete leaks one texture instead of costing a
+                // pipeline flush.
                 dbg_texsync++;
-                C3D_FrameSync();
-                C3D_TexDelete(&textures[victim].tex);
             }
             id = victim;
             dbg_ovf++;
@@ -1079,17 +1098,29 @@ static void C3D_LoadImage(PS1_RECT* rect, u_long* data) {
     if (rect->h > 2 && rect->w > 0 && rect->x >= 0 && rect->y >= 0 &&
         rect->x + rect->w <= VRAM_W && rect->y + rect->h <= VRAM_H) {
         int changed = 0;
+        u64 changed_cols[16] = {0};
         for (int y = 0; y < rect->h; y++) {
             u16* dst = &vram[(rect->y + y) * VRAM_W + rect->x];
             const u16* srcrow = &src[y * rect->w];
             if (memcmp(dst, srcrow, (size_t)rect->w * sizeof(u16)) != 0) {
+                int x;
+                for (x = 0; x < rect->w; x++) {
+                    if (dst[x] != srcrow[x]) {
+                        int vx = rect->x + x;
+                        if ((unsigned)vx < VRAM_W) {
+                            changed_cols[vx >> 6] |= 1ULL << (vx & 63);
+                        }
+                    }
+                }
                 memcpy(dst, srcrow, (size_t)rect->w * sizeof(u16));
                 changed = 1;
             }
         }
         if (changed) {
             bud_ld += osGetTime() - ld_t0;
-            mark_textures_dirty(rect, NULL);
+            // Passing the column mask keeps CLUT-only writes on the partial
+            // (tile-precise) path instead of a full page re-decode.
+            mark_textures_dirty(rect, changed_cols);
             return;
         }
         bud_ld += osGetTime() - ld_t0;
@@ -1649,6 +1680,14 @@ void Sotn3dsGpuPresent(void) {
                                         0.0,
                                     bud_tiles, bud_fulls, dbg_dirty,
                                     dbg_evict, dbg_texsync);
+                            {
+                                extern void Sotn3dsTrace(const char* fmt, ...)
+                                    __attribute__((weak));
+                                if (Sotn3dsTrace) {
+                                    Sotn3dsTrace("PERF6 novictim=%u",
+                                                 dbg_novictim);
+                                }
+                            }
                             }
                             g_Sotn3dsTPrimEnvs = 0;
                             g_Sotn3dsTMultiDispatch = 0;
@@ -1679,6 +1718,7 @@ void Sotn3dsGpuPresent(void) {
             }
             dbg_hits = dbg_misses = dbg_decodes = dbg_uploads = dbg_dirty = 0;
             dbg_evict = dbg_texsync = 0;
+            dbg_novictim = 0;
             dbg_ovf = 0;
             dbg_class_calls = dbg_class_entries = dbg_two_pass = 0;
         }

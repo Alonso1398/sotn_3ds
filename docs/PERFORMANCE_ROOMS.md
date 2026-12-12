@@ -773,3 +773,68 @@ is to mark all tiles when `twin_*` is not the identity.
 
 Smoke-tested in Azahar: boots, runs the game loop at 60 fps on the select screen,
 and our trace/PERF lines come out of the emulated SD.
+
+## Review findings (subagent, 2026-12) and the safe fixes (Perf23)
+
+An independent review of the texturing pipeline corrected the diagnosis in two
+ways and listed the latent hazards. The corrections matter because two of my
+earlier conclusions were wrong:
+
+1. **`dbg_ovf` was a misleading counter**: it was incremented on *both* the
+   no-victim return and the successful-eviction path. And in every log
+   `fulls == evict`, which can only happen if the evictions **succeed** (the
+   no-victim path returns before decoding). So the room is *thrashing at
+   capacity*, not falling back to the white texture - my earlier reading was an
+   artefact. Counters are now split (`ovf` = full-and-evicted, `novictim`).
+2. **`get_texture()` returned `0` on the no-victim path**, which is a *real*
+   cache entry - it silently drew an unrelated page. It returns `-1` (the white
+   texture) now.
+
+### Why the shake happened (documented invariant I had violated)
+
+`docs/C3D_TEMPORAL_SKEW_RESEARCH.md` records that **decode-on-use inside
+`get_texture()` is what fixed the Alucard/Maria "shake"** - a one-frame texture
+skew: the player/weapon pages are rewritten every frame, and the queued
+primitives belong to the previous frame. Moving the decode to the frame flush
+(Perf20) re-introduced exactly that skew; the tile-precise attempt (Perf21) then
+left unmarked tiles transparent, i.e. black geometry. Both reverted.
+
+### The safe fixes landed in Perf23 (timing preserved)
+
+- **bulk `C3D_LoadImage` now reports which columns changed** (`changed_cols`
+  was `NULL` on that path). Any page/sprite write overlapping a CLUT row used to
+  promote every intersecting cache entry to a full 1024-tile re-decode plus a
+  256 KB upload - that is the mechanism that turned palette traffic into ~8 ms
+  page builds. Now those writes take the partial (tile-precise) path.
+- **one cache flush per written span** instead of one `svcFlushProcessDataCache`
+  per 8x8 tile (up to 1024 syscalls per page).
+- **`decode_texture_full` writes straight into the texture** instead of building
+  a 256 KB temp buffer and call `C3D_TexUpload` (two 256 KB passes).
+- **never stall in the record path**: if the deferred-delete ring is full the
+  texture is leaked (counted) instead of calling `C3D_FrameSync`; ring 16 -> 32.
+
+### What the review says to do next (in order)
+
+1. **Census, no behaviour change**: a 1024-entry open-addressing table in
+   `get_texture()` counting distinct `(tpage, clut, variant, window)` keys, the
+   peak per frame, victim reuse age, and `linearSpaceFree()` - one `PERF6` line.
+   It answers whether the room needs "more capacity" or "cheaper entries".
+2. **`GPU_RGBA5551` for page textures** (16bpp, 5-5-5-1 = exactly PS1 CLUT
+   format, half the memory and upload bandwidth, and it makes the colours *more*
+   correct than the current `<<3` expansion). Requires: a u16 packer instead of
+   `ps1_to_rgba8`, a re-derived Morton swizzle at 4-byte-word granularity (the
+   current table is Z-order over 64 32-bit texels; at 16bpp a tile is 32 words
+   over a 4x8 grid), 128-byte tile strides in `flush_texture`, and validation
+   with the existing `c3d_checker_test` target *before* the game.
+3. **Write-path redesign (I1-5)**: a single `tex_begin_write()` choke point that
+   *versions* (allocates a new `C3D_Tex`) when the entry was used in the
+   possibly-in-flight frame, one decode pass inside `[FrameBegin, FrameEnd]`,
+   and a persistent `decoded_tiles` mask so a tile is never sampled before it is
+   decoded. This is the change that makes the whole shake/black class
+   impossible, and it makes cache capacity much less critical.
+4. Then key-space hygiene (window canonicalisation) only if the census says so.
+
+Hazards listed but not yet touched: dead `invalidate_textures()` that deletes
+live handles; `flush_texture` deriving one range from scattered tiles (can flush
+a whole page); the `SYNCDRAW` failure path returning before `C3D_FrameReset()`;
+`MAX_VTX 65536` (2.6 MB x 4 buffers) being ~28x the measured peak.
