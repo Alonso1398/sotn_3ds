@@ -884,3 +884,45 @@ key-space explosion exactly: same page, many CLUTs, each `(page, clut)` pair a
 Expected reading in that room: `peak` around or below 200 -> no evictions and
 60 fps; `peak > 200` -> the entry size must halve (`GPU_RGBA5551`, 5-5-5-1, which
 matches PS1 CLUT data exactly) before the cache can hold it.
+
+## SOLVED: the water room is at 55-60 fps (Perf25)
+
+```
+PERF6 novictim=0 keys=827 peak=99 age=0.0 free=1668K
+PERF4 pushus=8.67 tiles=11510 fulls=0 dirty=488 evict=0 texsync=0
+PERF  fps=56 cmds=55 tex=200 hit=20050 miss=0 ovf=0 | loop=18.1 press=11.7
+```
+
+`miss = 0`, `ovf = 0`, `evict = 0`, `fulls = 0` - **zero page builds per
+frame**, where the room used to do 4 per frame at 8 ms each.
+
+### What actually fixed it, in order of contribution
+
+1. **Removing the GPU stall on eviction** (`C3D_FrameSync` per eviction): 10 -> 20 fps.
+   A texture that the in-flight frame may still read is now parked for three
+   frames and freed after `C3D_FrameEnd` instead of stalling the pipeline.
+2. **The decode*ing* fixes that keep the temporal-skew invariant**: bulk
+   `LoadImage` now reports column changes (palette traffic stopped promoting
+   pages to full 1024-tile re-decodes), one cache flush per written span instead
+   of per tile, full decodes write straight into the texture. `pushus` fell
+   84 -> 8 us because `get_texture` no longer decodes whole pages inline.
+3. **Capacity, financed by dead memory**: the census showed `peak = 99` distinct
+   keys per frame but **827 distinct keys since boot** - the room rotates
+   palettes (the falling-water sprites), so the useful set drifts far beyond
+   what one frame needs. `MAX_VTX` was 65536 (10 MB across four buffers) for a
+   measured peak of ~2300 vertices: dropping it to 16384 returned 13 MB, which
+   paid for `MAX_TEX` 160 -> 200. With 101 slots of slack over the per-frame
+   peak, the LRU stops evicting and the whole 8 ms/frame decode cost vanishes.
+
+The lesson worth keeping: the frame needed ~100 keys, but the *session* needed
+800+, so an LRU sized to the per-frame peak thrashes. The census (`peak` vs
+`keys` vs `free`) is what finally distinguished "capacity" from "cheaper
+entries" - and it showed the memory was there, just wasted on vertex buffers.
+
+### Follow-up worth doing
+
+- `free = 1668K` at `MAX_TEX 200`: the linear heap is nearly exhausted. Since
+  `peak = 99`, `MAX_TEX 140` would be enough with 40% slack *and* return ~15 MB;
+  the alternative is the `RGBA5551` halving, which is also more colour-accurate.
+- `press = 11.7-13.6 ms` of the 18 ms frame is now the largest single item;
+  worth a look once anything else needs the headroom.
