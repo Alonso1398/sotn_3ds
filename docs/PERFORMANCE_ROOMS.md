@@ -733,3 +733,43 @@ stale, because the decode happens after all recording.
 
 `Perf20` should be measured together with `evict`, `tiles` and `pushus`: if
 `pushus` collapses and `tiles` stays roughly constant, the fix landed.
+
+## Perf20 result: the decode fix worked, and the cost moved to uploads
+
+```
+PERF4 ... pushus=4.16 tiles=1435 fulls=100 dirty=70 evict=100 texsync=0
+PERF  fps=25 ... | loop=41.5 sync=1.2 press=37.7
+PERF2 otag=2.0            (was 73-76)
+```
+
+- `pushus 182 -> 78 -> **4.16 us**`, `otag 73 -> **2.0 ms**`, fps 11 -> 25:
+  decoding once per frame instead of once per primitive was the right move;
+- what remains is `press = 36-38 ms`, i.e. the present, and the cause is visible
+  there: **`evict = 100/s` = 4 textures created per frame**, each fully decoded
+  (1024 tiles) and uploaded (256 KB). The 240-entry cache is still smaller than
+  this room's working set.
+
+## Perf21: decode only the tiles the primitives sample
+
+Rather than keep growing a cache of 256 KB pages, the decode became
+**tile-precise**:
+
+- `mark_tiles_uv()` marks the 8x8 tiles a uv rectangle touches;
+- `add_sprite()` and `add_triangle()` mark their own tiles while recording, so
+  everything in use is marked before the frame flush draws;
+- a newly created page starts transparent (`memset` + flush) and is decoded from
+  those marks: a 16x16 water sprite costs **4 tiles**, not 1024;
+- window/palette changes re-expand only the tiles that already hold content
+  (`tile_groups`) instead of the whole page.
+
+Effect: page creation cost drops by roughly the ratio of tiles-used to 1024
+(typically 10-100x for water sprites), which is what the remaining `press` time
+was made of.
+
+Risk to watch on hardware: with a **non-trivial texture window** the hardware can
+sample texels outside the marked rectangle (the window wraps them), so a tile
+outside the mark may stay transparent. If water/sprite edges look wrong, the fix
+is to mark all tiles when `twin_*` is not the identity.
+
+Smoke-tested in Azahar: boots, runs the game loop at 60 fps on the select screen,
+and our trace/PERF lines come out of the emulated SD.

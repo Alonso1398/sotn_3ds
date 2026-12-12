@@ -253,6 +253,28 @@ static void decode_texture_full(TexCache* t) {
     t->flush_full = 0;
 }
 
+// Mark the 8x8 tiles an 8bpp 256x256 page uv-rect actually samples. Decoding
+// follows these marks (once per frame, at the flush), so a page costs as many
+// tiles as the primitives really read instead of all 1024 - a water sprite of
+// 16x16 texels is 4 tiles, not a megabyte of texels.
+static void mark_tiles_uv(TexCache* t, int u, int v, int w, int h) {
+    int u1, v1, tx, ty;
+
+    if (u < 0) u = 0;
+    if (v < 0) v = 0;
+    u1 = u + (w > 0 ? w : 1);
+    v1 = v + (h > 0 ? h : 1);
+    if (u1 > 256) u1 = 256;
+    if (v1 > 256) v1 = 256;
+    for (ty = v >> 3; ty < ((v1 + 7) >> 3) && ty < 32; ty++) {
+        for (tx = u >> 3; tx < ((u1 + 7) >> 3) && tx < 32; tx++) {
+            int tile = ty * 32 + tx;
+            t->pending_tiles[tile >> 6] |= 1ULL << (tile & 63);
+        }
+    }
+    t->tile_pending = 1;
+}
+
 static void decode_texture_rect(TexCache* t) {
     unsigned long long t0 = osGetTime();
     if (!t->initialized || t->dirty == 2) {
@@ -457,12 +479,20 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
         textures[last_id].clut == clut &&
         textures[last_id].variant == variant) {
         if (textures[last_id].win_sig != win) {
-            // Same page/palette, different sampling window: re-decode in place.
-            // Windowing is cheap to re-apply and must not create entries - the
-            // key space would grow without bound (that churn cost more than the
-            // re-decode).
-            textures[last_id].win_sig = win;
-            textures[last_id].dirty = 2;
+            // Same page/palette, different sampling window: re-expand the tiles
+            // that hold content, in place. Windowing must not create cache
+            // entries (the key space would grow without bound) and must not
+            // re-decode a whole page either.
+            TexCache* w = &textures[last_id];
+            int tile;
+            w->win_sig = win;
+            for (tile = 0; tile < 1024; tile++) {
+                if (w->tile_groups[tile]) {
+                    w->pending_tiles[tile >> 6] |= 1ULL << (tile & 63);
+                }
+            }
+            w->tile_pending = 1;
+            w->dirty = 0;
         }
         textures[last_id].last_used_frame = gpu_frame;
         return last_id;
@@ -501,8 +531,15 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
             textures[i].clut == clut && textures[i].variant == variant) {
             id = i;
             if (textures[i].win_sig != win) {
+                int tile;
                 textures[i].win_sig = win;
-                textures[i].dirty = 2;
+                for (tile = 0; tile < 1024; tile++) {
+                    if (textures[i].tile_groups[tile]) {
+                        textures[i].pending_tiles[tile >> 6] |=
+                            1ULL << (tile & 63);
+                    }
+                }
+                textures[i].tile_pending = 1;
             }
             textures[i].last_used_frame = gpu_frame;
             last_tpage = tpage;
@@ -584,11 +621,12 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
         last_clut = clut;
         last_variant = variant;
         last_id = id;
-        // Decoding is deferred to the frame flush (see draw_top_scene). Doing it
-        // here means once per *primitive*, and a room whose texture window
-        // flaps - or whose palette animates - paid a full page decode per use.
-        // One decode per texture per frame is both bounded and enough: VRAM
-        // writes that happened after recording are then picked up as well.
+        // A new page starts transparent and is decoded tile by tile from what
+        // the primitives actually sample (they mark their tiles below, while
+        // recording, so everything in use is ready before the flush draws).
+        memset(t->tex.data, 0, 256 * 256 * 4);
+        t->dirty = 0;
+        t->initialized = 1;
     }
     return id;
 #endif
@@ -813,6 +851,13 @@ static void add_triangle(SwVertex a, SwVertex b, SwVertex c, int tex, int raw,
                          int textured, int ua, int va, int ub, int vb, int uc,
                          int vc, int alpha, int blend) {
     int modulate = !(textured && raw);
+    if (textured && tex >= 0 && tex < texture_count) {
+        int u0 = ua < ub ? (ua < uc ? ua : uc) : (ub < uc ? ub : uc);
+        int u1 = ua > ub ? (ua > uc ? ua : uc) : (ub > uc ? ub : uc);
+        int v0 = va < vb ? (va < vc ? va : vc) : (vb < vc ? vb : vc);
+        int v1 = va > vb ? (va > vc ? va : vc) : (vb > vc ? vb : vc);
+        mark_tiles_uv(&textures[tex], u0, v0, u1 - u0, v1 - v0);
+    }
     if (g_prim_skip & 2) {
         return; // bisect: no vertex building
     }
@@ -853,6 +898,9 @@ static void add_sprite(SwVertex o, int w, int h, int u, int v, int tex, int raw,
     SwVertex c = {o.x + w, o.y + h, 0, 0, o.r, o.g, o.b};
     SwVertex d = {o.x, o.y + h, 0, 0, o.r, o.g, o.b};
     int t = textured ? tex : -1;
+    if (textured && tex >= 0 && tex < texture_count) {
+        mark_tiles_uv(&textures[tex], u, v, w, h);
+    }
     int modulate = !(textured && raw);
     int cr = modulate ? a.r : 255;
     int cg = modulate ? a.g : 255;
