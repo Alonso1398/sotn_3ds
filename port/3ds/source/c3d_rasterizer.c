@@ -155,7 +155,6 @@ static void census_touch(u32 key) {
             if (census_frame_of[h] != gpu_frame) {
                 census_frame_of[h] = gpu_frame;
                 census_frame_count++;
-                census_sec_count++;
             }
             return;
         }
@@ -170,7 +169,7 @@ static void census_touch(u32 key) {
                 census_frame_of[h] = gpu_frame;
                 census_used++;
                 census_frame_count++;
-                census_sec_count++;
+                census_sec_count++; // new key => churn
                 return;
             }
         }
@@ -249,40 +248,64 @@ static u16 sample_ps1(int u, int v, u16 tpage, u16 clut) {
     return vram[ty * VRAM_W + ((tx + u) & 1023)];
 }
 
-static u32 ps1_to_rgba8(u16 c, int variant) {
-    u8 r = (u8)((c & 31) << 3);
-    u8 g = (u8)(((c >> 5) & 31) << 3);
-    u8 b = (u8)(((c >> 10) & 31) << 3);
-    u8 a;
+// (ps1_to_rgba8(), the previous RGBA8 packer, is gone: every page texture in
+// the cache is RGBA5551 now. See the comment on ps1_to_rgba5551() below.)
+
+// Cached page textures are GPU_RGBA5551, not RGBA8: 128 KB per 256x256 page
+// instead of 256 KB, so the fixed 200-entry cache (MAX_TEX, deliberately
+// unchanged - the freed memory is the point) covers twice the page/CLUT
+// working set that thrashed it in the water room (see
+// docs/PERFORMANCE_ROOMS.md, "Re-entry lag: it is an LRU cliff").
+//
+// A PS1 CLUT entry / 15bpp texel is already 5-5-5 + one mask bit (STP at
+// 0x8000), so 5551 is lossless here and more colour-accurate than the old
+// `<< 3` expansion, which mapped 5-bit 31 to 248 instead of 255.
+//
+// Bit order (both halves verified, not guessed): the PICA200/RGBA5551 texel is
+// a little-endian u16 with A in bit 0, B in 1-5, G in 6-10 and R in 11-15 -
+// i.e. tex3ds's encode.cpp rgba5551() `r<<11|g<<6|b<<1|a`, and exactly what
+// Azahar/Citra decode for PixelFormat::RGB5A1 (src/common/color.h
+// DecodeRGB5A1: R=(p>>11)&31, G=(p>>6)&31, B=(p>>1)&31, A=p&1). Note this is
+// NOT (c & 0x7FFF) | (alpha << 15): R is in the HIGH bits and alpha in the low
+// bit, so the colour fields have to be re-shifted.
+//
+// Alpha stays binary exactly as ps1_to_rgba8() produced it (0x00/0xFF only), so
+// the one alpha bit is lossless: every blend mode here is driven by the
+// primitive alpha times the texel alpha, and the two mask variants supply the
+// per-texel 0/1 selection.
+static u16 ps1_to_rgba5551(u16 c, int variant) {
+    u16 a;
     switch (variant) {
     case 1: // opaque mask: every non-cutout texel without STP
-        a = (c != 0 && !(c & 0x8000)) ? 0xFF : 0x00;
+        a = (c != 0 && !(c & 0x8000)) ? 1 : 0;
         break;
     case 2: // STP mask: only the semi-transparent texels
-        a = (c & 0x8000) ? 0xFF : 0x00;
+        a = (c & 0x8000) ? 1 : 0;
         break;
     default: // plain: cutout only (alpha carries no STP information)
-        a = (c == 0) ? 0x00 : 0xFF;
+        a = (c == 0) ? 0 : 1;
         break;
     }
-    return ((u32)r << 24) | ((u32)g << 16) | ((u32)b << 8) | a;
+    return (u16)(((c & 31) << 11) | (((c >> 5) & 31) << 6) |
+                 (((c >> 10) & 31) << 1) | a);
 }
 
-static void decode_tile_fast(TexCache* t, int tex_x, int tex_y, u32 p[64]);
+// One 8x8 tile of the 5551 page: 64 texels (2 B each = 128 B) in Morton order.
+static void decode_tile_fast(TexCache* t, int tex_x, int tex_y, u16 p[64]);
 
 static void decode_texture_full(TexCache* t) {
     bud_fulls++;
     // Decode straight into the texture: the old version built a 256 KB static
     // buffer and then copied it again with C3D_TexUpload (two 256 KB passes).
-    u32* base = (u32*)t->tex.data;
+    u16* base = (u16*)t->tex.data;
     for (int ty = 0; ty < 32; ty++) {
         for (int tx = 0; tx < 32; tx++) {
-            u32 p[64];
+            u16 p[64];
             decode_tile_fast(t, tx * 8, ty * 8, p);
             memcpy(base + (ty * 32 + tx) * 64, p, sizeof(p));
         }
     }
-    DSP_FlushDataCache(base, 256 * 256 * 4);
+    DSP_FlushDataCache(base, 256 * 256 * sizeof(u16));
     t->initialized = 1;
     t->dirty = 0;
     t->needs_flush = 1;
@@ -296,13 +319,13 @@ static void decode_texture_rect(TexCache* t) {
         return;
     }
     if (t->tile_pending) {
-        u32* base = (u32*)t->tex.data;
+        u16* base = (u16*)t->tex.data;
         for (int tile = 0; tile < 1024; tile++) {
             if (!(t->pending_tiles[tile >> 6] & (1ULL << (tile & 63))))
                 continue;
             bud_tiles++;
             int tx = tile & 31, ty = tile >> 5;
-            u32 p[64];
+            u16 p[64];
             decode_tile_fast(t, tx * 8, ty * 8, p);
             memcpy(base + tile * 64, p, sizeof(p));
         }
@@ -322,13 +345,13 @@ static void decode_texture_rect(TexCache* t) {
     }
     int tx0 = x0 / 8, ty0 = y0 / 8;
     int tx1 = (x1 + 7) / 8, ty1 = (y1 + 7) / 8;
-    u32* base = (u32*)t->tex.data;
+    u16* base = (u16*)t->tex.data;
     for (int ty = ty0; ty < ty1; ty++) {
         for (int tx = tx0; tx < tx1; tx++) {
-            u32 p[64];
+            u16 p[64];
             bud_tiles++;
             decode_tile_fast(t, tx * 8, ty * 8, p);
-            u32* dst = base + (ty * 32 + tx) * 64;
+            u16* dst = base + (ty * 32 + tx) * 64;
             memcpy(dst, p, sizeof(p));
             // Cache maintenance is done once for the whole written span below:
             // one svcFlushProcessDataCache per 8x8 tile was up to 1024 syscalls
@@ -350,18 +373,19 @@ static void decode_texture_rect(TexCache* t) {
     {
         u32 first = (u32)(ty0 * 32 + tx0);
         u32 last = (u32)((ty1 - 1) * 32 + (tx1 - 1));
-        DSP_FlushDataCache(base + first * 64, (last - first + 1) * sizeof(u32) * 64);
+        DSP_FlushDataCache(base + first * 64,
+                           (last - first + 1) * sizeof(u16) * 64);
     }
 }
 
-static void decode_tile_fast(TexCache* t, int tex_x, int tex_y, u32 p[64]) {
+static void decode_tile_fast(TexCache* t, int tex_x, int tex_y, u16 p[64]) {
     if (twin_and_x != 0xff || twin_and_y != 0xff || twin_or_x != 0 ||
         twin_or_y != 0) {
         for (int py = 0; py < 8; py++)
             for (int px = 0; px < 8; px++)
-                p[py * 8 + px] = ps1_to_rgba8(sample_ps1(
+                p[py * 8 + px] = ps1_to_rgba5551(sample_ps1(
                     tex_x + px, tex_y + py, t->tpage, t->clut), t->variant);
-        ps1_swizzle_tile8(p);
+        ps1_swizzle_tile8_16(p);
         // Windowed sampling may pull any index; assume all groups.
         t->tile_groups[(tex_y >> 3) * 32 + (tex_x >> 3)] = 0xFF;
         return;
@@ -394,11 +418,11 @@ static void decode_tile_fast(TexCache* t, int tex_x, int tex_y, u32 p[64]) {
             } else {
                 c = row[u & 255];
             }
-            p[py * 8 + px] = ps1_to_rgba8(c, t->variant);
+            p[py * 8 + px] = ps1_to_rgba5551(c, t->variant);
         }
     }
     t->tile_groups[(tex_y >> 3) * 32 + (tex_x >> 3)] = groups;
-    ps1_swizzle_tile8(p);
+    ps1_swizzle_tile8_16(p);
 }
 
 // Classify the CLUT a textured primitive samples: 1 = no STP bits (the prim
@@ -635,7 +659,7 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
         // 8bpp 128, 16bpp 256. Convert dirty rects into texel space.
         int depth = (tpage >> 7) & 3;
         t->texel_scale = depth == 0 ? 4 : (depth == 1 ? 2 : 1);
-        if (!C3D_TexInit(&t->tex, 256, 256, GPU_RGBA8)) {
+        if (!C3D_TexInit(&t->tex, 256, 256, GPU_RGBA5551)) {
             dbg_texfail++;
             printf("gpu: tex init failed tp=%03x cl=%03x\n", tpage, clut);
             t->used = 0;
@@ -780,9 +804,9 @@ static void flush_texture(TexCache* t) {
     if (t->flush_full || t->flush_first > t->flush_last) {
         C3D_TexFlush(&t->tex);
     } else {
-        // 8x8 RGBA8 tile = 256 bytes; tiled layout is tile-linear.
-        size_t off = (size_t)t->flush_first * 256;
-        size_t len = (size_t)(t->flush_last - t->flush_first + 1) * 256;
+        // 8x8 RGBA5551 tile = 128 bytes; tiled layout is tile-linear.
+        size_t off = (size_t)t->flush_first * 128;
+        size_t len = (size_t)(t->flush_last - t->flush_first + 1) * 128;
         GSPGPU_FlushDataCache((u8*)t->tex.data + off, len);
     }
     t->needs_flush = 0;
@@ -1776,7 +1800,7 @@ void Sotn3dsGpuPresent(void) {
                                     Sotn3dsTrace(
                                         "PERF6 novictim=%u texfail=%u "
                                         "parked=%d tex=%d keys=%u peak=%u "
-                                        "keys_sec=%u age=%.1f free=%uK",
+                                        "new_sec=%u age=%.1f free=%uK",
                                         dbg_novictim, dbg_texfail,
                                         pending_delete_count, texture_count,
                                         census_used, census_peak,

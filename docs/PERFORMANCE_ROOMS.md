@@ -1028,3 +1028,108 @@ Promoted: `dist/SOTN3DSGPU.3dsx` md5 `8256c19a628a` (tracing still opt-in via
 
 Known small instrument bug: `keys_sec` reads 0 (the per-second counter is reset
 before it accumulates); the useful churn evidence is `keys` vs `peak` instead.
+
+## Smaller cache entries: GPU_RGBA5551 pages, 128 KB instead of 256 KB (Perf30)
+
+The lever named above (`smaller entries so the cache can hold the whole cycle`),
+implemented. Nothing else changed: same key `(tpage, clut, variant, win_sig)`,
+same decode-on-first-use-inside-`get_texture()` timing (the hard invariant - a
+frame-flush decode skewed textures by one frame and deferring marked tiles went
+black), same CLOCK second-chance eviction, same `MAX_TEX 200`, same opt-in
+`perf.txt` tracing.
+
+### What changed
+
+- `port/3ds/source/c3d_rasterizer.c:663` - the cached page texture is created
+  as `GPU_RGBA5551` (128 KB) instead of `GPU_RGBA8` (256 KB).
+- `c3d_rasterizer.c:277` - `ps1_to_rgba5551()` replaces `ps1_to_rgba8()` as the
+  texel packer. Alpha semantics are unchanged per variant (plain: `c != 0`;
+  opaque mask: `c != 0 && !(c & 0x8000)`; STP mask: `c & 0x8000`) - and since the
+  old packer only ever produced `0x00`/`0xFF` alpha, one bit is *lossless* here.
+  Colour gets *better*: 5-bit values now reach 255 instead of the old `<< 3`
+  expansion's 248.
+- `c3d_rasterizer.c:309, 378, 809-810` - tile size 256 -> 128 B in the three
+  DSP/GPU flush spans and in `flush_texture()`.
+- `port/3ds/source/ps1_tile.h:54` - `ps1_swizzle_tile8_16()`, the 16 bpp
+  sibling of `ps1_swizzle_tile8()` (the RGBA8 function is untouched; the
+  minimap, `white_tex`, `perf_tex` and every `c3d_*_test` target still use it).
+  The foursome table is now shared by both widths.
+
+### Bit layouts (both verified, neither guessed)
+
+- **Texel**: the PICA200 `RGBA5551` halfword (little-endian) is
+  `A` in bit 0, `B` in 1-5, `G` in 6-10, `R` in 11-15, i.e.
+  `texel = (r5 << 11) | (g5 << 6) | (b5 << 1) | a1`. This is tex3ds
+  (`source/encode.cpp`, `rgba5551`, which pushes the low byte first) and it is
+  what Azahar/Citra decode for `PixelFormat::RGB5A1`
+  (`src/common/color.h` `DecodeRGB5A1`: R `(p>>11)&31`, G `(p>>6)&31`,
+  B `(p>>1)&31`, A `p&1`). The tempting `(c & 0x7FFF) | (alpha << 15)`
+  would byte-swap R and B and invert the mask bit.
+- **Tile swizzle**: an 8x8 PICA200 tile is 64 *units* of texture data - one
+  texel for formats of 8 bpp or more, one byte (two texels) for 4 bpp - in
+  Morton order over those units, so `byte_offset(x,y) = morton(x,y) * bpp_bytes`
+  with `morton = x0 | y0<<1 | x1<<2 | y1<<3 | x2<<4 | y2<<5`. The permutation
+  over the 64 slots is therefore **identical for every format**; only the
+  element size changes (32 bpp: 64 x uint32 / 256 B, 16 bpp: 64 x uint16 /
+  128 B). tex3ds runs the same permutation for every format it emits, and
+  Azahar's `TextureCodec::EncodeTile`/`DecodeTile` address a tile as
+  `tile[(MORTON_ROW[y] + MORTON_X[x]) * bpp]`, whose unit index is exactly the
+  Morton formula above.
+
+### Host-side validation (WIP build, gcc, never shipped)
+
+A standalone host C file including the real `ps1_tile.h` checked:
+
+1. both swizzle functions' permutations equal the bit-interleave formula and
+   Azahar's `MORTON_ROW + MORTON_X` (64/64 slots, for 32-bit and 16-bit units,
+   and equal to each other) - pass;
+2. swizzle followed by its inverse restores random 16-bit and 32-bit tile data -
+   pass;
+3. a whole 16x16 page tiled by the renderer's path is byte-identical to a tiling
+   done with Azahar's `EncodeTile` addressing at bpp = 2 - pass (the 7-y row
+   flip in Citra's codec is a host-image convention shared by all formats, so it
+   is factored out; the existing, known-good RGBA8 path has the same flip);
+4. `ps1_to_rgba5551()` on real PS1 CLUT words matches tex3ds's encoding, its
+   colour fields and alpha bit survive Azahar's `DecodeRGB5A1`, and the variant
+   canaries are unchanged (`0x0000` cut out in variant 0, `0x8000`
+   visible in variant 0, split correctly by variants 1/2) - pass.
+
+### Numbers
+
+Same screen (the file-select menu, `tex=7` live pages), measured back to back in
+Azahar with the RGBA8 build and this one:
+
+```
+RGBA8    PERF6 tex=7 ... free=24980K     (26772 - 7*256K)
+RGBA5551 PERF6 tex=7 ... free=25876K     (26772 - 7*128K)
+```
+
+i.e. exactly half per entry. At a full cache that is 25.6 MB for 200 pages
+instead of 51.2 MB - the ~20 MB asked for, and more than the emulator's
+26.7 MB linear heap can give the RGBA8 build in the first place (its
+`free=4228K at tex=200` on hardware came out of a bigger heap). The point of
+`MAX_TEX` staying at 200 is that the freed memory is what buys headroom for
+everything else; entries are simply twice as many per megabyte.
+
+Visual check, same screen, `magick compare -metric RMSE`: **0.0033** against the
+RGBA8 build's screenshot. The differing pixels are the *edges of the gold
+lettering only* - the brighter 5->8-bit expansion (255 vs 248), not a layout
+difference. A wrong swizzle or bit order would have produced blocky garbage over
+the whole screen, so this is strong evidence the 16 bpp tiling is right.
+
+### Remaining risk (hardware only)
+
+- Everything above was validated against Azahar's *software* texture codec,
+  which is the ground truth the emulator renders with. The residual risk is that
+  the real PICA200 disagrees with it (it should not); the symptom of a wrong
+  16 bpp tile layout is unmistakable - every textured surface garbled/blocky,
+  like a shuffled 8x8 checkerboard - and the fix is a one-line revert to
+  `GPU_RGBA8` + `ps1_to_rgba8` (see the Perf29 artifact).
+- Not measured here: hardware fps and `free` in the water room, i.e. whether
+  the whole cyclic palette set now fits and `evict` stays 0 after a long
+  session. That still needs a real-device run; the `keys` vs `peak` ratio is the
+  number to watch (830 keys vs 99 peak was the churn that caused the cliff).
+- The emulator is a correctness/boot tool only; the 41-42 fps it shows on this
+  menu is not a performance signal.
+
+Artifact: `dist/SOTN3DSGPU-Perf30-5551.3dsx` md5 `aa61e6d69251`. Not committed.
