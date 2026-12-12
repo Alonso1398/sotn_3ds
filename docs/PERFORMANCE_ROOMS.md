@@ -934,3 +934,39 @@ per-second `PERF*` instrumentation is **opt-in**: it only runs when
 `sdmc:/3ds/sotn/perf.txt` exists, so the stable build writes nothing to the SD
 during play while the same binary is still a measurement build when needed
 (verified both ways in Azahar: 0 PERF lines without the file, 192 with it).
+
+## New symptom: first entry smooth, re-entry slow (Perf27)
+
+Reported after the stable promotion: entering the water room is smooth the first
+time, but *leaving and coming back* makes it lag again. The stable binary and the
+fast measurement binary differ **only** in the per-second tracing gate, so the
+regression is not in the code that changed - it is accumulated state or memory.
+
+Candidates, and how Perf27 distinguishes them:
+
+1. **Memory exhaustion** - the fast run ended with `free=1668K` at
+   `MAX_TEX 200`. If a texture allocation fails, the entry is marked unused and
+   the next primitive tries again: repeated failed `C3D_TexInit` (each allocates
+   and fails) plus missing pages. Perf27 counts it: `texfail=`.
+2. **Parked-delete accumulation** - evicted textures are parked for 3 frames and
+   freed after `C3D_FrameEnd`; a present that returns early (FrameBegin failure)
+   skipped that, so they could pile up. The ring is now drained at the **start**
+   of the present as well, and the live count is reported as `parked=`.
+3. **Cache saturation by other rooms' pages** - after visiting other rooms the
+   200 slots are full of pages the water room will never reuse; the LRU should
+   displace them, but `tex=` / `keys=` / `age=` show whether it does.
+
+New `PERF6` line:
+
+```
+PERF6 novictim=… texfail=… parked=… tex=… keys=… peak=… age=… free=…K
+```
+
+Reading it after a re-entry:
+
+| observation | cause | fix |
+|---|---|---|
+| `texfail > 0`, `free` near 0 | out of linear memory | shrink entries (`GPU_RGBA5551`) or lower `MAX_TEX` |
+| `parked` at 32 and growing | deletes not draining | (fixed by the start-of-frame drain; count confirms) |
+| `evict`/`fulls` ~4/frame again, `free` healthy | cache too small after other rooms | raise `MAX_TEX` / smaller entries |
+| everything healthy, low fps | not the cache | look at `press`/`otag` |

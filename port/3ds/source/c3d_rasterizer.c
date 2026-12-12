@@ -136,6 +136,7 @@ static unsigned dbg_evict, dbg_texsync;
 // successful-eviction path, which made "ovf == miss" look like every miss
 // failed. Split: novictim = the miss could not be served (white texture).
 static unsigned dbg_novictim;
+static unsigned dbg_texfail; // C3D_TexInit failures (out of linear memory)
 // Key census: the number of DISTINCT (tpage, clut, variant) keys the frame
 // touches, which is what MAX_TEX has to hold. Without this, "raise the cache"
 // is guesswork.
@@ -615,6 +616,7 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
         int depth = (tpage >> 7) & 3;
         t->texel_scale = depth == 0 ? 4 : (depth == 1 ? 2 : 1);
         if (!C3D_TexInit(&t->tex, 256, 256, GPU_RGBA8)) {
+            dbg_texfail++;
             printf("gpu: tex init failed tp=%03x cl=%03x\n", tpage, clut);
             t->used = 0;
             return -1;
@@ -1752,9 +1754,12 @@ void Sotn3dsGpuPresent(void) {
                                     __attribute__((weak));
                                 if (g_perf_trace && Sotn3dsTrace) {
                                     Sotn3dsTrace(
-                                        "PERF6 novictim=%u keys=%u peak=%u "
+                                        "PERF6 novictim=%u texfail=%u "
+                                        "parked=%d tex=%d keys=%u peak=%u "
                                         "age=%.1f free=%uK",
-                                        dbg_novictim, census_used, census_peak,
+                                        dbg_novictim, dbg_texfail,
+                                        pending_delete_count, texture_count,
+                                        census_used, census_peak,
                                         dbg_evict_age_n ?
                                             (double)dbg_evict_age_sum /
                                                 dbg_evict_age_n :
@@ -1795,6 +1800,7 @@ void Sotn3dsGpuPresent(void) {
             dbg_hits = dbg_misses = dbg_decodes = dbg_uploads = dbg_dirty = 0;
             dbg_evict = dbg_texsync = 0;
             dbg_novictim = 0;
+            dbg_texfail = 0;
             dbg_evict_age_sum = dbg_evict_age_n = 0;
             dbg_ovf = 0;
             dbg_class_calls = dbg_class_entries = dbg_two_pass = 0;
@@ -1877,6 +1883,9 @@ void Sotn3dsGpuPresent(void) {
             }
         }
     }
+    // Drain parked texture handles at the start as well as the end: a present
+    // that returns early (FrameBegin failure) must not let them accumulate.
+    process_pending_deletes();
     unsigned long long sync_t0 = osGetTime();
     // CPU/GPU overlap: loop becomes max(CPU, GPU) instead of the sum. The
     // fallback keeps correctness if the GPU is still busy.
