@@ -75,6 +75,32 @@ The script fetches `renanbianchi/sotn-ultimate` at the pinned commit, checks out
 the pinned PsyZ submodule, applies `patches/sotn-ultimate/*.patch` and
 `patches/psyz/*.patch`, then copies `port/` and `builder/` into the tree.
 
+### 1b. Verify the patch series
+
+The patch series is the source of truth for the mod-tree changes, so it must
+reproduce `build/upstream` byte for byte. After editing the tree or a patch:
+
+```sh
+tools/verify_patches.sh
+# PARITY OK: 49 patches reproduce .../build/upstream from v1.4 (4767 source paths)
+```
+
+It exports the commit `build/upstream` is checked out at into a scratch
+directory, applies the series in numeric order with `git apply` (no fuzz, no
+3-way, so a stale or malformed patch fails), copies `port/` and `builder/` the
+way `tools/bootstrap.py` does, and compares every source path of the tree.
+Build outputs, `disks/`, `assets/`, generated `gen/` headers and the submodules
+are not compared (`tools/psyz` has its own patch set). It also warns when
+`upstream.lock` pins a different commit than the checkout - re-run
+`python tools/bootstrap.py --clean` and re-freeze the series after a pin bump.
+
+The series was frozen against the v1.4 tree in one pass: edits that had never
+been captured got `0045`-`0052` (asm includes, writable foreground layer,
+subweapon clamp, animation NULL guard, red-door bounds, NO3 includes, TOP
+cutscene flag, DRA performance counters), and two patches whose code no longer
+exists in the tree were dropped (`0024-3ds-load-player-data`,
+`0034-cdroom-walkout-native-commit`; see the freeze commit message).
+
 ### 2. Extract the discs
 
 There are two different extraction jobs:
