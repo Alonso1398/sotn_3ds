@@ -100,6 +100,14 @@ add_executable(sotn3ds-game
     source/fg_layer_ram.c
     source/cluts_safe.c
     source/lba_demokey.c
+    source/charmenu_native.c
+    # The same menu's CD descriptors (g_LbaSdRihVh..g_LbaSdMarVb) and the mod's
+    # own ModCharSdLocs(): src/dra/cd.c, which has them on the PlayStation, is
+    # not compiled here.
+    source/lba_char_sd.c
+    # The Richter/Maria pause menu's drawing (see charmenu_native.c): compiled
+    # in because the mod ships it as a PS1 overlay only to save PS1 RAM.
+    "${UPSTREAM_DIR}/mods/sotn-ultimate/src/menu/charmenu.c"
     source/cdtrace.c
     ${GAME_SOURCE_FILES_WEAPONS}
     "${UPSTREAM_DIR}/tools/psyz/psyz/src/platform/3ds/3ds_module.c"
@@ -158,6 +166,22 @@ foreach(src ${GAME_SOURCE_FILES_RIC_MARIA})
 endforeach()
 endif()
 
+# The pause menu's drawing pulls in game.h -> mod_dub_text.h, whose generated
+# static arrays collide with SEL's under LTO ("g_ModFixedTextBytes causes a
+# section type conflict with SEL_g_ModJpSpill in section '.rodata'") - the same
+# class of conflict that keeps the Saturn Maria out of LTO. The menu is a leaf
+# module, so compile it without LTO. lba_char_sd.c includes the mod's CD
+# headers through dra.h, so it is in the same boat.
+set_property(SOURCE
+    "${UPSTREAM_DIR}/mods/sotn-ultimate/src/menu/charmenu.c"
+    "source/lba_char_sd.c"
+    APPEND PROPERTY COMPILE_OPTIONS -fno-lto)
+
+# lba_char_sd.c's four CdFile descriptors have to stay adjacent and in order:
+# the mod's ModCharSdLocs() walks them as an array (see the file).
+set_property(SOURCE "source/lba_char_sd.c"
+    APPEND PROPERTY COMPILE_OPTIONS -fno-toplevel-reorder)
+
 # Linked stage modules (see SOTN3DS_LINKED_STAGES above): each is compiled
 # with its own symbol-renaming definitions, so only the listed ones are built.
 foreach(stage ${SOTN3DS_LINKED_STAGES})
@@ -171,6 +195,9 @@ target_include_directories(sotn3ds-game PRIVATE
     "${UPSTREAM_DIR}/src/pc/3rd"
     "${UPSTREAM_DIR}/src/st"
     "${UPSTREAM_DIR}/src/weapon"
+    # the mod's CD glue headers: cd_mod_char_sd.h (ModCharSdLocs, see
+    # source/lba_char_sd.c) and cd_mod_files.h (the disc layout it needs)
+    "${UPSTREAM_DIR}/mods/sotn-ultimate/src/disc"
     "${UPSTREAM_DIR}/tools/psyz/psyz/include"
     "${UPSTREAM_DIR}/tools/psyz/psyz/src"
     "${UPSTREAM_DIR}/tools/psyz/psyz/src/platform/3ds"

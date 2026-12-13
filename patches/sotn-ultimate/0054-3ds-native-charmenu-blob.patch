@@ -1,0 +1,82 @@
+Point the pause menu's blob and load gate at the compiled-in table on 3DS
+
+The mod ships Richter's / the Marias' pause menu as a PS1 overlay: the engine
+reads it into g_Pix[1..3] through the demo-key CD load when the menu opens
+(main-game overlay followed by CHARMENU, after ARC_F2.BIN's sysopt code) and
+calls it through MOD_CHARMENU_BLOB = (ModCharMenuBlob*)g_Pix[1]. The magic word
+in that table is both the gate every call site tests (MOD_CHARMENU_OK) and the
+"the overlay is here" flag: ModCharMenuInit clears it, ModCharMenuLoaded starts
+the load and returns 0 until it lands.
+
+None of that transport exists on the 3DS: the overlay is MIPS code, and
+src/dra/cd.c (the load) is replaced by psyz plus the port's ISO reader. The
+overlay is only an overlay to save PS1 RAM, though, and the 3DS has room, so
+port/3ds/source/charmenu_native.c compiles the same C into the binary and
+defines the blob itself (g_Sotn3dsCharMenuBlob, already carrying the magic).
+
+So, on SOTN3DS only:
+
+  * MOD_CHARMENU_BLOB is &g_Sotn3dsCharMenuBlob;
+  * ModCharMenuInit no longer clears the magic (it would hide the menu that is
+    already in RAM);
+  * ModCharMenuLoaded reports "loaded" straight away, so nothing waits on a CD
+    read that will never start.
+
+Every other build is byte-for-byte unchanged.
+
+diff --git a/mods/sotn-ultimate/include/game_mod.h b/mods/sotn-ultimate/include/game_mod.h
+index e8fcc76..899b8c6 100644
+--- a/mods/sotn-ultimate/include/game_mod.h
++++ b/mods/sotn-ultimate/include/game_mod.h
+@@ -312,7 +312,16 @@ typedef struct {
+ #define MOD_PAD_CHAR()                                                         \
+     (g_PlayableCharacter == PLAYER_RICHTER ? 0 : MOD_MARIA_PSP() ? 1 : 2)
+ #define MOD_PAD_WORD(c) (g_Settings.timeAttackRecords[28 + (c)])
++#if defined(SOTN3DS)
++// The 3DS compiles the menu in (port/3ds/source/charmenu_native.c) instead of
++// reading the PS1 overlay into g_Pix[1..3]: the blob is MIPS code and the
++// demo-key load path is not built here. The reason the mod ships it as an
++// overlay is PS1 RAM, which the 3DS does not lack.
++extern ModCharMenuBlob g_Sotn3dsCharMenuBlob;
++#define MOD_CHARMENU_BLOB (&g_Sotn3dsCharMenuBlob)
++#else
+ #define MOD_CHARMENU_BLOB ((ModCharMenuBlob*)g_Pix[1])
++#endif
+ #define MOD_CHARMENU_OK() (MOD_CHARMENU_BLOB->magic == MOD_CHARMENU_MAGIC)
+ // The Saturn's third hand ("Holder", its equipment[2];
+ // mods/sotn-ultimate/src/items/mod_holder.h): Saturn balance, Alucard only. Its
+diff --git a/mods/sotn-ultimate/src/menu/menu_mod_charmenu.h b/mods/sotn-ultimate/src/menu/menu_mod_charmenu.h
+index ece5042..2b2a0de 100644
+--- a/mods/sotn-ultimate/src/menu/menu_mod_charmenu.h
++++ b/mods/sotn-ultimate/src/menu/menu_mod_charmenu.h
+@@ -19,7 +19,11 @@ static void ModCharMenuInit(void) {
+ 
+     g_ModDub.charMenu = MOD_CHAR_MENU();
+     g_ModDub.charMenuLoad = 0;
++#if !defined(SOTN3DS)
++    // (the loader sets it; on the 3DS the table is compiled in and already
++    // carries MOD_CHARMENU_MAGIC - clearing it here would hide the menu)
+     MOD_CHARMENU_BLOB->magic = 0;
++#endif
+     if (!g_ModDub.charMenu) {
+         return;
+     }
+@@ -36,6 +40,10 @@ static void ModCharMenuInit(void) {
+ extern CdFile g_LbaBinDemokey; // src/dra/cd.c (the load borrowed)
+ 
+ static s32 ModCharMenuLoaded(void) {
++#if defined(SOTN3DS)
++    // Compiled in (see MOD_CHARMENU_BLOB): there is nothing to read.
++    return 1;
++#else
+     if (!g_ModDub.charMenu || g_ModDub.charMenuLoad == 2) {
+         return 1;
+     }
+@@ -53,6 +61,7 @@ static s32 ModCharMenuLoaded(void) {
+     g_CdStep = CdStep_LoadInit;
+     g_ModDub.charMenuLoad = 1;
+     return 0;
++#endif
+ }
+ 
+ // MENU_STEP_EXIT_5, after their Extra settings changed the costume /

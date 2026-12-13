@@ -1,0 +1,78 @@
+Export the engine symbols the Richter/Maria pause menu uses
+
+mods/sotn-ultimate/src/menu/charmenu.c draws the pause menu that Richter and
+the Marias get, and it does so through four symbols that live in src/dra/menu.c
+as file-local state:
+
+  g_Menus        the engine's MenuContext array: the menu shows and hides its
+                 own windows through it, so it must be the same array the
+                 engine animates
+  MenuShow       the show transition (unk1C = 3)
+  D_800A2D68     the 12x16 font's "ATT"/"DEF" labels of the status box
+  D_8013784C     the grey-text flag the menu sets for locked rows
+
+On the mod's own builds that needs no patch: the menu is a PS1 overlay dropped
+in after ARC_F2.BIN and read into g_Pix[1..3], and the overlay is linked
+against DRA's symbol table, where even file-local objects are reachable.
+
+The 3DS cannot run the overlay (MIPS code, and the demo-key load path is not
+built there), so it compiles the same C into the binary instead: see
+port/3ds/source/charmenu_native.c. That needs these four to have external
+linkage. Only on SOTN3DS - every other build keeps them static, so the disc
+layout and the PS1 binaries are untouched.
+
+diff --git a/src/dra/menu.c b/src/dra/menu.c
+index d5d8094..916b3a2 100644
+--- a/src/dra/menu.c
++++ b/src/dra/menu.c
+@@ -12,6 +12,18 @@
+ 
+ u16* func_80106A28(u32 arg0, u16 kind);
+ 
++// The Richter/Maria pause menu (mods/sotn-ultimate/src/menu/charmenu.c) is a
++// PS1 overlay on the mod's builds: the engine drops it in next to these
++// symbols, so it reaches them without an export. The 3DS compiles the same C
++// into its binary instead (port/3ds/source/charmenu_native.c) and must drive
++// the engine's own menu state - the real g_Menus, the same MenuShow - rather
++// than copies, so what it uses is given external linkage there.
++#if defined(SOTN3DS)
++#define MOD_CHARMENU_EXPORT
++#else
++#define MOD_CHARMENU_EXPORT static
++#endif
++
+ // BSS
+ static s32 D_801375CC;
+ static s32 D_801375D0;
+@@ -26,11 +38,11 @@ static s32 g_IsSelectingEquipment;
+ static s32 g_EquipmentCursor;
+ static s32 D_80137614;
+ static s32 g_EquipOrderType;
+-static MenuContext g_Menus[NUM_MENU];
++MOD_CHARMENU_EXPORT MenuContext g_Menus[NUM_MENU];
+ static s32 D_801377FC[NUM_MENU + 2];
+ static s32 D_80137844[2];
+ #if defined(VERSION_US)
+-static s32 D_8013784C;
++MOD_CHARMENU_EXPORT s32 D_8013784C;
+ #endif
+ static s16 g_RelicMenuFadeTimer;
+ STATIC_PAD_BSS(2);
+@@ -99,7 +111,7 @@ const char* D_800A2D48[] = {
+ #if defined(VERSION_US)
+ static const char* D_800A2D64 = "ＡＴＤＥＦ";
+ 
+-static const char* D_800A2D68[] = {
++MOD_CHARMENU_EXPORT const char* D_800A2D68[] = {
+ #if !defined(VERSION_PC)
+     _S2("ＡＴＴ"),
+     _S2("ＤＥＦ"),
+@@ -3062,7 +3074,7 @@ void MenuHide(s32 menuDialogue) {
+     g_Menus[menuDialogue].unk1D = 0;
+ }
+ 
+-static void MenuShow(s32 menuDialogue) {
++MOD_CHARMENU_EXPORT void MenuShow(s32 menuDialogue) {
+     g_Menus[menuDialogue].unk1C = 3;
+     g_Menus[menuDialogue].unk1D = 0;
+ }

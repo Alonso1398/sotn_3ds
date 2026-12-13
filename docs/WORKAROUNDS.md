@@ -186,3 +186,50 @@ the mod's map data (and the 512×512 texture it lives in).
 from the disc-loaded palette bulk) and sample the page instead; or move
 this painter into the mod as the canonical implementation for both
 screens.
+
+---
+
+## 9. The pause menu is PS1 overlay code; the 3DS compiles it in
+
+**Where**: `mods/sotn-ultimate/src/menu/charmenu.c` +
+`port/3ds/source/charmenu_native.c`, patches `0053`, `0054`.
+
+**What v1.5 does**: Richter and the Marias get their own pause menu (two rows,
+Commands/System). The drawing code is a PS1 MIPS overlay appended after
+`ARC_F2.BIN` (`OFF_BIN_CHARMENU`), read into `g_Pix[1..3]` through the demo-key
+CD load and called through a function table that starts with
+`MOD_CHARMENU_MAGIC` (`ModCharMenuBlob`). It exists as an overlay only because
+PS1 RAM has no room for it in DRA.
+
+**What the port does**: compiles the same C into the binary (`-fno-lto`: it
+pulls in `mod_dub_text.h`, which hits the same `g_ModFixedTextBytes` section-type
+conflict as the Saturn Maria), points `MOD_CHARMENU_BLOB` at a table built at
+compile time with the magic already set, and short-circuits
+`ModCharMenuLoaded()` so no CD request is made.
+
+**Why glue was needed**: the overlay was linked against DRA's *symbol table* at
+PS1 addresses, so it references symbols our build keeps `static` (`g_Menus`,
+`MenuShow`, `D_800A2D68`, `D_8013784C`) and the character SD `CdFile`s that live
+in `src/dra/cd.c` (not compiled here — psyz replaces the CD driver). Patch `0053`
+exports the four through `MOD_CHARMENU_EXPORT` (a no-op outside `SOTN3DS`), and
+`port/3ds/source/lba_char_sd.c` supplies the four `g_LbaSd*` descriptors plus the
+mod's real `ModCharSdLocs()`.
+
+**Two traps found while wiring it**:
+- the tree's `include/lba_us.h` is retail-generated and has no `OFF_BIN_MARIA_SD`/
+  `OFF_BIN_JP_SD`/..., so `cd_mod_char_sd.h` would have pointed the descriptors at
+  sector 0: the real LBAs were read from the v1.5 image's directory
+  (`MARIA_SD` 0xBC26, `MARIA2_SD` 0xBD97, `RIH_PSP` 0xBF64, `JP_SD` 0xC79E;
+  `BIN/DEMOKEY.BIN` cross-checks to 0x7415);
+- `ModCharSdLocs()` walks the four descriptors as `sd[1..3]`, i.e. it relies on
+  declaration order, which `-fdata-sections` does not preserve: they share
+  `section(".data.sotn3ds_char_sd")` and the file is built with
+  `-fno-toplevel-reorder`. Verified in the linked ELF (0xb453f8/408/418/428).
+
+**Cost today**: the menu links and the engine calls it, but **opening the pause
+menu in gameplay is broken in the emulator for every character** (black screen;
+Alucard too, and with the charmenu excluded, so it is not this patch): the GPU
+packet walk reads past `__bss_end__` in psyz `DispatchPackets`. That is the next
+bug, tracked separately - it makes a shareable build's pause menu unusable.
+`CharBanks()`'s voice-bank reload is inert here either way (`UpdateCd()` is a stub),
+so a Dub change does not reload Maria's/Richter's banks on the 3DS.
