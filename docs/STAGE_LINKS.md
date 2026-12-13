@@ -893,3 +893,36 @@ boots to SEL on hardware-equivalent settings (`MODULE open=sel`).
 
 Still to do: regenerate the **stage** `gen/` data from the v1.5 disc (the trees
 compiled here still carry v1.4-derived tables), then the verification passes.
+
+### What v1.5 actually changed: code, not stage data
+
+The v1.5 regeneration was run for all 42 `src/st/*/gen` + `src/boss/*/gen` dirs and
+the four mod-stage gens, from a fresh v1.5 extraction
+(`build/upstream/disks/us-v15`, 314 files). Result: **every extracted payload is
+byte-identical** to the 2026-11-11 (v1.4-derived) tables; the aggregate hash of
+the 42 asset trees is the same on both discs. The regenerated `.3dsx` has the
+same md5 as before regeneration, which is the practical confirmation.
+
+The v1.4 -> v1.5 disc diff is *code and audio layout*:
+
+- 30 stage overlays grew at their **tail** only (e.g. NO3 392760 -> 392896, ST0
+  273436 -> 276296); the extracted asset ranges are untouched;
+- `DRA.BIN` changed (same size), `BIN/{ARC_F2,BO6RIC2,CENP,MARIA,MARIA2,RIC,RIC2,
+  SELRIC2}.BIN` and `BOSS/{BO0,BO2,BO5,BO6,MAR,RBO2,RBO6}` changed;
+- `SD/XA_STR1` (505 MB) was re-laid-out, i.e. **every XA music/voice LBA moved**.
+
+Two practical notes for future runs:
+
+1. `disks/us` must stay the **retail** extraction: the mod's `gdn_assets.py`
+   reads PS1 palette data from `disks/us/ST/<X>/<X>.BIN`. The v1.5 extraction
+   lives beside it as `disks/us-v15`.
+2. The tree's own `tools/sotn-disk` extractor **panics** on the mod image after
+   33 files (a malformed directory record under `BIN/`); the port's builder
+   reader (`builder/sotn3ds_builder/iso.extract`) parses all 314 entries.
+3. `gen/layers.h` lists `extern` tilemaps in Go-map order, so it differs between
+   runs of identical input; sort before diffing, and don't treat it as data churn.
+4. `src/dra/gen` (equipment/accessories) cannot be extracted with the current
+   tool (`pointer 0x00000001 precedes RAM base 0x800A0000`) - it fails the same
+   way on retail, so it is a pre-existing tooling gap. It still carries the
+   mod data from the v1.4 run; DRA.BIN's code changed in v1.5 but the port's
+   `mod_balance.h` (the balance tables) was regenerated from the discs.
