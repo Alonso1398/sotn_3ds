@@ -112,8 +112,8 @@ def validate(
     if info is None and require_known:
         raise DiscError(
             f"unknown disc image (MD5 {md5}).\n"
-            "Supported in this release: SOTN Ultimate v1.4 Track 1 "
-            f"({KNOWN_DISCS['901d74656aedbd8da3050d6a3716f32f'].md5}).\n"
+            "Supported in this release: SOTN Ultimate v1.5 Track 1 "
+            f"({KNOWN_DISCS['bff57a70f92e84b0812b57a85450c35c'].md5}).\n"
             "Retail US is recognised but not installable yet."
         )
     if info is not None and info.size is not None and info.size != size:

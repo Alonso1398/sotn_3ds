@@ -18,7 +18,7 @@ TOOLS_IMAGE=${TOOLS_IMAGE:-sotn-build-tools:latest}
 PS1_BIN=${PS1_BIN:-"$ROOT/Castlevania - Symphony of the Night (USA) (Track 1).bin"}
 SATURN_BIN=${SATURN_BIN:-"$ROOT/Akumajou Dracula X - Gekka no Yasoukyoku (Japan) (2M) (Track 1).bin"}
 PSP_ISO=${PSP_ISO:-"$ROOT/psy-cvdp.iso"}
-EXPECTED_MD5=${EXPECTED_MD5:-901d74656aedbd8da3050d6a3716f32f}
+EXPECTED_MD5=${EXPECTED_MD5:-bff57a70f92e84b0812b57a85450c35c}
 
 FORCE=0
 BUILD_PC=1
@@ -130,7 +130,7 @@ MD5=$(md5sum "$DISC" | awk '{print $1}')
 echo "== disc: $DISC"
 echo "   MD5: $MD5"
 if [ "$MD5" != "$EXPECTED_MD5" ]; then
-    echo "warning: MD5 does not match the v1.4 release ($EXPECTED_MD5)" >&2
+    echo "warning: MD5 does not match the v1.5 release ($EXPECTED_MD5)" >&2
 fi
 
 # Extract the built disc for the PC runtime.

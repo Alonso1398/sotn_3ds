@@ -14,7 +14,7 @@ from .install import InstallError, stage
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_APP_DIR = ROOT / "dist"
-DEFAULT_KNOWN_ULTIMATE = "901d74656aedbd8da3050d6a3716f32f"
+DEFAULT_KNOWN_ULTIMATE = "bff57a70f92e84b0812b57a85450c35c"
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -26,7 +26,7 @@ def _parser() -> argparse.ArgumentParser:
             "uploaded or modified."
         ),
     )
-    p.add_argument("--bin", type=Path, required=True, help="Track 1 .bin (Ultimate v1.4)")
+    p.add_argument("--bin", type=Path, required=True, help="Track 1 .bin (Ultimate v1.5)")
     target = p.add_mutually_exclusive_group()
     target.add_argument("--sd", type=Path, help="mounted SD card root")
     target.add_argument(

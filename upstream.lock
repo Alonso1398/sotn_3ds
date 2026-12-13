@@ -11,9 +11,9 @@
 # Primary source tree: the Ultimate mod on top of sotn-decomp.
 # License: AGPL-3.0-or-later.
 repository = "https://github.com/renanbianchi/sotn-ultimate.git"
-commit = "22a9c6d68fd63a5fe938c3704262e012a79e584b"
-version = "v1.4"
-notes = "Ultimate disc layout v1.4; the PC/PsyZ target lives in src/pc and CMakeLists.txt."
+commit = "5c5173b03005612b0b0faa242b5074d432d53346"
+version = "v1.5"
+notes = "Ultimate disc layout v1.5; the PC/PsyZ target lives in src/pc and CMakeLists.txt."
 
 [psyz]
 # PlayStation 1 runtime replacement used by the native target.
@@ -44,6 +44,11 @@ notes = "Reference-only. Do not vendor, do not copy code."
 # never shipped; the builder reads the user's own file.
 #
 # SOTN Ultimate v1.4, PS1 Track 1 (self-contained: XA music is in Track 1).
+ultimate_v15_md5 = "bff57a70f92e84b0812b57a85450c35c"
+ultimate_v15_size = 715485456
+#
+# Superseded: kept so an older image is still recognised by the builder and
+# reported as v1.4 instead of "unknown disc".
 ultimate_v14_md5 = "901d74656aedbd8da3050d6a3716f32f"
 ultimate_v14_size = 704762688
 #

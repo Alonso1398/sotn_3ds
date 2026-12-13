@@ -31,6 +31,22 @@ KNOWN_DISCS: dict[str, DiscInfo] = {
         installable=True,
         note="Self-contained single-track Ultimate disc (XA music in Track 1).",
     ),
+    "bff57a70f92e84b0812b57a85450c35c": DiscInfo(
+        key="ultimate-v1.5",
+        name="SOTN Ultimate (PS1 Version) v1.5",
+        md5="bff57a70f92e84b0812b57a85450c35c",
+        size=715485456,
+        kind="ps1-track1",
+        installable=True,
+        note=(
+            "Self-contained single-track Ultimate disc (XA music in Track 1). "
+            "v1.5 is the layout the port targets: every LBA in include/lba_us.h "
+            "moved against v1.4, LEN_BIN_RIC and the pause-menu overlay "
+            "(OFF_BIN_CHARMENU, after ARC_F2.BIN) are new. A v1.4 disc is "
+            "silently misread by v1.5 code - there is no version string on the "
+            "disc, identification is this hash."
+        ),
+    ),
     "acbb3a2e4a8f865f363dc06df147afa2": DiscInfo(
         key="retail-us-track1",
         name="Castlevania: Symphony of the Night (USA) Track 1",
