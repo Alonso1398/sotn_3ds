@@ -1,0 +1,51 @@
+--- a/src/dra/game_handlers.c
++++ b/src/dra/game_handlers.c
+@@ -514,6 +514,48 @@
+         RunMainEngine();
+         break;
+     case Play_PrepareNextStage:
++#if defined(SOTN3DS)
++        // Refuse a stage change to an overlay this port has not linked.
++        //
++        // Boss arenas are separate overlays (bo0-bo7, mar, rbo0-rbo8). When one
++        // of them is not statically linked, Psyz_ModuleOpen() finds no module,
++        // returns 0 and starts nothing - but the engine has already committed
++        // the change by then: the room's entities are destroyed, the music is
++        // muted and the new layout is loaded with the *previous* overlay's
++        // update tables still installed. On hardware that shows up as "the
++        // boss room warps me somewhere else and the music dies".
++        //
++        // Bail out before MuteSound() so the music keeps playing and the player
++        // simply stays where they are (the boss door refuses to open). This is
++        // deliberately a no-op rather than a fallback room: spawning in a room
++        // the engine did not set up is the failure mode we are removing.
++        //
++        // Note the inverted-castle XOR: the disc table only lists forward
++        // stages, so the lookup is done on the base id.
++        {
++            extern int Psyz_ModuleLinked(const char* name)
++                __attribute__((weak));
++            extern void Sotn3dsTrace(const char* fmt, ...)
++                __attribute__((weak));
++            s32 destStage = func_800F16D0();
++            s32 baseStage = destStage & ~STAGE_INVERTEDCASTLE_FLAG;
++            const char* ovl =
++                (baseStage >= 0 && baseStage < (s32)LEN(g_StagesLba))
++                    ? g_StagesLba[baseStage].ovlName
++                    : 0;
++            if (destStage != g_StageId && Psyz_ModuleLinked && ovl &&
++                !Psyz_ModuleLinked(ovl)) {
++                if (Sotn3dsTrace) {
++                    Sotn3dsTrace(
++                        "STAGE BLOCKED stage=0x%02X ovl=%s not linked; "
++                        "staying in 0x%02X",
++                        (unsigned)destStage, ovl, (unsigned)g_StageId);
++                }
++                g_GameStep = Play_Default;
++                break;
++            }
++        }
++#endif
+ #ifdef VERSION_PSP
+         func_psp_0891B0DC(0, 0x100);
+         ClearClut8bpp();

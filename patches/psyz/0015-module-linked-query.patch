@@ -1,0 +1,32 @@
+--- a/psyz/src/platform/3ds/3ds_module.c
++++ b/psyz/src/platform/3ds/3ds_module.c
+@@ -144,6 +144,29 @@
+ };
+ #endif
+ 
++// Is the overlay statically linked? Unlike Psyz_ModuleOpen() this only reports
++// availability: it must not start the module. Used by the engine to refuse a
++// stage change it could not complete (boss overlays the port has not linked
++// yet) instead of destroying the current room and muting the music for
++// nothing - see the SOTN3DS block in src/dra/game_handlers.c,
++// Play_PrepareNextStage.
++int Psyz_ModuleLinked(const char* name) {
++#ifdef SOTN3DS_STATIC_MODULES
++    const unsigned count = sizeof(static_modules) / sizeof(static_modules[0]);
++    if (!name) {
++        return 0;
++    }
++    for (unsigned i = 0; i < count; i++) {
++        if (strcmp(name, static_modules[i].name) == 0) {
++            return static_modules[i].start != 0;
++        }
++    }
++#else
++    (void)name;
++#endif
++    return 0;
++}
++
+ PsyzModule Psyz_ModuleOpen(const char* name, void* param) {
+     {
+         // Which stage module the engine actually started, and in what order:

@@ -773,3 +773,30 @@ The code already carries exactly this guard for the PSP build
 too: those entities simply have no animation instead of taking the game down.
 Their sprites will be missing/static until the sprite banks are complete - a
 data problem, not a crash.
+
+## Blocked warps: refuse the stage change instead of half-performing it (patch 0044)
+
+When a door requests an overlay that is not statically linked (all boss arenas
+still in this state: `bo0`-`bo7`, `mar`, `rbo0`-`rbo8`), `Psyz_ModuleOpen()`
+returns 0 and starts nothing - but the engine had already committed the change:
+entities destroyed, music muted, new layout loaded with the *previous* overlay's
+update tables. On hardware that is the reported "the boss room warps me
+somewhere else and the music dies".
+
+Patch `0044-blocked-stage-warp.patch` (with `patches/psyz/0015-module-linked-query.patch`
+for the query) checks the destination *before* `MuteSound()` in
+`Play_PrepareNextStage`:
+
+- `Psyz_ModuleLinked(name)` reports availability without starting anything;
+- the destination comes from `func_800F16D0()`, looked up in `g_StagesLba[]`
+  **after clearing `STAGE_INVERTEDCASTLE_FLAG`** (the disc table only lists the
+  forward stages; the engine XORs the id for the inverted castle);
+- if it is not linked: trace `STAGE BLOCKED stage=.. ovl=.. not linked`, set
+  `g_GameStep = Play_Default` and `break` - the room stays, the music keeps
+  playing, the door simply does not open.
+
+This is deliberately a no-op rather than a fallback room: spawning somewhere the
+engine did not set up is the failure being removed. It does **not** make those
+bosses fightable - see the per-overlay status table above; `bo5` and `bo3` are
+decompiled upstream (v1.5 sync pending) but `bo7` (Cerberus) is still PS1
+assembly upstream, so it cannot be linked at all until that is decompiled.
