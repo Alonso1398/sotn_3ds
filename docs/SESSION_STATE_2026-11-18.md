@@ -9,7 +9,7 @@
 ## Stable build (2026-11-22)
 
 `dist/SOTN3DSGPU.3dsx` (and the SD copy `dist/sd/3ds/sotn/SOTN3DS.3dsx`,
-same md5 `8256c19a628a`, promoted 2026-12) contains, verified on hardware:
+same md5 `03dd7ee7c8d3`, promoted 2026-12) contains, verified on hardware:
 
 - **60 fps** GPU renderer (C3D, NONBLOCK, flush coalescing/range), audio
   (XA batching, loops, voices), HOME close/exit.
@@ -68,7 +68,12 @@ Three separate causes, found by measurement:
    **re-entry** into the room, where LRU is pathological for a *cyclic* working
    set (it evicts exactly the entry needed next). Eviction is now **CLOCK /
    second-chance** (`referenced` bit + moving hand), which fixed the re-entry
-   thrash: `evict=0 fulls=0` again, 47-55 fps including re-entry.
+   thrash: `evict=0 fulls=0` there.
+   **Finally fixed** by halving the cache entry size: page textures are now
+   `GPU_RGBA5551` (128 KB instead of 256 KB), so the 200-entry cache covers twice
+   the cyclic page/CLUT set. Hardware log: **`evict=0` in 106/106 samples**, mean
+   48.7 fps, 74/106 at >=50 fps, `free` 5.4 MB, across repeated entries into the
+   room. Remaining: the first-use warm-up and palette-animation dips to ~40 fps.
 
 Do **not** change the decode timing: `docs/C3D_TEMPORAL_SKEW_RESEARCH.md` records
 that decode-on-use inside `get_texture()` is what keeps the player/weapon pages

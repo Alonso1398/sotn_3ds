@@ -1133,3 +1133,39 @@ the whole screen, so this is strong evidence the 16 bpp tiling is right.
   menu is not a performance signal.
 
 Artifact: `dist/SOTN3DSGPU-Perf30-5551.3dsx` md5 `aa61e6d69251`. Not committed.
+
+## SOLVED: water room at 40-60 fps, ZERO evictions (Perf30, RGBA5551)
+
+Hardware log after the 16 bpp change, entering the room repeatedly:
+
+```
+samples 106 | mean 48.7 fps | 74/106 at >=50 fps, 23 in the 40s
+frames with evict > 0:  0 / 106        <- no evictions at all, across multiple entries
+frames with fulls > 0: 31 / 106        <- only the first-use page builds
+PERF6 tex=167 keys=830 peak=99 free=5380K  novictim=0 texfail=0 parked=0
+```
+
+`evict = 0` in every single sample is the finding: the cyclic page/CLUT set now
+**fits** the cache. `tex` peaks at ~167-200 instead of sitting pinned at 200, and
+`free` is a healthy 5.4 MB.
+
+### What fixed it, precisely
+
+1. **Halving the cache entry size was *the* fix**: `GPU_RGBA5551` pages are 128 KB
+   instead of 256 KB, so the 200-entry cache covers twice the working set. Before,
+   the room needed more entries than 200 and thrashed no matter the policy.
+2. CLOCK second-chance eviction (previous step) helped the *marginal* case but
+   could not fix a working set that simply did not fit - which is why re-entry
+   still thrashed then.
+3. The earlier stall/decode fixes were prerequisites: without them the eviction
+   cost was 15 ms each, so capacity alone would still have been unplayable.
+
+### What remains (minor, documented)
+
+- **First-use warm-up**: entering the room builds its pages (`fulls > 0` in 31 of
+  106 samples, 45.9 fps mean) - decode-on-use is the invariant that prevents the
+  sprite-timing skew, so this is the price of correctness.
+- **Palette-animation dips**: `dirty ≈ 830/s` and `tiles ≈ 37-44k/s` - the water's
+  animated palettes re-expanding the tiles that hold content; dips to ~40 fps.
+
+Promoted: `dist/SOTN3DSGPU.3dsx` md5 `03dd7ee7c8d3`.
