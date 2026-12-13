@@ -800,3 +800,61 @@ engine did not set up is the failure being removed. It does **not** make those
 bosses fightable - see the per-overlay status table above; `bo5` and `bo3` are
 decompiled upstream (v1.5 sync pending) but `bo7` (Cerberus) is still PS1
 assembly upstream, so it cannot be linked at all until that is decompiled.
+
+## v1.4 -> v1.5 sync: dry run (non-destructive)
+
+Method: a fresh export of tag `v1.5` into `/tmp/up15` (a throwaway git repo),
+then the frozen patch series applied **cumulatively** with `git apply`
+(`tools/verify_patches.sh` proves the same series reproduces the v1.4 tree).
+
+```
+cumulative: clean=45  failed=4
+failed: 0011-native-dub-state, 0017-sel-reset-primitives,
+        0018-sel-reset-gpuusage, 0037-save-layout-and-mod-layer-tables
+```
+
+That matches the independent risk analysis exactly:
+
+- **0011** anchors on `ModJpDubTable`, which v1.5 rewrote *and* shortened
+  (it deleted the `didYouNot` member), so it must be re-authored, not refuzzed.
+- **0017 / 0018** anchor on `case Upd_Eng_MenuInit:` and the top of `Update()`
+  in `src/st/sel/2C048.c`; v1.5 inserted its `MOD_PTBR` block between them.
+- **0037** carries the native mod layer tables, which are derived from the
+  *disc*: they have to be re-derived from the v1.5 generated data anyway.
+
+Everything else (45/49) applies textually, including the whole Maria series
+(0040) and the stage-module plumbing (0036/0042/0043) - `src/pc/**` is
+untouched by v1.5.
+
+### What the sync still needs beyond the patches
+
+1. **Regenerate the generated stage data** (`src/st/*/gen`, `src/boss/*/gen`:
+   42 dirs today) from the **v1.5 disc** with the v1.5 tree's asset config -
+   v1.5 moved every LBA in `include/lba_us.h` and changed stage data.
+2. **Re-derive the native tables** (0037 `g_ModRoomsLayersNative`, 0033
+   `g_ModGfxBanksNative`) from that new generated data.
+3. **Port tuning**: `MOD_DRA_PAD` 40 -> 104 and `MOD_DATA_PAD` 64 -> 60
+   (their layout checker), and `MOD_CHARMENU` (see below).
+4. **Full re-verification**: PC baseline, boot, Maria (Saturn + PSP), saves
+   including a v1.4-era save (`MOD_FLAG_BOSSES_ON` migration), stage links,
+   and the water room (the `g_ModDub` struct grew ~1 KB).
+
+### The new pause menu (Richter / the Marias) on 3DS
+
+v1.5 adds `MOD_CHAR_MENU`: a pause menu for the non-Alucard characters. Its
+drawing code lives in `mods/sotn-ultimate/src/menu/charmenu.c` and is shipped on
+the disc as **PS1 MIPS code** (built by `tools/build_charmenu.sh` against DRA's
+symbols), read at menu-open time into `g_Pix[1..3]` through the demo-key load
+(`g_LoadOvlIdx = MOD_CHARMENU_OVL 0x7E`, `CdIntToPos(OFF_BIN_CHARMENU, ...)`).
+
+Verified on the user's v1.5 image: the blob is at **sector 0xCCD5**, starts with
+`MOD_CHARMENU_MAGIC` (`43 4D 4E 55` = "CMNU") followed by a table of
+`0x8008xxxx` pointers and MIPS instructions (`0x27BDFFE0` = `addiu $sp,-32`).
+PsyZ has no MIPS interpreter, so a port cannot execute it as-is.
+
+**Plan for the 3DS**: compile `charmenu.c` **natively** (1164 lines, uses only
+engine globals/APIs that exist in this tree: `g_MenuStr`, `g_Menus`,
+`MenuDrawStr`, `g_Pix`, `g_pads`, ...), set `MOD_CHARMENU_BLOB->magic` at init
+instead of loading the overlay (RAM is not the constraint it is on PS1), and
+call its entry points directly instead of through the blob's function pointers.
+That gives the exact menu the mod ships, with no interpreter.
