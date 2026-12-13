@@ -226,9 +226,10 @@ The script:
 
 **Verified result (v1.4 era):** the disc was bit-identical to the v1.4 release
 (`901d74656aedbd8da3050d6a3716f32f`, 704,762,688 bytes), and the PC target booted
-NZ0 with the Ultimate assets. The pin has since moved to v1.5; `upstream.lock`
-(`[discs]`) records its expected image as `bff57a70f92e84b0812b57a85450c35c`,
-715,485,456 bytes, and that is the disc the 3DS tree and builder target.
+NZ0 with the Ultimate assets. The pin has since moved to v1.5:
+`tools/ultimate_pipeline.sh` verifies `EXPECTED_MD5=bff57a70f92e84b0812b57a85450c35c`
+(715,485,456 bytes, the image `upstream.lock`'s `[discs]` section records), and
+that is the disc the 3DS tree and builder target.
 
 Useful flags:
 
