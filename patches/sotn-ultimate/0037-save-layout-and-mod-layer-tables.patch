@@ -63,7 +63,7 @@ index 876e286..f5f4a73 100644
          g_GameStep++;
          break;
 diff --git a/src/save_mgr.h b/src/save_mgr.h
-index 5bbe30a..f41d9f0 100644
+index 782dc9f..f41d9f0 100644
 --- a/src/save_mgr.h
 +++ b/src/save_mgr.h
 @@ -526,7 +526,7 @@ static void ModMarkSave(PlayerStatus* status) {
@@ -84,22 +84,7 @@ index 5bbe30a..f41d9f0 100644
  // (the conversions on load: SEL only; DRA loads back only its own demo
  // snapshot, stored as it is)
  static bool ModHasMagic(PlayerStatus* status, u32 magic) {
-@@ -691,9 +691,14 @@ typedef char ModSaveOrderCheck
-          ? 1
-          : -1];
- #if defined(MOD_SAVE_DRA)
-+#if defined(VERSION_PC) || defined(SOTN3DS)
-+// Native targets have a real memcpy; the PS1 BIOS address is unmapped.
-+#define MOD_MEMCPY memcpy
-+#else
- // main.exe's BIOS memcpy (retail overlays call it too); DRA's link has no
- // symbol for it. Smaller than a copy loop
- #define MOD_MEMCPY ((void* (*)(void*, const void*, s32))0x800160C4)
-+#endif
- typedef char ModRelicsSpellsCheck
-     [MOD_OFFSETOF(PlayerStatus, spells) == NUM_RELICS &&
-              MOD_OFFSETOF(PlayerStatusRetail, spells) == NUM_RELICS
-@@ -813,10 +818,19 @@ static void ModItemsTestGift(PlayerStatus* status) {
+@@ -818,7 +818,10 @@ static void ModItemsTestGift(PlayerStatus* status) {
  #if defined(MOD_SATURN) && !defined(MOD_SAVE_DRA)
  // Saturn port: SEL's saves (the ending's, the file menu's) are DRA's
  // StoreSaveData, which writes the retail layout; DRA sets the pointer every
@@ -109,18 +94,9 @@ index 5bbe30a..f41d9f0 100644
 +// points at this very function, so compiling it there recurses forever (the
 +// game freezes when saving).
  void StoreSaveData(SaveData* save, s32 block, s32 cardIcon) {
-+#if defined(VERSION_PC) || defined(SOTN3DS)
-+    extern ModDubState g_ModDub;
-+    ((void (*)(SaveData*, s32, s32))g_ModDub.storeSave)(
-+        save, block, cardIcon);
-+#else
-     ((void (*)(SaveData*, s32, s32))((ModDubState*)0x8013644C)->storeSave)(
-         save, block, cardIcon);
-+#endif
- }
- #else
- void StoreSaveData(SaveData* save, s32 block, s32 cardIcon) {
-@@ -1021,7 +1035,7 @@ void StoreSaveData(SaveData* save, s32 block, s32 cardIcon) {
+ #if defined(VERSION_PC) || defined(SOTN3DS)
+     extern ModDubState g_ModDub;
+@@ -1032,7 +1035,7 @@ void StoreSaveData(SaveData* save, s32 block, s32 cardIcon) {
  }
  #endif
  
@@ -129,7 +105,7 @@ index 5bbe30a..f41d9f0 100644
  // is o[0..n) a whole sort order (each id below n once)?
  static bool ModIsWholeOrder(const u8* o, s32 n) {
      u8 seen[HAND_ITEMS_CAP];
-@@ -1067,7 +1081,7 @@ s32 ApplySaveData(SaveData* save) {
+@@ -1078,7 +1081,7 @@ s32 ApplySaveData(SaveData* save) {
      MenuNavigation* srcNav;
      GameSettings* settings;
      SaveData* savePtr = save;
@@ -138,7 +114,7 @@ index 5bbe30a..f41d9f0 100644
      s32 oldGodspeed;
  #endif
  
-@@ -1084,7 +1098,7 @@ s32 ApplySaveData(SaveData* save) {
+@@ -1095,7 +1098,7 @@ s32 ApplySaveData(SaveData* save) {
      g_RoomCount = savePtr->info.nRoomsExplored;
      g_Tilemap.left = savePtr->info.roomX;
      g_Tilemap.top = savePtr->info.roomY;
@@ -147,7 +123,7 @@ index 5bbe30a..f41d9f0 100644
      // the Castle Entrance save room moved from (3,42) to (3,43), behind the
      // Saturn shaft's alcove (mods/sotn-ultimate/tools/gen_mod_rooms.py): move
      // saves made in the old spot (retail, SAT1) with it; in the first visit's
-@@ -1101,7 +1115,7 @@ s32 ApplySaveData(SaveData* save) {
+@@ -1112,7 +1115,7 @@ s32 ApplySaveData(SaveData* save) {
  #endif
  
      g_Status = *srcStatus;
@@ -156,7 +132,7 @@ index 5bbe30a..f41d9f0 100644
      // every save older than "SAT3" kept God Speed Shoes in RELIC_JP_0 (the
      // Sprite card's slot); they move to their castle flag byte below
      oldGodspeed = 0;
-@@ -1157,7 +1171,7 @@ s32 ApplySaveData(SaveData* save) {
+@@ -1168,7 +1171,7 @@ s32 ApplySaveData(SaveData* save) {
      g_Settings = *settings;
      g_Settings.D_8003CB00 |= prevCompletionFlags1;
      g_Settings.D_8003CB04 |= prevCompletionFlags2;
@@ -165,7 +141,7 @@ index 5bbe30a..f41d9f0 100644
      // Richter and Maria have no menu to leave mono (the retail new-game
      // default, kept by saves made before stereo became the default): their
      // saves load in stereo
-@@ -1169,7 +1183,7 @@ s32 ApplySaveData(SaveData* save) {
+@@ -1180,7 +1183,7 @@ s32 ApplySaveData(SaveData* save) {
      for (i = 0; i < LEN(g_CastleFlags); i++) {
          g_CastleFlags[i] = savePtr->castleFlags[i];
      }
@@ -174,7 +150,7 @@ index 5bbe30a..f41d9f0 100644
      if (oldGodspeed) {
          // one-time move of God Speed Shoes out of RELIC_JP_0 (see above);
          // the familiar stat bytes next to it were never used by old saves
-@@ -1185,7 +1199,8 @@ s32 ApplySaveData(SaveData* save) {
+@@ -1196,7 +1199,8 @@ s32 ApplySaveData(SaveData* save) {
      }
  
      g_randomNext = savePtr->rng;

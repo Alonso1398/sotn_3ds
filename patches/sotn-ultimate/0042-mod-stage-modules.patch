@@ -12,11 +12,18 @@ Also needed: their sprite banks live in gen/us/sprites.c, headers like
 include dir for mod stages in port/3ds/CMakeLists.txt, and nine colliding
 enemy symbols (Slinger family etc.) added to stage_dup_syms.cmake.
 
---- a/src/pc/stages/stage_gdn.c
+diff --git a/src/pc/stages/stage_gdn.c b/src/pc/stages/stage_gdn.c
+new file mode 100644
+index 0000000..318e1ae
+--- /dev/null
 +++ b/src/pc/stages/stage_gdn.c
-@@
+@@ -0,0 +1,35 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
 +// Underground Garden - a stage that only exists in the SOTN Ultimate mod
-+// (mods/sotn-ultimate/src/garden/gdn). Statically linked on the 3DS.
++// (mods/sotn-ultimate/src/garden/gdn). Statically linked on the 3DS: the
++// module entry copies the stage's own overlay descriptor (renamed GDN_* by the
++// per-stage COMPILE_DEFINITIONS) over the engine's, exactly like the vanilla
++// wrappers do.
 +#include <psyz/module.h>
 +#include <game.h>
 +#include <string.h>
@@ -24,17 +31,37 @@ enemy symbols (Slinger family etc.) added to stage_dup_syms.cmake.
 +
 +extern Overlay g_Overlay; // GDN_g_Overlay after the per-stage renaming
 +
++extern PfnEntityUpdate EntityUpdates[];
++extern PfnEntityUpdate* PfnEntityUpdates;
++struct LayoutEntity_;
++extern struct LayoutEntity_** g_pStObjLayoutHorizontal;
++extern struct LayoutEntity_** g_pStObjLayoutVertical;
++
 +void Psyz_ModuleStart(void* param) {
 +    Overlay* o = param;
++
 +    memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay));
++    // The mod's sources are written against the *engine's* globals (on the PC
++    // build the overlay is a shared object that resolves them at load). In a
++    // static link they are renamed per stage, so the engine's copies have to
++    // be pointed at this stage's tables here - without this the engine keeps
++    // the previous stage's entity table and crashes on the first entity.
++    PfnEntityUpdates = EntityUpdates;
++    // These stages have no BgLayout (their overlay publishes NULL).
++    g_pStObjLayoutHorizontal = NULL;
++    g_pStObjLayoutVertical = NULL;
 +}
 +
 +void Psyz_ModuleStop(void) {}
-+
---- a/src/pc/stages/stage_prs.c
+diff --git a/src/pc/stages/stage_prs.c b/src/pc/stages/stage_prs.c
+new file mode 100644
+index 0000000..d59be51
+--- /dev/null
 +++ b/src/pc/stages/stage_prs.c
-@@
-+// Cursed Prison - a mod-only stage (mods/sotn-ultimate/src/prison/prs).
+@@ -0,0 +1,32 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++// Cursed Prison - a mod-only stage (mods/sotn-ultimate/src/prison/prs),
++// statically linked on the 3DS like the Underground Garden.
 +#include <psyz/module.h>
 +#include <game.h>
 +#include <string.h>
@@ -42,20 +69,71 @@ enemy symbols (Slinger family etc.) added to stage_dup_syms.cmake.
 +
 +extern Overlay g_Overlay; // PRS_g_Overlay after the per-stage renaming
 +
++extern PfnEntityUpdate EntityUpdates[];
++extern PfnEntityUpdate* PfnEntityUpdates;
++struct LayoutEntity_;
++extern struct LayoutEntity_** g_pStObjLayoutHorizontal;
++extern struct LayoutEntity_** g_pStObjLayoutVertical;
++
 +void Psyz_ModuleStart(void* param) {
 +    Overlay* o = param;
++
++    memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay));
++    // The mod's sources are written against the *engine's* globals (on the PC
++    // build the overlay is a shared object that resolves them at load). In a
++    // static link they are renamed per stage, so the engine's copies have to
++    // be pointed at this stage's tables here - without this the engine keeps
++    // the previous stage's entity table and crashes on the first entity.
++    PfnEntityUpdates = EntityUpdates;
++    // These stages have no BgLayout (their overlay publishes NULL).
++    g_pStObjLayoutHorizontal = NULL;
++    g_pStObjLayoutVertical = NULL;
++}
++
++void Psyz_ModuleStop(void) {}
+diff --git a/src/pc/stages/stage_rgdn.c b/src/pc/stages/stage_rgdn.c
+new file mode 100644
+index 0000000..c8ca815
+--- /dev/null
++++ b/src/pc/stages/stage_rgdn.c
+@@ -0,0 +1,17 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++// Inverted Underground Garden - mod-only stage,
++// statically linked on the 3DS.
++#include <psyz/module.h>
++#include <game.h>
++#include <string.h>
++#include "overlay.h"
++
++extern Overlay g_Overlay; // RGDN_g_Overlay after the per-stage renaming
++
++void Psyz_ModuleStart(void* param) {
++    Overlay* o = param;
++
 +    memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay));
 +}
 +
 +void Psyz_ModuleStop(void) {}
-
---- a/tools/psyz/psyz/src/platform/3ds/3ds_module.c
-+++ b/tools/psyz/psyz/src/platform/3ds/3ds_module.c
-@@
-+extern void GDN_ModuleStart(void* param) __attribute__((weak));
-+extern void GDN_ModuleStop(void) __attribute__((weak));
-+extern void PRS_ModuleStart(void* param) __attribute__((weak));
-+extern void PRS_ModuleStop(void) __attribute__((weak));
-@@
-+    {"gdn", GDN_ModuleStart, GDN_ModuleStop},
-+    {"prs", PRS_ModuleStart, PRS_ModuleStop},
+diff --git a/src/pc/stages/stage_rprs.c b/src/pc/stages/stage_rprs.c
+new file mode 100644
+index 0000000..48d9a1b
+--- /dev/null
++++ b/src/pc/stages/stage_rprs.c
+@@ -0,0 +1,17 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++// Inverted Cursed Prison - mod-only stage,
++// statically linked on the 3DS.
++#include <psyz/module.h>
++#include <game.h>
++#include <string.h>
++#include "overlay.h"
++
++extern Overlay g_Overlay; // RPRS_g_Overlay after the per-stage renaming
++
++void Psyz_ModuleStart(void* param) {
++    Overlay* o = param;
++
++    memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay));
++}
++
++void Psyz_ModuleStop(void) {}

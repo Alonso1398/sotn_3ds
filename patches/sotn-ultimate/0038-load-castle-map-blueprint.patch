@@ -14,18 +14,9 @@ map grid is fixed at 64x64 tiles (0x8000 bytes at 4bpp) and both castles
 share it.
 
 diff --git a/src/pc/sotn.c b/src/pc/sotn.c
-index 8566890..72fd914 100644
+index 5470185..72fd914 100644
 --- a/src/pc/sotn.c
 +++ b/src/pc/sotn.c
-@@ -66,7 +66,7 @@ void LoadGfxAsync(s32 gfxId);
- void PlaySfx(s16 sfxId);
- void func_800EA538(s32 arg0);
- void func_800EA5AC(u16 a, u8 r, u8 g, u8 b);
--void SetFadeMode(u32 arg0);
-+void SetFadeMode(FadeModes fadeMode);
- void func_800EB758(s16 px, s16 py, Entity* e, u8 flags, POLY_GT4* p, u8 flipX);
- bool func_80131F68(void);
- DR_ENV* func_800EDB08(Primitive* prim);
 @@ -125,6 +125,17 @@ bool InitGame(struct InitGameParams* params) {
      g_GameParams = *params;
      Replay_Init(params);

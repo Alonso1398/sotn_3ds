@@ -1,21 +1,3 @@
-diff --git a/src/dra/game_handlers.c b/src/dra/game_handlers.c
-index 876e286..3ba3ddf 100644
---- a/src/dra/game_handlers.c
-+++ b/src/dra/game_handlers.c
-@@ -1352,6 +1352,13 @@ void HandleNowLoading(void) {
-         g_GameEngineStep = Engine_Init;
-         break;
-     case Play_Init:
-+#if defined(SOTN3DS)
-+        if (g_StageId == STAGE_NZ0) {
-+            printf("boot: loading NZ0 stage files\n");
-+            g_GameStep = Play_PrepareNextStage;
-+            break;
-+        }
-+#endif
-         if (g_pads[0].repeat & PAD_RIGHT) {
-             PlaySfx(SFX_DEBUG_SELECT);
-             D_800987B4 += 1;
 diff --git a/src/st/sel/34048.c b/src/st/sel/34048.c
 index a7e50a5..e9dd59e 100644
 --- a/src/st/sel/34048.c

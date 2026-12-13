@@ -30,16 +30,30 @@ RARE RNZ1 RNO3 RNO4.
 
 diff --git a/src/pc/stages/stage_no1.c b/src/pc/stages/stage_no1.c
 new file mode 100644
-index 0000000..94943ad
+index 0000000..fdb8861
 --- /dev/null
 +++ b/src/pc/stages/stage_no1.c
-@@ -0,0 +1,27 @@
+@@ -0,0 +1,46 @@
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +#include <psyz/module.h>
 +#include <game.h>
 +#include <string.h>
 +#include "overlay.h"
 +#include "../../st/no1/no1.h"
++
++// NO1 has no gen/palette_def.h (upstream issue #2401: the interleaved clut is
++// not extracted yet), while the stage header publishes cluts[] and the palette
++// animation code indexes it (func_800EA5E4: `clut = g_api.o.cluts[i]` then
++// `clut[0]`). An empty table crashed there - the pointer itself was garbage.
++//
++// Every entry therefore points at one zeroed palette: `clut[0] == 0` is the
++// "not animating" case that the palette code already returns early on, so NO1's
++// palette animations become no-ops instead of a crash. The stage's *display*
++// colours come from the tiledef cluts (extracted with the layers), so only
++// palette cycling is affected.
++#define NO1_CLUT_COUNT 256
++static u_long no1_dummy_clut[16];
++u_long* cluts[NO1_CLUT_COUNT];
 +
 +// Statically linked on the 3DS (port/3ds/3ds_module.c): the stage's own
 +// overlay header is copied over the engine's, exactly like the PC port's
@@ -54,6 +68,11 @@ index 0000000..94943ad
 +
 +void Psyz_ModuleStart(void* param) {
 +    AbbreviatedOverlay* o = param;
++    unsigned i;
++
++    for (i = 0; i < NO1_CLUT_COUNT; i++) {
++        cluts[i] = no1_dummy_clut;
++    }
 +    memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay));
 +    PfnEntityUpdates = EntityUpdates;
 +    g_pStObjLayoutHorizontal = entityLayoutHorizontal;
@@ -202,16 +221,24 @@ index 0000000..9679fa3
 +void Psyz_ModuleStop(void) {}
 diff --git a/src/pc/stages/stage_rcat.c b/src/pc/stages/stage_rcat.c
 new file mode 100644
-index 0000000..01ee4a8
+index 0000000..38c555f
 --- /dev/null
 +++ b/src/pc/stages/stage_rcat.c
-@@ -0,0 +1,27 @@
+@@ -0,0 +1,37 @@
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +#include <psyz/module.h>
 +#include <game.h>
 +#include <string.h>
 +#include "overlay.h"
 +#include "../../st/rcat/rcat.h"
++
++// No gen/palette_def.h for this stage in this tree (palette data comes
++// from the mod native bank tables); the stage header still publishes
++// cluts[], so give it an empty table.
++// palette defs are not extracted for this stage: see cluts_safe.c
++extern void Sotn3dsClutsFill(u_long** cluts, unsigned count);
++#define CLUT_COUNT 256
++u_long* cluts[CLUT_COUNT];
 +
 +// Statically linked on the 3DS (port/3ds/3ds_module.c): the stage's own
 +// overlay header is copied over the engine's, exactly like the PC port's
@@ -225,6 +252,8 @@ index 0000000..01ee4a8
 +extern LayoutEntity** g_pStObjLayoutVertical;
 +
 +void Psyz_ModuleStart(void* param) {
++    Sotn3dsClutsFill(cluts, CLUT_COUNT);
++
 +    AbbreviatedOverlay* o = param;
 +    memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay));
 +    PfnEntityUpdates = EntityUpdates;
@@ -689,16 +718,24 @@ index 0000000..c7d124f
 +void Psyz_ModuleStop(void) {}
 diff --git a/src/pc/stages/stage_top.c b/src/pc/stages/stage_top.c
 new file mode 100644
-index 0000000..4736bf0
+index 0000000..7140f80
 --- /dev/null
 +++ b/src/pc/stages/stage_top.c
-@@ -0,0 +1,27 @@
+@@ -0,0 +1,37 @@
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +#include <psyz/module.h>
 +#include <game.h>
 +#include <string.h>
 +#include "overlay.h"
 +#include "../../st/top/top.h"
++
++// No gen/palette_def.h for this stage in this tree (palette data comes
++// from the mod native bank tables); the stage header still publishes
++// cluts[], so give it an empty table.
++// palette defs are not extracted for this stage: see cluts_safe.c
++extern void Sotn3dsClutsFill(u_long** cluts, unsigned count);
++#define CLUT_COUNT 256
++u_long* cluts[CLUT_COUNT];
 +
 +// Statically linked on the 3DS (port/3ds/3ds_module.c): the stage's own
 +// overlay header is copied over the engine's, exactly like the PC port's
@@ -712,6 +749,8 @@ index 0000000..4736bf0
 +extern LayoutEntity** g_pStObjLayoutVertical;
 +
 +void Psyz_ModuleStart(void* param) {
++    Sotn3dsClutsFill(cluts, CLUT_COUNT);
++
 +    AbbreviatedOverlay2* o = param;
 +    memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay2));
 +    PfnEntityUpdates = EntityUpdates;

@@ -1,6 +1,8 @@
+diff --git a/src/dra/game_handlers.c b/src/dra/game_handlers.c
+index 92b4069..344af4c 100644
 --- a/src/dra/game_handlers.c
 +++ b/src/dra/game_handlers.c
-@@ -514,6 +514,48 @@
+@@ -514,6 +514,48 @@ void HandlePlay(void) {
          RunMainEngine();
          break;
      case Play_PrepareNextStage:

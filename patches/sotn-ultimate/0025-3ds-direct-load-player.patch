@@ -1,21 +1,3 @@
-diff --git a/src/dra/game_handlers.c b/src/dra/game_handlers.c
-index 246f975..3ba3ddf 100644
---- a/src/dra/game_handlers.c
-+++ b/src/dra/game_handlers.c
-@@ -1354,13 +1354,6 @@ void HandleNowLoading(void) {
-     case Play_Init:
- #if defined(SOTN3DS)
-         if (g_StageId == STAGE_NZ0) {
--            printf("boot: loading player data\n");
--            if (LoadFileSim(4, SimFileType_System) < 0) {
--                break;
--            }
--            if (LoadFileSim(5, SimFileType_System) < 0) {
--                break;
--            }
-             printf("boot: loading NZ0 stage files\n");
-             g_GameStep = Play_PrepareNextStage;
-             break;
 diff --git a/src/st/sel/34048.c b/src/st/sel/34048.c
 index e9dd59e..b2f77b0 100644
 --- a/src/st/sel/34048.c

@@ -1,6 +1,8 @@
+diff --git a/mods/sotn-ultimate/src/menu/2C048_mod_player_select.h b/mods/sotn-ultimate/src/menu/2C048_mod_player_select.h
+index a912d4c..b08d6b7 100644
 --- a/mods/sotn-ultimate/src/menu/2C048_mod_player_select.h
 +++ b/mods/sotn-ultimate/src/menu/2C048_mod_player_select.h
-@@ -370,6 +370,9 @@
+@@ -370,6 +370,9 @@ static s32 ModCharselInit(void) {
  // One textured quad, w x h on screen from a tw x th texture rectangle.
  static void ModCharselQuad(s32 x, s32 y, s32 w, s32 h, s32 u, s32 v, s32 tw,
                             s32 th, u16 tpage, u16 clut, s32 c, s32 otIdx) {
@@ -10,7 +12,7 @@
      POLY_GT4* poly = &g_CurrentBuffer->polyGT4[g_GpuUsage.gt4];
  
      setPolyGT4(poly);
-@@ -390,6 +393,9 @@
+@@ -390,6 +393,9 @@ static void ModCharselQuad(s32 x, s32 y, s32 w, s32 h, s32 u, s32 v, s32 tw,
  // a flat quad (degenerate into a triangle when x1 == x3, y1 == y3)
  static void ModCharselFlat(s32 x0, s32 y0, s32 x1, s32 y1, s32 x2, s32 y2,
                             s32 x3, s32 y3, s32 c, s32 otIdx) {
@@ -20,7 +22,7 @@
      POLY_G4* poly = &g_CurrentBuffer->polyG4[g_GpuUsage.g4];
  
      setPolyG4(poly);
-@@ -414,6 +420,9 @@
+@@ -414,6 +420,9 @@ void func_801B2700(s32 tpage, s32 otIdx);
  // a draw mode with abr 0 before it in its OT slot, see ModCharselDrawPanel)
  static void ModCharselBox(
      s32 x, s32 y, s32 w, s32 h, u32 top, u32 bot, s32 semi, s32 otIdx) {
@@ -30,7 +32,7 @@
      POLY_G4* poly = &g_CurrentBuffer->polyG4[g_GpuUsage.g4];
  
      setPolyG4(poly);
-@@ -430,6 +439,9 @@
+@@ -430,6 +439,9 @@ static void ModCharselBox(
  // func_801B27A8 with a vertex colour and a VRAM CLUT id (OT slot 0x20)
  static void ModCharselSprt(
      s32 x, s32 y, s32 w, s32 h, s32 u, s32 v, u16 clut, s32 tpage, u32 c) {
@@ -40,7 +42,7 @@
      SPRT* sp = &g_CurrentBuffer->sprite[g_GpuUsage.sp];
  
      setSprt(sp);
-@@ -492,6 +504,9 @@
+@@ -492,6 +504,9 @@ static void ModCharselDrawChar(s32 id, s32 x, s32 sel) {
      s32 wx = x + MOD_CHARSEL_SX(MOD_CHARSEL_WIN_X);
      s32 wy = MOD_CHARSEL_FRAME_Y + MOD_CHARSEL_WIN_Y;
      s32 ww = MOD_CHARSEL_SX(MOD_CHARSEL_WIN_W);

@@ -1,0 +1,29 @@
+Do not dereference a NULL animation set (NO1 has missing sprite banks)
+
+UpdateAnim() reads g_CurrentEntity->anim before using it. An entity whose
+animation set never loaded has anim == NULL; the PSP target already guards
+this, the 3DS did not.
+
+NO1 has spriteBanks[] slots this tree cannot extract yet, so entities in the
+Outer Wall's bottom room and in the room before the Doppelganger ran with an
+unloadable animation set and crashed. Return -1 ("no animation") like the PSP
+build does, instead of faulting.
+
+diff --git a/src/dra/alu_anim.c b/src/dra/alu_anim.c
+index f383650..cf1e164 100644
+--- a/src/dra/alu_anim.c
++++ b/src/dra/alu_anim.c
+@@ -278,7 +278,12 @@ u32 UpdateAnim(s8* frameProps, AnimationFrame** anims) {
+     s32 ret;
+ #endif
+ 
+-#if defined(VERSION_PSP)
++#if defined(VERSION_PSP) || defined(SOTN3DS)
++    // The entity's sprite bank is missing (the PSP port guards this too): NO1
++    // has slots in its spriteBanks[] that this tree cannot extract yet, and an
++    // entity whose animation set never loaded has anim == NULL here.
++    // Dereferencing it crashed the Outer Wall's bottom room and the room before
++    // the Doppelganger; returning -1 just leaves the entity without animation.
+     if (!g_CurrentEntity->anim) {
+         return -1;
+     }

@@ -20,9 +20,7 @@ The rasterizer (port/3ds) memcmp's the flags per frame and rebuilds only
 on room reveals.
 
 diff --git a/src/dra/5087C.c b/src/dra/5087C.c
-index 2f02b0a..e0bbf70 100644
-diff --git a/src/dra/5087C.c b/src/dra/5087C.c
-index 2f02b0a..6aabf9b 100644
+index 6a2f598..72e73f7 100644
 --- a/src/dra/5087C.c
 +++ b/src/dra/5087C.c
 @@ -2,6 +2,7 @@
@@ -33,35 +31,7 @@ index 2f02b0a..6aabf9b 100644
  #include "menu.h"
  #include "servant.h" // for InitializeMode enum
  
-@@ -329,6 +330,18 @@ void func_800F0940(void) {
-     }
- }
- 
-+// A warp ("teleport") room: a 1x1 stub whose tileLayoutId is an index
-+// into D_800A245C, not a layer. The retail stage tables mark it with
-+// tilesetId 1 and no object graphics/layout; the decomp and the Ultimate
-+// mod's generated tables use tilesetId 0xFF for the same thing. Accept
-+// both, otherwise every stage still on a retail table (NZ0 among them)
-+// walks into the stub and loads a room of the *current* stage, because
-+// the "layer index" is really a teleport index.
-+static bool IsWarpRoom(RoomLoadDef* def) {
-+    return def->tilesetId == 0xFF ||
-+           (def->tilesetId == 1 && def->objGfxId == 0 && def->objLayoutId == 0);
-+}
-+
- s32 SetNextRoomToLoad(u32 x, u32 y) {
-     s32 res;
-     RoomHeader* room;
-@@ -368,7 +381,7 @@ s32 SetNextRoomToLoad(u32 x, u32 y) {
- 
-         // Don't know what this is testing for.
-         loader[0] = &room->load;
--        if (loader[0]->tilesetId == 0xFF) {
-+        if (IsWarpRoom(loader[0])) {
-             tele = &D_800A245C[loader[0]->tileLayoutId];
-             if (tele->stageId == STAGE_ST0) {
-                 return 0;
-@@ -1077,6 +1090,194 @@ void RevealSecretPassageOnMap(s32 playerTileX, s32 playerTileY, s32 flagId) {
+@@ -1089,6 +1090,234 @@ void RevealSecretPassageOnMap(s32 playerTileX, s32 playerTileY, s32 flagId) {
      }
  }
  
@@ -81,10 +51,13 @@ index 2f02b0a..6aabf9b 100644
 +    x = g_Tilemap.left + (g_PlayerX >> 8);
 +    y = g_Tilemap.top + (g_PlayerY >> 8);
 +
-+    if (g_StageId & STAGE_INVERTEDCASTLE_FLAG) {
-+        x = 0x3F - x;
-+        y = 0x3F - y;
-+    }
++    // No rotation: this returns the tile in DISPLAY space, which is where the
++    // room ends up. Proven by the reveal trace on hardware: in the inverted
++    // castle the player's raw room tile (x,y) has its reveal recorded at the
++    // rotated cell (63-x,63-y) - the inverted castle is the normal castle
++    // rotated 180 degrees - and the map image is rotated back when displayed,
++    // so the room (and therefore the marker and the window) belong at the raw
++    // tile.
 +    if (x < 0 || x > 63 || y < 0 || y > 63) {
 +        return -1;
 +    }
@@ -173,13 +146,17 @@ index 2f02b0a..6aabf9b 100644
 +    memset(page, 0, sizeof(page));
 +    for (y = 0; y < 64; y++) {
 +        for (x = 0; x < 64; x++) {
++            // Data space: the reveal flags of the inverted castle live in the
++            // SAME 64x64 grid as the normal one (func_800F2014 indexes them
++            // unmirrored, Sotn3dsMapFlags() already offsets by 0x400), and the
++            // blueprint is shared. Mirroring the *lookups* (as this code used
++            // to) mixed the two spaces: revealed-for-inverted tiles were read
++            // against the normal blueprint and came out as white borders.
++            // Only the displayed tile is rotated, in the render loop below.
 +            s32 fx = x;
 +            s32 fy = y;
-+            if (inverted) {
-+                fx = 0x3F - x;
-+                fy = 0x3F - y;
-+            }
-+            // 4 tiles per byte, 2 bits each (func_800F2014's indexing)
++            // Flags are in this (unmirrored) space - mirroring the lookup
++            // emptied the map on hardware (everything read as unexplored).
 +            u8 bits = flags[(fx >> 2) + fy * 16];
 +            int shift = (3 - (fx & 3)) * 2;
 +            int full = bits & (1 << shift);      // the 0x55 mask bit
@@ -190,17 +167,38 @@ index 2f02b0a..6aabf9b 100644
 +            // the 5x5 window at the tile's page origin
 +            int ox = x * 4;
 +            int oy = y * 4;
++
 +            for (py = 0; py < 5; py++) {
 +                int vy = oy + py;
 +                if (vy > 255) break;
++
 +                for (px = 0; px < 5; px++) {
 +                    int vx = ox + px;
 +                    if (vx > 255) break;
++
 +                    u8 cur = page[vy * 256 + vx];
-+                    // blueprint index: two 4bpp texels per byte
-+                    int b = g_BmpCastleMap[(fy * 4 + py) * 128 +
-+                                           (fx * 4 + px) / 2];
-+                    int bp = ((fx * 4 + px) & 1) ? (b >> 4) : (b & 15);
++                    // Blueprint texel. The blueprint is the NORMAL castle's
++                    // image while the reveal flags live in the player's
++                    // (inverted) space, so the shape must be read rotated 180
++                    // degrees: at the dumped flag cells (24,54)/(25,54)/(26,55)
++                    // the straight blueprint is EMPTY (0/16 texels) and the
++                    // rotated one is full (10..16/16), measured against the real
++                    // F_MAP.BIN.
++                    int btx = fx * 4 + px;
++                    int bty = fy * 4 + py;
++                    int b;
++                    if (inverted) {
++                        // Whole-bitmap 180-degree sampling. The per-tile variant
++                        // was tried and produced holes at the tiles the player
++                        // had walked (the blueprint at a mirrored TILE is a
++                        // different room's wall): the dumped image showed the
++                        // corridor's middle row empty. This variant reproduces
++                        // the in-game map's shapes.
++                        btx = 0xFF - btx;
++                        bty = 0xFF - bty;
++                    }
++                    b = g_BmpCastleMap[bty * 128 + btx / 2];
++                    int bp = (btx & 1) ? (b >> 4) : (b & 15);
 +                    if (full) {
 +                        if (cur == 0 || cur == 3 || cur == 13) {
 +                            int idx = bp == 2 ? 1 : bp;
@@ -228,18 +226,30 @@ index 2f02b0a..6aabf9b 100644
 +            }
 +            // horizontal px -> texel: borders keep 1px
 +            int hmap[5] = {0, 1, 2, 3, 3};
++            int vmap[5] = {0, 1, 2, 3, 3};
 +            if (t[0][3] == 13 || t[0][3] == 14) {
 +                hmap[3] = 2;
 +                hmap[4] = 3;
 +            }
-+            // vertical px -> texel
-+            int vmap[5] = {0, 1, 2, 3, 3};
 +            if (t[3][0] == 13 || t[3][0] == 14) {
 +                vmap[3] = 2;
 +                vmap[4] = 3;
 +            }
-+            u32* out = &dst[(y * SOTN3DS_MAP_PX) * SOTN3DS_MAP_IMG +
-+                            x * SOTN3DS_MAP_PX];
++            // NO rotation. Proven by the on-console dump
++            // (sdmc:/3ds/sotn/mapdump.bin): the inverted castle's reveal flags
++            // are stored at the SAME tiles the player occupies - the dump held
++            // cells (24..32, 54..56) for a cursor at (24,54). Rotating the
++            // image moved them to y=7..9, i.e. away from the player, which is
++            // what made the minimap look like it drew "the other castle".
++            // (Retail's map screen does rotate its page 180 degrees - see
++            // SetMapOpacity - but its page is built from a page-space canon;
++            // with our data the unrotated image is the one that matches what
++            // the player sees, and it keeps the marker and the follow-the-
++            // marker window on the rooms.)
++            s32 dx = x;
++            s32 dy = y;
++            u32* out = &dst[(dy * SOTN3DS_MAP_PX) * SOTN3DS_MAP_IMG +
++                            dx * SOTN3DS_MAP_PX];
 +            for (py = 0; py < SOTN3DS_MAP_PX; py++) {
 +                const u8* row = t[vmap[py]];
 +                for (px = 0; px < SOTN3DS_MAP_PX; px++) {
@@ -256,12 +266,3 @@ index 2f02b0a..6aabf9b 100644
  void RevealSecretPassageAtPlayerPositionOnMap(s32 castleFlagId) {
      RevealSecretPassageOnMap(g_Tilemap.left + (g_PlayerX >> 8),
                               g_Tilemap.top + (g_PlayerY >> 8), castleFlagId);
-@@ -1739,7 +1940,7 @@ void RunMainEngine(void) {
-                 g_GameStep = Play_PrepareNextStage;
-                 return;
-             }
--            if (D_801375BC.def->tilesetId == 0xFF) {
-+            if (IsWarpRoom(D_801375BC.def)) {
-                 D_8006C374 = D_801375BC.def->tileLayoutId;
-                 g_GameStep = Play_PrepareNextStage;
-                 return;

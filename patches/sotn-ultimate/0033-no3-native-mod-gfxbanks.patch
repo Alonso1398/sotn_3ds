@@ -1,6 +1,8 @@
+diff --git a/mods/sotn-ultimate/src/castle/no3/header_mod_shaft.h b/mods/sotn-ultimate/src/castle/no3/header_mod_shaft.h
+index a8d6fcf..81ba7fc 100644
 --- a/mods/sotn-ultimate/src/castle/no3/header_mod_shaft.h
 +++ b/mods/sotn-ultimate/src/castle/no3/header_mod_shaft.h
-@@ -16,5 +16,26 @@
+@@ -16,5 +16,26 @@ void ModInitRoomEntities(s32 objLayoutId);
  #define MOD_ROOMS_LAYERS g_ModRoomsLayers
  #define MOD_SPRITE_BANKS g_ModSpriteBanks
  #define MOD_CLUTS g_ModCluts
@@ -27,11 +29,48 @@
  #define MOD_GFX_BANKS g_ModGfxBanks
 +#endif
  #define MOD_INIT_ROOM_ENTITIES ModInitRoomEntities
-
+diff --git a/src/st/no3/header.c b/src/st/no3/header.c
+index c8f02ca..cb93d8b 100644
 --- a/src/st/no3/header.c
 +++ b/src/st/no3/header.c
-@@ (after g_Overlay)
+@@ -31,3 +31,22 @@ AbbreviatedOverlay g_Overlay = {
+     .gfxBanks = MOD_GFX_BANKS,
+     .UpdateStageEntities = UpdateStageEntities,
+ };
++
 +#if defined(SOTN3DS) && defined(MOD_SATURN_CASTLE)
++void ModGfxBanksNativeInit(void) {
++    int i;
++    for (i = 0; i < 20; i++) {
++        g_ModGfxBanksNative[i] = gfxBanks[i];
++    }
++    g_ModGfxBanksNative[8] = g_ModSconceBank;
++    // Writable copies of the mod's (MOD_RO) sprite/clut tables: player
++    // inits write their sprite banks into the table at runtime.
++    for (i = 0; i < 24; i++) {
++        g_ModSpriteBanksNative[i] =
++            (SpriteParts*)g_ModSpriteBanks[i];
++    }
++    for (i = 0; i < 1; i++) {
++        g_ModClutsNative[i] = g_ModCluts[i];
++    }
++}
++#endif
+diff --git a/src/st/rno3/header.c b/src/st/rno3/header.c
+index 59ca399..37d1d4d 100644
+--- a/src/st/rno3/header.c
++++ b/src/st/rno3/header.c
+@@ -32,3 +32,24 @@ AbbreviatedOverlay g_Overlay = {
+     .gfxBanks = MOD_GFX_BANKS,
+     .UpdateStageEntities = UpdateStageEntities,
+ };
++
++#if defined(MOD_SATURN_CASTLE) && defined(SOTN3DS)
++#include "gen/us/sprite_banks.h"
++#include "gen/us/palette_def.h"
++#include "gen/us/layers.h"
++#include "gen/us/graphics_banks.h"
++
 +void ModGfxBanksNativeInit(void) {
 +    int i;
 +    for (i = 0; i < 20; i++) {
@@ -46,7 +85,3 @@
 +    }
 +}
 +#endif
-
-The sprite/clut copies exist because the mod tables are MOD_RO
-(.rodata) while player inits WRITE into spriteBanks at runtime
-(RicInit stores spritebank0..3 at [0x10..0x13]).

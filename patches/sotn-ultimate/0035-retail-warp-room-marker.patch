@@ -21,9 +21,11 @@ Fix: accept both conventions. Nothing else changes: the warp commit in
 enters Play_PrepareNextStage, i.e. the same platform-agnostic stage
 change used by the new game and the library card.
 
+diff --git a/src/dra/5087C.c b/src/dra/5087C.c
+index 2f02b0a..6a2f598 100644
 --- a/src/dra/5087C.c
 +++ b/src/dra/5087C.c
-@@ -329,6 +329,18 @@
+@@ -329,6 +329,18 @@ void func_800F0940(void) {
      }
  }
  
@@ -42,7 +44,7 @@ change used by the new game and the library card.
  s32 SetNextRoomToLoad(u32 x, u32 y) {
      s32 res;
      RoomHeader* room;
-@@ -368,7 +380,7 @@
+@@ -368,7 +380,7 @@ s32 SetNextRoomToLoad(u32 x, u32 y) {
  
          // Don't know what this is testing for.
          loader[0] = &room->load;
@@ -51,7 +53,7 @@ change used by the new game and the library card.
              tele = &D_800A245C[loader[0]->tileLayoutId];
              if (tele->stageId == STAGE_ST0) {
                  return 0;
-@@ -1772,7 +1784,7 @@
+@@ -1739,7 +1751,7 @@ void RunMainEngine(void) {
                  g_GameStep = Play_PrepareNextStage;
                  return;
              }

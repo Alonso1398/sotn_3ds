@@ -59,35 +59,10 @@ index fe7c540..be43a87 100644
  /**** Helper signatures - used for M2C, not in main repo ****/
  extern void (*g_api_FreePrimitives)(s32);
 diff --git a/src/dra/game_handlers.c b/src/dra/game_handlers.c
-index 876e286..92b4069 100644
+index f5f4a73..92b4069 100644
 --- a/src/dra/game_handlers.c
 +++ b/src/dra/game_handlers.c
-@@ -25,6 +25,7 @@ void SetGameState(GameState gameState) {
-     g_cameraOffsetY = 0;
- }
- 
-+
- void func_800E414C(void) {
-     RoomTeleport* tele;
- 
-@@ -477,6 +478,16 @@ void HandlePlay(void) {
-         func_800FDE00();
-         ClearStatBuffs();
-         ApplyJosephsCloakPalette();
-+#if defined(SOTN3DS)
-+        // The character select starts the game at Play_Reset, which skips
-+        // Play_PrepareNextStage -> Play_WaitStagePrg, the only other caller of
-+        // InitStatsAndGear: a new game would otherwise start with zeroed stats
-+        // (0 HP, no hearts, zero base stats -> zero defence -> 1-hit deaths,
-+        // and saves written from that state stay broken).
-+        if (D_8003C730 == 0 && g_Status.hpMax == 0) {
-+            InitStatsAndGear(false);
-+        }
-+#endif
-         func_800EAD0C();
-         g_GameStep++;
-         break;
-@@ -1523,7 +1534,15 @@ void HandleNowLoading(void) {
+@@ -1534,7 +1534,15 @@ void HandleNowLoading(void) {
                      if (LOADFILESIM_PSPALT(0x8003, SimFileType_Vb) < 0) {
                          break;
                      }
@@ -201,21 +176,10 @@ index 5b292a8..d46ffd7 100644
  }
  
 diff --git a/src/pc/sim_pc.c b/src/pc/sim_pc.c
-index c0fd178..4d48a04 100644
+index c40c92a..4d48a04 100644
 --- a/src/pc/sim_pc.c
 +++ b/src/pc/sim_pc.c
-@@ -14,6 +14,10 @@
- 
- s32 g_SimVabId = 0;
- 
-+// Ultimate mod: DRA's sim-loader buffers became g_ModDub (src/dra/47BB8.c).
-+// The PC target uses sim_pc.c instead, so define the state here.
-+ModDubState g_ModDub;
-+
- SimFile D_800A024C[] = {
-     {"sim:c:\\bin\\f_title1.bin", 13}, {"sim:c:\\bin\\f_game.bin", 1},
-     {"sim:c:\\bin\\f_title0.bin", 2},  {"sim:c:\\bin\\face.bin", 6},
-@@ -343,8 +347,14 @@ bool LoadFilePc(const struct FileUseContent* file) {
+@@ -347,8 +347,14 @@ bool LoadFilePc(const struct FileUseContent* file) {
          switch (g_PlayableCharacter) {
          case PLAYER_ALUCARD:
          case PLAYER_RICHTER:
@@ -232,7 +196,7 @@ index c0fd178..4d48a04 100644
              InitPlayerArc(file);
              break;
          }
-@@ -404,6 +414,69 @@ static void LoadStagePrg(const char* name) {
+@@ -408,6 +414,69 @@ static void LoadStagePrg(const char* name) {
      }
  }
  
@@ -302,7 +266,7 @@ index c0fd178..4d48a04 100644
  s32 LoadFileSim(s32 fileId, SimFileType type) {
      char smolbuf[48];
      char buf[128];
-@@ -429,7 +502,10 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
+@@ -433,7 +502,10 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
              sim.path = "BIN/ARC_F.BIN";
              sim.kind = 99;
              break;
@@ -314,7 +278,7 @@ index c0fd178..4d48a04 100644
              switch (g_PlayableCharacter) {
              case PLAYER_ALUCARD:
                  if (g_StageId == STAGE_ST0) {
-@@ -441,13 +517,18 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
+@@ -445,13 +517,18 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
                  break;
  #ifdef USE_PLAYER_MARIA
              case PLAYER_MARIA:
@@ -335,7 +299,7 @@ index c0fd178..4d48a04 100644
          case 6:
              sim.path = "BIN/F_PROLO0.BIN";
              sim.kind = SIM_11;
-@@ -532,6 +613,44 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
+@@ -536,6 +613,44 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
              sim.size = D_800A036C[actualFileId].size;
              sim.addr = D_800A036C[actualFileId].addr;
              sim.kind = SIM_VH;
@@ -380,7 +344,7 @@ index c0fd178..4d48a04 100644
              snprintf(buf, sizeof(buf), "disks/us/%s", sim.path);
              if (FileReadToBuf(buf, sim.addr, 0, sim.size) < 0) {
                  return -1;
-@@ -554,6 +673,8 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
+@@ -558,6 +673,8 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
              }
              return 0;
          } else {
@@ -389,7 +353,7 @@ index c0fd178..4d48a04 100644
              sim.path = smolbuf;
              if (IsBossOvl(g_StagesLba[g_StageId].ovlName)) {
                  if (g_StageId & STAGE_INVERTEDCASTLE_FLAG) {
-@@ -607,6 +728,28 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
+@@ -611,6 +728,28 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
              sim.size = D_800A036C[actualFileId].size;
              sim.addr = D_800A036C[actualFileId].addr;
              sim.kind = SIM_VB;
@@ -418,7 +382,7 @@ index c0fd178..4d48a04 100644
              snprintf(buf, sizeof(buf), "disks/us/%s", sim.path);
              if (FileReadToBuf(buf, sim.addr, 0, sim.size) < 0) {
                  return -1;
-@@ -618,6 +761,8 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
+@@ -622,6 +761,8 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
              }
              return 0;
          } else {
@@ -427,85 +391,40 @@ index c0fd178..4d48a04 100644
              sim.path = smolbuf;
              if (IsBossOvl(g_StagesLba[g_StageId].ovlName)) {
                  if (g_StageId & STAGE_INVERTEDCASTLE_FLAG) {
-diff --git a/src/st/sel/34048.c b/src/st/sel/34048.c
-index a7e50a5..34133a5 100644
---- a/src/st/sel/34048.c
-+++ b/src/st/sel/34048.c
-@@ -1,5 +1,10 @@
- // SPDX-License-Identifier: AGPL-3.0-or-later
- #include "sel.h"
-+#include <stdio.h>
-+#include <string.h>
-+#include "../../pc/pc.h"
-+#include "../../dra/dra.h"
-+extern u8** g_PlOvlSpritesheet;
- 
- void InitSel() {
-     switch (g_GameEngineStep) {
-@@ -19,6 +24,30 @@ void InitSel() {
- #else
-         func_801B9C80();
- #endif
-+#if defined(SOTN3DS)
-+        // Debug boot: the title/menu graphics and text are still stubs, so
-+        // boot straight into NZ0 unless sdmc:/3ds/sotn/title exists.
-+        {
-+            FILE* title = fopen("sdmc:/3ds/sotn/title", "rb");
-+            if (title != NULL) {
-+                fclose(title);
-+            } else {
-+                printf("boot: direct NZ0\n");
-+                SetGameState(Game_NowLoading);
-+                g_StageId = STAGE_NZ0;
-+                g_PlayableCharacter = PLAYER_ALUCARD;
-+                strcpy(g_Status.saveName, "alucard ");
-+                g_GameClearFlag = SAVE_FLAG_NORMAL;
-+                printf("boot: RIC load %d\n",
-+                       (int)LoadFileSim(5, SimFileType_System));
-+                printf("boot: ARC load %d\n",
-+                       (int)LoadFileSim(4, SimFileType_System));
-+                printf("boot: spritesheet0=%p\n",
-+                   (void*)(g_PlOvlSpritesheet ? g_PlOvlSpritesheet[0] : 0));
-+                return;
-+            }
-+        }
-+#endif
- #ifndef VERSION_PC // skip Konami logo
-         if (D_8003C728) {
-             break;
-
 diff --git a/src/pc/sotn.c b/src/pc/sotn.c
-index 8566890..950f1ef 100644
+index 72fd914..12d3663 100644
 --- a/src/pc/sotn.c
 +++ b/src/pc/sotn.c
-@@ -66,7 +66,7 @@ void LoadGfxAsync(s32 gfxId);
- void PlaySfx(s16 sfxId);
- void func_800EA538(s32 arg0);
- void func_800EA5AC(u16 a, u8 r, u8 g, u8 b);
--void SetFadeMode(u32 arg0);
-+void SetFadeMode(FadeModes fadeMode);
- void func_800EB758(s16 px, s16 py, Entity* e, u8 flags, POLY_GT4* p, u8 flipX);
- bool func_80131F68(void);
- DR_ENV* func_800EDB08(Primitive* prim);
-@@ -125,6 +125,17 @@ bool InitGame(struct InitGameParams* params) {
-     g_GameParams = *params;
-     Replay_Init(params);
-     SpawnPoint_Init(params);
-+    {
-+        // The PS1 boot code reads F_MAP.BIN (the castle blueprint bitmap,
-+        // 0x8000 bytes) into CASTLE_MAP_PTR (src/main/main.c). Without it
-+        // g_BmpCastleMap stays a zero-filled buffer, so the map screen paints
-+        // every room tile with colour index 0 and shows white squares.
-+        extern int FileReadToBuf(const char*, void*, int, size_t);
-+        if (FileReadToBuf("disks/us/F_MAP.BIN", g_BmpCastleMap, 0, 0x8000) <=
-+            0) {
-+            WARNF("F_MAP.BIN not loaded: the map screen will be blank");
+@@ -131,8 +131,26 @@ bool InitGame(struct InitGameParams* params) {
+         // g_BmpCastleMap stays a zero-filled buffer, so the map screen paints
+         // every room tile with colour index 0 and shows white squares.
+         extern int FileReadToBuf(const char*, void*, int, size_t);
+-        if (FileReadToBuf("disks/us/F_MAP.BIN", g_BmpCastleMap, 0, 0x8000) <=
+-            0) {
++        int mapRead;
++#if defined(SOTN3DS)
++        // On the 3DS there is no "disks/us/" tree: every game file comes out of
++        // the user's Track 1 image through the ISO reader. Reading the PC path
++        // silently failed, so g_BmpCastleMap stayed zero-filled and the map
++        // showed white borders instead of the castle (proven by
++        // sdmc:/3ds/sotn/mapdump.bin: the image held only index 14).
++        {
++            extern int Sotn3dsIsoReadFile(
++                const char*, void*, unsigned, size_t);
++            mapRead = Sotn3dsIsoReadFile("F_MAP.BIN;1", g_BmpCastleMap, 0, 0x8000);
++            if (mapRead <= 0) {
++                mapRead = Sotn3dsIsoReadFile(
++                    "F_MAP.BIN", g_BmpCastleMap, 0, 0x8000);
++            }
 +        }
-+    }
-     Psyz_SetVSyncCb(GameLoopCallback);
-     if (params->diskPath) {
-         if (Psyz_CdSetDiskPath(params->diskPath) < 0) {
-@@ -137,6 +148,7 @@ bool InitGame(struct InitGameParams* params) {
++#else
++        mapRead = FileReadToBuf("disks/us/F_MAP.BIN", g_BmpCastleMap, 0, 0x8000);
++#endif
++        if (mapRead <= 0) {
+             WARNF("F_MAP.BIN not loaded: the map screen will be blank");
+         }
+     }
+@@ -148,6 +166,7 @@ bool InitGame(struct InitGameParams* params) {
      }
  
      // These two are necessary to make HandleTitle working
@@ -513,7 +432,7 @@ index 8566890..950f1ef 100644
      GameApi api;
      api.FreePrimitives = FreePrimitives;
      api.AllocPrimitives = AllocPrimitives;
-@@ -181,7 +193,10 @@ bool InitGame(struct InitGameParams* params) {
+@@ -192,7 +211,10 @@ bool InitGame(struct InitGameParams* params) {
      api.InitStatsAndGear = InitStatsAndGear;
      api.PlaySfxVolPan = PlaySfxVolPan;
      api.SetVolumeCommand22_23 = SetVolumeCommand22_23;
@@ -525,3 +444,26 @@ index 8566890..950f1ef 100644
      api.CheckEquipmentItemCount = CheckEquipmentItemCount;
      api.GetPlayerSensor = GetPlayerSensor;
      api.RevealSecretPassageAtPlayerPositionOnMap =
+diff --git a/src/st/sel/34048.c b/src/st/sel/34048.c
+index 9df3acf..34133a5 100644
+--- a/src/st/sel/34048.c
++++ b/src/st/sel/34048.c
+@@ -4,7 +4,7 @@
+ #include <string.h>
+ #include "../../pc/pc.h"
+ #include "../../dra/dra.h"
+-extern u8* g_PlOvlSpritesheet[256];
++extern u8** g_PlOvlSpritesheet;
+ 
+ void InitSel() {
+     switch (g_GameEngineStep) {
+@@ -42,7 +42,8 @@ void InitSel() {
+                        (int)LoadFileSim(5, SimFileType_System));
+                 printf("boot: ARC load %d\n",
+                        (int)LoadFileSim(4, SimFileType_System));
+-                printf("boot: spritesheet0=%p\n", (void*)g_PlOvlSpritesheet[0]);
++                printf("boot: spritesheet0=%p\n",
++                   (void*)(g_PlOvlSpritesheet ? g_PlOvlSpritesheet[0] : 0));
+                 return;
+             }
+         }

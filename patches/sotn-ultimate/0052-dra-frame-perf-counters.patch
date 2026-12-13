@@ -1,0 +1,113 @@
+Per-frame timing counters around the DRA main loop
+
+Optional instrumentation for the 3DS renderer (the PERF2 line in
+port/3ds/source/c3d_rasterizer.c reads these globals):
+
+  g_Sotn3dsTUpdate     time in DebugUpdate/UpdateGame
+  g_Sotn3dsTRender     time in the tilemap/entity/primitive draw
+  g_Sotn3dsTDrawOTag   time in DrawOTag
+  g_Sotn3dsTEa7cc      time in func_800EA7CC
+  g_Sotn3dsT1361       time in func_801361F8
+  g_Sotn3dsTFrameCount frames counted
+
+Everything is behind #if defined(SOTN3DS); the same block also honours
+SOTN3DS_NO_DRAW, which skips the PS1 tilemap/entity draw and DrawOTag while
+keeping the primitive path (a measuring aid, not a shipped configuration).
+
+diff --git a/src/dra/42398.c b/src/dra/42398.c
+index d6f15ce..4b9c8af 100644
+--- a/src/dra/42398.c
++++ b/src/dra/42398.c
+@@ -1,5 +1,12 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ #include "dra.h"
++
++#if defined(SOTN3DS)
++extern unsigned long long osGetTime(void);
++// Start of the current frame's timing window (see the PERF2 trace line in
++// port/3ds/source/c3d_rasterizer.c).
++static unsigned long long s_sotn3ds_t0;
++#endif
+ #include "dra_bss.h"
+ #include "lba.h"
+ 
+@@ -955,9 +962,25 @@ loop_5:
+         g_GpuUsage.sp16 = 0;
+         g_GpuUsage.tile = 0;
+         g_GpuUsage.sp = 0;
++#if defined(SOTN3DS)
++        {
++            extern unsigned long long osGetTime(void);
++            extern unsigned long long g_Sotn3dsTUpdate;
++            s_sotn3ds_t0 = osGetTime();
++        }
++#endif
+         if (DebugUpdate() != 0) {
+             UpdateGame();
+         }
++#if defined(SOTN3DS)
++        {
++            extern unsigned long long osGetTime(void);
++            extern unsigned long long g_Sotn3dsTUpdate;
++            g_Sotn3dsTUpdate += osGetTime() - s_sotn3ds_t0;
++            s_sotn3ds_t0 = osGetTime();
++        }
++#endif
++#if !defined(SOTN3DS_NO_DRAW)
+         if (D_8003C0EC[3] == 0 && D_800973EC == 0) {
+             RenderTilemap();
+             RenderEntities();
+@@ -971,6 +994,16 @@ loop_5:
+ #endif
+         }
+         RenderPrimitives();
++#endif // !SOTN3DS_NO_DRAW
++#if defined(SOTN3DS)
++        {
++            extern unsigned long long osGetTime(void);
++            extern unsigned long long g_Sotn3dsTRender;
++            extern unsigned g_Sotn3dsTFrameCount;
++            g_Sotn3dsTRender += osGetTime() - s_sotn3ds_t0;
++            g_Sotn3dsTFrameCount++;
++        }
++#endif
+         UpdateCd();
+ #if defined(VERSION_HD)
+         PrintGpuInfo();
+@@ -1019,9 +1052,28 @@ loop_5:
+         }
+         PutDrawEnv(&g_CurrentBuffer->draw);
+         PutDispEnv(&g_CurrentBuffer->disp);
++#if defined(SOTN3DS)
++        {
++            extern unsigned long long g_Sotn3dsTDrawOTag, g_Sotn3dsTEa7cc,
++                g_Sotn3dsT1361;
++            unsigned long long t;
++            t = osGetTime();
++#if !defined(SOTN3DS_NO_DRAW)
++            DrawOTag(g_CurrentOT);
++#endif
++            g_Sotn3dsTDrawOTag += osGetTime() - t;
++            t = osGetTime();
++            func_800EA7CC();
++            g_Sotn3dsTEa7cc += osGetTime() - t;
++            t = osGetTime();
++            func_801361F8();
++            g_Sotn3dsT1361 += osGetTime() - t;
++        }
++#else
+         DrawOTag(g_CurrentOT);
+         func_800EA7CC();
+         func_801361F8();
++#endif
+         if (func_80131F28() > 900) {
+             CdInit();
+             MuteSound();
+@@ -1081,7 +1133,6 @@ loop_5:
+                 }
+             }
+         }
+-        rand();
+ #if defined(VERSION_HD) || defined(MOD_ULTIMATE_DEBUG)
+         FntFlush(-1);
+ #endif

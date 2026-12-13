@@ -1,6 +1,8 @@
+diff --git a/mods/sotn-ultimate/src/menu/game_handlers_mod_balance.h b/mods/sotn-ultimate/src/menu/game_handlers_mod_balance.h
+index 4e53dcf..a0267ba 100644
 --- a/mods/sotn-ultimate/src/menu/game_handlers_mod_balance.h
 +++ b/mods/sotn-ultimate/src/menu/game_handlers_mod_balance.h
-@@ -74,6 +74,16 @@
+@@ -74,6 +74,16 @@ static void ModApplyDubText(void) {
      u8* d;
      s32 i, n, psp;
  
