@@ -22,7 +22,26 @@ See docs/STEREO3D_RESEARCH.md.
 
 --- a/psyz/src/psyz/libgpu.c
 +++ b/psyz/src/psyz/libgpu.c
-@@
+
+--- a/psyz/src/psyz/libgpu.c
++++ b/psyz/src/psyz/libgpu.c
+@@ -56,7 +56,12 @@
+     return Draw_SetHorizontalGrid(source_width, target_width);
+ }
+ 
++extern unsigned g_Sotn3dsTWords __attribute__((weak));
++
+ static void DispatchPackets(u_long* buf, int len) {
++    if (&g_Sotn3dsTWords) {
++        g_Sotn3dsTWords += (unsigned)len;
++    }
+     RECT rect;
+     unsigned int x, y;
+     for (int i = 0; i < len; i++) {
+@@ -149,13 +154,46 @@
+     return queue_len;
+ }
+ 
 +// Depth for the stereo 3D renderer: the ordering table slot a primitive
 +// belongs to (see SOTN3DS 3D notes in docs/STEREO3D_RESEARCH.md). The game
 +// builds one flat OT array and DrawOTag walks it in order, so the index of
@@ -46,5 +65,23 @@ See docs/STEREO3D_RESEARCH.md.
 +                g_psyz_ot_slot = slot;
 +            }
              if (env->len > 0) {
++                // Diagnostic: how many OT entries there are per frame, and how
++                // often one entry needs more than a single primitive push (which
++                // means the walker re-dispatched, i.e. a consumed length was too
++                // short). Weak so other targets link unchanged.
++                extern unsigned g_Sotn3dsTPrimEnvs __attribute__((weak));
++                extern unsigned g_Sotn3dsTPushCalls __attribute__((weak));
++                extern unsigned g_Sotn3dsTMultiDispatch __attribute__((weak));
++                unsigned before = &g_Sotn3dsTPushCalls ?
++                                      g_Sotn3dsTPushCalls : 0;
                  DispatchPackets((u_long*)env->code, (int)env->len);
++                if (&g_Sotn3dsTPrimEnvs) {
++                    g_Sotn3dsTPrimEnvs++;
++                    if (&g_Sotn3dsTPushCalls &&
++                        g_Sotn3dsTPushCalls > before + 1) {
++                        g_Sotn3dsTMultiDispatch++;
++                    }
++                }
              }
+             if (isendprim(env)) {
+                 break;

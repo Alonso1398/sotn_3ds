@@ -1,0 +1,16 @@
+Software backend: VRAM write trace (PrimTraceVram).
+
+The software rasterizer end-of-primitive hook for the port's VRAM tracing
+(port/3ds/source/prim_trace.h, primskip.txt / trace builds), so the software and
+hardware backends produce comparable traces when bisecting a rendering issue.
+
+--- a/psyz/src/platform/3ds/software_rasterizer.c
++++ b/psyz/src/platform/3ds/software_rasterizer.c
+@@ -409,6 +409,7 @@
+                   draw_area_start.x, draw_area_start.y, draw_area_end.x,
+                   draw_area_end.y, draw_offset.x, draw_offset.y,
+                   (int)grid_source, (int)grid_target, prim_window);
++    PrimTraceVram("soft", vram, VRAM_W, VRAM_H);
+ }
+ 
+ static void Software_Reset(void) {

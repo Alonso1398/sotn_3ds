@@ -1,0 +1,34 @@
+Draw_PushPrim timing for the 3DS perf counters.
+
+The perf traces ("PERF") attribute the frame to update / render / OT dispatch /
+push / present. The push time has to be measured at this single call site rather
+than inside the backend: a timer inside the callee would also include the gaps
+between calls, i.e. the ordering-table walker's own work, which is exactly the
+part we want to see separately. SOTN3DS-only; inert otherwise.
+
+--- a/psyz/src/platform/3ds/3ds_gpu.c
++++ b/psyz/src/platform/3ds/3ds_gpu.c
+@@ -111,8 +111,23 @@
+ extern unsigned Psyz_SoftwareSprites;
+ extern unsigned Psyz_SoftwareTris;
+ extern unsigned Psyz_SoftwareLines;
++#if defined(SOTN3DS)
++extern unsigned long long g_Sotn3dsTPushTime;
++extern unsigned g_Sotn3dsTPushCalls;
++#endif
++
+ int Draw_PushPrim(u_long* packets, int max_len) {
++#if defined(SOTN3DS)
++    // Timed at the single call site: a timer inside the callee would include
++    // the gaps between calls (and therefore the walker's own work).
++    unsigned long long t = osGetTime();
++    int ret = g_draw_backend->push_prim(packets, max_len);
++    g_Sotn3dsTPushTime += osGetTime() - t;
++    g_Sotn3dsTPushCalls++;
++    return ret;
++#else
+     return g_draw_backend->push_prim(packets, max_len);
++#endif
+ }
+ int Draw_ExequeSync(void) { return g_draw_backend->exeque_sync(); }
+ 

@@ -1,6 +1,159 @@
+The 3DS module registry, and the query the engine needs to refuse a stage
+change it cannot complete.
+
+`static_modules[]` is the port's replacement for the PS1 overlay loader: it maps
+the name the engine asks for ("sel", "nz0", "te1", ...) to a statically linked
+module. Entries are weak so an unlinked stage simply reports "not linked". The
+registry had accreted without patch coverage; this captures the whole file.
+
+`Psyz_ModuleLinked()` is the query behind the blocked-warp guard in
+src/dra/game_handlers.c (Play_PrepareNextStage): it reports availability without
+starting the module, so a boss overlay that is not linked (bo0-bo7, mar,
+rbo0-rbo8) can be refused before the engine destroys the room and mutes the
+music - see docs/STAGE_LINKS.md.
+
 --- a/psyz/src/platform/3ds/3ds_module.c
 +++ b/psyz/src/platform/3ds/3ds_module.c
-@@ -144,6 +144,29 @@
+@@ -5,26 +5,180 @@
+ #include <psyz/module.h>
+ #include <psyz/log.h>
+ #include <string.h>
++#include <stdio.h>
+ 
+ #ifdef SOTN3DS_STATIC_MODULES
+ extern void SEL_ModuleStart(void* param) __attribute__((weak));
+ extern void SEL_ModuleStop(void) __attribute__((weak));
+ extern void NZ0_ModuleStart(void* param) __attribute__((weak));
++extern void NZ1_ModuleStart(void* param) __attribute__((weak));
+ extern void NZ0_ModuleStop(void) __attribute__((weak));
++extern void NZ1_ModuleStop(void) __attribute__((weak));
++extern void NO3_ModuleStart(void* param) __attribute__((weak));
++extern void NO3_ModuleStop(void) __attribute__((weak));
++extern void NP3_ModuleStart(void* param) __attribute__((weak));
++extern void NP3_ModuleStop(void) __attribute__((weak));
+ #include "static_weapon_externs.inc"
+ 
++extern void NO0_ModuleStart(void* param) __attribute__((weak));
++extern void NO0_ModuleStop(void) __attribute__((weak));
++extern void NO1_ModuleStart(void* param) __attribute__((weak));
++extern void NO1_ModuleStop(void) __attribute__((weak));
++extern void LIB_ModuleStart(void* param) __attribute__((weak));
++extern void LIB_ModuleStop(void) __attribute__((weak));
++extern void CAT_ModuleStart(void* param) __attribute__((weak));
++extern void CAT_ModuleStop(void) __attribute__((weak));
++extern void NO2_ModuleStart(void* param) __attribute__((weak));
++extern void NO2_ModuleStop(void) __attribute__((weak));
++extern void CHI_ModuleStart(void* param) __attribute__((weak));
++extern void CHI_ModuleStop(void) __attribute__((weak));
++extern void DAI_ModuleStart(void* param) __attribute__((weak));
++extern void DAI_ModuleStop(void) __attribute__((weak));
++extern void CEN_ModuleStart(void* param) __attribute__((weak));
++extern void CEN_ModuleStop(void) __attribute__((weak));
++extern void NO4_ModuleStart(void* param) __attribute__((weak));
++extern void NO4_ModuleStop(void) __attribute__((weak));
++extern void ARE_ModuleStart(void* param) __attribute__((weak));
++extern void ARE_ModuleStop(void) __attribute__((weak));
++extern void TOP_ModuleStart(void* param) __attribute__((weak));
++extern void TOP_ModuleStop(void) __attribute__((weak));
++extern void NZ1_ModuleStart(void* param) __attribute__((weak));
++extern void NZ1_ModuleStop(void) __attribute__((weak));
++extern void WRP_ModuleStart(void* param) __attribute__((weak));
++extern void WRP_ModuleStop(void) __attribute__((weak));
++extern void DRE_ModuleStart(void* param) __attribute__((weak));
++extern void DRE_ModuleStop(void) __attribute__((weak));
++extern void MAD_ModuleStart(void* param) __attribute__((weak));
++extern void MAD_ModuleStop(void) __attribute__((weak));
++extern void ST0_ModuleStart(void* param) __attribute__((weak));
++extern void ST0_ModuleStop(void) __attribute__((weak));
++extern void RNO0_ModuleStart(void* param) __attribute__((weak));
++extern void RNO0_ModuleStop(void) __attribute__((weak));
++extern void RNO1_ModuleStart(void* param) __attribute__((weak));
++extern void RNO1_ModuleStop(void) __attribute__((weak));
++extern void RLIB_ModuleStart(void* param) __attribute__((weak));
++extern void RLIB_ModuleStop(void) __attribute__((weak));
++extern void RCAT_ModuleStart(void* param) __attribute__((weak));
++extern void RCAT_ModuleStop(void) __attribute__((weak));
++extern void RNO2_ModuleStart(void* param) __attribute__((weak));
++extern void RNO2_ModuleStop(void) __attribute__((weak));
++extern void RCHI_ModuleStart(void* param) __attribute__((weak));
++extern void RCHI_ModuleStop(void) __attribute__((weak));
++extern void RDAI_ModuleStart(void* param) __attribute__((weak));
++extern void RDAI_ModuleStop(void) __attribute__((weak));
++extern void RNO3_ModuleStart(void* param) __attribute__((weak));
++extern void RNO3_ModuleStop(void) __attribute__((weak));
++extern void RCEN_ModuleStart(void* param) __attribute__((weak));
++extern void RCEN_ModuleStop(void) __attribute__((weak));
++extern void RNO4_ModuleStart(void* param) __attribute__((weak));
++extern void RNO4_ModuleStop(void) __attribute__((weak));
++extern void RARE_ModuleStart(void* param) __attribute__((weak));
++extern void RARE_ModuleStop(void) __attribute__((weak));
++extern void RTOP_ModuleStart(void* param) __attribute__((weak));
++extern void RTOP_ModuleStop(void) __attribute__((weak));
++extern void RNZ0_ModuleStart(void* param) __attribute__((weak));
++extern void RNZ0_ModuleStop(void) __attribute__((weak));
++extern void RNZ1_ModuleStart(void* param) __attribute__((weak));
++extern void RNZ1_ModuleStop(void) __attribute__((weak));
++extern void RWRP_ModuleStart(void* param) __attribute__((weak));
++extern void RWRP_ModuleStop(void) __attribute__((weak));
++extern void GDN_ModuleStart(void* param) __attribute__((weak));
++extern void RPRS_ModuleStart(void* param) __attribute__((weak));
++extern void RGDN_ModuleStart(void* param) __attribute__((weak));
++extern void PRS_ModuleStart(void* param) __attribute__((weak));
++extern void GDN_ModuleStop(void) __attribute__((weak));
++extern void RPRS_ModuleStop(void) __attribute__((weak));
++extern void RGDN_ModuleStop(void) __attribute__((weak));
++extern void PRS_ModuleStop(void) __attribute__((weak));
++
+ static const struct {
+     const char* name;
+     void (*start)(void*);
+     void (*stop)(void);
+ } static_modules[] = {
++    {"gdn", GDN_ModuleStart, GDN_ModuleStop},
++    // The mod's own stage overlays are named TE1/TE2 in the disc table
++    // (g_StagesLba[].ovlName), and that is the name the loader asks for
++    {"te1", GDN_ModuleStart, GDN_ModuleStop},
++    {"rprs", RPRS_ModuleStart, RPRS_ModuleStop},
++    {"rgdn", RGDN_ModuleStart, RGDN_ModuleStop},
++    {"prs", PRS_ModuleStart, PRS_ModuleStop},
++    {"te2", PRS_ModuleStart, PRS_ModuleStop},
+     {"sel", SEL_ModuleStart, SEL_ModuleStop},
+     {"nz0", NZ0_ModuleStart, NZ0_ModuleStop},
++    {"nz1", NZ1_ModuleStart, NZ1_ModuleStop},
++    {"no3", NO3_ModuleStart, NO3_ModuleStop},
++    {"np3", NP3_ModuleStart, NP3_ModuleStop},
++    {"rwrp", RWRP_ModuleStart, RWRP_ModuleStop},
++    {"rnz1", RNZ1_ModuleStart, RNZ1_ModuleStop},
++    {"rnz0", RNZ0_ModuleStart, RNZ0_ModuleStop},
++    {"rtop", RTOP_ModuleStart, RTOP_ModuleStop},
++    {"rare", RARE_ModuleStart, RARE_ModuleStop},
++    {"rno4", RNO4_ModuleStart, RNO4_ModuleStop},
++    {"rcen", RCEN_ModuleStart, RCEN_ModuleStop},
++    {"rno3", RNO3_ModuleStart, RNO3_ModuleStop},
++    {"rdai", RDAI_ModuleStart, RDAI_ModuleStop},
++    {"rchi", RCHI_ModuleStart, RCHI_ModuleStop},
++    {"rno2", RNO2_ModuleStart, RNO2_ModuleStop},
++    {"rcat", RCAT_ModuleStart, RCAT_ModuleStop},
++    {"rlib", RLIB_ModuleStart, RLIB_ModuleStop},
++    {"rno1", RNO1_ModuleStart, RNO1_ModuleStop},
++    {"rno0", RNO0_ModuleStart, RNO0_ModuleStop},
++    {"st0", ST0_ModuleStart, ST0_ModuleStop},
++    {"mad", MAD_ModuleStart, MAD_ModuleStop},
++    {"dre", DRE_ModuleStart, DRE_ModuleStop},
++    {"wrp", WRP_ModuleStart, WRP_ModuleStop},
++    {"nz1", NZ1_ModuleStart, NZ1_ModuleStop},
++    {"top", TOP_ModuleStart, TOP_ModuleStop},
++    {"are", ARE_ModuleStart, ARE_ModuleStop},
++    {"no4", NO4_ModuleStart, NO4_ModuleStop},
++    {"cen", CEN_ModuleStart, CEN_ModuleStop},
++    {"dai", DAI_ModuleStart, DAI_ModuleStop},
++    {"chi", CHI_ModuleStart, CHI_ModuleStop},
++    {"no2", NO2_ModuleStart, NO2_ModuleStop},
++    {"cat", CAT_ModuleStart, CAT_ModuleStop},
++    {"lib", LIB_ModuleStart, LIB_ModuleStop},
++    {"no1", NO1_ModuleStart, NO1_ModuleStop},
++    {"no0", NO0_ModuleStart, NO0_ModuleStop},
+ #include "static_weapon_entries.inc"
  };
  #endif
  
@@ -28,5 +181,17 @@
 +}
 +
  PsyzModule Psyz_ModuleOpen(const char* name, void* param) {
-     {
-         // Which stage module the engine actually started, and in what order:
++    {
++        // Which stage module the engine actually started, and in what order:
++        // statically linked stages each replace the engine's tables, so a
++        // wrong/missing start shows up later as another stage's entity code
++        // running (see docs/STAGE_LINKS.md, the NZ0-door-in-NO3 crash).
++        extern void Sotn3dsTrace(const char* fmt, ...)
++            __attribute__((weak));
++        if (Sotn3dsTrace) {
++            Sotn3dsTrace("MODULE open=%s", name ? name : "(null)");
++        }
++    }
+ #ifdef SOTN3DS_STATIC_MODULES
+     const unsigned count = sizeof(static_modules) / sizeof(static_modules[0]);
+     for (unsigned i = 0; i < count; i++) {
