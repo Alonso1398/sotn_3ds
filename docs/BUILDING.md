@@ -316,3 +316,22 @@ from it. Use `--test` for the M2 bring-up harness.
 | Save menu fails | `sdmc:/3ds/sotn/saves/` not writable or full |
 | Crash when entering a stage | Overlay not linked/registered, or duplicate-symbol renaming missed |
 | 3DSX out of memory | Use the CIA; the 3DSX must run in title mode and has a smaller budget |
+
+### Disc/version verification that is not just a hash
+
+The disc carries **no version string**; the builder identifies it by MD5 only. That
+is why a wrong-version disc fails silently (the port would read plausible-looking
+bytes from the wrong sectors). One structural check does not need a hash table:
+the pinned tree's constants must match the disc's own ISO9660 directory.
+
+Verified for v1.5 (`bff57a70f92e84b0812b57a85450c35c`) on 2026-12-13:
+
+| constant (pinned source) | disc directory entry | agrees |
+|---|---|---|
+| `g_LbaBinDemokey = {0x7415, ...}` (`src/dra/cd.c`) | `BIN/DEMOKEY.BIN` at LBA `0x7415` | yes |
+| `OFF_BIN_CHARMENU = OFF_BIN_ARC_F2 + MOD_ARC_F_LEN/0x800` (`mods/sotn-ultimate/src/disc/cd_mod_files.h`) | `BIN/ARC_F2.BIN` at `0xCC6D` + 104 = **`0xCCD5`**, which is exactly where the pause-menu blob's `MOD_CHARMENU_MAGIC` ("CMNU") sits | yes |
+
+So the release `builder.html` output and the pinned tag describe the same layout.
+A future builder improvement could read these two LBAs from the disc and compare
+them with the compiled constants, turning "unknown disc" into "disc is v1.4, this
+build wants v1.5" before anything is installed.
