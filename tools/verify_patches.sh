@@ -3,7 +3,7 @@
 #
 # Verify that patches/sotn-ultimate/*.patch reproduce build/upstream exactly.
 #
-#   1. export the pinned v1.4 tag into a scratch tree (git archive);
+#   1. export the commit build/upstream is checked out at (git archive);
 #   2. apply patches/sotn-ultimate/*.patch in numeric order with git apply
 #      (no fuzz, no 3-way: a stale or malformed patch fails here);
 #   3. copy the port/ and builder/ overlays where tools/bootstrap.py puts them;
@@ -33,7 +33,7 @@ KEEP=0
 for arg in "$@"; do
     case "$arg" in
         --keep) KEEP=1 ;;
-        -h|--help) sed -n '2,30p' "$0"; exit 0 ;;
+        -h|--help) sed -n '3,27p' "$0"; exit 0 ;;
         *) echo "unknown argument: $arg" >&2; exit 2 ;;
     esac
 done
