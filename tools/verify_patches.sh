@@ -3,9 +3,14 @@
 #
 # Verify that patches/sotn-ultimate/*.patch reproduce build/upstream exactly.
 #
-#   1. export the commit build/upstream is checked out at (git archive);
+# The reference is the tag pinned in upstream.lock (not a tag hardcoded here,
+# and not whatever the checkout happens to be on): the series must turn that
+# export into the tree that is checked out in build/upstream.
+#
+#   1. export the pinned commit (git archive);
 #   2. apply patches/sotn-ultimate/*.patch in numeric order with git apply
-#      (no fuzz, no 3-way: a stale or malformed patch fails here);
+#      (the sorted order tools/bootstrap.py uses; no fuzz, no 3-way: a stale or
+#      malformed patch fails here);
 #   3. copy the port/ and builder/ overlays where tools/bootstrap.py puts them;
 #   4. compare every source path of build/upstream with the result.
 #
@@ -14,10 +19,10 @@
 # disks/, assets/, generated gen/ headers and the tools/psyz submodule (patched
 # by patches/psyz/) are not part of it.
 #
-#   tools/verify_patches.sh              # verify against build/upstream
+#   tools/verify_patches.sh              # verify against the upstream.lock pin
 #   UPSTREAM_TREE=/path tools/verify_patches.sh
-#   PIN_REF=v1.4 tools/verify_patches.sh # export an explicit ref instead of
-#                                        # the commit checked out in the tree
+#   PIN_REF=<ref> tools/verify_patches.sh # export an explicit ref instead of
+#                                        # the pin from upstream.lock
 #   tools/verify_patches.sh --keep       # keep the scratch tree and print it
 #
 # Exit status: 0 and "PARITY OK", or 1 with the list of differences.
@@ -33,7 +38,9 @@ KEEP=0
 for arg in "$@"; do
     case "$arg" in
         --keep) KEEP=1 ;;
-        -h|--help) sed -n '3,27p' "$0"; exit 0 ;;
+        -h|--help)
+            awk 'NR > 2 && /^#/ { sub(/^# ?/, ""); print; next } NR > 2 { exit }' "$0"
+            exit 0 ;;
         *) echo "unknown argument: $arg" >&2; exit 2 ;;
     esac
 done
@@ -43,21 +50,50 @@ fail() { echo "verify_patches: $*" >&2; exit 1; }
 [ -d "$UPSTREAM/.git" ] || fail "no git checkout at $UPSTREAM (run tools/bootstrap.py)"
 [ -d "$PATCH_DIR" ] || fail "no patch directory at $PATCH_DIR"
 
-# The reference is the commit build/upstream is checked out at (the tree the
-# series must reproduce), not whatever upstream.lock now pins.
-PIN_REF=${PIN_REF:-$(git -C "$UPSTREAM" describe --tags --exact-match 2>/dev/null ||
-                     git -C "$UPSTREAM" rev-parse --short HEAD)}
-PIN_SHA=$(git -C "$UPSTREAM" rev-parse "$PIN_REF^{commit}") ||
-    fail "cannot resolve $PIN_REF in $UPSTREAM"
+# The reference is the commit upstream.lock pins. PIN_REF stays available for
+# ad-hoc comparisons (e.g. while re-freezing against a candidate pin); the
+# default is exactly what tools/bootstrap.py checks out.
+LOCK_TAG=$(awk '
+    /^\[sotn_ultimate\]/ { inside = 1; next }
+    /^\[/ { inside = 0 }
+    inside && $1 == "version" { gsub(/[",]/, "", $3); print $3; exit }
+' "$ROOT/upstream.lock" 2>/dev/null)
 LOCK_SHA=$(awk '
     /^\[sotn_ultimate\]/ { inside = 1; next }
     /^\[/ { inside = 0 }
     inside && $1 == "commit" { gsub(/[",]/, "", $3); print $3; exit }
 ' "$ROOT/upstream.lock" 2>/dev/null)
-if [ -n "$LOCK_SHA" ] && [ "$LOCK_SHA" != "$PIN_SHA" ]; then
-    echo "note: upstream.lock pins ${LOCK_SHA:0:12}, build/upstream is at" \
-         "${PIN_SHA:0:12} ($PIN_REF); verifying against the checkout"
+
+if [ -n "${PIN_REF:-}" ]; then
+    REF_IS_PIN=0
+elif [ -n "$LOCK_SHA" ]; then
+    PIN_REF=$LOCK_SHA
+    REF_IS_PIN=1
+else
+    echo "note: upstream.lock has no [sotn_ultimate] commit; using the checkout"
+    PIN_REF=$(git -C "$UPSTREAM" describe --tags --exact-match 2>/dev/null ||
+              git -C "$UPSTREAM" rev-parse --short HEAD)
+    REF_IS_PIN=0
 fi
+PIN_SHA=$(git -C "$UPSTREAM" rev-parse -q --verify "$PIN_REF^{commit}" 2>/dev/null) ||
+    fail "cannot resolve $PIN_REF in $UPSTREAM (fetch the pin first)"
+
+if [ "$REF_IS_PIN" = 1 ]; then
+    HEAD_SHA=$(git -C "$UPSTREAM" rev-parse HEAD) ||
+        fail "cannot read HEAD in $UPSTREAM"
+    if [ "$HEAD_SHA" != "$PIN_SHA" ]; then
+        fail "$UPSTREAM is at ${HEAD_SHA:0:12}, upstream.lock pins" \
+             "${PIN_SHA:0:12}; run python tools/bootstrap.py --clean and" \
+             "re-freeze the series before verifying"
+    fi
+else
+    HEAD_SHA=$(git -C "$UPSTREAM" rev-parse HEAD 2>/dev/null)
+    if [ -n "$HEAD_SHA" ] && [ "$HEAD_SHA" != "$PIN_SHA" ]; then
+        echo "note: comparing against PIN_REF=$PIN_REF (${PIN_SHA:0:12})," \
+             "not the checkout (${HEAD_SHA:0:12})"
+    fi
+fi
+PIN_DESC="${LOCK_TAG:+$LOCK_TAG, }${PIN_SHA:0:12}"
 
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/sotn3ds-verify.XXXXXX")
 cleanup() {
@@ -159,6 +195,6 @@ if [ "$bad" -ne 0 ]; then
     exit 1
 fi
 
-echo "PARITY OK: $count patches reproduce $UPSTREAM from $PIN_REF ($checked source paths)"
+echo "PARITY OK: $count patches reproduce $UPSTREAM from $PIN_DESC ($checked source paths)"
 echo "note: submodules are not compared (they are not in the pin; tools/psyz has patches/psyz/)"
 exit 0

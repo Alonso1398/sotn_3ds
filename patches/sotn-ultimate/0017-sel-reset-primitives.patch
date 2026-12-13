@@ -1,5 +1,5 @@
 diff --git a/src/st/sel/2C048.c b/src/st/sel/2C048.c
-index fcabfe1..216fc14 100644
+index b0a2807..1e3ea4d 100644
 --- a/src/st/sel/2C048.c
 +++ b/src/st/sel/2C048.c
 @@ -1,5 +1,8 @@
@@ -11,7 +11,7 @@ index fcabfe1..216fc14 100644
  
  extern u8* D_8018C404; // unknown type
  extern char g_AsciiSet[];
-@@ -1235,6 +1238,12 @@ void Update(void) {
+@@ -1262,6 +1265,12 @@ void Update(void) {
          g_GameEngineStep--;
          break;
      case Upd_Eng_MenuInit:
@@ -21,6 +21,6 @@ index fcabfe1..216fc14 100644
 +        // check for -1. Clear it before the menu allocates its own.
 +        DestroyAllPrimitives();
 +#endif
-         g_api.PlaySfx(MU_PRAYER);
-         g_GameTimer = 0;
-         D_801BAF08 = 0;
+ #if defined(MOD_PTBR)
+         if (ModPtbrLoad(MOD_PTBR_BLOCK_MENU)) {
+             break;

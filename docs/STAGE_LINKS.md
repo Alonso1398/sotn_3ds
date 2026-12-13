@@ -859,7 +859,7 @@ instead of loading the overlay (RAM is not the constraint it is on PS1), and
 call its entry points directly instead of through the blob's function pointers.
 That gives the exact menu the mod ships, with no interpreter.
 
-## v1.5 sync: what it took (in progress)
+## v1.5 sync: what it took
 
 Landing the tree on tag `v1.5` needed four things beyond re-applying the series:
 
@@ -891,8 +891,9 @@ Landing the tree on tag `v1.5` needed four things beyond re-applying the series:
 Result: 1551 translation units compile, the executable links, and the v1.5 disc
 boots to SEL on hardware-equivalent settings (`MODULE open=sel`).
 
-Still to do: regenerate the **stage** `gen/` data from the v1.5 disc (the trees
-compiled here still carry v1.4-derived tables), then the verification passes.
+Still to do at that point: regenerate the **stage** `gen/` data from the v1.5
+disc (the trees compiled then still carried v1.4-derived tables). That was done
+afterwards - see "What v1.5 actually changed" below.
 
 ### What v1.5 actually changed: code, not stage data
 
@@ -911,7 +912,7 @@ The v1.4 -> v1.5 disc diff is *code and audio layout*:
   SELRIC2}.BIN` and `BOSS/{BO0,BO2,BO5,BO6,MAR,RBO2,RBO6}` changed;
 - `SD/XA_STR1` (505 MB) was re-laid-out, i.e. **every XA music/voice LBA moved**.
 
-Two practical notes for future runs:
+Four practical notes for future runs:
 
 1. `disks/us` must stay the **retail** extraction: the mod's `gdn_assets.py`
    reads PS1 palette data from `disks/us/ST/<X>/<X>.BIN`. The v1.5 extraction
@@ -926,3 +927,28 @@ Two practical notes for future runs:
    way on retail, so it is a pre-existing tooling gap. It still carries the
    mod data from the v1.4 run; DRA.BIN's code changed in v1.5 but the port's
    `mod_balance.h` (the balance tables) was regenerated from the discs.
+
+## Patch series: frozen against v1.5
+
+`tools/verify_patches.sh` prints `PARITY OK` again: the 49 patches export
+`5c5173b` (v1.5, from `upstream.lock`) and reproduce `build/upstream` byte for
+byte (4788 source paths compared). Four patches were re-authored by hand during
+the sync, the other 45 applied unchanged:
+
+- `0011-native-dub-state`: `MOD_DUB_STATE` layers a native override on the PS1
+  address (v1.5 now defines the PS1 form unconditionally) instead of the old
+  `#if/#else` pair.
+- `0017-sel-reset-primitives`: v1.5 inserted its `MOD_PTBR` block directly after
+  `case Upd_Eng_MenuInit:`, so the `DestroyAllPrimitives()` reset now goes
+  before that block.
+- `0018-sel-reset-gpuusage`: same block plus the `Update()` prologue, where the
+  `MOD_PTBR` frame hooks moved the `g_GpuUsage` memset; `func_801B27A8` also
+  keeps its `otIdx` declaration after the new bounds check.
+- `0037-save-layout-and-mod-layer-tables`: only its `StoreSaveData` NOTE hunk
+  needed re-anchoring, onto the `{ ... }` block form `0011` now uses.
+
+Nothing was dropped: the two patches the v1.4 freeze dropped
+(`0024-3ds-load-player-data`, `0034-cdroom-walkout-native-commit`) are already
+gone, and every remaining patch still has a net effect against v1.5 - a patch
+whose change v1.5 had absorbed fails to apply, and one that re-applied anyway
+would break byte parity.

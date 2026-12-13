@@ -10,20 +10,22 @@ distributes game data.
 > developer build below. Until the first release, this section is the target
 > workflow.
 
-Requirements: Python 3.11+, your own SOTN Ultimate v1.4 Track 1 `.bin`, a
+Requirements: Python 3.11+, your own SOTN Ultimate v1.5 Track 1 `.bin`, a
 mounted SD card.
 
 ```sh
 python -m builder.sotn3ds_builder \
-    --bin "output/SOTN Ultimate (PS1 Version) v1.4.bin" \
+    --bin "output/SOTN Ultimate (PS1 Version) v1.5.bin" \
     --sd /media/$USER/3DS
 ```
 
 The builder:
 
 1. checks the file size and computes its MD5,
-2. matches it against `upstream.lock` (Ultimate v1.4 is recognised; retail US
-   is recognised but not yet installable),
+2. matches it against `upstream.lock` / `builder/sotn3ds_builder/known.py`
+   (v1.5 is the layout this port targets; a v1.4 image is still recognised by
+   hash, but v1.5 code reads its LBAs wrongly, so do not mix them. Retail US is
+   recognised but not yet installable),
 3. creates `sdmc:/3ds/sotn/`, copies the `.bin` as `game.bin`, writes
    `game.cue` and `sotn3ds.cfg`,
 4. copies `dist/SOTN3DS.cia` (and `.3dsx` if present) to the card,
@@ -82,24 +84,30 @@ reproduce `build/upstream` byte for byte. After editing the tree or a patch:
 
 ```sh
 tools/verify_patches.sh
-# PARITY OK: 49 patches reproduce .../build/upstream from v1.4 (4767 source paths)
+# PARITY OK: 49 patches reproduce .../build/upstream from v1.5, 5c5173b03005 (4788 source paths)
 ```
 
-It exports the commit `build/upstream` is checked out at into a scratch
-directory, applies the series in numeric order with `git apply` (no fuzz, no
-3-way, so a stale or malformed patch fails), copies `port/` and `builder/` the
-way `tools/bootstrap.py` does, and compares every source path of the tree.
-Build outputs, `disks/`, `assets/`, generated `gen/` headers and the submodules
-are not compared (`tools/psyz` has its own patch set). It also warns when
-`upstream.lock` pins a different commit than the checkout - re-run
-`python tools/bootstrap.py --clean` and re-freeze the series after a pin bump.
+The reference is the commit pinned in `upstream.lock`, not a tag hardcoded in
+the script: it exports that commit into a scratch directory, applies the series
+in numeric order with `git apply` (the sorted order `tools/bootstrap.py` uses;
+no fuzz, no 3-way, so a stale or malformed patch fails), copies `port/` and
+`builder/` the way `tools/bootstrap.py` does, and compares every source path of
+the tree. Build outputs, `disks/`, `assets/`, generated `gen/` headers and the
+submodules are not compared (`tools/psyz` has its own patch set). If
+`build/upstream` is not checked out at the pin, it stops instead of comparing:
+re-run `python tools/bootstrap.py --clean` and re-freeze the series after a pin
+bump. `PIN_REF=<ref>` overrides the export for an ad-hoc comparison.
 
 The series was frozen against the v1.4 tree in one pass: edits that had never
 been captured got `0045`-`0052` (asm includes, writable foreground layer,
 subweapon clamp, animation NULL guard, red-door bounds, NO3 includes, TOP
 cutscene flag, DRA performance counters), and two patches whose code no longer
 exists in the tree were dropped (`0024-3ds-load-player-data`,
-`0034-cdroom-walkout-native-commit`; see the freeze commit message).
+`0034-cdroom-walkout-native-commit`; see the freeze commit message). It was
+re-frozen against v1.5 (`5c5173b`): `0011`, `0017`, `0018` and `0037` were
+re-authored because v1.5 moved the blocks they anchor on, the other 45 applied
+unchanged, and nothing had to be dropped. See the sync notes in
+`docs/STAGE_LINKS.md`.
 
 ### 2. Extract the discs
 
@@ -108,7 +116,7 @@ There are two different extraction jobs:
 | Job | Input | Tool | Output |
 |---|---|---|---|
 | Game files for the build | **Retail US** Track 1 | `sotn-disk` (the decomp's tool) | `disks/us` |
-| Reference tree for the Ultimate mod | **Ultimate v1.4** Track 1 | `tools/extract_disc.py` | any folder you like |
+| Reference tree for the Ultimate mod | **Ultimate v1.5** Track 1 | `tools/extract_disc.py` | any folder you like |
 
 The asset extractor is written against **retail** data. Running it against the
 Ultimate disc fails its sanity checks on purpose: Ultimate rewrites equipment,
@@ -130,7 +138,7 @@ make extract_disk          # -> disks/us
 
 # Optional: inspect/extract the Ultimate disc with our dependency-free tool.
 python3 ../../tools/extract_disc.py \
-    --bin "/absolute/path/to/SOTN Ultimate (PS1 Version) v1.4.bin" \
+    --bin "/absolute/path/to/SOTN Ultimate (PS1 Version) v1.5.bin" \
     --out disks/us-ultimate
 ```
 
@@ -216,9 +224,11 @@ The script:
 7. verifies the disc MD5 and extracts it to `disks/us-ultimate`;
 8. builds the modded PC target at `build/upstream/build/pc-ultimate/sotn`.
 
-**Verified result:** the disc is bit-identical to the v1.4 release
-(`901d74656aedbd8da3050d6a3716f32f`, 704,762,688 bytes), and the PC target
-boots NZ0 with the Ultimate assets.
+**Verified result (v1.4 era):** the disc was bit-identical to the v1.4 release
+(`901d74656aedbd8da3050d6a3716f32f`, 704,762,688 bytes), and the PC target booted
+NZ0 with the Ultimate assets. The pin has since moved to v1.5; `upstream.lock`
+(`[discs]`) records its expected image as `bff57a70f92e84b0812b57a85450c35c`,
+715,485,456 bytes, and that is the disc the 3DS tree and builder target.
 
 Useful flags:
 
@@ -267,6 +277,37 @@ dist/SOTN3DS.cia        (when makerom + bannertool are available)
   the common Linux/macOS/Windows subdirectories of `build/tools/`.
 - A bootstrapped tree (`python tools/bootstrap.py`) and the PsyZ 3DS patch;
   the script applies the patch if the tree predates it.
+
+### Prerequisite: the mod's disc-derived headers
+
+The 3DS build compiles `mods/sotn-ultimate/**`, and that tree does not even
+preprocess without headers **generated from the player's own discs**. They are
+gitignored in the pin and are not fetched by `tools/bootstrap.py`:
+`src/st/st0/mod_prologue_scroll.h`, `src/st/sel/mod_charmenu_portraits.h`,
+`src/st/sel/mod_dub_text.h`, `src/dra/mod_xa_music.h`, `src/dra/mod_psp_xa.h`,
+`src/st/sel/mod_{psp,jp}_xa.h`, the seventeen `src/**/mod_psp_script.h`, the
+`mod_bal*` balance tables, `src/**/mod_rooms.h`, `src/**/mod_layout*.h`, the
+`mod_*_sfx.h` banks and the `mar_*` assets. The mod's own generators produce
+them (`mods/sotn-ultimate/tools/*`; normally via `tools/ultimate_pipeline.sh`
+-> `mods/sotn-ultimate/tools/build_disc.sh`, which needs Docker, the mod's
+Python venv and Node 22).
+
+So the build order is: **extract the discs -> generate the mod headers ->
+configure/build the 3DS target**. `python tools/bootstrap.py --clean` (and a
+`--clean` re-run after a pin bump) runs `git clean -fdx` inside
+`build/upstream`, which deletes every one of those headers: a freshly cleaned
+tree is not buildable until they are regenerated. Two gotchas found during the
+v1.5 sync:
+
+- `NODE` must be an **absolute path** - `psp_dub.py` does
+  `os.path.exists(NODE)`;
+- `disks/us` must be the **retail** extraction, not the Ultimate one
+  (`gdn_assets.py` reads PS1 palettes from `disks/us/ST/<X>/<X>.BIN`); the
+  Ultimate extraction belongs beside it (e.g. `disks/us-v15`).
+
+Only the PT-BR headers are stubbed, exactly as `build_disc.sh` leaves them when
+`MOD_PTBR` is off. Everything else has to be real disc-derived data: there is
+no `NO_MOD_ULTIMATE` variant of the 3DS target.
 
 ### DSP firmware (audio)
 

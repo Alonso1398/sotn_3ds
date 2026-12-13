@@ -34,7 +34,7 @@ Three fixes that the 3DS needs and the PC build gets for free:
    `Play_Reset` now calls it when `D_8003C730 == 0 && hpMax == 0`.
 
 diff --git a/src/dra/game_handlers.c b/src/dra/game_handlers.c
-index 876e286..f5f4a73 100644
+index cb325ec..ae4f71f 100644
 --- a/src/dra/game_handlers.c
 +++ b/src/dra/game_handlers.c
 @@ -25,6 +25,7 @@ void SetGameState(GameState gameState) {
@@ -45,7 +45,7 @@ index 876e286..f5f4a73 100644
  void func_800E414C(void) {
      RoomTeleport* tele;
  
-@@ -477,6 +478,16 @@ void HandlePlay(void) {
+@@ -483,6 +484,16 @@ void HandlePlay(void) {
          func_800FDE00();
          ClearStatBuffs();
          ApplyJosephsCloakPalette();
@@ -63,7 +63,7 @@ index 876e286..f5f4a73 100644
          g_GameStep++;
          break;
 diff --git a/src/save_mgr.h b/src/save_mgr.h
-index 782dc9f..f41d9f0 100644
+index 1b0d2cb..18cfcb1 100644
 --- a/src/save_mgr.h
 +++ b/src/save_mgr.h
 @@ -526,7 +526,7 @@ static void ModMarkSave(PlayerStatus* status) {
@@ -95,8 +95,8 @@ index 782dc9f..f41d9f0 100644
 +// game freezes when saving).
  void StoreSaveData(SaveData* save, s32 block, s32 cardIcon) {
  #if defined(VERSION_PC) || defined(SOTN3DS)
-     extern ModDubState g_ModDub;
-@@ -1032,7 +1035,7 @@ void StoreSaveData(SaveData* save, s32 block, s32 cardIcon) {
+     {
+@@ -1034,7 +1037,7 @@ void StoreSaveData(SaveData* save, s32 block, s32 cardIcon) {
  }
  #endif
  
@@ -105,7 +105,7 @@ index 782dc9f..f41d9f0 100644
  // is o[0..n) a whole sort order (each id below n once)?
  static bool ModIsWholeOrder(const u8* o, s32 n) {
      u8 seen[HAND_ITEMS_CAP];
-@@ -1078,7 +1081,7 @@ s32 ApplySaveData(SaveData* save) {
+@@ -1080,7 +1083,7 @@ s32 ApplySaveData(SaveData* save) {
      MenuNavigation* srcNav;
      GameSettings* settings;
      SaveData* savePtr = save;
@@ -114,7 +114,7 @@ index 782dc9f..f41d9f0 100644
      s32 oldGodspeed;
  #endif
  
-@@ -1095,7 +1098,7 @@ s32 ApplySaveData(SaveData* save) {
+@@ -1097,7 +1100,7 @@ s32 ApplySaveData(SaveData* save) {
      g_RoomCount = savePtr->info.nRoomsExplored;
      g_Tilemap.left = savePtr->info.roomX;
      g_Tilemap.top = savePtr->info.roomY;
@@ -123,7 +123,7 @@ index 782dc9f..f41d9f0 100644
      // the Castle Entrance save room moved from (3,42) to (3,43), behind the
      // Saturn shaft's alcove (mods/sotn-ultimate/tools/gen_mod_rooms.py): move
      // saves made in the old spot (retail, SAT1) with it; in the first visit's
-@@ -1112,7 +1115,7 @@ s32 ApplySaveData(SaveData* save) {
+@@ -1114,7 +1117,7 @@ s32 ApplySaveData(SaveData* save) {
  #endif
  
      g_Status = *srcStatus;
@@ -132,7 +132,7 @@ index 782dc9f..f41d9f0 100644
      // every save older than "SAT3" kept God Speed Shoes in RELIC_JP_0 (the
      // Sprite card's slot); they move to their castle flag byte below
      oldGodspeed = 0;
-@@ -1168,7 +1171,7 @@ s32 ApplySaveData(SaveData* save) {
+@@ -1170,7 +1173,7 @@ s32 ApplySaveData(SaveData* save) {
      g_Settings = *settings;
      g_Settings.D_8003CB00 |= prevCompletionFlags1;
      g_Settings.D_8003CB04 |= prevCompletionFlags2;
@@ -141,7 +141,7 @@ index 782dc9f..f41d9f0 100644
      // Richter and Maria have no menu to leave mono (the retail new-game
      // default, kept by saves made before stereo became the default): their
      // saves load in stereo
-@@ -1180,7 +1183,7 @@ s32 ApplySaveData(SaveData* save) {
+@@ -1193,7 +1196,7 @@ s32 ApplySaveData(SaveData* save) {
      for (i = 0; i < LEN(g_CastleFlags); i++) {
          g_CastleFlags[i] = savePtr->castleFlags[i];
      }
@@ -150,7 +150,7 @@ index 782dc9f..f41d9f0 100644
      if (oldGodspeed) {
          // one-time move of God Speed Shoes out of RELIC_JP_0 (see above);
          // the familiar stat bytes next to it were never used by old saves
-@@ -1196,7 +1199,8 @@ s32 ApplySaveData(SaveData* save) {
+@@ -1209,7 +1212,8 @@ s32 ApplySaveData(SaveData* save) {
      }
  
      g_randomNext = savePtr->rng;
