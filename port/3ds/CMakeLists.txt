@@ -99,6 +99,7 @@ add_executable(sotn3ds-game
     source/gte_compat.c
     source/fg_layer_ram.c
     source/cluts_safe.c
+    source/lba_demokey.c
     source/cdtrace.c
     ${GAME_SOURCE_FILES_WEAPONS}
     "${UPSTREAM_DIR}/tools/psyz/psyz/src/platform/3ds/3ds_module.c"
@@ -120,6 +121,25 @@ if(SOTN3DS_MARIA_SAT)
 # (mods/sotn-ultimate/tools/build_mar.sh). Every global that module defines
 # is renamed so both copies can live in one binary.
 target_compile_definitions(sotn3ds-game PRIVATE SOTN3DS_MARIA_SAT)
+
+# v1.5's gen_mar_assets.py emits some of the Saturn Maria's animations as
+# *linker aliases* instead of definitions (build/us/mod/mar/mar_alias.txt,
+# which build_mar.sh feeds to the linker as mar_syms.txt). We link one binary,
+# so apply the same aliases as preprocessor renames, on top of the MAR_
+# prefixing below - both sides of an alias are prefixed, and GCC expands the
+# two defines recursively (D_80155704 -> MAR_D_80155704 -> MAR_D_8015569C).
+if(EXISTS "${UPSTREAM_DIR}/build/us/mod/mar/mar_alias.txt")
+    file(STRINGS "${UPSTREAM_DIR}/build/us/mod/mar/mar_alias.txt" _mar_aliases
+        REGEX "^[A-Za-z_][A-Za-z0-9_]*[ ]*=[ ]*[A-Za-z_][A-Za-z0-9_]*[ ]*;")
+    foreach(_alias ${_mar_aliases})
+        string(REGEX REPLACE "[ ]*=[ ]*" "=" _alias "${_alias}")
+        string(REGEX REPLACE ";.*$" "" _alias "${_alias}")
+        string(REPLACE "=" ";" _kv "${_alias}")
+        list(GET _kv 0 _from)
+        list(GET _kv 1 _to)
+        list(APPEND RIC_MARIA_RENAMES "MAR_${_from}=MAR_${_to}")
+    endforeach()
+endif()
 
 foreach(src ${GAME_SOURCE_FILES_RIC_MARIA})
     target_sources(sotn3ds-game PRIVATE ${src})

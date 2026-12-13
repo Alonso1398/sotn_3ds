@@ -858,3 +858,38 @@ engine globals/APIs that exist in this tree: `g_MenuStr`, `g_Menus`,
 instead of loading the overlay (RAM is not the constraint it is on PS1), and
 call its entry points directly instead of through the blob's function pointers.
 That gives the exact menu the mod ships, with no interpreter.
+
+## v1.5 sync: what it took (in progress)
+
+Landing the tree on tag `v1.5` needed four things beyond re-applying the series:
+
+1. **Re-authored patches**: `0017`/`0018` (v1.5 moved the `MOD_PTBR` block to the
+   top of SEL's `Upd_Eng_MenuInit`, so the primitive/GPU-usage resets now go
+   before it), `0011` (`MOD_DUB_STATE` gets a native override: v1.5 deleted
+   `ModJpDubTable.didYouNot` and `src/pc/sim_pc.c` now defines `g_ModDub` itself,
+   so our hunk for it is obsolete), `0037` (one hunk only: the `StoreSaveData`
+   NOTE, because `0011` edits the same lines).
+2. **Generated headers**: v1.5's tree will not preprocess without the mod's
+   disc-derived headers (`mod_prologue_scroll.h`, `mod_charmenu_portraits.h`,
+   `mod_xa_music.h`, `mod_{psp,jp}_xa.h`, `mod_psp_script.h` x17,
+   `mod_bal*`, `mar_*`). They are gitignored and produced from the player's own
+   discs by `mods/sotn-ultimate/tools/*`. Only the PT-BR one is stubbed, exactly
+   as `build_disc.sh` leaves it when `MOD_PTBR` is off. Two gotchas: `NODE` must
+   be an **absolute path** (`psp_dub.py` does `os.path.exists(NODE)`), and
+   `disks/us` must be the **retail** extraction, not the Ultimate one.
+3. **`g_LbaBinDemokey`**: v1.5's `menu_mod_charmenu.h` references it, but it is
+   defined in `src/dra/cd.c`, which this port does not compile (psyz replaces the
+   CD driver). Port-side definition in `source/lba_demokey.c` with `src/dra/cd.c`'s
+   US values - and the sector is real on the v1.5 disc (`BIN/DEMOKEY.BIN` at
+   `0x7415`), so it is not a fabricated constant.
+4. **Saturn Maria link aliases**: v1.5's `gen_mar_assets.py` emits some animations
+   as *linker aliases* (`build/us/mod/mar/mar_alias.txt`, consumed by
+   `build_mar.sh` as `mar_syms.txt`) instead of definitions. One binary here, so
+   the port reads that file at configure time and turns each alias into a
+   preprocessor rename on top of the `MAR_` prefixing.
+
+Result: 1551 translation units compile, the executable links, and the v1.5 disc
+boots to SEL on hardware-equivalent settings (`MODULE open=sel`).
+
+Still to do: regenerate the **stage** `gen/` data from the v1.5 disc (the trees
+compiled here still carry v1.4-derived tables), then the verification passes.
