@@ -392,3 +392,22 @@ demo=-1
 Absent or empty file = the normal boot. It exists so the emulator (whose
 synthetic input cannot drive SEL's file select) can be dropped straight into a
 room, and it is inert in normal play.
+
+### include/lba_us.h must match the disc image
+
+`include/lba_us.h` holds the sector/size table the game compiles in. The tracked
+copy is the retail/decomp one, which does **not** match a v1.5 image: v1.5
+re-laid-out `SD/XA_STR1` and added files, so with the retail table every XA
+track started mid-song and several sound banks read the wrong sectors (missing
+SFX). Regenerate it from the image that will ship:
+
+```sh
+tools/gen_lba_us.py "output/SOTN Ultimate (PS1 Version) v1.5.bin"   # writes build/upstream/include/lba_us.h
+tools/gen_lba_us.py --check                                          # verify it matches
+```
+
+The script reads the entry table from `tools/sotn-assets/mods/lba.go` (the same
+one the mod's `make disk --lba-dry-run` uses) and queries the image's ISO9660
+directory, so the values are the disc's real file locations. Patch `0056` pins
+the v1.5 result in the tree.
+

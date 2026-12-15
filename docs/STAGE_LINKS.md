@@ -774,6 +774,23 @@ too: those entities simply have no animation instead of taking the game down.
 Their sprites will be missing/static until the sprite banks are complete - a
 data problem, not a crash.
 
+## Blocked warps: the guard was REMOVED (user request, 2026-12-14)
+
+A `Play_PrepareNextStage` guard (patch 0044 + psyz `Psyz_ModuleLinked`) refused
+stage changes whose overlay is not linked. It was meant to stop a boss door
+from warping into a wrong room, but on hardware it blocked walking **between
+areas** as well, which is far worse than the bug it aimed at. Removed together
+with its psyz query; the registry (now `patches/psyz/0015-module-registry.patch`)
+stays.
+
+So the original symptom is back as it was in 1.4: entering an unlinked boss
+overlay (`bo0`-`bo7`, `mar`, `rbo0`-`rbo8`) still warps to the wrong room with
+the music dead. The real fix is linking those overlays (`bo3`/`bo5` are
+decompiled upstream on the diverged `master` lineage; `bo7` - Cerberus - is
+still PS1 assembly upstream).
+
+<details><summary>The removed guard, for the record</summary>
+
 ## Blocked warps: refuse the stage change instead of half-performing it (patch 0044)
 
 When a door requests an overlay that is not statically linked (all boss arenas
