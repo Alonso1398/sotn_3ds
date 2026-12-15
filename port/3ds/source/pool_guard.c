@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Census of the GPU primitive pools, once per second, when perf tracing is on.
+//
+// Background: the pause menu used to corrupt the next GpuBuffer because
+// MenuDrawImg() wrote sprite 512 (MAX_SPRT_COUNT) into it and AddPrim() linked
+// that header into the OT (docs/PAUSE_MENU_RESEARCH.md). MenuDrawImg is guarded
+// now (patch 0055), but every other drawer in DRA and every pool (gt4, g4, gt3,
+// line, tile, sprite, draw modes, env) is unguarded on the PlayStation too.
+//
+// Rather than pay for a bounds check on every AddPrim, this reads the game's
+// own cursor after the frame (g_GpuUsage, reset at the top of the main loop in
+// src/dra/42398.c) and only speaks up when a cursor is past its pool: free when
+// nothing is wrong, and a hardware report tells us which pool and how far.
+#include <game.h>
+
+void Sotn3dsGpuPoolCensus(void) {
+    static unsigned last_report;
+    extern void Sotn3dsTrace(const char* fmt, ...) __attribute__((weak));
+    extern unsigned g_Sotn3dsTFrameCount;
+    struct {
+        const char* name;
+        u32 used;
+        u32 max;
+    } pools[] = {
+        {"sp", g_GpuUsage.sp, MAX_SPRT_COUNT},
+        {"gt4", g_GpuUsage.gt4, MAX_POLY_GT4_COUNT},
+        {"g4", g_GpuUsage.g4, MAX_POLY_G4_COUNT},
+        {"gt3", g_GpuUsage.gt3, MAX_POLY_GT3_COUNT},
+        {"line", g_GpuUsage.line, MAX_LINE_G2_COUNT},
+        {"sp16", g_GpuUsage.sp16, MAXSPRT16},
+        {"tile", g_GpuUsage.tile, MAX_TILE_COUNT},
+        {"dm", g_GpuUsage.drawModes, MAX_DRAW_MODES},
+        {"env", g_GpuUsage.env, MAX_ENV_COUNT},
+    };
+    for (unsigned i = 0; i < sizeof(pools) / sizeof(pools[0]); i++) {
+        if (pools[i].max == 0 || pools[i].used <= pools[i].max) {
+            continue;
+        }
+        if (last_report == g_Sotn3dsTFrameCount) {
+            return;
+        }
+        last_report = g_Sotn3dsTFrameCount;
+        if (Sotn3dsTrace) {
+            Sotn3dsTrace("GPU POOL OVERFLOW %s=%u max=%u", pools[i].name,
+                         (unsigned)pools[i].used, (unsigned)pools[i].max);
+        }
+        return;
+    }
+}

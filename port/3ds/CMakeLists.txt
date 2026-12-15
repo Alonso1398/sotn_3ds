@@ -101,6 +101,7 @@ add_executable(sotn3ds-game
     source/cluts_safe.c
     source/lba_demokey.c
     source/menu_sprite_guard.c
+    source/pool_guard.c
     source/charmenu_native.c
     # Primitive-pool / ordering-table guard (see the file and
     # docs/PAUSE_MENU_RESEARCH.md): DRA's menu drawing does not bounds-check

@@ -1715,6 +1715,12 @@ void Sotn3dsGpuPresent(void) {
         // console's screen is the minimap now).
         fps_last_fps = fps_frames;
         {
+            extern void Sotn3dsGpuPoolCensus(void) __attribute__((weak));
+            if (g_perf_trace && Sotn3dsGpuPoolCensus) {
+                Sotn3dsGpuPoolCensus();
+            }
+        }
+        {
             // Clock calibration: cost of one svcGetSystemTick() call, in us.
             // If this is not ~0.1 us, any timing that brackets work with it is
             // dominated by the clock itself.
