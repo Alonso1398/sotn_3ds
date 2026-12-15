@@ -226,10 +226,13 @@ mod's real `ModCharSdLocs()`.
   `section(".data.sotn3ds_char_sd")` and the file is built with
   `-fno-toplevel-reorder`. Verified in the linked ELF (0xb453f8/408/418/428).
 
-**Cost today**: the menu links and the engine calls it, but **opening the pause
-menu in gameplay is broken in the emulator for every character** (black screen;
-Alucard too, and with the charmenu excluded, so it is not this patch): the GPU
-packet walk reads past `__bss_end__` in psyz `DispatchPackets`. That is the next
-bug, tracked separately - it makes a shareable build's pause menu unusable.
+**Cost today**: the menu links and the engine calls it. Opening the pause menu
+used to hang every character (black screen, `DispatchPackets` walking past
+`__bss_end__`) - that was a *pre-existing* port bug, not this patch: DRA's
+`MenuDrawImg()` never checked the 512-sprite pool, so a menu frame wrote sprite
+512+ into the next GpuBuffer's header and linked it into the OT. Fixed in patch
+`0055` (drop the overflow, trace it once per frame); see
+`docs/PAUSE_MENU_RESEARCH.md`. Whether the menu legitimately wants >512 sprites
+is still to be read off the hardware trace.
 `CharBanks()`'s voice-bank reload is inert here either way (`UpdateCd()` is a stub),
 so a Dub change does not reload Maria's/Richter's banks on the 3DS.

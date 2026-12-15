@@ -377,3 +377,18 @@ So the release `builder.html` output and the pinned tag describe the same layout
 A future builder improvement could read these two LBAs from the disc and compare
 them with the compiled constants, turning "unknown disc" into "disc is v1.4, this
 build wants v1.5" before anything is installed.
+
+### The boot hook (development aid)
+
+`port/3ds/source/game_main.c` reads an optional `sdmc:/3ds/sotn/boot.txt`
+before starting the game. Each line is one `key=value`:
+
+```
+stage=0x41      # stage id to start in (default: the normal title path)
+player=0        # 0 Alucard, 1 Richter, 2 Maria
+demo=-1
+```
+
+Absent or empty file = the normal boot. It exists so the emulator (whose
+synthetic input cannot drive SEL's file select) can be dropped straight into a
+room, and it is inert in normal play.

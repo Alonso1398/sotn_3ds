@@ -2,6 +2,8 @@
 // 3DS entry point for the native SOTN game target.
 #include "3ds_compat.h"
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 #include <psyz.h>
 #include "pc.h"
@@ -20,6 +22,49 @@ void Sotn3dsQuit(void) {
     Psyz_AudioDestroy();
     gfxExit();
     exit(0);
+}
+
+// Dev boot hook: sdmc:/3ds/sotn/boot.txt skips the SEL menus and starts
+// directly in a stage. It exists so the emulator can reach gameplay at all -
+// there is no synthetic input for SEL's file select (docs/EMULATOR_TESTING.md)
+// - which is what reproducing a gameplay-only bug needs (docs/PAUSE_MENU_-
+// RESEARCH.md). The player's install has no such file, and without it every
+// field stays -1, which is the normal SEL boot.
+//
+//   stage=0x41        STAGE_NO3
+//   player=1          0 Alucard, 1 Richter, 2 Maria (PLAYER_*)
+//   demo=0x41         play a stage's attract demo instead of the stage
+//
+// "#" starts a comment; unknown keys are ignored.
+static void ReadBootHook(struct InitGameParams* params) {
+    FILE* f = fopen("sdmc:/3ds/sotn/boot.txt", "r");
+    char line[128];
+
+    if (!f) {
+        return;
+    }
+    while (fgets(line, sizeof(line), f)) {
+        char* eq = strchr(line, '=');
+        char* key = line;
+        long value;
+
+        while (*key == ' ' || *key == '\t') {
+            key++;
+        }
+        if (*key == '#' || !eq) {
+            continue;
+        }
+        *eq = 0;
+        value = strtol(eq + 1, NULL, 0);
+        if (!strncmp(key, "stage", 5)) {
+            params->stage = (int)value;
+        } else if (!strncmp(key, "player", 6)) {
+            params->player = (int)value;
+        } else if (!strncmp(key, "demo", 4)) {
+            params->demo = (int)value;
+        }
+    }
+    fclose(f);
 }
 
 int main(int argc, char** argv) {
@@ -100,6 +145,12 @@ int main(int argc, char** argv) {
     params.player = -1;
     params.demo = -1;
     params.scale = 1;
+    ReadBootHook(&params);
+    if (params.stage >= 0 || params.demo >= 0) {
+        extern void Sotn3dsTrace(const char* fmt, ...);
+        Sotn3dsTrace("boot: hook stage=%d player=%d demo=%d", params.stage,
+                     params.player, params.demo);
+    }
     if (!InitGame(&params)) {
 #if defined(SOTN3DS_GPU)
         {

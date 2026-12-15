@@ -100,7 +100,12 @@ add_executable(sotn3ds-game
     source/fg_layer_ram.c
     source/cluts_safe.c
     source/lba_demokey.c
+    source/menu_sprite_guard.c
     source/charmenu_native.c
+    # Primitive-pool / ordering-table guard (see the file and
+    # docs/PAUSE_MENU_RESEARCH.md): DRA's menu drawing does not bounds-check
+    # the per-buffer primitive pools, and an overflow makes the GPU walker
+    # follow garbage - black screen and hang when the pause menu opens.
     # The same menu's CD descriptors (g_LbaSdRihVh..g_LbaSdMarVb) and the mod's
     # own ModCharSdLocs(): src/dra/cd.c, which has them on the PlayStation, is
     # not compiled here.
@@ -175,6 +180,26 @@ endif()
 set_property(SOURCE
     "${UPSTREAM_DIR}/mods/sotn-ultimate/src/menu/charmenu.c"
     "source/lba_char_sd.c"
+    APPEND PROPERTY COMPILE_OPTIONS -fno-lto)
+
+# Same generated arrays, same conflict, and not just the menu's own TU: DRA's
+# menu.c includes mod_dub_text.h too, and whether LTO merges its copy with
+# SEL's depends on the (random) partition - so the link fails intermittently:
+#   'g_ModFixedTextBytes' causes a section type conflict with
+#   'SEL_g_ModJpSpill' in section '.rodata'
+# Exclude menu.c from LTO to make it deterministic. src/dra/menu.c is the pause
+# menu; no measurable effect on gameplay frames.
+set_property(SOURCE "${UPSTREAM_DIR}/src/dra/menu.c"
+    APPEND PROPERTY COMPILE_OPTIONS -fno-lto)
+
+# The other half of that conflict: src/st/sel/cutscene.c defines
+# g_ModJpSpill (a *non-const* u8 array in __attribute__((section(".rodata")))
+# from mod_psp_script.h) while src/st/sel/2C048.c's copy of mod_dub_text.h is
+# `static const` in .rodata; the two collide when LTO merges their sections,
+# and the duplicate-symbol renames (g_ModJpSpill -> SEL_g_ModJpSpill) keep both
+# alive. Excluding the SEL module from LTO removes the merge. SEL is the title
+# and menus - not a gameplay frame.
+set_property(SOURCE ${GAME_SOURCE_FILES_STAGE_SEL}
     APPEND PROPERTY COMPILE_OPTIONS -fno-lto)
 
 # lba_char_sd.c's four CdFile descriptors have to stay adjacent and in order:
