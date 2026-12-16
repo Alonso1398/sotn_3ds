@@ -69,3 +69,54 @@ Also known (`HANDOFF.md`, "Konami logo / raw-VRAM screens black"): those screens
 draw no OT primitives; they just present raw VRAM. Our C3D renderer only draws
 the OT, so nothing is presented. A VRAM-presentation path (blit the visible VRAM
 area when the frame had no primitives) would cover the logo/intro title too.
+
+## Root cause found (2026-12-15): the 12x16 text path is `VERSION_PC`-stubbed
+
+Two separate text renderers exist in `src/dra/menu.c`:
+
+| renderer | font | state on this port |
+|---|---|---|
+| `MenuDrawStr` -> `MenuDrawChar` -> `MenuDrawImg`, 8x8, `tpage 0x1E` (VRAM x=896,y=256), `clut 0x196` | small 8x8 sheet, **uploaded once** | **works**: the page is populated in VRAM and contains a correct 128-glyph 8x8 sheet (verified by rendering the VRAM dump) |
+| `func_800F66BC`, 12x16, `tpage 6/7` (VRAM x=384/448, y=0), `clut 0x1A1` | **built at draw time**, not a static sheet | **garbled** |
+
+The 12x16 path writes its glyph cells into VRAM *as it draws*:
+
+- `func_800F97DC()` points the upload cursor at `g_Pix[0]`, VRAM x = `0x180`
+  (384 = tpage 6), y = 0 -> that is exactly the page `func_800F66BC` samples;
+- `func_800F98AC(str, y)` / `func_800F99B8(str, y, ...)` walk the string, ask
+  `func_80106A28(ch16, 0)` for a 16x15 glyph bitmap and `LoadTPage` it into
+  `(0x180 + x, y)` (12x16 cell, `x += 3` words);
+- `func_80106A28` builds the bitmap from `Krom2RawAdd(ch)` — the **PS1 BIOS
+  SJIS font call** (with a tiny built-in fallback table `D_800AC914` for a few
+  symbols), and maps ASCII to full-width SJIS (`ch + 0x8220`).
+
+**Both `func_800F98AC` and `func_800F99B8` carry `#ifdef VERSION_PC
+NOT_IMPLEMENTED; return; #endif`** (`src/dra/menu.c:2493` and `:2551`, the two
+`NOT_IMPLEMENTED` in that file), because on the PC target `Krom2RawAdd` is a
+BIOS function with no implementation (psyz has `Krom2RawAdd` only as
+`INCLUDE_ASM`, `tools/psyz/decomp/src/libapi/a81.c`). So on this port the 12x16
+glyph cells are **never uploaded** -> page 6/7 keeps whatever was there ->
+text drawn through that path samples unrelated VRAM. That is exactly the
+"some letters fine (8x8 renderer path / fixed strings), some consistent wrong
+glyphs (12x16 path)" split seen in the hardware photos.
+
+27 call sites use `ShowText` / `func_800F98AC` (`src/dra/menu.c`: item names,
+descriptions, help text, save/room labels, ...), so this affects most menus.
+
+### What a fix needs
+
+1. A `Krom2RawAdd` for the 3DS. Options:
+   - port the **PSP implementation** (`src/main_psp/280FC.c:161`): it uses three
+     JIS glyph tables (`D_psp_089467C4`, `D_psp_089600A4`, `D_psp_0894A52C`,
+     in `src/main_psp/gen/D_psp_*.h` — **not in this tree**: they come from the
+     PSP disc via the asset pipeline, `config/assets.pspeu.yaml`); the PSP ISO
+     is available (`/run/media/luis/.../psy-cvdp.iso`);
+   - or generate a 15-row 12x16 bitmap font ourselves for ASCII/SJIS-punctuation
+     and return the fallback glyph for kanji (no Sony BIOS data needed).
+2. Drop the `#ifdef VERSION_PC` early returns in `func_800F98AC` /
+   `func_800F99B8` (they are the only thing keeping the path dead).
+3. `Krom2RawAdd` returns 30 bytes (15 rows x 2 bytes) per glyph; the result goes
+   through `func_80106A28`'s 4-bit expansion, then `LoadTPage` into page 6.
+
+The dependency is the font data, not the code: everything downstream of
+`Krom2RawAdd` already runs on the PS1/PSP builds.
