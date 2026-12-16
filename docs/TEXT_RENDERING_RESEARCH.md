@@ -147,3 +147,26 @@ UTF-8 string literals in the decompiled source (the original ROM has SJIS
 bytes); anything drawn straight from them (e.g. that width measure) is read as
 SJIS pairs of UTF-8 bytes and will pick the fallback glyph. That is a
 decomp-source encoding artefact, not a port bug.
+
+### Attempted fix reverted (2026-12-15, PSP font tables)
+
+`tools/extract_psp_font.py` + `port/3ds/source/krom2.c` + patch `0058` were tried
+and **reverted**: the three glyph tables at the offsets
+`config/assets.pspeu.yaml` gives for this PSP `PS.ELF` turn out to be **kanji**
+bitmaps (index 0x9D, which the PSP index tables say is full-width 'A', renders
+as a kanji-looking glyph), i.e. the disc's `PS.ELF` layout does not match the
+offsets the decomp's `main_psp` target expects (different PSP region/build).
+Un-stubbing the 12x16 renderers with those tables made text worse: every glyph
+came out as a random kanji, and the equipment screen filled with them.
+
+So the two `VERSION_PC` early returns in `func_800F98AC`/`func_800F99B8` are
+back, and the glyph page is once again not filled - text is back to its
+pre-attempt state. Notes for the next attempt:
+- the PSP glyph data must come from the *matching* PSP build (check the region
+  of the ISO against `config/assets.pspeu.yaml`; `pspeu` = EU?), or
+- generate a 12x16 bitmap font ourselves (option 2 from above) and map ASCII in
+  `func_800F99B8` (it converts ASCII -> full-width SJIS before asking
+  `func_80106A28`); no disc dependency, no kanji, but glyph shapes are ours.
+- note the strings some call sites pass are ASCII single-byte (99B8 handles them)
+  while the JP literals in the decompiled source are UTF-8 and will never decode
+  as SJIS (see the note above) - only 99B8's ASCII path is worth fixing first.

@@ -47,17 +47,36 @@ def main():
     data = elf.read_bytes()
     if data[:4] != b"\x7fELF":
         raise SystemExit(f"not an ELF: {elf}")
+    # The asset offsets are relative to the loaded image (vaddr 0x08900000),
+    # not to the file: the ELF's PT_LOAD starts at file offset 0x16F4, so
+    # 0x47EB8 in config/assets.pspeu.yaml is file offset 0x16F4 + 0x47EB8.
+    # (Reading the raw file offset gives a shifted, wrong glyph table.)
+    import struct
+
+    phoff = struct.unpack_from("<I", data, 0x1C)[0]
+    phentsize, phnum = struct.unpack_from("<HH", data, 0x2A)
+    load_off = load_vaddr = None
+    for i in range(phnum):
+        rec = struct.unpack_from("<IIIIII", data, phoff + i * phentsize)
+        if rec[0] == 1:  # PT_LOAD
+            load_off, load_vaddr = rec[1], rec[2]
+            break
+    if load_off is None:
+        raise SystemExit("no PT_LOAD segment in the ELF")
+    base = load_off - (load_vaddr - 0x08900000)  # = 0x16F4 for this ELF
+
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     for name, off, w, h, bpp in TABLES:
         size = w * h * bpp // 8
-        blob = data[off : off + size]
+        foff = base + off
+        blob = data[foff : foff + size]
         if len(blob) != size:
             raise SystemExit(f"{name}: short read at 0x{off:X}")
         lines = ["// clang-format off"]
         for i in range(0, size, 16):
             lines.append(",".join(f"0x{b:02X}" for b in blob[i : i + 16]) + ",")
         (OUT_DIR / f"{name}.h").write_text("\n".join(lines) + "\n")
-        print(f"{name}.h  {size} bytes from 0x{off:X}  ({size // 30} glyphs of 30 B)")
+        print(f"{name}.h  {size} bytes at file 0x{foff:X} (image 0x{off:X})  ({size // 30} glyphs of 30 B)")
     return 0
 
 

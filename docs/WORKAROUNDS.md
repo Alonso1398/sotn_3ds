@@ -236,3 +236,18 @@ used to hang every character (black screen, `DispatchPackets` walking past
 is still to be read off the hardware trace.
 `CharBanks()`'s voice-bank reload is inert here either way (`UpdateCd()` is a stub),
 so a Dub change does not reload Maria's/Richter's banks on the 3DS.
+
+---
+
+## 10. White squares after playing a while (open, reported 2026-12-15)
+
+On the v1.5 builds (`v15-*`), after playing for a while and moving between
+rooms, **everything renders as white squares** and remains so even going back to
+previously fine rooms. First seen after the `v15-Audio` build; the `v15-State`
+build also adds `MAX_SPRT_COUNT` 0x200 -> 0x800 (patch 0057) and the pool
+census, so either is a candidate. The renderer's `novictim` path returns an
+all-white texture when the texture cache cannot supply a page, and `texfail`
+counts failed `C3D_TexInit`s - `PERF6` reports both (`novictim=`, `texfail=`,
+`evict=`, `free=`), so a hardware run with `perf.txt` present settles it:
+`novictim>0` = cache/eviction or VRAM corruption; `texfail>0` = out of memory;
+`evict` huge = thrash again.
