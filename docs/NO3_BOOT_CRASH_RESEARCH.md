@@ -944,6 +944,10 @@ decoder, and texel/window handling for 8x8 text sprites (the same code that
 handles the save-name text). Best tackled after the remaining stage
 transitions, with one menu screen as the test case.
 
+> **Update (2026-12-15)**: investigated further — see
+> `docs/TEXT_RENDERING_RESEARCH.md`. The glyph page (tpage 6/7) is empty in VRAM:
+> the load never happens, it is not a decode bug.
+
 ## STABLE PROMOTION (2026-11-20)
 
 `dist/SOTN3DSGPU.3dsx` (and the SD-staged copy
