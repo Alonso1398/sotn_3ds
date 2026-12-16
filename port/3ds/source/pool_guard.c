@@ -47,3 +47,23 @@ void Sotn3dsGpuPoolCensus(void) {
         return;
     }
 }
+
+// Engine/menu step transitions, traced when perf tracing is on (perf.txt).
+// Cheap (two compares per frame) and the only window into a menu that stalls:
+// a pause that cannot resume shows exactly which MENU_STEP_* it stopped in
+// (Engine_Menu=2, MENU_STEP_EXIT_* 3..13, MENU_STEP_RETURN_TO_GAMEPLAY=14).
+void Sotn3dsGpuTraceState(void) {
+    static u32 last_eng = 0xFFFFFFFFu, last_menu = 0xFFFFFFFFu;
+    extern u32 g_GameEngineStep, g_MenuStep;
+    extern void Sotn3dsTrace(const char* fmt, ...) __attribute__((weak));
+    u32 eng = g_GameEngineStep;
+    u32 menu = g_MenuStep;
+    if (eng == last_eng && menu == last_menu) {
+        return;
+    }
+    last_eng = eng;
+    last_menu = menu;
+    if (Sotn3dsTrace) {
+        Sotn3dsTrace("STATE eng=%u menu=%u", (unsigned)eng, (unsigned)menu);
+    }
+}
