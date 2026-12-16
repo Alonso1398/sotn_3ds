@@ -251,3 +251,11 @@ counts failed `C3D_TexInit`s - `PERF6` reports both (`novictim=`, `texfail=`,
 `evict=`, `free=`), so a hardware run with `perf.txt` present settles it:
 `novictim>0` = cache/eviction or VRAM corruption; `texfail>0` = out of memory;
 `evict` huge = thrash again.
+
+Related observation (same builds): **some blackout fades go to white instead of
+black** - going from the title/main menu into gameplay and back - while normal
+room transitions still fade to black correctly. That points at the *transfer*
+fade path (a full-screen primitive / blend, not the room fade) rather than at
+textures generally; it is listed here because it appeared around the same
+`v15-*` builds as the white squares and may share a cause (a primitive drawn
+white when it should be black, or a blend/colour field misread).
