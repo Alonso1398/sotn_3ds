@@ -87,3 +87,27 @@ Known open issues (unchanged from 1.4 unless noted):
   docs/PAUSE_MENU_RESEARCH.md / plan in session log);
 - unlinked boss overlays (Cerberus `bo7`, Hippogryph `bo5`, ~18 total) - docs/STAGE_LINKS.md;
 - do NOT raise `MAX_SPRT_COUNT` (white squares/cache thrash) - docs/WORKAROUNDS.md #10.
+
+### 2026-12-17 — title screen at boot fixed (test build `ad11f8625972`)
+
+Root cause of the black screen "before the main menu": the old 3DS dev hook in
+`InitSel` (`src/st/sel/34048.c`, patches 0022/0025) skipped `Game_Title` and
+called `SetGameState(Game_NowLoading)` with `g_GameStep = 0` -> `Play_Reset`
+-> `Play_Init`, which is the **debug stage-select** (`FntPrint` text via the
+stubbed 12x16 font = blank black screen, waits for START, default entry
+`STAGE_MEMORYCARD` -> main menu). It predated the title screen working; the
+proper `Game_Title` path (reached after death) already rendered fine, and
+Azahar confirmed it renders at 60 fps (`cmds=14 verts=114 tex=18`).
+
+Fix: removed that hook entirely from the patch series (deleted
+`0022-3ds-direct-nz0-boot.patch` and `0025-3ds-direct-load-player.patch`,
+trimmed the `34048.c` hunks out of `0026` and `0040`; `34048.c` is back to
+v1.5). Normal boot now goes `InitSel` fade-in -> `Game_Title` -> title screen;
+`boot.txt` (`stage=`/`player=`/`demo=`) remains the dev direct-boot hook and
+still boots ARE at 60 fps. Parity: 51 patches reproduce `build/upstream`.
+
+Test artifact: `dist/SOTN3DSGPU-v15-TitleFix.3dsx` md5 `ad11f8625972`
+(stable `dist/SOTN3DSGPU.3dsx` still `21d6a5ec3619` until hardware confirms).
+The Konami FMV is still a no-op stub (`func_801B9C80` in
+`src/pc/stages/stage_sel.c`), so boot goes straight to the title screen with
+no logo movie/sound — accepted.

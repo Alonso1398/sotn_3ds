@@ -444,26 +444,3 @@ index 72fd914..12d3663 100644
      api.CheckEquipmentItemCount = CheckEquipmentItemCount;
      api.GetPlayerSensor = GetPlayerSensor;
      api.RevealSecretPassageAtPlayerPositionOnMap =
-diff --git a/src/st/sel/34048.c b/src/st/sel/34048.c
-index 9df3acf..34133a5 100644
---- a/src/st/sel/34048.c
-+++ b/src/st/sel/34048.c
-@@ -4,7 +4,7 @@
- #include <string.h>
- #include "../../pc/pc.h"
- #include "../../dra/dra.h"
--extern u8* g_PlOvlSpritesheet[256];
-+extern u8** g_PlOvlSpritesheet;
- 
- void InitSel() {
-     switch (g_GameEngineStep) {
-@@ -42,7 +42,8 @@ void InitSel() {
-                        (int)LoadFileSim(5, SimFileType_System));
-                 printf("boot: ARC load %d\n",
-                        (int)LoadFileSim(4, SimFileType_System));
--                printf("boot: spritesheet0=%p\n", (void*)g_PlOvlSpritesheet[0]);
-+                printf("boot: spritesheet0=%p\n",
-+                   (void*)(g_PlOvlSpritesheet ? g_PlOvlSpritesheet[0] : 0));
-                 return;
-             }
-         }

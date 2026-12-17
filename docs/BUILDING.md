@@ -411,3 +411,12 @@ one the mod's `make disk --lba-dry-run` uses) and queries the image's ISO9660
 directory, so the values are the disc's real file locations. Patch `0056` pins
 the v1.5 result in the tree.
 
+## Boot flow (title vs boot.txt)
+
+Normal boot goes through `Game_Title` (SEL title screen, `HandleTitleScreen`)
+and from there (START) to the main menu/file select — no magic files needed.
+The old `InitSel` "direct NZ0 unless `sdmc:/3ds/sotn/title`" dev hook was
+removed (it landed on the debug stage-select black screen instead); its doc
+above is obsolete. The `boot.txt` `stage=`/`player=`/`demo=` hook in
+`game_main.c` is the only dev boot override. The Konami logo FMV is still the
+`func_801B9C80` stub in `src/pc/stages/stage_sel.c`.
