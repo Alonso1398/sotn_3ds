@@ -202,3 +202,19 @@ Parity 54 patches. Test build `dist/SOTN3DSGPU-v15-BombFix.3dsx` md5
 Crash-dump helper: `tools/parse_crash_dump.sh <dump>` (clones/caches
 https://github.com/LumaTeam/luma3ds_exception_dump_parser under
 `~/.cache/sotn3ds/`; the parser source is not in this repo).
+
+### 2026-12-17 (final?) — Clock Tower palette-animation perf fix promoted
+
+**Stable now `dist/SOTN3DSGPU.3dsx` = `dist/SOTN3DSGPU-v15-PalettePerf2.3dsx` =
+`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 `a6b355b38cf8`** (hardware-verified;
+supersedes `de124e6de56c`).
+
+Inverted Clock Tower big room (RNZ1 room 10) was 27-30 fps on hardware: palette
+rotation ops wrote CLUTs every frame -> whole pages re-decoded (70-80k tiles/s).
+Fix (port `c3d_rasterizer.c`): `get_texture()` takes the primitive's UV bounds
+and `decode_texture_needed()` decodes only the pending 8x8 tiles inside that
+rectangle (+1-tile margin) at decode-on-use time; a CLUT-index + LUT cache
+speeds palette-only updates. A first attempt decoded at present time and
+reintroduced the player-sprite shake (`docs/C3D_TEMPORAL_SKEW_RESEARCH.md`);
+that was corrected (0ad8a77 -> 0965e0c). Hardware: 60 fps in the room, sprites
+stable.
