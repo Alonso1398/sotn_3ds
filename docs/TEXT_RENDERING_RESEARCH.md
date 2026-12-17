@@ -180,3 +180,42 @@ pre-attempt state. Notes for the next attempt:
 - Next text step: our own 12x16 ASCII bitmap font via `Krom2RawAdd` (option 2),
   or find the matching PSP build for option 1. Do not raise the sprite pool
   before text is fixed (WORKAROUNDS #10).
+
+## Root cause of wrong glyphs (2026-12-17): 3DS build skipped `sotn_str`
+
+Hardware clues: pause-menu money shows `$1` as `DQ` and `$25` as `DRU`;
+enemy names show a lowercase-looking first letter then kana-like glyphs;
+uppercase → lowercase shapes, lowercase → kana/punctuation.
+
+That is exactly a missing 0x20-ish glyph-table offset:
+- 8x8 text (`MenuDrawStr` → `MenuDrawChar`) indexes the 8x8 font sheet by the
+  byte value in the string. SOTN strings are *not* ASCII: `_S("...")` literals
+  were re-encoded by `tools/sotn_str` into glyph-table indices (`TABLE` in
+  `tools/sotn_str/src/main.rs`: mostly ASCII − 0x20, but `'$'=0x04`,
+  `'1'=0x11`, `'2'=0x12`, `'5'=0x15`, kana at 0x60+, ...).
+- Upstream's CMake runs `sotn_str` as `C_COMPILER_LAUNCHER` (`sotn_str_apply`)
+  on the PC target and every overlay. The 3DS target (`port/3ds/CMakeLists.txt`)
+  is built outside that CMake and never ran it, so `_S()` strings stayed raw
+  ASCII: `'$'` (0x24) picked table glyph 0x24 = `'D'`, `'1'` (0x31) = `'Q'`,
+  `'2'` = `'R'`, `'5'` = `'U'` → `$1`→`DQ`, `$25`→`DRU`. Uppercase ASCII
+  (0x41-0x5A) lands on the lowercase glyphs (0x41='a'..0x5A='z'), lowercase
+  ASCII (0x61-0x7A) on kana/punctuation (0x61='。' ...), which matches the
+  enemy-name report.
+
+Fix: `port/3ds/CMakeLists.txt` now builds host `sotn_str` (cargo, in
+`${CMAKE_BINARY_DIR}/sotn_str/release/sotn_str` — cargo emits a bare binary, not
+`.elf` even under the 3DS toolchain) and sets
+`C_COMPILER_LAUNCHER "${SOTN_STR_BIN};cc"` on `sotn3ds-game` with a dependency
+on the custom target. All 1557 game objects were rebuilt through the launcher;
+verified in the preprocessed output: `g_MenuStr[0]` is
+`"\x21\x2C\x35\x23\x21\x32\x24\xFF"` (ALUCARD). Boot/title smoke-tested in
+Azahar (60 fps, same draw counts). Test artifact
+`dist/SOTN3DSGPU-v15-TextEnc.3dsx` md5 `994fa3365455`.
+
+Still separate/open (same area):
+- the 12x16 renderer (`func_800F99B8`/`func_800F98AC`) is still `VERSION_PC`
+  stubbed because glyphs come from BIOS `Krom2RawAdd`; item names/descriptions
+  drawn through it stay blank/garbled until a font provider exists;
+- `func_801B1FD8` in `src/st/sel/318CC.c` (SEL's 8x8 string drawer) is also a
+  `VERSION_PC` `return` stub (patch 0020 only silences its stderr) — SEL text
+  like file select / PRESS START is invisible until implemented.

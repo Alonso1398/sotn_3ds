@@ -123,6 +123,46 @@ add_executable(sotn3ds-game
     ${GAME_SOURCE_FILES_MARIA}
 )
 
+# ---------------------------------------------------------------------------
+# String re-encoding (tools/sotn_str): the 8x8-font literals marked
+# `_S("...")` are stored as glyph-table indices (mostly ASCII - 0x20, with
+# some punctuation mapping to other slots: '$' = 0x04, '1' = 0x11, ...).
+# The upstream CMake targets run this pre-compiler through
+# C_COMPILER_LAUNCHER; this target was built outside that CMake and never did,
+# so every 8x8 string was raw ASCII (+0x20): "$1" rendered as "DQ" and "$25"
+# as "DRU" (TABLE[0x24]='D', [0x31]='Q', [0x32]='R', [0x35]='U'), while plain
+# letters mostly looked right because lowercase aliases uppercase shapes.
+# ---------------------------------------------------------------------------
+find_program(SOTN_STR_CARGO cargo)
+if(NOT SOTN_STR_CARGO)
+    message(FATAL_ERROR "cargo is required to build tools/sotn_str")
+endif()
+set(SOTN_STR_TARGET_DIR "${CMAKE_BINARY_DIR}/sotn_str")
+# host tool: cargo always writes a bare `sotn_str` (on the cross toolchain
+# CMAKE_EXECUTABLE_SUFFIX is ".elf", which does not exist)
+if(WIN32)
+    set(SOTN_STR_BIN "${SOTN_STR_TARGET_DIR}/release/sotn_str.exe")
+else()
+    set(SOTN_STR_BIN "${SOTN_STR_TARGET_DIR}/release/sotn_str")
+endif()
+add_custom_command(
+    OUTPUT "${SOTN_STR_BIN}"
+    COMMAND ${CMAKE_COMMAND} -E env
+        "CARGO_TARGET_DIR=${SOTN_STR_TARGET_DIR}"
+        "${SOTN_STR_CARGO}" build --release
+        --manifest-path "${UPSTREAM_DIR}/tools/sotn_str/Cargo.toml"
+    DEPENDS
+        "${UPSTREAM_DIR}/tools/sotn_str/Cargo.toml"
+        "${UPSTREAM_DIR}/tools/sotn_str/Cargo.lock"
+        "${UPSTREAM_DIR}/tools/sotn_str/src/main.rs"
+    VERBATIM
+    COMMENT "Building host sotn_str")
+add_custom_target(sotn_str_host DEPENDS "${SOTN_STR_BIN}")
+add_dependencies(sotn3ds-game sotn_str_host)
+set_target_properties(sotn3ds-game PROPERTIES
+    C_COMPILER_LAUNCHER "${SOTN_STR_BIN};cc")
+
+
 # Saturn Maria (src/ric compiled a second time with MOD_MARIA_SAT, see
 # build_mar.sh). WIP: blocked on an LTO section-type conflict in the mod's
 # generated menu-text arrays (mod_dub_text.h) when that header is pulled
