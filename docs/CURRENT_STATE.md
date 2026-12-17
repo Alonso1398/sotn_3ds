@@ -53,3 +53,37 @@ bottom-screen map.
 - Bottom-screen map: same C3D texture/VRAM path.
 - Software renderer: replay fix improves it but CPU rasterizer still caps
   it below 60; not a route to 3D.
+
+---
+
+## 2026-12-15 — v1.5 stable promoted
+
+**Stable:** `dist/SOTN3DSGPU.3dsx` md5 `21d6a5ec3619` (also
+`dist/SOTN3DSGPU-v15-Audio-PauseFix2.3dsx`, `dist/sd/3ds/sotn/SOTN3DS.3dsx`).
+Built from Ultimate tag **v1.5** (`5c5173b`) + 53 patches, parity green
+(`tools/verify_patches.sh`), disc `output/SOTN Ultimate (PS1 Version) v1.5.bin`
+(md5 `bff57a70f92e…`, builder knows it).
+
+What is in it over the 1.4 stable:
+- v1.5 sync (docs/STAGE_LINKS.md "v1.5 sync"), `include/lba_us.h` regenerated
+  from the v1.5 disc (`tools/gen_lba_us.py`, patch `0056`) -> **music starts at
+  the beginning, SFX/game-over sound back**; blocked-warp guard removed (area
+  transitions work);
+- native charmenu (`0053`/`0054` + magic restore in `ModCharMenuInit`);
+- pause fixes: `MenuDrawImg` 0x200 sprite bound (`0055`, the pause-hang fix)
+  and `LoadGfxAsync` terminator guard (`0057` -> pause resume in save rooms /
+  objGfxId-0 rooms);
+- perf-gated `STATE` / `STUCK6` traces (perf.txt only).
+
+Verified on hardware: boot, music/SFX, area transitions, saves (old->new),
+Alucard/Richter/Saturn Maria pause+resume (incl. save rooms), 60 fps, water
+room, bottom map.
+
+Known open issues (unchanged from 1.4 unless noted):
+- **garbled text** (12x16 font; page 6/7 never uploaded) - docs/TEXT_RENDERING_RESEARCH.md;
+- **black title/logo screens**: raw-VRAM presentation, zero OT primitives
+  (`PERF cmds=0 verts=0` at the title); planned fix: full-screen VRAM quad in
+  `c3d_rasterizer.c` when a frame had no primitives (see end of
+  docs/PAUSE_MENU_RESEARCH.md / plan in session log);
+- unlinked boss overlays (Cerberus `bo7`, Hippogryph `bo5`, ~18 total) - docs/STAGE_LINKS.md;
+- do NOT raise `MAX_SPRT_COUNT` (white squares/cache thrash) - docs/WORKAROUNDS.md #10.

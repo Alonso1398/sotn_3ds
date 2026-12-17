@@ -170,3 +170,13 @@ pre-attempt state. Notes for the next attempt:
 - note the strings some call sites pass are ASCII single-byte (99B8 handles them)
   while the JP literals in the decompiled source are UTF-8 and will never decode
   as SJIS (see the note above) - only 99B8's ASCII path is worth fixing first.
+
+## Status after the 2026-12-15 session
+
+- The PSP-table `Krom2RawAdd` attempt was reverted (wrong region: kanji).
+- The magic restore in `ModCharMenuInit` (`0054`) was kept: Richter/Maria's
+  native pause menu draws its text + portrait again (still garbled, as all
+  12x16 text) instead of blank.
+- Next text step: our own 12x16 ASCII bitmap font via `Krom2RawAdd` (option 2),
+  or find the matching PSP build for option 1. Do not raise the sprite pool
+  before text is fixed (WORKAROUNDS #10).

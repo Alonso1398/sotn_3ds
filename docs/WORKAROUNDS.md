@@ -259,3 +259,12 @@ fade path (a full-screen primitive / blend, not the room fade) rather than at
 textures generally; it is listed here because it appeared around the same
 `v15-*` builds as the white squares and may share a cause (a primitive drawn
 white when it should be black, or a blend/colour field misread).
+
+**RESOLVED (2026-12-15):** the white squares/fades were caused by the temporary
+`MAX_SPRT_COUNT` 0x800 change (patch 0057 at the time, reverted): with the
+enlarged pool the 12x16 text sprites (sampling the never-uploaded page 6) were
+drawn untruncated -> texture keys 830 -> ~1137 -> `tex=200`,
+`evict=fulls=120/s`, `novictim` 2600/s -> all-white fallback. With the pool back
+at 0x200 the Audio baseline is clean; the sprite pool must not be raised again
+until the text page is fixed. (Patch `0057` now names the unrelated
+`LoadGfxAsync` terminator fix.)
