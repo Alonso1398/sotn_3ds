@@ -25,10 +25,9 @@ So, on SOTN3DS only:
 Every other build is byte-for-byte unchanged.
 
 diff --git a/mods/sotn-ultimate/include/game_mod.h b/mods/sotn-ultimate/include/game_mod.h
-index e8fcc76..899b8c6 100644
 --- a/mods/sotn-ultimate/include/game_mod.h
 +++ b/mods/sotn-ultimate/include/game_mod.h
-@@ -312,7 +312,16 @@ typedef struct {
+@@ -312,7 +312,16 @@
  #define MOD_PAD_CHAR()                                                         \
      (g_PlayableCharacter == PLAYER_RICHTER ? 0 : MOD_MARIA_PSP() ? 1 : 2)
  #define MOD_PAD_WORD(c) (g_Settings.timeAttackRecords[28 + (c)])
@@ -46,22 +45,25 @@ index e8fcc76..899b8c6 100644
  // The Saturn's third hand ("Holder", its equipment[2];
  // mods/sotn-ultimate/src/items/mod_holder.h): Saturn balance, Alucard only. Its
 diff --git a/mods/sotn-ultimate/src/menu/menu_mod_charmenu.h b/mods/sotn-ultimate/src/menu/menu_mod_charmenu.h
-index ece5042..2b2a0de 100644
 --- a/mods/sotn-ultimate/src/menu/menu_mod_charmenu.h
 +++ b/mods/sotn-ultimate/src/menu/menu_mod_charmenu.h
-@@ -19,7 +19,11 @@ static void ModCharMenuInit(void) {
+@@ -19,7 +19,15 @@
  
      g_ModDub.charMenu = MOD_CHAR_MENU();
      g_ModDub.charMenuLoad = 0;
-+#if !defined(SOTN3DS)
-+    // (the loader sets it; on the 3DS the table is compiled in and already
-+    // carries MOD_CHARMENU_MAGIC - clearing it here would hide the menu)
++#if defined(SOTN3DS)
++    // The table is compiled in (charmenu_native.c), so there is no loader to
++    // set the magic - and MENU_STEP_EXIT_5 clears it when the menu closes, so
++    // it must be restored here every time the menu opens, or MOD_CHARMENU_OK()
++    // stays false for the rest of the session (the menu then draws nothing).
++    MOD_CHARMENU_BLOB->magic = MOD_CHARMENU_MAGIC;
++#else
      MOD_CHARMENU_BLOB->magic = 0;
 +#endif
      if (!g_ModDub.charMenu) {
          return;
      }
-@@ -36,6 +40,10 @@ static void ModCharMenuInit(void) {
+@@ -36,6 +44,10 @@
  extern CdFile g_LbaBinDemokey; // src/dra/cd.c (the load borrowed)
  
  static s32 ModCharMenuLoaded(void) {
@@ -72,7 +74,7 @@ index ece5042..2b2a0de 100644
      if (!g_ModDub.charMenu || g_ModDub.charMenuLoad == 2) {
          return 1;
      }
-@@ -53,6 +61,7 @@ static s32 ModCharMenuLoaded(void) {
+@@ -53,6 +65,7 @@
      g_CdStep = CdStep_LoadInit;
      g_ModDub.charMenuLoad = 1;
      return 0;

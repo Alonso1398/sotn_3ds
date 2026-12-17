@@ -104,3 +104,35 @@ md5 `8bab2deaf2c7` (`dist/SOTN3DSGPU-v15-Audio.3dsx`, 52 patches, parity OK).
 3. Text: still open (12x16 page never uploaded). Fix that (own bitmap font or
    matching PSP build) *before* any sprite-pool change, since the pool change
    only exposes the broken text further.
+
+## RESOLVED (2026-12-15): save-room / objGfxId-0 pause resume (`0057`)
+
+Hardware `STUCK6` trace on both failures: `pending=1 mask=1 firstkind=255
+firstxy=0 cdstep=0` - a queued gfx load with kind 255, which is not a valid
+GfxBankKind.
+
+- `MENU_STEP_EXIT_5` calls `LoadGfxAsync(D_80097904)`. In rooms with
+  `objGfxId == 0` (save rooms, the room tested for Maria) `D_80097904 == 0`, so
+  that is `LoadGfxAsync(0)` -> `g_GfxSharedBank[0]` = `D_800A3848 = {
+  GFX_TERMINATE() }`, the empty bank.
+- `LoadGfxAsync` skipped it with `if (gfxBank->kind == -1) return;`, but
+  `GfxBankKind` is a **one-byte enum on ARM**: the 0xFFFFFFFF terminator word
+  reads as 0xFF (255) and `255 == -1` is false. The empty bank was queued with
+  kind 255.
+- `LoadPendingGfx`'s switch has no case for 255 -> never cleared ->
+  `func_800EB720()` stays true -> `MENU_STEP_EXIT_6` waits forever.
+
+Fix (`patches/sotn-ultimate/0057-loadgfx-terminator-guard.patch`):
+`if ((u32)gfxBank->kind > (u32)GFX_BANK_COMPRESSED) return;` in `LoadGfxAsync`
+(`src/dra/4AEA4.c`). Verified on hardware: Alucard pause in save rooms and
+Saturn Maria pause (same room) both resume.
+
+Then the charmenu magic restore (`0054`, `ModCharMenuInit` sets
+`MOD_CHARMENU_MAGIC` every time the menu opens) was re-applied on top: her/
+Richter's pause menu draws its (still garbled, 12x16 text) content again
+instead of blank. It was never the cause of the pause stall.
+
+Promoted as the **v1.5 stable**: `dist/SOTN3DSGPU.3dsx`
+md5 `21d6a5ec3619` (Audio baseline + `0057` + magic restore + STATE/STUCK6
+traces). Open known issues: garbled text (docs/TEXT_RENDERING_RESEARCH.md),
+black title/logo screens, unlinked boss overlays.
