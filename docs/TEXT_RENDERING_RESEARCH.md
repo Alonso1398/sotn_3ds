@@ -245,3 +245,14 @@ The 12x16 renderers (item/equip descriptions via `func_800F99B8`/`98AC` in
   Azahar unchanged (60 fps).
 
 Test artifact: `dist/SOTN3DSGPU-v15-Text12.3dsx` md5 `d7071c8e79c1`.
+
+## Popup text cut at first space (2026-12-17, test build `c9d70c2b638e`)
+
+`BottomCornerText()` (`src/st/popup.h`: enemy names on hit / item & gold
+pickup popups) had an extra `if (ch == 0) break;` from patch `0027` (it was
+there for PC NUL-terminated strings). After sotn_str, 0x00 is the **space
+glyph** and the terminator is `0xFF 0x00`, so every multi-word popup stopped
+at its first space ("Axe Armor" -> "Axe"). Patch `0027` now keeps only the
+64-byte copy bound and the trailing NUL of `toPrint`; `ch == 0` is copied and
+the draw loop renders it as a 4px space. Test artifact
+`dist/SOTN3DSGPU-v15-PopupFix.3dsx`.

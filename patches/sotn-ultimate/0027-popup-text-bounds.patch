@@ -1,33 +1,29 @@
-diff --git a/src/st/popup.h b/src/st/popup.h
-index 1fc9487..1e1441b 100644
+BottomCornerText: bound the 64-byte copy, but keep 0x00 as the space glyph.
+
+The strings are sotn_str-encoded (0x00 = space, terminator 0xFF 0x00), so the
+extra `if (ch == 0) break;` added for PC NUL-terminated strings truncated every
+multi-word enemy/item pickup popup at its first space ("Axe Armor" -> "Axe").
+Keep the buffer bound and the trailing NUL of toPrint.
+
 --- a/src/st/popup.h
 +++ b/src/st/popup.h
-@@ -22,8 +22,12 @@ void BottomCornerText(u8* str, u8 leftAlign) {
+@@ -22,8 +22,13 @@
      chIdx = (u8*)&toPrint;
  
      while (true) {
 -        // Copy values from the incoming arg0 array to the local array, until we
 -        // get a 0xFF followed by a 0
-+        // Hard bound: the local buffer is 64 bytes. HD/PC enemy names are
-+        // plain NUL-terminated C strings, unlike the PS1 0xFF-0 format, so
-+        // never walk past the buffer.
++        // Hard bound: the local buffer is 64 bytes, never walk past it.
++        // (The strings are sotn_str-encoded: 0x00 is the space glyph, the
++        // terminator is 0xFF followed by 0 - do NOT break on ch == 0, that
++        // truncated every multi-word enemy/item popup at its first space.)
 +        if (chIdx >= toPrint + 63) {
 +            break;
 +        }
          ch = *str++;
          if (ch == 0xFF) {
              ch = *str++;
-@@ -31,6 +35,9 @@ void BottomCornerText(u8* str, u8 leftAlign) {
-                 break;
-             }
-         }
-+        if (ch == 0) {
-+            break;
-+        }
-         *chIdx++ = ch;
- #if defined(VERSION_US) && !defined(VERSION_BETA)
-         if (ch) {
-@@ -68,6 +75,7 @@ void BottomCornerText(u8* str, u8 leftAlign) {
+@@ -68,6 +73,7 @@
  #endif
      }
  
