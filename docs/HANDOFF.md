@@ -6,13 +6,13 @@ for the exact commit.
 
 ## Current state
 
-**Debug boot:** the title/menu path is still stubbed/slow, so the 3DS
-build currently boots directly into **NZ0** (unless
-`sdmc:/3ds/sotn/title` exists). The direct boot explicitly loads the
-player data (`BIN/ARC_F.BIN`, `BIN/RIC.BIN`) before the stage; otherwise
-`g_PlOvlSpritesheet` is NULL and `RenderEntities` faults on the first
-player/weapon sprite. The player loads now happen in `InitSel` itself.
-RIC is loaded first, then ARC_F, so Alucard's spritesheet wins.
+**Boot (2026-12-17):** normal boot goes through the SEL title screen
+(`Game_Title` / `HandleTitleScreen`) and then START -> main menu. The old
+`InitSel` "direct NZ0 unless `sdmc:/3ds/sotn/title`" hook is REMOVED — it
+landed on the debug stage-select black screen (`Play_Init`), not NZ0. Direct
+stage boot for dev is only `sdmc:/3ds/sotn/boot.txt` (`stage=`/`player=`/
+`demo=` in `port/3ds/source/game_main.c`). The Konami logo FMV is still the
+`func_801B9C80` stub in `src/pc/stages/stage_sel.c`.
 
 **Display:** the top screen must be RGB565 and is stored 240x400 in
 memory; the presenter transposes it into 400x240. Raw `gfxInitDefault()`

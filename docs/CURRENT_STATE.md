@@ -106,8 +106,10 @@ v1.5). Normal boot now goes `InitSel` fade-in -> `Game_Title` -> title screen;
 `boot.txt` (`stage=`/`player=`/`demo=`) remains the dev direct-boot hook and
 still boots ARE at 60 fps. Parity: 51 patches reproduce `build/upstream`.
 
-Test artifact: `dist/SOTN3DSGPU-v15-TitleFix.3dsx` md5 `ad11f8625972`
-(stable `dist/SOTN3DSGPU.3dsx` still `21d6a5ec3619` until hardware confirms).
+**Promoted to stable (2026-12-17):** `dist/SOTN3DSGPU.3dsx` =
+`dist/SOTN3DSGPU-v15-TitleFix.3dsx` = `dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5
+`ad11f8625972` (verified on hardware). Supersedes `21d6a5ec3619`. Old test
+artifacts (BossGuard/Charmenu/PauseMenu/...-Trace2) removed from `dist/`.
 The Konami FMV is still a no-op stub (`func_801B9C80` in
 `src/pc/stages/stage_sel.c`), so boot goes straight to the title screen with
 no logo movie/sound — accepted.

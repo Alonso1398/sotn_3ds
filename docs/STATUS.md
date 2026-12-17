@@ -157,7 +157,7 @@ PC-specific patches added on top of the mod (all in
       SEL primitive-pool exhaustion, RIC2 fixed CD pointer,
       audio/CD recursive-lock deadlock.
 - [ ] Verify the title screen/first stage after the single-bin + CD changes.
-- [ ] Title-screen path is bypassed in the current debug build (direct NZ0).
+- [x] Title-screen path restored at boot (2026-12-17, `ad11f8625972`): obsolete `InitSel` direct-NZ0 hook removed; boot enters `Game_Title` and the title screen renders at 60 fps.
 - [x] All 17 PC-supported weapon IDs linked for both hands (34 static
       modules); missing weapon overlays now fall back to the dummy instead
       of aborting.
