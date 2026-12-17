@@ -161,12 +161,9 @@ PC-specific patches added on top of the mod (all in
 - [x] All 17 PC-supported weapon IDs linked for both hands (34 static
       modules); missing weapon overlays now fall back to the dummy instead
       of aborting.
-- [ ] Performance/video: the title screen is garbled; PsyZ's MDEC
-      (`libpress`) is stubbed, so FMV playback is skipped. The per-glyph
-      stderr spam from `func_801B1FD8` was removed from 3DS builds. Next:
-      title-screen data/VRAM path, then MDEC or a pre-decoded video path.
-      The next diagnostic build prints `dbg f=... state=... cd=...` and the
-      audio init result on the bottom screen.
+- [x] Title screen renders (2026-12-17, `ad11f8625972`) and 8x8 + 12x16 text
+      render correctly (`994fa3365455` / `d7071c8e79c1`); Konami FMV is still
+      the `func_801B9C80` stub (documented no-op, no logo movie/sound).
 - [ ] Sound: still silent in the reported run; check `dspfirm.cdc`, NDSP and
       the SPU/XA path.
 - [ ] Add remaining overlays (weapons, servants, other stages, bosses).
