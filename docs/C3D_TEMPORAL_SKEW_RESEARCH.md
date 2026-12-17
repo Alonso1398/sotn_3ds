@@ -112,3 +112,18 @@ i.e., inside `get_texture()`, at `C3D_PushPrim` time. Then:
 - The ×1.25 horizontal magnification makes player sprites look "rugged";
   the pixel-perfect 1:1 mode (documented in
   `C3D_VISUAL_PERF_RESEARCH.md`) avoids it. Cosmetic; decide later.
+
+## Update (2026-12-17): bounds-limited decode-on-use
+
+The Clock Tower palette-animation performance fix briefly moved texture decode
+into `Sotn3dsGpuPresent` (present time) - which immediately brought the
+one-frame player/weapon skew back on hardware ("player sprites shaking in
+place"). Correct rule confirmed again: **decode must happen inside
+`get_texture()` at primitive-recording time**.
+
+The performance win is kept without breaking timing: `get_texture()` now
+receives the primitive's UV bounds and `decode_texture_needed()` decodes only
+the pending 8x8 tiles covered by that primitive's rectangle (plus a 1-tile
+margin), instead of the whole page. Together with the CLUT-index LUT cache for
+palette-only updates this keeps the Clock Tower big room at 60 fps while
+restoring frame-consistent texture content.

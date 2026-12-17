@@ -92,12 +92,6 @@ typedef struct {
     // capacity-bounded: allocated on the first re-decode of a page.
     u8* idx;
     u64 idx_valid[16]; // per tile: idx bytes are valid for current VRAM page
-    // Tiles actually sampled by primitives drawn this frame (uv bounds of the
-    // quads/sprites referencing this texture). Decoding is limited to these:
-    // palette writes also mark the bottom rows of top-half 4bpp pages (VRAM
-    // overlap) and off-screen tiles, which are never drawn.
-    u64 needed_tiles[16];
-    unsigned needed_frame;
     unsigned last_used_frame;
     u8 referenced; // CLOCK second-chance bit
     u8 needs_flush; // decoder wrote data; flush once before this frame's draws
@@ -470,7 +464,33 @@ static void decode_texture_full(TexCache* t) {
     t->flush_full = 1;
 }
 
-static void decode_texture_rect(TexCache* t) {
+// Decode the pending tiles of a page that are covered by a primitive's uv
+// rectangle (in page texel coords). Called from get_texture() at primitive
+// time: decode-on-use is what keeps texture content frame-consistent with
+// the primitive (docs/C3D_TEMPORAL_SKEW_RESEARCH.md - decoding at present
+// time made the player sprite shake). Limiting to the primitive's tiles avoids
+// decoding the whole page for palette animations / CLUT row overlap.
+static void decode_texture_needed(TexCache* t, int umin, int vmin, int umax,
+                                  int vmax) {
+    int tx0 = umin / 8 - 1, tx1 = umax / 8 + 1;
+    int ty0 = vmin / 8 - 1, ty1 = vmax / 8 + 1;
+    if (tx0 < 0) tx0 = 0;
+    if (ty0 < 0) ty0 = 0;
+    if (tx1 > 31) tx1 = 31;
+    if (ty1 > 31) ty1 = 31;
+    int have_pending = 0;
+    for (int ty = ty0; ty <= ty1 && !have_pending; ty++) {
+        for (int tx = tx0; tx <= tx1; tx++) {
+            int tile = ty * 32 + tx;
+            if (t->pending_tiles[tile >> 6] & (1ULL << (tile & 63))) {
+                have_pending = 1;
+                break;
+            }
+        }
+    }
+    if (!have_pending) {
+        return;
+    }
     dbg_decode_calls++;
     int depth = (t->tpage >> 7) & 3;
     int can_idx = depth < 2 &&
@@ -488,22 +508,18 @@ static void decode_texture_rect(TexCache* t) {
     }
     u16* base = (u16*)t->tex.data;
     int any = 0;
-    int have_needed = (t->needed_frame == (unsigned)gpu_frame);
-    if (have_needed) {
-        for (int w = 0; w < 16; w++) {
-            u64 mask = t->pending_tiles[w] & t->needed_tiles[w];
-            while (mask) {
-                int b = __builtin_ctzll(mask);
-                mask &= mask - 1;
-                int tile = (w << 6) | b;
-                t->pending_tiles[w] &= ~(1ULL << b);
-                u16 p[64];
-                decode_tile_to(t, tile, p, lutp);
-                bud_tiles++;
-                memcpy(base + tile * 64, p, sizeof(p));
-                note_flush_tile(t, tile);
-                any = 1;
-            }
+    for (int ty = ty0; ty <= ty1; ty++) {
+        for (int tx = tx0; tx <= tx1; tx++) {
+            int tile = ty * 32 + tx;
+            u64 bit = 1ULL << (tile & 63);
+            if (!(t->pending_tiles[tile >> 6] & bit)) continue;
+            t->pending_tiles[tile >> 6] &= ~bit;
+            u16 p[64];
+            decode_tile_to(t, tile, p, lutp);
+            bud_tiles++;
+            memcpy(base + tile * 64, p, sizeof(p));
+            note_flush_tile(t, tile);
+            any = 1;
         }
     }
     if (any) {
@@ -624,38 +640,14 @@ static void process_pending_deletes(void) {
     }
 }
 
-static void decode_texture_timed(TexCache* t) {
-    unsigned long long t0 = osGetTime();
-    decode_texture_rect(t);
-    bud_dec += osGetTime() - t0;
-}
-
-// Mark the 8x8 tiles of a texture page sampled by a primitive's uv rectangle.
-static void mark_needed_tiles(int tex, int umin, int vmin, int umax, int vmax) {
-    if (tex < 0 || tex >= texture_count) {
-        return;
-    }
-    TexCache* t = &textures[tex];
-    if (t->needed_frame != (unsigned)gpu_frame) {
-        memset(t->needed_tiles, 0, sizeof(t->needed_tiles));
-        t->needed_frame = (unsigned)gpu_frame;
-    }
-    // One tile of margin around the sampled rectangle (PS1 quads can touch
-    // the neighbouring texel at the edge).
-    int tx0 = umin / 8 - 1, tx1 = umax / 8 + 1;
-    int ty0 = vmin / 8 - 1, ty1 = vmax / 8 + 1;
-    if (tx0 < 0) tx0 = 0;
-    if (ty0 < 0) ty0 = 0;
-    if (tx1 > 31) tx1 = 31;
-    if (ty1 > 31) ty1 = 31;
-    if (tx0 > tx1 || ty0 > ty1) {
-        return;
-    }
-    for (int ty = ty0; ty <= ty1; ty++) {
-        for (int tx = tx0; tx <= tx1; tx++) {
-            int tile = ty * 32 + tx;
-            t->needed_tiles[tile >> 6] |= 1ULL << (tile & 63);
-        }
+static void maybe_decode_for_prim(int id, int umin, int vmin, int umax,
+                                  int vmax) {
+    if (id < 0) return;
+    TexCache* t = &textures[id];
+    if (t->tile_pending || t->dirty || !t->initialized) {
+        unsigned long long t0 = osGetTime();
+        decode_texture_needed(t, umin, vmin, umax, vmax);
+        bud_dec += osGetTime() - t0;
     }
 }
 
@@ -691,7 +683,8 @@ static int clut_mask_class(u16 tpage, u16 clut) {
     return 3;
 }
 
-static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
+static int get_texture(u16 tpage, u16 clut, int raw, int variant, int umin,
+                       int vmin, int umax, int vmax) {
     (void)raw;
     if (g_prim_skip & 1) {
         return -1; // bisect: no cache lookups, no decode
@@ -711,6 +704,7 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
         textures[last_id].win_sig == win) {
         textures[last_id].last_used_frame = gpu_frame;
         textures[last_id].referenced = 1;
+        maybe_decode_for_prim(last_id, umin, vmin, umax, vmax);
         return last_id;
     }
 #if defined(SOTN3DS_GPU_PERF)
@@ -822,8 +816,6 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
         t->flush_full = 0;
         t->flush_first = 0xFFFF;
         t->flush_last = 0;
-        t->needed_frame = (unsigned)-1;
-        memset(t->needed_tiles, 0, sizeof(t->needed_tiles));
         for (int i = 0; i < 16; i++) t->pending_tiles[i] = ~0ULL;
         for (int i = 0; i < 16; i++) t->idx_valid[i] = 0;
         for (int i = 0; i < 4; i++) t->used_mask[i] = 0;
@@ -851,6 +843,7 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
         last_variant = variant;
         last_id = id;
     }
+    maybe_decode_for_prim(id, umin, vmin, umax, vmax);
     return id;
 #endif
 }
@@ -1074,13 +1067,6 @@ static void add_triangle(SwVertex a, SwVertex b, SwVertex c, int tex, int raw,
                          int textured, int ua, int va, int ub, int vb, int uc,
                          int vc, int alpha, int blend) {
     int modulate = !(textured && raw);
-    if (textured) {
-        int umin = ua < ub ? (ua < uc ? ua : uc) : (ub < uc ? ub : uc);
-        int umax = ua > ub ? (ua > uc ? ua : uc) : (ub > uc ? ub : uc);
-        int vmin = va < vb ? (va < vc ? va : vc) : (vb < vc ? vb : vc);
-        int vmax = va > vb ? (va > vc ? va : vc) : (vb > vc ? vb : vc);
-        mark_needed_tiles(tex, umin, vmin, umax, vmax);
-    }
     if (g_prim_skip & 2) {
         return; // bisect: no vertex building
     }
@@ -1115,9 +1101,6 @@ static void add_sprite(SwVertex o, int w, int h, int u, int v, int tex, int raw,
                        int textured, int alpha, int blend) {
     if (g_prim_skip & 2) {
         return; // bisect: no vertex building
-    }
-    if (textured) {
-        mark_needed_tiles(tex, u, v, u + w, v + h);
     }
     SwVertex a = o;
     SwVertex b = {o.x + w, o.y, 0, 0, o.r, o.g, o.b};
@@ -1538,7 +1521,16 @@ static int C3D_PushPrimImpl(u_long* words, int max_len) {
         if (cls == 3) {
             dbg_two_pass++;
         }
-        int tex = textured ? get_texture(tpage, clut, raw, 0) : -1;
+        int umin = v[0].u, umax = v[0].u, vmin = v[0].v, vmax = v[0].v;
+        for (int i = 1; i < count; i++) {
+            if (v[i].u < umin) umin = v[i].u;
+            if (v[i].u > umax) umax = v[i].u;
+            if (v[i].v < vmin) vmin = v[i].v;
+            if (v[i].v > vmax) vmax = v[i].v;
+        }
+        int tex = textured
+                      ? get_texture(tpage, clut, raw, 0, umin, vmin, umax, vmax)
+                      : -1;
         if (cls != 3) {
             // opaque (cls 1: no STP bits), whole-prim blend (cls 2), or an
             // untextured/opaque primitive
@@ -1551,8 +1543,10 @@ static int C3D_PushPrimImpl(u_long* words, int max_len) {
                              v[1].v, v[3].u, v[3].v, v[2].u, v[2].v, alpha, bl);
         } else {
             // mixed CLUT: opaque texels first, then the STP texels blended
-            int tex_o = get_texture(tpage, clut, raw, 1);
-            int tex_s = get_texture(tpage, clut, raw, 2);
+            int tex_o =
+                get_texture(tpage, clut, raw, 1, umin, vmin, umax, vmax);
+            int tex_s =
+                get_texture(tpage, clut, raw, 2, umin, vmin, umax, vmax);
             add_triangle(v[0], v[1], v[2], tex_o, raw, textured, v[0].u,
                          v[0].v, v[1].u, v[1].v, v[2].u, v[2].v, 0xff, 0);
             if (count == 4)
@@ -1614,13 +1608,17 @@ static int C3D_PushPrimImpl(u_long* words, int max_len) {
         int factor = blend == 0 ? 0x80 : (blend == 3 ? 0x40 : 0xff);
         int cls = (semi && textured) ? clut_mask_class(cur_tpage, clut) : 0;
         if (cls != 3) {
-            int tex = textured ? get_texture(cur_tpage, clut, raw, 0) : -1;
+            int tex = textured ? get_texture(cur_tpage, clut, raw, 0, u, v,
+                                             u + w, v + h)
+                               : -1;
             int alpha = cls == 1 ? 0xff : (semi ? factor : 0xff);
             add_sprite(origin, w, h, u, v, tex, raw, textured, alpha,
                        cls == 1 ? 0 : blend);
         } else {
-            int tex_o = get_texture(cur_tpage, clut, raw, 1);
-            int tex_s = get_texture(cur_tpage, clut, raw, 2);
+            int tex_o =
+                get_texture(cur_tpage, clut, raw, 1, u, v, u + w, v + h);
+            int tex_s =
+                get_texture(cur_tpage, clut, raw, 2, u, v, u + w, v + h);
             add_sprite(origin, w, h, u, v, tex_o, raw, textured, 0xff, 0);
             add_sprite(origin, w, h, u, v, tex_s, raw, textured, factor,
                        blend);
@@ -1828,13 +1826,6 @@ static void draw_top_scene(C3D_RenderTarget* tgt, C3D_BufInfo* info,
             int top_ = CLAMP(th - px1, 0, th);
             int bottom = CLAMP(th - px0, 0, th);
             C3D_SetScissor(GPU_SCISSOR_NORMAL, left, top_, right, bottom);
-        }
-    }
-    for (int i = 0; i < texture_count; i++) {
-        TexCache* t = &textures[i];
-        if (t->used && t->last_used_frame == gpu_frame &&
-            (t->tile_pending || !t->initialized)) {
-            decode_texture_timed(t);
         }
     }
     for (int i = 0; i < texture_count; i++) {
