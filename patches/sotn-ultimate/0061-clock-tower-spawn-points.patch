@@ -1,0 +1,25 @@
+Dev spawn points for the big Castle Keep / Clock Tower rooms.
+
+The 3DS boot.txt hook can name a spawn point (spawn=...) to drop straight into
+a specific room for performance reproduction in the emulator
+(docs/EMULATOR_TESTING.md):
+  top-big / rtop-big  = Castle Keep (TOP/RTOP) big room 2 (8x8 tiles)
+  nz1-big / rnz1-big  = Clock Tower (NZ1/RNZ1) big room 10 (6x5 tiles)
+No effect on normal boots (spawnPoint is NULL without boot.txt).
+
+--- a/src/pc/spawn_point.c
++++ b/src/pc/spawn_point.c
+@@ -20,6 +20,13 @@
+     {STAGE_NO4, 5, 176, 396, "caverns-soul"},
+     {STAGE_RNO0, 0, 64, 132, "reverse-marble-soul"},
+     {STAGE_RNO4, 5, 208, 132, "reverse-caverns-soul"},
++    // dev spawn points used by the 3DS boot.txt perf investigations:
++    // TOP/RTOP are Castle Keep (big room index 2, 8x8 tiles);
++    // NZ1/RNZ1 are Clock Tower (big room index 10, 6x5 tiles).
++    {STAGE_TOP, 2, 1152, 1152, "top-big"},
++    {STAGE_RTOP, 2, 1152, 1152, "rtop-big"},
++    {STAGE_NZ1, 10, 896, 640, "nz1-big"},
++    {STAGE_RNZ1, 10, 896, 640, "rnz1-big"},
+ };
+ 
+ enum SpawnPointStep {

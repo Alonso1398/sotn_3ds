@@ -49,3 +49,25 @@ hardware; the emulator is for *correctness*.
   that makes it skip the menus) or TAS movie playback.
 - No `xdotool`/`xte` on this machine, so synthetic key input is not available
   yet; the TAS movie format could be recorded once with a GUI session.
+
+## Spawning directly in a stage/room (boot.txt `spawn=`)
+
+`boot.txt` supports a spawn-point name in addition to `stage=` / `player=` /
+`demo=`. `src/pc/spawn_point.c` (patch `0061`) has dev spawn points for the big
+rooms used in performance investigations:
+
+| name | stage | room |
+|---|---|---|
+| `top-big` / `rtop-big` | TOP / RTOP (Castle Keep, 0x0B / 0x2B) | room 2 (8x8 tiles) |
+| `nz1-big` / `rnz1-big` | NZ1 / RNZ1 (Clock Tower, 0x0D / 0x2D) | room 10 (6x5 tiles) |
+
+Example `sdmc:/3ds/sotn/boot.txt` for the inverted Clock Tower big room:
+
+```
+stage=0x2D
+player=0
+spawn=rnz1-big
+```
+
+With `sdmc:/3ds/sotn/perf.txt` present the game writes the `PERF*` lines to
+`sdmc:/3ds/sotn/trace.log` (remove `perf.txt` to disable all tracing).

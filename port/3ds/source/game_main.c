@@ -34,9 +34,13 @@ void Sotn3dsQuit(void) {
 //   stage=0x41        STAGE_NO3
 //   player=1          0 Alucard, 1 Richter, 2 Maria (PLAYER_*)
 //   demo=0x41         play a stage's attract demo instead of the stage
+//   spawn=rnz1-big    spawn point name (src/pc/spawn_point.c; e.g. top-big /
+//                     rtop-big = Castle Keep big room, nz1-big / rnz1-big =
+//                     Clock Tower big room)
 //
 // "#" starts a comment; unknown keys are ignored.
 static void ReadBootHook(struct InitGameParams* params) {
+    static char spawn[64];
     FILE* f = fopen("sdmc:/3ds/sotn/boot.txt", "r");
     char line[128];
 
@@ -56,6 +60,18 @@ static void ReadBootHook(struct InitGameParams* params) {
         }
         *eq = 0;
         value = strtol(eq + 1, NULL, 0);
+        if (!strncmp(key, "spawn", 5)) {
+            size_t n;
+            strncpy(spawn, eq + 1, sizeof(spawn) - 1);
+            spawn[sizeof(spawn) - 1] = 0;
+            n = strlen(spawn);
+            while (n > 0 && (spawn[n - 1] == '\n' || spawn[n - 1] == '\r' ||
+                             spawn[n - 1] == ' ' || spawn[n - 1] == '\t')) {
+                spawn[--n] = 0;
+            }
+            params->spawnPoint = spawn;
+            continue;
+        }
         if (!strncmp(key, "stage", 5)) {
             params->stage = (int)value;
         } else if (!strncmp(key, "player", 6)) {
