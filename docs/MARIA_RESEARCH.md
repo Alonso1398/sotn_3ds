@@ -561,3 +561,36 @@ g_api.MakeAll) plus the port-side Saturn second compilation
   `Play_WaitStagePrg` (the retail stage-change path). Proper fix: one shared
   stats-init entry point at character commit.
 - No silent save repair: poisoned saves are only logged (`ST BAD-SAVE`).
+
+## 2026-12-18 — PSP Maria root cause: mar2.c glue is not in the 3DS static build
+
+The PSP Maria overlay (`BIN/MARIA2.BIN`) is `src/maria/*` **plus**
+`mods/sotn-ultimate/src/maria_psp/mar2.c` (compiled with `-DMARIA_SFX_MOD=1`
+by `build_mar2.sh`). The 3DS target only compiled `src/maria/*` and
+`src/pc/pl_maria.c` replaced the glue with stubs:
+
+- `maria.h` without `MARIA_SFX_MOD` maps `MARIA_PLAY_SFX`/`MARIA_API_PLAY_SFX`
+  to `PlaySfx`/`g_api.PlaySfx`; the PSP voice ids `0x8E6..0x8F5` are not PS1
+  sound ids, so **all her voices are silent** (PSP play mode). `mar2.c` maps
+  them via `g_Mar2SfxSlot[16]` to the Richter voice slots (`0x6F9..0x708`)
+  filled by `MARIA2_SD.BIN` (`gen_mar2_sounds.py`).
+- `pl_maria.c` stubs `PadReadPSP()=0`, `func_psp_090E4C58()=0`,
+  `func_psp_090E4C18(){}`, `func_psp_090E4C68(){}` -> Circle's two-subweapon
+  swap in `src/maria/pl_main.c` never triggers and the swap HUD animation is
+  absent.
+- `mar2.c` `MarPsxInit/Main/Update` set `g_ModSubwpnIcons = g_Mar2SubwpnIcons`
+  (her subweapon HUD icon table), `g_ModMar2HudIcons = Mar2HudIcons` (her
+  second/dim HUD icon and swap animation), `Mar2InitItemFrames()` (her PSP
+  item drop frames), and convert between Richter subweapon ids and her
+  `PL_W_*` two-slot layout (`g_Status.subWeapon` vs `D_80097C40`,
+  `MOD_FLAG_MARIA_SUB2`). Without the glue, the default Richter icons / normal
+  subweapon graphics are shown and the PSP layout is never installed.
+
+Fix (planned): bring the mar2.c glue into the static build - compile mar2.c
+(or a port adaptation; skip its duplicate `PlaySfx`/`PlayerOvl` and BSS-loop
+parts under SOTN3DS), point `MARIA_player` (`src/maria/pl_header.c`) at
+`MarPsxInit/MarPsxMain/MarPsxUpdate`, define `MARIA_SFX_MOD` for the
+`src/maria` TUs, remove the `pl_maria.c` stubs, and supply the generated
+`mar2_items.h` (already emitted by `gen_mar2_items.py` in the pipeline).
+This fixes voices, subweapon HUD/item-drop variants and Circle toggle
+together. The JP dub edge case (`JP_SD.BIN` clips) remains separate.

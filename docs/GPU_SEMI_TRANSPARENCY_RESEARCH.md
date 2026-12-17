@@ -212,3 +212,12 @@ Implemented exactly as designed above:
 
 Test target: candles opaque, flames (all-STP) still blended, map dim still
 darkening, menu brightness vs the software build, no cutout boxes.
+
+## Follow-up (2026-12-18)
+
+Hardware reports after the STP/mask implementation and later color/palette
+fixes: the **MP-recovery animation/outline is fixed** (user confirmed it was
+the same candle/STP work). Still open from this family: **main menu slightly
+darker than the software renderer** and **candle jitter** (subpixel rounding
+in `add_vertex`/transform). Red doors not showing their glow animation is a
+separate newly reported issue (see docs/CURRENT_STATE.md).

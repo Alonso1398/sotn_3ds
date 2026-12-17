@@ -218,3 +218,53 @@ speeds palette-only updates. A first attempt decoded at present time and
 reintroduced the player-sprite shake (`docs/C3D_TEMPORAL_SKEW_RESEARCH.md`);
 that was corrected (0ad8a77 -> 0965e0c). Hardware: 60 fps in the room, sprites
 stable.
+
+### 2026-12-18 — issue register refresh (read this first for open work)
+
+**Stable:** `dist/SOTN3DSGPU.3dsx` = `dist/SOTN3DSGPU-v15-PalettePerf2.3dsx`,
+md5 **`a6b355b38cf8`** (62 patches? no - 55 patches; Clock Tower perf +
+decode-on-use skew fix + bomb fix + palette fix + text/title/pause all
+included).
+
+**Fixed since v1.5 sync:** 8x8 text (`sotn_str`), 12x16 text (own font +
+normalizer), popup strings cut at space, title screen black (removed old
+InitSel direct-NZ0 hook), save-room / objGfxId-0 pause resume
+(`LoadGfxAsync` short-enum guard), Roman/Maria charmenu magic restore, stage
+palettes for NO1/NZ1/RNO1/RNZ1/TOP/RCAT, RNZ1 thrown-bomb NULL write, Clock
+Tower palette-animation perf (lazy per-primitive tile decode + CLUT-index LUT
+cache, decode-on-use preserved), player sprite shake regression corrected.
+**MP-recovery outline** (old item 9): user confirms fixed by the candle/STP
+semi-transparency work — no longer open.
+
+**Open issues (2026-12-18):**
+- **PSP Maria voices silent** (root cause found, not fixed): the 3DS static
+  build compiles `src/maria` without the `mods/sotn-ultimate/src/maria_psp/mar2.c`
+  glue and without `-DMARIA_SFX_MOD`, so `MARIA_PLAY_SFX` expands to plain
+  `PlaySfx()` with PSP voice ids `0x8E6..0x8F5` (PS1 sound table has no such
+  ids -> no sound). Missing mar2.c glue also means her subweapon HUD icon
+  table (`g_ModSubwpnIcons`), extra HUD sprite hook (`g_ModMar2HudIcons`),
+  item-drop frame table, and the two-subweapon slot state are absent; the
+  `PadReadPSP`/`func_psp_090E4C58`/`C18`/`C68` stubs in `src/pc/pl_maria.c`
+  make Circle do nothing. See docs/MARIA_RESEARCH.md.
+- **Red door glow animation not rendered** (user report, not yet diagnosed):
+  doors transition/open correctly but the glow/sparkle animation does not
+  draw. Likely a missing prim/animation path (e.g. `DRAW_*`/blend or entity
+  update) - not investigated yet.
+- **Wolf transformation HUD duplicates** (user report, not yet diagnosed):
+  transforming into wolf shows the wolf transformation/HUD element twice
+  (duplicate HUD primitive or HUD re-init on transform).
+- **Anti-chapel (RDAI) crash** (`crash_dump_00000001`): RDAI is unlinked in
+  v1.5 and the failed overlay load leaves RTOP's rooms/tileLayers under the
+  new stage id; the RDAI teleport room offset reads `ring_vertices` as a
+  `RoomLoadDef` (tileLayoutId 48) and `LoadRoomLayer(48)` dereferences NULL.
+  Decision: **link RDAI from upstream master** (master has 0 `INCLUDE_ASM`
+  and full asset extraction config), not a transition guard (guard experiment
+  was reverted). See docs/STAGE_LINKS.md.
+- **Menu slightly darker than software** (candidates: menu backdrop/blend or
+  colour modulation; needs GPU-vs-SW frame diff).
+- **Candle jitter** (likely vertex subpixel rounding/transform difference vs
+  PS1 fixed-point; compare static candle frame with SW).
+- **Unlinked stage/data gaps**: RLIB (extract assets like NO1), RNO3/RNO4
+  (palette/sprite type wiring), RARE/TEK (missing gen data), boss overlays
+  (bo0-bo7/rbo*/mar; master has more decompiled, e.g. bo5/bo3).
+- Long-standing cosmetic: Konami FMV stub (accepted), `.cia` packaging broken.

@@ -1003,3 +1003,26 @@ would break byte parity.
   Tower colours fixed; the invisible Outer Wall enemies returned, including
   after loading a save in Outer Wall (so that was also the zero-CLUT
   transparency, not a missing gfx-bank load).
+
+## 2026-12-18 — anti-chapel (RDAI) crash: unlinked destination; link from master
+
+`crash_dump_00000001.dmp` (RTOP -> anti-chapel/RDAI), fully matched to the
+`a6b355b38cf8` ELF:
+
+- `pc=0x139968` = `LoadRoomLayer+0x168`, `ldrd r0,[r2]`, `r2=0`, `far=0`.
+- `r6=0xb7a3c8` = `g_api`; `[r6,#32]` = `g_api.o.tileLayers`. `r5=0xab18d0`
+  = `&tileLayers[48]` (RTOP_rooms_layers is at `0xab1750`, 13 entries, so
+  index `(0xab18d0-0xab1750)/8 = 48`).
+- Why 48: RTOP->DAI teleport has `roomId=0x88` (valid offset into RDAI's
+  rooms[]). RDAI's overlay is not linked in v1.5, so `g_api.o` stayed RTOP;
+  `RTOP_rooms` is at `0xab181c` (only `0x81` bytes), `rooms+0x88+4 = 0xab18a8`
+  lies in `ring_vertices` and its `.data` byte is `0x30` = 48. Then
+  `tileLayers[48].bg` (`.data` at `0xab18d4`) is 0 -> crash.
+- Verified against ELF .data: `ab18a0: d0ffd0ff 00000000 3000d0ff 00000000`.
+
+Decision: **link RDAI properly** by porting the completed upstream `master`
+RDAI sources (master has 0 `INCLUDE_ASM`; v1.5 has 17) + extracting
+`assets/st/rdai` from the retail disc + wiring `GAME_SOURCE_FILES_STAGE_RDAI`/
+`SOTN3DS_LINKED_STAGES`/registry. The earlier transition-guard experiment was
+reverted (not in the tree/stable) per user preference. The same master
+cherry-pick batch can cover Hippogryph (`bo5`) and other boss overlays later.
