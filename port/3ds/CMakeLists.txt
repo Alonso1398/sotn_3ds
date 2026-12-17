@@ -115,6 +115,7 @@ add_executable(sotn3ds-game
     # in because the mod ships it as a PS1 overlay only to save PS1 RAM.
     "${UPSTREAM_DIR}/mods/sotn-ultimate/src/menu/charmenu.c"
     source/cdtrace.c
+    source/text12.c
     ${GAME_SOURCE_FILES_WEAPONS}
     "${UPSTREAM_DIR}/tools/psyz/psyz/src/platform/3ds/3ds_module.c"
     ${GAME_SOURCE_FILES_PC}
