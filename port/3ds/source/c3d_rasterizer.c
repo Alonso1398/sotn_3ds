@@ -1703,6 +1703,8 @@ void Sotn3dsGpuPresent(void) {
     if (g_perf_trace) {
         extern void Sotn3dsGpuTraceState(void) __attribute__((weak));
         if (Sotn3dsGpuTraceState) Sotn3dsGpuTraceState();
+        extern void Sotn3dsMenuStuckProbe(void) __attribute__((weak));
+        if (Sotn3dsMenuStuckProbe) Sotn3dsMenuStuckProbe();
     }
     if (bud_last_present) bud_loop += fr_t0 - bud_last_present;
     bud_last_present = fr_t0;

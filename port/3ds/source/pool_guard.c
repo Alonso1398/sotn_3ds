@@ -48,6 +48,7 @@ void Sotn3dsGpuPoolCensus(void) {
     }
 }
 
+static unsigned stuck6_frames;
 // Engine/menu step transitions, traced when perf tracing is on (perf.txt):
 // a pause that cannot resume shows exactly which MENU_STEP_* it stopped in
 // (Engine_Menu=2; exit steps 3..13; MENU_STEP_RETURN_TO_GAMEPLAY=14).
@@ -59,4 +60,42 @@ void Sotn3dsGpuTraceState(void) {
     if (eng == last_eng && menu == last_menu) return;
     last_eng = eng; last_menu = menu;
     if (Sotn3dsTrace) Sotn3dsTrace("STATE eng=%u menu=%u", (unsigned)eng, (unsigned)menu);
+    stuck6_frames = 0;
+}
+
+// (declared above the trace function)
+// TEMP-DIAG: when the menu sits in MENU_STEP_EXIT_6 (engine 2), report once a
+// second what it is waiting on: pending gfx loads (func_800EB720) and g_CdStep.
+void Sotn3dsMenuStuckProbe(void) {
+    extern u32 g_GameEngineStep, g_MenuStep, g_CdStep;
+    extern GfxLoad g_GfxLoad[0x10];
+    extern void Sotn3dsTrace(const char* fmt, ...) __attribute__((weak));
+    if (!(g_GameEngineStep == 2 && g_MenuStep == 6)) {
+        stuck6_frames = 0;
+        return;
+    }
+    if (++stuck6_frames < 60 || (stuck6_frames % 60) != 0) {
+        return;
+    }
+    if (!Sotn3dsTrace) return;
+    u32 mask = 0;
+    int n = 0;
+    const void* first_next = 0;
+    u32 first_xy = 0;
+    u32 first_kind = 0;
+    for (int i = 0; i < 0x10; i++) {
+        if (g_GfxLoad[i].kind) {
+            mask |= 1u << i;
+            n++;
+            if (!first_next) {
+                first_next = g_GfxLoad[i].next;
+                first_kind = g_GfxLoad[i].kind;
+                if (g_GfxLoad[i].next)
+                    first_xy = (u32)((unsigned long*)g_GfxLoad[i].next)[0] & 0xFFFF;
+            }
+        }
+    }
+    Sotn3dsTrace("STUCK6 pending=%d mask=%x firstkind=%u firstxy=%x cdstep=%u",
+                 n, (unsigned)mask, (unsigned)first_kind, (unsigned)first_xy,
+                 (unsigned)g_CdStep);
 }
