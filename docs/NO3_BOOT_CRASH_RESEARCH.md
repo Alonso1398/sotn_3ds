@@ -634,6 +634,10 @@ SEL NZ0 NO3 NP3 NO0 LIB CAT NO2 CHI NO4 ARE WRP DRE MAD ST0 RNO0 RNO2
 RCHI RCEN RTOP RNZ0 RWRP  ->  `dist/SOTN3DSGPUAllStages.3dsx` (7.1 MB)
 
 ### Not linkable yet (decomp incomplete in this tree)
+*(Historical snapshot from the first stage-link pass. Superseded: DAI, CEN,
+NO1, NZ1, TOP, RNO1, RCAT, RNZ1 are linked now (32 stages total); palette
+defs for NO1/NZ1/RNO1/RNZ1/TOP/RCAT were generated on 2026-12-17 by
+`tools/gen_stage_palettes.py`.)*
 
 DAI CEN NO1 NZ1 TOP RNO1 RLIB RCAT RDAI RARE RNZ1 RNO3 RNO4
 

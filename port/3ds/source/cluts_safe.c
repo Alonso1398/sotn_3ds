@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Stages whose palette definition has not been extracted (the decomp has no
-// gen/palette_def.h for them - see docs/STAGE_LINKS.md) still publish a
-// cluts[] table, and the engine indexes it blindly:
+// (UNUSED since 2026-12-17: every linked stage now has real palettes -
+// NO1/NZ1/RNO1/RNZ1 via tools/gen_stage_palettes.py, TOP/RCAT via their
+// upstream palette_def.c. Kept for reference; nothing calls it.)
+//
+// Old note: stages whose palette definition had not been extracted still
+// publish a cluts[] table, and the engine indexes it blindly:
 //
 //   clut = g_api.o.cluts[arg0];   // src/dra/4A538.c:51
 //   if (clut[0] == 0) return 1;
 //
-// A one-element stub therefore crashes on any arg0 > 0 (the pointer read is
-// out of bounds, then dereferenced). Sotn3dsClutsFill points every entry at a
-// single zeroed palette: `clut[0] == 0` is the "nothing to animate" case the
-// palette code already returns early on, so palette *animation* becomes a
-// no-op while the stage's own display colours (from the tiledef cluts) are
-// unaffected.
+// Sotn3dsClutsFill pointed every entry at a single zeroed palette so
+// `clut[0] == 0` took the "nothing to animate" path; that also silently
+// disabled the initial palette bulk copy (wrong colours / invisible sprites).
 typedef unsigned long u_long;
 
 static u_long clut_dummy[16];
