@@ -1700,6 +1700,10 @@ static void draw_top_scene(C3D_RenderTarget* tgt, C3D_BufInfo* info,
 
 void Sotn3dsGpuPresent(void) {
     unsigned long long fr_t0 = osGetTime();
+    if (g_perf_trace) {
+        extern void Sotn3dsGpuTraceState(void) __attribute__((weak));
+        if (Sotn3dsGpuTraceState) Sotn3dsGpuTraceState();
+    }
     if (bud_last_present) bud_loop += fr_t0 - bud_last_present;
     bud_last_present = fr_t0;
     bud_frames++;
