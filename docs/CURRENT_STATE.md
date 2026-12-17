@@ -153,3 +153,23 @@ the first space: patch `0027` keeps the 64-byte bound but not the `ch == 0`
 break (0x00 is the sotn_str space glyph). Text is now complete on every path
 tested: 8x8 (sotn_str), 12x16 (own font, patch 0058), SEL messages, and
 BottomCornerText popups.
+
+### 2026-12-17 (palette fix) — stage palettes restored (test `de124e6de56c`)
+
+The six stages whose wrappers had the dummy `cluts[]` now upload their real
+palette banks: **NO1 (Outer Wall)**, **NZ1**, **RNO1**, **RNZ1**, **TOP
+(Clock Tower)**, **RCAT**. Before, `func_800EA5E4()` hit `clut[0] == 0` and
+returned immediately, so no enemy/candlestick palette was ever loaded (wrong
+colours, and texel-0/zero-palette sprites invisible).
+
+- TOP/RCAT: upstream palette_def.c/gen headers already existed; wired
+  `palette_def.c` into the port source lists and restored RCAT's palette array
+  definitions in `src/st/rcat/gfx_data.c` (they were commented out pending
+  #2401).
+- NO1/NZ1/RNO1/RNZ1: new `tools/gen_stage_palettes.py` parses each retail
+  overlay's `cluts[]`/`pal_def_*` op lists and writes gitignored
+  `src/st/<st>/gen/{palette_def.h,palette_data.h,<st>_pal_*.h}`; small tracked
+  `palette_def.c` wrappers include them. Patch `0059-stage-palettes.patch`;
+  parity 53 patches; stage palette names added to `stage_dup_syms.cmake`.
+- Azahar smoke test: NO1 and TOP boot, run and render.
+Test artifact `dist/SOTN3DSGPU-v15-PaletteFix.3dsx` md5 `de124e6de56c`.

@@ -395,6 +395,7 @@ set(GAME_SOURCE_FILES_STAGE_NO1
     ${REPO}/src/st/no1/graphics_banks.c
     ${REPO}/src/st/no1/gen/sprites.c
     ${REPO}/src/st/no1/gfx_blobs.c
+    ${REPO}/src/st/no1/palette_def.c
 )
 
 set(GAME_SOURCE_FILES_STAGE_LIB
@@ -846,6 +847,7 @@ set(GAME_SOURCE_FILES_STAGE_TOP
     ${REPO}/src/st/top/gen/rooms.c
     ${REPO}/src/st/top/gen/sprites.c
     ${REPO}/src/st/top/cutscene_data.c
+    ${REPO}/src/st/top/palette_def.c
 )
 
 set(GAME_SOURCE_FILES_STAGE_NZ1
@@ -907,6 +909,7 @@ set(GAME_SOURCE_FILES_STAGE_NZ1
     ${REPO}/src/st/nz1/gen/e_layout.c
     ${REPO}/src/st/nz1/gen/rooms.c
     ${REPO}/src/st/nz1/gen/sprites.c
+    ${REPO}/src/st/nz1/palette_def.c
 )
 
 set(GAME_SOURCE_FILES_STAGE_WRP
@@ -1156,6 +1159,7 @@ set(GAME_SOURCE_FILES_STAGE_RNO1
     ${REPO}/src/st/rno1/gen/e_layout.c
     ${REPO}/src/st/rno1/gen/rooms.c
     ${REPO}/src/st/rno1/gen/us/sprites.c
+    ${REPO}/src/st/rno1/palette_def.c
 )
 
 set(GAME_SOURCE_FILES_STAGE_RLIB
@@ -1236,6 +1240,7 @@ set(GAME_SOURCE_FILES_STAGE_RCAT
     ${REPO}/src/st/rcat/gen/e_layout.c
     ${REPO}/src/st/rcat/gen/rooms.c
     ${REPO}/src/st/rcat/gen/us/sprites.c
+    ${REPO}/src/st/rcat/palette_def.c
 )
 
 set(GAME_SOURCE_FILES_STAGE_RNO2
@@ -1673,6 +1678,7 @@ set(GAME_SOURCE_FILES_STAGE_RNZ1
     ${REPO}/src/st/rnz1/gen/e_layout.c
     ${REPO}/src/st/rnz1/gen/rooms.c
     ${REPO}/src/st/rnz1/gen/us/sprites.c
+    ${REPO}/src/st/rnz1/palette_def.c
 )
 
 set(GAME_SOURCE_FILES_STAGE_RWRP

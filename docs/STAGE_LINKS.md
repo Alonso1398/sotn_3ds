@@ -969,3 +969,26 @@ Nothing was dropped: the two patches the v1.4 freeze dropped
 gone, and every remaining patch still has a net effect against v1.5 - a patch
 whose change v1.5 had absorbed fails to apply, and one that re-applied anyway
 would break byte parity.
+
+## RESOLVED (2026-12-17): stage palettes for NO1/NZ1/RNO1/RNZ1/TOP/RCAT
+
+`cluts[]` dummy tables are gone (patch `0059-stage-palettes.patch`):
+
+- TOP, RCAT: the upstream `palette_def.c` + `gen/palette_def.h` already
+  existed in the asset tree; the port just had not compiled `palette_def.c`
+  and RCAT's palette arrays were still commented out in `gfx_data.c`. Both are
+  wired now.
+- NO1, NZ1, RNO1, RNZ1: `python3 tools/gen_stage_palettes.py` reads the retail
+  `disks/us/ST/<ST>/<ST>.BIN`, follows the header `cluts[]` pointers and
+  `pal_def_*` op lists, and generates `src/st/<st>/gen/palette_def.h`,
+  `palette_data.h` and `<st>_pal_*.h` (disc data, gitignored). The tracked
+  `src/st/<st>/palette_def.c` is a one-line wrapper including
+  `<gen/palette_data.h>`. Palette array names from TOP/RCAT were added to
+  `port/3ds/stage_dup_syms.cmake` because several stages share names like
+  `pal_skeleton`/`pal_02F`.
+- With `cluts[]` pointing at real `pal_def_*` op lists, `func_800EA5E4` now
+  runs the initial `PAL_BULK_COPY` and uploads the enemy/candlestick CLUTs.
+  This should also clear most of the "invisible enemies" in NO1 (a zeroed
+  CLUT makes index-0 texels transparent); the *save/load invisible until room
+  re-enter* path (stage-level `LoadGfxAsync(ANIMSET_OVL(0))` not run on
+  restore) and NO1's empty sprite-bank slots 16..23 remain separate items.

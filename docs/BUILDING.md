@@ -420,3 +420,18 @@ removed (it landed on the debug stage-select black screen instead); its doc
 above is obsolete. The `boot.txt` `stage=`/`player=`/`demo=` hook in
 `game_main.c` is the only dev boot override. The Konami logo FMV is still the
 `func_801B9C80` stub in `src/pc/stages/stage_sel.c`.
+
+### Stage palettes generated from the retail disc
+
+`tools/gen_stage_palettes.py` regenerates the palette headers for the four
+stages upstream never extracted (`NO1`, `NZ1`, `RNO1`, `RNZ1`):
+
+```sh
+python3 tools/gen_stage_palettes.py
+```
+
+It reads `build/upstream/disks/us/ST/<ST>/<ST>.BIN` (or `disks/us-retail` if
+`disks/us` points to the Ultimate tree) and writes the gitignored
+`src/st/<st>/gen/palette_def.h`, `palette_data.h` and `<st>_pal_*.h`. Run it
+after a `tools/bootstrap.py --clean`, alongside the other generated asset
+headers.

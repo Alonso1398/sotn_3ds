@@ -735,4 +735,25 @@ set(STAGE_DUP_SYMS
     EntityModGargoyle
     EntityModGargoyleDebris
     EntityModGargoylePedestal
-    D_801905E4)
+    D_801905E4
+    # palette arrays shared by name between stages (TOP/RCAT/CAT/LIB...)
+    pal_02F
+    pal_07C
+    pal_091
+    pal_094
+    pal_096
+    pal_09C
+    pal_0A0
+    pal_21A
+    pal_22A
+    pal_235
+    pal_3CC
+    pal_bat
+    pal_blood_skeleton
+    pal_blue_axe_knight
+    pal_breakable
+    pal_flea_rider
+    pal_frozen_half
+    pal_salome
+    pal_skeleton
+)
