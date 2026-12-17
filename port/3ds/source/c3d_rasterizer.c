@@ -5,6 +5,7 @@
 #include <citro3d.h>
 #include <citro2d.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "rasterizer.h"
 #include "vshader_shbin.h"
@@ -20,6 +21,9 @@
 
 // DIAGNOSTIC: per-second budget split.
 static unsigned long long bud_dec;      // ms in decode_texture_rect
+static unsigned dbg_idx_hit, dbg_idx_miss, dbg_decode_calls;
+static unsigned long long bud_flush;    // ms in flush_texture
+static unsigned long long bud_vblank;   // ms in gspWaitForVBlank
 static unsigned bud_fulls;               // full page decodes
 static unsigned bud_tiles;               // 8x8 tile decodes
 static unsigned long long bud_ld;        // ms in LoadImage/ClearImage
@@ -81,6 +85,19 @@ typedef struct {
     u8 tile_groups[1024]; // per 8x8 tile: bit g = uses a CLUT index in [g*32,g*32+32)
     u64 pending_tiles[16]; // 32x32 page tiles needing decode (1024 tiles)
     int tile_pending;
+    // Palette-index page cache: for 4bpp/8bpp pages, store the CLUT index of
+    // each texel (tile-linear, swizzled). A palette-only change (animated
+    // CLUTs: Clock Tower gears, candles, ...) then only needs a LUT expand,
+    // not a full index/CLUT/variant/morton decode per tile. Optional and
+    // capacity-bounded: allocated on the first re-decode of a page.
+    u8* idx;
+    u64 idx_valid[16]; // per tile: idx bytes are valid for current VRAM page
+    // Tiles actually sampled by primitives drawn this frame (uv bounds of the
+    // quads/sprites referencing this texture). Decoding is limited to these:
+    // palette writes also mark the bottom rows of top-half 4bpp pages (VRAM
+    // overlap) and off-screen tiles, which are never drawn.
+    u64 needed_tiles[16];
+    unsigned needed_frame;
     unsigned last_used_frame;
     u8 referenced; // CLOCK second-chance bit
     u8 needs_flush; // decoder wrote data; flush once before this frame's draws
@@ -293,6 +310,147 @@ static u16 ps1_to_rgba5551(u16 c, int variant) {
 // One 8x8 tile of the 5551 page: 64 texels (2 B each = 128 B) in Morton order.
 static void decode_tile_fast(TexCache* t, int tex_x, int tex_y, u16 p[64]);
 
+// Byte version of ps1_swizzle_tile8_16 (same Morton permutation).
+static inline void ps1_swizzle_tile8_u8(u8* p) {
+    for (unsigned i = 0;
+         i < sizeof(ps1_swizzle_foursome) / sizeof(ps1_swizzle_foursome[0]);
+         i++) {
+        const unsigned char* e = ps1_swizzle_foursome[i];
+        u8 tmp = p[e[0]];
+        p[e[0]] = p[e[1]];
+        p[e[1]] = p[e[2]];
+        p[e[2]] = p[e[3]];
+        p[e[3]] = tmp;
+    }
+    u8 tmp;
+    tmp = p[12]; p[12] = p[18]; p[18] = tmp;
+    tmp = p[13]; p[13] = p[19]; p[19] = tmp;
+    tmp = p[44]; p[44] = p[50]; p[50] = tmp;
+    tmp = p[45]; p[45] = p[51]; p[51] = tmp;
+}
+
+#define MAX_IDX_TEX 8
+static int idx_tex_count;
+
+static u8* ensure_idx(TexCache* t) {
+    if (t->idx) {
+        return t->idx;
+    }
+    if (idx_tex_count >= MAX_IDX_TEX) {
+        TexCache* victim = NULL;
+        for (int i = 0; i < texture_count; i++) {
+            TexCache* c = &textures[i];
+            if (!c->used || c == t || c->idx == NULL) continue;
+            if (c->last_used_frame == gpu_frame) continue;
+            if (victim == NULL ||
+                c->last_used_frame < victim->last_used_frame) {
+                victim = c;
+            }
+        }
+        if (victim == NULL) {
+            return NULL;
+        }
+        free(victim->idx);
+        victim->idx = NULL;
+        memset(victim->idx_valid, 0, sizeof(victim->idx_valid));
+        idx_tex_count--;
+    }
+    t->idx = (u8*)malloc(1024 * 64);
+    if (t->idx == NULL) {
+        return NULL;
+    }
+    idx_tex_count++;
+    return t->idx;
+}
+
+// Decode the CLUT index of every pixel of an 8x8 tile into idx[64] (row-major
+// then Morton-swizzled to match the texture tile layout). Returns 0 when the
+// page format/window does not allow the index cache (fallback: decode_tile_fast).
+static int decode_tile_index(TexCache* t, int tex_x, int tex_y, u8 idx[64]) {
+    if (twin_and_x != 0xff || twin_and_y != 0xff ||
+        twin_or_x != 0 || twin_or_y != 0) {
+        return 0;
+    }
+    int depth = (t->tpage >> 7) & 3;
+    if (depth >= 2) {
+        return 0;
+    }
+    int page_y = ((t->tpage >> 4) & 1) * 256;
+    int page_x = (t->tpage & 0xf) * 64;
+    u8 groups = 0;
+    for (int py = 0; py < 8; py++) {
+        int v = tex_y + py;
+        const u16* row = &vram[(page_y + v) * VRAM_W + page_x];
+        for (int px = 0; px < 8; px++) {
+            int u = tex_x + px;
+            int index;
+            if (depth == 0) {
+                u16 packed = row[(u >> 2) & 63];
+                index = (packed >> ((u & 3) * 4)) & 15;
+            } else {
+                u16 packed = row[(u >> 1) & 127];
+                index = (packed >> ((u & 1) * 8)) & 255;
+            }
+            idx[py * 8 + px] = (u8)index;
+            t->used_mask[index >> 6] |= 1ULL << (index & 63);
+            groups |= 1 << (index >> 5);
+        }
+    }
+    t->tile_groups[(tex_y >> 3) * 32 + (tex_x >> 3)] = groups;
+    ps1_swizzle_tile8_u8(idx);
+    return 1;
+}
+
+static void build_clut_lut(TexCache* t, u16 lut[256]) {
+    int depth = (t->tpage >> 7) & 3;
+    int n = depth == 0 ? 16 : 256;
+    int clut_x = (t->clut & 0x3f) * 16;
+    int clut_y = (t->clut >> 6) & 511;
+    const u16* row = &vram[clut_y * VRAM_W];
+    for (int i = 0; i < n; i++) {
+        lut[i] = ps1_to_rgba5551(row[(clut_x + i) & 1023], t->variant);
+    }
+}
+
+static void decode_tile_to(TexCache* t, int tile, u16 p[64], const u16* lut) {
+    int tx = (tile & 31) * 8;
+    int ty = (tile >> 5) * 8;
+    if (lut != NULL && t->idx != NULL) {
+        u64 bit = 1ULL << (tile & 63);
+        u64* valid = &t->idx_valid[tile >> 6];
+        if (!(*valid & bit)) {
+            dbg_idx_miss++;
+            u8 tmp[64];
+            if (decode_tile_index(t, tx, ty, tmp)) {
+                memcpy(&t->idx[tile * 64], tmp, sizeof(tmp));
+                *valid |= bit;
+            } else {
+                decode_tile_fast(t, tx, ty, p);
+                return;
+            }
+        } else {
+            dbg_idx_hit++;
+        }
+        const u8* src = &t->idx[tile * 64];
+        for (int i = 0; i < 64; i++) {
+            p[i] = lut[src[i]];
+        }
+        return;
+    }
+    decode_tile_fast(t, tx, ty, p);
+}
+
+static void note_flush_tile(TexCache* t, int tile) {
+    if (!t->needs_flush || t->flush_full) {
+        t->flush_first = t->flush_last = (u16)tile;
+        t->flush_full = 0;
+    } else {
+        if (tile < t->flush_first) t->flush_first = (u16)tile;
+        if (tile > t->flush_last) t->flush_last = (u16)tile;
+    }
+    t->needs_flush = 1;
+}
+
 static void decode_texture_full(TexCache* t) {
     bud_fulls++;
     // Decode straight into the texture: the old version built a 256 KB static
@@ -313,69 +471,52 @@ static void decode_texture_full(TexCache* t) {
 }
 
 static void decode_texture_rect(TexCache* t) {
-    unsigned long long t0 = osGetTime();
-    if (!t->initialized || t->dirty == 2) {
-        decode_texture_full(t);
-        return;
+    dbg_decode_calls++;
+    int depth = (t->tpage >> 7) & 3;
+    int can_idx = depth < 2 &&
+                  twin_and_x == 0xff && twin_and_y == 0xff &&
+                  twin_or_x == 0 && twin_or_y == 0;
+    u16 lut[256];
+
+    if (can_idx && t->initialized && t->idx == NULL) {
+        ensure_idx(t);
     }
-    if (t->tile_pending) {
-        u16* base = (u16*)t->tex.data;
-        for (int tile = 0; tile < 1024; tile++) {
-            if (!(t->pending_tiles[tile >> 6] & (1ULL << (tile & 63))))
-                continue;
-            bud_tiles++;
-            int tx = tile & 31, ty = tile >> 5;
-            u16 p[64];
-            decode_tile_fast(t, tx * 8, ty * 8, p);
-            memcpy(base + tile * 64, p, sizeof(p));
-        }
-        t->needs_flush = 1;
-        for (int i = 0; i < 16; i++) t->pending_tiles[i] = 0;
-        t->tile_pending = 0;
-        t->dirty = 0;
-        return;
+    const u16* lutp = NULL;
+    if (can_idx && t->idx != NULL) {
+        build_clut_lut(t, lut);
+        lutp = lut;
     }
-    int x0 = CLAMP(t->dx0, 0, 256);
-    int y0 = CLAMP(t->dy0, 0, 256);
-    int x1 = CLAMP(t->dx1, 0, 256);
-    int y1 = CLAMP(t->dy1, 0, 256);
-    if (x0 >= x1 || y0 >= y1) {
-        t->dirty = 0;
-        return;
-    }
-    int tx0 = x0 / 8, ty0 = y0 / 8;
-    int tx1 = (x1 + 7) / 8, ty1 = (y1 + 7) / 8;
     u16* base = (u16*)t->tex.data;
-    for (int ty = ty0; ty < ty1; ty++) {
-        for (int tx = tx0; tx < tx1; tx++) {
-            u16 p[64];
-            bud_tiles++;
-            decode_tile_fast(t, tx * 8, ty * 8, p);
-            u16* dst = base + (ty * 32 + tx) * 64;
-            memcpy(dst, p, sizeof(p));
-            // Cache maintenance is done once for the whole written span below:
-            // one svcFlushProcessDataCache per 8x8 tile was up to 1024 syscalls
-            // for a full page.
-            int tile = ty * 32 + tx;
-            if (!t->needs_flush || t->flush_full) {
-                t->flush_first = t->flush_last = tile;
-                t->flush_full = 0;
-            } else {
-                if (tile < t->flush_first) t->flush_first = tile;
-                if (tile > t->flush_last) t->flush_last = tile;
+    int any = 0;
+    int have_needed = (t->needed_frame == (unsigned)gpu_frame);
+    if (have_needed) {
+        for (int w = 0; w < 16; w++) {
+            u64 mask = t->pending_tiles[w] & t->needed_tiles[w];
+            while (mask) {
+                int b = __builtin_ctzll(mask);
+                mask &= mask - 1;
+                int tile = (w << 6) | b;
+                t->pending_tiles[w] &= ~(1ULL << b);
+                u16 p[64];
+                decode_tile_to(t, tile, p, lutp);
+                bud_tiles++;
+                memcpy(base + tile * 64, p, sizeof(p));
+                note_flush_tile(t, tile);
+                any = 1;
             }
         }
     }
-    t->dirty = 0;
-    t->needs_flush = 1;
-    // One flush for the contiguous byte span just written (tiles are linear in
-    // the citro3d layout).
-    {
-        u32 first = (u32)(ty0 * 32 + tx0);
-        u32 last = (u32)((ty1 - 1) * 32 + (tx1 - 1));
-        DSP_FlushDataCache(base + first * 64,
-                           (last - first + 1) * sizeof(u16) * 64);
+    if (any) {
+        t->initialized = 1;
     }
+    t->tile_pending = 0;
+    for (int w = 0; w < 16; w++) {
+        if (t->pending_tiles[w]) {
+            t->tile_pending = 1;
+            break;
+        }
+    }
+    t->dirty = t->tile_pending ? 1 : 0;
 }
 
 static void decode_tile_fast(TexCache* t, int tex_x, int tex_y, u16 p[64]) {
@@ -480,6 +621,41 @@ static void process_pending_deletes(void) {
         C3D_TexDelete(&pending_delete[i].tex);
         pending_delete[i] = pending_delete[pending_delete_count - 1];
         pending_delete_count--;
+    }
+}
+
+static void decode_texture_timed(TexCache* t) {
+    unsigned long long t0 = osGetTime();
+    decode_texture_rect(t);
+    bud_dec += osGetTime() - t0;
+}
+
+// Mark the 8x8 tiles of a texture page sampled by a primitive's uv rectangle.
+static void mark_needed_tiles(int tex, int umin, int vmin, int umax, int vmax) {
+    if (tex < 0 || tex >= texture_count) {
+        return;
+    }
+    TexCache* t = &textures[tex];
+    if (t->needed_frame != (unsigned)gpu_frame) {
+        memset(t->needed_tiles, 0, sizeof(t->needed_tiles));
+        t->needed_frame = (unsigned)gpu_frame;
+    }
+    // One tile of margin around the sampled rectangle (PS1 quads can touch
+    // the neighbouring texel at the edge).
+    int tx0 = umin / 8 - 1, tx1 = umax / 8 + 1;
+    int ty0 = vmin / 8 - 1, ty1 = vmax / 8 + 1;
+    if (tx0 < 0) tx0 = 0;
+    if (ty0 < 0) ty0 = 0;
+    if (tx1 > 31) tx1 = 31;
+    if (ty1 > 31) ty1 = 31;
+    if (tx0 > tx1 || ty0 > ty1) {
+        return;
+    }
+    for (int ty = ty0; ty <= ty1; ty++) {
+        for (int tx = tx0; tx <= tx1; tx++) {
+            int tile = ty * 32 + tx;
+            t->needed_tiles[tile >> 6] |= 1ULL << (tile & 63);
+        }
     }
 }
 
@@ -637,16 +813,19 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
         t->win_sig = win;
         t->used = 1;
         t->initialized = 0;
-        t->dirty = 2;
+        t->dirty = 1;
         t->updates = 0;
         t->last_used_frame = gpu_frame;
         t->referenced = 1;
-        t->tile_pending = 0;
+        t->tile_pending = 1;
         t->needs_flush = 0;
         t->flush_full = 0;
         t->flush_first = 0xFFFF;
         t->flush_last = 0;
-        for (int i = 0; i < 16; i++) t->pending_tiles[i] = 0;
+        t->needed_frame = (unsigned)-1;
+        memset(t->needed_tiles, 0, sizeof(t->needed_tiles));
+        for (int i = 0; i < 16; i++) t->pending_tiles[i] = ~0ULL;
+        for (int i = 0; i < 16; i++) t->idx_valid[i] = 0;
         for (int i = 0; i < 4; i++) t->used_mask[i] = 0;
         memset(t->tile_groups, 0, sizeof(t->tile_groups));
         t->dx0 = t->dy0 = 0;
@@ -671,11 +850,6 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant) {
         last_clut = clut;
         last_variant = variant;
         last_id = id;
-        decode_texture_rect(t);
-    } else if (textures[id].dirty) {
-        // Decode at the moment a primitive references the page. This matches
-        // software rasterization timing: content cannot be one frame ahead.
-        decode_texture_rect(&textures[id]);
     }
     return id;
 #endif
@@ -900,6 +1074,13 @@ static void add_triangle(SwVertex a, SwVertex b, SwVertex c, int tex, int raw,
                          int textured, int ua, int va, int ub, int vb, int uc,
                          int vc, int alpha, int blend) {
     int modulate = !(textured && raw);
+    if (textured) {
+        int umin = ua < ub ? (ua < uc ? ua : uc) : (ub < uc ? ub : uc);
+        int umax = ua > ub ? (ua > uc ? ua : uc) : (ub > uc ? ub : uc);
+        int vmin = va < vb ? (va < vc ? va : vc) : (vb < vc ? vb : vc);
+        int vmax = va > vb ? (va > vc ? va : vc) : (vb > vc ? vb : vc);
+        mark_needed_tiles(tex, umin, vmin, umax, vmax);
+    }
     if (g_prim_skip & 2) {
         return; // bisect: no vertex building
     }
@@ -934,6 +1115,9 @@ static void add_sprite(SwVertex o, int w, int h, int u, int v, int tex, int raw,
                        int textured, int alpha, int blend) {
     if (g_prim_skip & 2) {
         return; // bisect: no vertex building
+    }
+    if (textured) {
+        mark_needed_tiles(tex, u, v, u + w, v + h);
     }
     SwVertex a = o;
     SwVertex b = {o.x + w, o.y, 0, 0, o.r, o.g, o.b};
@@ -1130,7 +1314,9 @@ static void mark_textures_dirty(PS1_RECT* rect, const u64* changed_cols) {
                     }
                     continue; // no visible palette change on this page
                 }
-                t->dirty = 2;
+                for (int w = 0; w < 16; w++) t->pending_tiles[w] = ~0ULL;
+                t->tile_pending = 1;
+                t->dirty = 1;
                 continue;
             }
         }
@@ -1151,6 +1337,7 @@ static void mark_textures_dirty(PS1_RECT* rect, const u64* changed_cols) {
             for (int tx = tx0; tx < tx1; tx++) {
                 int tile = ty * 32 + tx;
                 t->pending_tiles[tile >> 6] |= 1ULL << (tile & 63);
+                t->idx_valid[tile >> 6] &= ~(1ULL << (tile & 63));
             }
         t->tile_pending = 1;
         t->dirty = 1;
@@ -1645,8 +1832,17 @@ static void draw_top_scene(C3D_RenderTarget* tgt, C3D_BufInfo* info,
     }
     for (int i = 0; i < texture_count; i++) {
         TexCache* t = &textures[i];
+        if (t->used && t->last_used_frame == gpu_frame &&
+            (t->tile_pending || !t->initialized)) {
+            decode_texture_timed(t);
+        }
+    }
+    for (int i = 0; i < texture_count; i++) {
+        TexCache* t = &textures[i];
         if (t->used && t->needs_flush && t->last_used_frame == gpu_frame) {
+            unsigned long long ft0 = osGetTime();
             flush_texture(t);
+            bud_flush += osGetTime() - ft0;
         }
     }
     for (int i = 0; i < ccount; i++) {
@@ -1824,6 +2020,14 @@ void Sotn3dsGpuPresent(void) {
                                         (unsigned)((unsigned long)
                                                        linearSpaceFree() >>
                                                    10));
+                                    Sotn3dsTrace(
+                                        "PERF7 dec_ms=%.2f flush_ms=%.2f vblank_ms=%.2f idxh=%u idxm=%u dcalls=%u",
+                                        (double)bud_dec / f,
+                                        (double)bud_flush / f,
+                                        (double)bud_vblank / f,
+                                        dbg_idx_hit, dbg_idx_miss,
+                                        dbg_decode_calls);
+                                    dbg_idx_hit = dbg_idx_miss = dbg_decode_calls = 0;
                                 }
                             }
                             }
@@ -1875,6 +2079,8 @@ void Sotn3dsGpuPresent(void) {
         bud_ld = 0;
         bud_ldcalls = 0;
         bud_frame = 0;
+        bud_flush = 0;
+        bud_vblank = 0;
         bud_sync = 0;
         bud_loop = 0;
         bud_frames = 0;
@@ -2084,7 +2290,11 @@ void Sotn3dsGpuPresent(void) {
     // Removing the per-frame replay fflush also removed its accidental
     // pacing. Wait for the display's next VBlank so the game runs at its
     // intended 60 Hz instead of 120.
-    gspWaitForVBlank();
+    {
+        unsigned long long vt0 = osGetTime();
+        gspWaitForVBlank();
+        bud_vblank += osGetTime() - vt0;
+    }
     bud_frame += osGetTime() - fr_t0;
     gpu_frame++;
     // All queued commands have been consumed. The next frame may upload
