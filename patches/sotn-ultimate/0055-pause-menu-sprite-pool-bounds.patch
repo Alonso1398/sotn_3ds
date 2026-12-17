@@ -1,6 +1,6 @@
 --- a/src/dra/menu.c
 +++ b/src/dra/menu.c
-@@ -630,6 +630,35 @@
+@@ -630,6 +630,24 @@
      OT_TYPE* ot;
  
      ot = g_CurrentBuffer->ot;
@@ -12,26 +12,15 @@
 +    // garbage lengths and the packet walk runs off into unmapped memory (black
 +    // screen, game stops updating). Drop the overflow instead - the alternative
 +    // is corrupting the buffer.
-+#if defined(SOTN3DS)
-+    // The compiled-in char menu (charmenu.c) needs the enlarged pool; every
-+    // other drawer keeps the PS1 0x200 cap. Letting the 12x16 text sprites all
-+    // draw outside the char menu pushed the texture cache over its 200 entries
-+    // and the renderer fell into its all-white "no victim" fallback.
-+    {
-+        u32 spLimit = MOD_IN_CHAR_MENU() ? MAX_SPRT_COUNT : 0x200;
-+        if (g_GpuUsage.sp >= spLimit) {
-+            // (port/3ds/source/menu_sprite_guard.c; a strong reference - a weak
-+            // one lets --gc-sections drop the definition)
-+            extern void Sotn3dsMenuSpriteOverflow(s32 sp);
-+            Sotn3dsMenuSpriteOverflow(g_GpuUsage.sp);
-+            return;
-+        }
-+    }
-+#else
 +    if (g_GpuUsage.sp >= MAX_SPRT_COUNT) {
++#if defined(SOTN3DS)
++        // (port/3ds/source/menu_sprite_guard.c; a strong reference - a weak one
++        // lets --gc-sections drop the definition)
++        extern void Sotn3dsMenuSpriteOverflow(s32 sp);
++        Sotn3dsMenuSpriteOverflow(g_GpuUsage.sp);
++#endif
 +        return;
 +    }
-+#endif
 +#endif
      sp = &g_CurrentBuffer->sprite[g_GpuUsage.sp];
  #if defined(VERSION_US) || defined(VERSION_PSP)
