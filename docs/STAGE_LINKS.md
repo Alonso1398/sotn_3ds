@@ -988,7 +988,7 @@ would break byte parity.
   `pal_skeleton`/`pal_02F`.
 - With `cluts[]` pointing at real `pal_def_*` op lists, `func_800EA5E4` now
   runs the initial `PAL_BULK_COPY` and uploads the enemy/candlestick CLUTs.
-  This should also clear most of the "invisible enemies" in NO1 (a zeroed
-  CLUT makes index-0 texels transparent); the *save/load invisible until room
-  re-enter* path (stage-level `LoadGfxAsync(ANIMSET_OVL(0))` not run on
-  restore) and NO1's empty sprite-bank slots 16..23 remain separate items.
+  Hardware-verified (2026-12-17): Outer Wall, Clock Tower and Inverted Clock
+  Tower colours fixed; the invisible Outer Wall enemies returned, including
+  after loading a save in Outer Wall (so that was also the zero-CLUT
+  transparency, not a missing gfx-bank load).

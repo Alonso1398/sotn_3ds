@@ -173,3 +173,15 @@ colours, and texel-0/zero-palette sprites invisible).
   parity 53 patches; stage palette names added to `stage_dup_syms.cmake`.
 - Azahar smoke test: NO1 and TOP boot, run and render.
 Test artifact `dist/SOTN3DSGPU-v15-PaletteFix.3dsx` md5 `de124e6de56c`.
+
+### 2026-12-17 (final final) — palette fix promoted
+
+**Stable now `dist/SOTN3DSGPU.3dsx` = `dist/SOTN3DSGPU-v15-PaletteFix.3dsx` =
+`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 `de124e6de56c`** (hardware-verified;
+supersedes `c9d70c2b638e`).
+
+Hardware confirm: Outer Wall (NO1), Clock Tower (TOP) and Inverted Clock Tower
+(RTOP) colours corrected; the previously invisible Outer Wall enemies are back,
+including after loading a save game in Outer Wall (the earlier "invisible until
+room re-enter" report was the same zero-CLUT transparency, not a missing
+gfx-bank load).
