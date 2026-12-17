@@ -1,94 +1,106 @@
-# Pause menu: black screen + runaway packet walk (solved)
+# Pause menu (Richter / the Marias) and the v1.5 pause regressions
 
-**Symptom** (emulator, any character): pressing START in gameplay turns the
-screen black and the game stops updating. Azahar's log floods with
-`unmapped Read32 … at PC 0x0051278C` — `DispatchPackets` in psyz `libgpu.c` —
-walking past `__bss_end__` (first bad addresses `0x01525FE4` / `0x011B4000`).
+Covers: the native charmenu, the pause/resume failures seen on the v1.5 builds,
+the text explosion and the white-squares regression. Written 2026-12-15 after
+backing out every unverified change; the baseline is **`v15-Audio`**,
+md5 `8bab2deaf2c7` (`dist/SOTN3DSGPU-v15-Audio.3dsx`, 52 patches, parity OK).
 
-Reproduced with **Alucard** (the retail menu, not the mod's new one) and with
-the mod's charmenu excluded, so it is a port bug that predates the charmenu
-integration - and it makes a shareable build unusable, because the pause menu
-is where saves live.
+## Builds tested and what was observed (hardware)
 
-## Root cause
+| build | md5 | what it is | hardware result |
+|---|---|---|---|
+| **v15-Audio** (baseline, kept) | `8bab2deaf2c7` | tag v1.5 + `lba_us.h` from the v1.5 disc + warp guard removed + `MenuDrawImg` 0x200 sprite bound (`0055`) + native charmenu `0054` (original) + pool census. No magic restore, no 0x800 pool, no text work | music/SFX/game-over sound OK; area transitions OK; saves OK; water room fast. **Alucard & Richter pause/resume OK (fresh + loaded)**. **Saturn Maria after loading a save: pause -> cannot resume**. Alucard pause **inside a save room: cannot resume** (noticed later). Text garbled as always. No white fades/squares. |
+| v15-State | `71563836480c` | Audio + `MAX_SPRT_COUNT` 0x800 globally (`0057`) + charmenu magic restore in `ModCharMenuInit` (`0054` updated) + `STATE` trace | reported: Saturn Maria pause "seems to work now?"; garbled text; Alucard equipment screen "super garbled / explosion"; enemy names kanji-ish; money labels wrong; **white squares**; **white fades** on title<->gameplay; later "pause issues again"; texture trace: `novictim` 2600/s, `tex=200`, `evict=fulls=120/s`, `free` 1.5 MB |
+| v15-Krom2 | `f2cc3e8767c9` | State + `Krom2RawAdd` from PSP font tables + un-stub `func_800F98AC/99B8` (`0058`) | same as State; text worse (kanji everywhere) - tables at those offsets are kanji, not latin/hiragana |
+| v15-Audio-Maria | `682f2530c524` | Audio + magic restore + `STATE` trace (NO 0x800) | **"maria pause and alucard pause in save rooms isn't working, like no changes applied"** |
+| v15-Audio-Maria2 | `384b7c578938` | Audio + magic restore + `STATE` + 0x800 struct but cap 0x200 except when `MOD_IN_CHAR_MENU()` | **text explosion + white fade came back; Maria pause still not fixed** |
 
-`g_GpuUsage.sp` is the cursor into `g_CurrentBuffer->sprite[]`; the pool is
-`MAX_SPRT_COUNT = 0x200` (512) and is reset every frame at the top of DRA's
-main loop (`src/dra/42398.c`). SEL's drawers already bound-check it
-(`src/st/sel/318CC.c:420`, `src/dra/4DA70.c:585`) - this port added those
-guards earlier for the same reason. **`MenuDrawImg()` (`src/dra/menu.c`) does
-not.**
+## What is actually established (not theory)
 
-A pause-menu frame pushes the cursor past 512. Sprite index 512 is *not* a
-sprite: with `GpuBuffer` laid out `{ next; …; sprite[0x200]; … }` it is exactly
-the start of the **next** buffer's header. The menu writes a `SPRT` over that
-header, then `AddPrim(&ot[otIdx], sp)` puts the header's address into the
-ordering table. psyz's enqueue reads what it thinks is a `DR_ENV` there, takes
-`len`/`code` from the overwritten `DRAWENV`, and the packet walk runs off into
-unmapped memory.
+1. **The text explosion and the white fade / white squares go together and
+   come from drawing the 12x16 text sprites untruncated.**
+   - The 12x16 glyph page (VRAM page 6/7) is never uploaded on this port:
+     `func_800F98AC`/`func_800F99B8` are `VERSION_PC` stubs (they build the
+     page from PS1-BIOS `Krom2RawAdd`), so text drawn through `func_800F66BC`
+     samples garbage (docs/TEXT_RENDERING_RESEARCH.md).
+   - `MenuDrawImg`'s 0x200 bound (`0055`) silently drops those sprites past 512.
+     With the pool enlarged (State: globally; Maria2: for the char menu's own
+     sprites) more of those garbage sprites are drawn -> "explosion".
+   - And the texture trace on State shows the consequence: `keys` grew
+     830 -> ~1137, `tex=200`, `evict=fulls=120/s`, `novictim` 2600/s (the
+     renderer's all-white "no victim" fallback) -> white squares, white
+     transitions, and the lag. **Raising `MAX_SPRT_COUNT` is the trigger, not
+     the fix**; the cache must stay within its 200 entries.
+2. **The magic restore alone does not fix Saturn Maria's pause.** Audio-Maria
+   had it and the user saw no difference. Note `MENU_STEP_EXIT_5` clears the
+   blob magic on every menu exit and `ModCharMenuInit` is the only place that
+   can put it back on the 3DS (`MOD_CHARMENU_BLOB` is the static
+   `g_Sotn3dsCharMenuBlob`); without the restore, the second pause in a session
+   has `MOD_CHARMENU_OK() == false` and the charmenu's draw calls are skipped -
+   that part is real (from reading the code) but it is not the whole of the
+   "Saturn Maria after load" failure.
+3. **The only build where Saturn Maria's pause was reported as working is
+   v15-State**, which had *both* the magic restore and the 0x800 pool - i.e.
+   her menu was being drawn (untruncated) at the price of the explosion/thrash.
+   That is one observation on a build with several changes at once; it has
+   **not** been reproduced cleanly since (Maria2 had both by construction and
+   the user reported it still broken, with the explosion). Treat "Maria pause
+   works" as *unconfirmed* until reproduced on a build without the cache-thrash
+   side effects.
+4. **Alucard's pause failing inside save rooms is a separate bug**, present on
+   the Audio baseline. It is not the charmenu (Alucard never uses it) and not
+   the magic. The menu exit chain ends on two waits:
+   ```
+   MENU_STEP_EXIT_12:  if (!CdSoundCommandQueueEmpty()) break;
+   MENU_STEP_EXIT_13:  if (!func_80133950()) break;      // !D_8013980C
+   ```
+   (`D_8013980C` is set by `PlaySfx(0x10/0x11)` and cleared when the XA bgm
+   state allows - save rooms play the save-room track, a different path). The
+   `STATE eng=.. menu=..` trace (perf.txt) on the Audio baseline will say which
+   step stalls.
 
-Evidence, from a temporary `AddPrim` hook (weak `Sotn3dsGpuAddPrim()` in psyz
-`decomp/src/libgpu/prim.c`, since reverted):
+## What changed in this session, in order, and why each was reverted
 
-```
-GPU BAD ADD #1 ot=0xcd3ab8 (ot 18) p=0xcef068 (header 0) usage dm=29 sp=512 …
-GPU BAD ADD #2 ot=0xcd3ab8 (ot 18) p=0xcef080 (header 0) usage … sp=513
-… #5            p=0xcef0c8                              sp=516
-```
+- `4f2c790` native charmenu integration (`0053` de-static DRA symbols,
+  `0054` point the blob at compiled-in code, `lba_char_sd.c`) - kept, in the
+  Audio baseline.
+- `2f764a9` blocked-warp guard (`0044` + psyz `0015`): blocked walking between
+  areas; removed at the user's request (warehouse: `0015-module-registry`).
+- `3c819c3` `lba_us.h` regenerated from the v1.5 disc (`0056`,
+  `tools/gen_lba_us.py`): fixed mid-track music + missing SFX + game-over sound.
+- `9b13427` pause hang fix (`MenuDrawImg` 0x200 bound, `0055`): fixed the black
+  screen / `DispatchPackets` walk past `__bss_end__`.
+- `3dde35f` + `5ba8c50` (State): 0x800 pool (`0057`), magic restore, `STATE`
+  trace -> text explosion, white squares/fades, pause issues. Reverted.
+- `a5d4fa0` Krom2 (`0058`): table offsets read kanji (this disc's PS.ELF does
+  not match the decomp's `assets.pspeu.yaml` layout). Reverted.
+- `f4aa959` Audio + magic + STATE trace: no effect on Maria pause. (no artifact
+  kept)
+- `711a7bb` Audio + magic + STATE + 0x800 only inside the char menu: explosion
+  and white fade returned, Maria pause still broken. Reverted.
+- `413dc43` back to the Audio baseline. NOTE: that revert was incomplete
+  (`git checkout <old> -- patches/` does not delete files added after it, so
+  `0057` stayed and the tree rebuilt as the bad Pool build `05366ba58ed0`);
+  fixed afterwards: `0057` deleted, tree rebuilt, md5 `8bab2deaf2c7` verified.
 
-- `p` advances `0x18` per add = the sprite stride;
-- `p` classifies as "header 0" = `(p - &g_GpuBuffers[0]) % sizeof(GpuBuffer) == 0`,
-  i.e. **exactly one past `sprite[0x1FF]`**;
-- `sp = 512 = MAX_SPRT_COUNT`, and it was a single frame's worth (the cursor is
-  cleared each loop iteration, so nothing accumulates between frames).
+## State of the tree
 
-## Fix (patch `0055-pause-menu-sprite-pool-bounds.patch`)
+- `patches/sotn-ultimate/`: 52 patches, ends at `0056`; `0057`/`0058` removed.
+- `build/upstream`: v1.5 + those 52 patches, `MAX_SPRT_COUNT` 0x200,
+  `menu_mod_charmenu.h` without the magic restore, no Krom2.
+- `dist/SOTN3DSGPU-v15-Audio.3dsx` = md5 `8bab2deaf2c7` (the known-good build).
+- `tools/verify_patches.sh`: PARITY OK (52 patches).
 
-`MenuDrawImg()` drops the sprite when `g_GpuUsage.sp >= MAX_SPRT_COUNT`, the
-same shape as the SEL guards, and calls
-`Sotn3dsMenuSpriteOverflow(sp)` (a strong reference under `SOTN3DS` — a weak
-one lets `--gc-sections` drop the definition, which is how the first attempt
-ended up reporting nothing) so
-`port/3ds/source/menu_sprite_guard.c` traces once per frame:
+## Next steps (in order, one change at a time, each on its own build)
 
-```
-MENU sprite pool full: sp=… peak=…
-```
-
-That line is the measurement we still want from hardware: whether the menu
-needs more than 512 sprites (then enlarge the pool) or whether something draws
-twice (then fix that).
-
-## Related: the LTO conflict is flaky, not gone
-
-With the charmenu compiled in, the link intermittently fails with
-
-```
-g_ModFixedTextBytes causes a section type conflict with SEL_g_ModJpSpill in section .rodata
-```
-
-`g_ModJpSpill` is a **non-const** `u8` array put in `__attribute__((section(".rodata")))`
-by the generated `src/st/sel/mod_psp_script.h` (in `src/st/sel/cutscene.c`), while
-`g_ModFixedTextBytes` (`mod_dub_text.h`, `src/st/sel/2C048.c`) is `static const` in
-`.rodata`; the duplicate-symbol renames (`g_ModJpSpill -> SEL_g_ModJpSpill`) keep
-both alive. Whether LTO merges their sections depends on the (parallel, random)
-partition, so it comes and goes between rebuilds.
-
-The port therefore compiles `mods/sotn-ultimate/src/menu/charmenu.c`,
-`src/dra/menu.c`, `source/lba_char_sd.c` and the **SEL** stage module without LTO.
-None of them is a gameplay frame. (A cleaner upstream fix would be `const` on
-`g_ModJpSpill` in `mods/sotn-ultimate/tools/psp_script.py`'s template.)
-
-## Emulator note
-
-The pause menu could not be opened from the emulator in this environment:
-synthetic keyboard input no longer reaches Azahar's window, and a boot hook that
-pressed START at frame 400 did not change the engine step. What *was* verified:
-the build links and boots to SEL, and the guard produces no `MENU sprite pool
-full` line during gameplay. The menu itself needs a hardware test.
-
-## Still open
-
-- Whether the menu demands >512 sprites (the trace line says).
-- If it does: enlarge the pool for the 3DS build or find the duplicate draw.
-- The mod's two-row charmenu (Commands/System) has not been seen drawn yet.
+1. **Diagnose Alucard save-room pause** on the Audio baseline + `STATE` trace
+   only (no pool/magic change): reproduce with perf.txt, read the last
+   `STATE eng=2 menu=..` line (12 vs 13) -> fix that wait.
+2. **Saturn Maria pause**: reproduce on the Audio baseline with `STATE` trace
+   only and record the trace (does the engine reach `eng=2 menu=16`, does it
+   exit through 13->14?), then decide: is it the magic, the sprite count, an
+   exit step, or `ModCharSwapLoad`? Only after the trace says so should the
+   fix be written - not guessed again.
+3. Text: still open (12x16 page never uploaded). Fix that (own bitmap font or
+   matching PSP build) *before* any sprite-pool change, since the pool change
+   only exposes the broken text further.
