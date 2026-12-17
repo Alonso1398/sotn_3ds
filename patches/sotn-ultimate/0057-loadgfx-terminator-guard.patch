@@ -1,0 +1,34 @@
+LoadGfxAsync: reject the GFX_TERMINATE() empty banks on short-enum targets.
+
+DRA's gfx loader skips the empty shared banks with `if (gfxBank->kind == -1)`.
+GfxBankKind is a one-byte enum on ARM, so the 0xFFFFFFFF terminator word of
+D_800A3848 reads as 0xFF (255), the test fails, and the empty bank is queued
+with kind 255. LoadPendingGfx's switch has no case for it, so it is never
+cleared: func_800EB720() stays true and MENU_STEP_EXIT_6 (pause resume) waits
+forever. Triggered by menu.c MENU_STEP_EXIT_5 calling LoadGfxAsync(D_80097904)
+in rooms with objGfxId == 0 (D_80097904 == 0) - save rooms and the like.
+
+Compare against the last valid kind instead (GFX_BANK_NONE is 0 and inside the
+range). Seen on hardware: STUCK6 pending=1 mask=1 firstkind=255.
+
+--- a/src/dra/4AEA4.c
++++ b/src/dra/4AEA4.c
+@@ -67,10 +67,14 @@
+ #endif
+         gfxBank = g_GfxSharedBank[gfxId];
+     }
+-    if (gfxBank->kind == GFX_BANK_NONE) {
+-        return;
+-    }
+-    if (gfxBank->kind == -1) {
++    // GFX_BANK_NONE (0) and the GFX_TERMINATE() empty banks must not be
++    // queued. GfxBankKind is a *short* enum (one byte on ARM), so the original
++    // `kind == -1` test read the 0xFFFFFFFF terminator word as 0xFF and let
++    // the empty shared bank through with kind 255. LoadPendingGfx then never
++    // cleared it, func_800EB720() stayed true and MENU_STEP_EXIT_6 (pause
++    // resume) waited forever - in the rooms whose objGfxId is 0 (D_80097904
++    // == 0 -> LoadGfxAsync(0) on menu exit): save rooms, etc.
++    if ((u32)gfxBank->kind > (u32)GFX_BANK_COMPRESSED) {
+         return;
+     }
+     for (i = 0; i < LEN(g_GfxLoad); i++) {
