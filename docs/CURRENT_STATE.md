@@ -113,3 +113,17 @@ artifacts (BossGuard/Charmenu/PauseMenu/...-Trace2) removed from `dist/`.
 The Konami FMV is still a no-op stub (`func_801B9C80` in
 `src/pc/stages/stage_sel.c`), so boot goes straight to the title screen with
 no logo movie/sound — accepted.
+
+### 2026-12-17 (later) — 8x8 text encoding fixed, promoted
+
+**Stable now `dist/SOTN3DSGPU.3dsx` = `dist/SOTN3DSGPU-v15-TextEnc.3dsx` =
+`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 `994fa3365455`** (hardware-verified;
+supersedes `ad11f8625972`).
+
+`port/3ds/CMakeLists.txt` now runs upstream's `tools/sotn_str` compiler
+launcher on `sotn3ds-game`, re-encoding `_S("...")` literals into the 8x8
+glyph-table indices. Before this every 8x8 string was raw ASCII (+0x20):
+`$1` drew as `DQ`, `$25` as `DRU`, uppercase as lowercase shapes, lowercase
+as kana/punctuation, and strings without the encoded `0xFF` terminator ran
+past their end (some "invisible" text). Hardware report: font is functional
+everywhere 8x8 is drawn. Full details in `docs/TEXT_RENDERING_RESEARCH.md`.
