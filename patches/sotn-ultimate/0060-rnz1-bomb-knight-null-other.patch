@@ -1,0 +1,24 @@
+RNZ1 EntityThrownBomb: don't write through the uninitialised `other` pointer.
+
+The landing explosion (case 2, step_s 0) has an upstream `#ifdef VERSION_US`
+branch `other->drawFlags = ENTITY_DEFAULT;` with the comment "other doesn't
+even exist yet". On 3DS `other` is 0 there, so the throw-through-NULL crashes
+with a data abort when the thrown bomb touches the ground
+(crash_dump_00000000: pc=0x49f8ec `strb r1,[r1,#0x19]`, far=0x19).
+Use the intended `self->drawFlags = ENTITY_DEFAULT` path (the non-US branch)
+for SOTN3DS.
+
+--- a/src/st/rnz1/e_bomb_knight.c
++++ b/src/st/rnz1/e_bomb_knight.c
+@@ -434,7 +434,10 @@
+             self->animCurFrame = 1;
+             self->blendMode = BLEND_ADD | BLEND_TRANSP;
+ // please konami what are you doing, other doesn't even exist yet
+-#ifdef VERSION_US
++// (on the 3DS build `other` is uninitialised here - it wrote through NULL
++// at bomb landing: crash_dump_00000000 pc=0x49f8ec strb r1,[r1,#0x19]; use
++// the intended self->drawFlags path like the non-US build)
++#if defined(VERSION_US) && !defined(SOTN3DS)
+             other->drawFlags = ENTITY_DEFAULT;
+ #else
+             self->drawFlags = ENTITY_DEFAULT;

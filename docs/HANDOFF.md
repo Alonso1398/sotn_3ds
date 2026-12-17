@@ -124,6 +124,8 @@ it duplicates ~586 MB.
 Crash dump parser (Luma3DS):
 
 ```sh
+# easiest: tools/parse_crash_dump.sh dumps/crash_dump_XXXX.dmp
+# (caches LumaTeam/luma3ds_exception_dump_parser under ~/.cache/sotn3ds/)
 python3 -m luma3ds_exception_dump_parser dumps/crash_dump_XXXX.dmp
 ```
 

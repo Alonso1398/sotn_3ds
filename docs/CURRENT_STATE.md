@@ -185,3 +185,20 @@ Hardware confirm: Outer Wall (NO1), Clock Tower (TOP) and Inverted Clock Tower
 including after loading a save game in Outer Wall (the earlier "invisible until
 room re-enter" report was the same zero-CLUT transparency, not a missing
 gfx-bank load).
+
+### 2026-12-17 (post-palette) — RNZ1 bomb-knight crash fixed (test `5f1d065eab94`)
+
+`crash_dump_00000000.dmp` (parsed with LumaTeam's luma3ds_exception_dump_parser):
+data abort write at `far=0x19`, `pc=0x49f8ec` `strb r1,[r1,#0x19]` in
+`RNZ1 EntityThrownBomb`, the landing explosion (case 2, step_s 0). Source
+`src/st/rnz1/e_bomb_knight.c` has an upstream `#ifdef VERSION_US` branch
+`other->drawFlags = ENTITY_DEFAULT;` ("other doesn't even exist yet") that
+writes through the uninitialised `other` pointer (NULL on 3DS). Patch
+`0060-rnz1-bomb-knight-null-other.patch` uses the intended
+`self->drawFlags = ENTITY_DEFAULT` path for SOTN3DS (like the non-US branch).
+Parity 54 patches. Test build `dist/SOTN3DSGPU-v15-BombFix.3dsx` md5
+`5f1d065eab94`.
+
+Crash-dump helper: `tools/parse_crash_dump.sh <dump>` (clones/caches
+https://github.com/LumaTeam/luma3ds_exception_dump_parser under
+`~/.cache/sotn3ds/`; the parser source is not in this repo).
