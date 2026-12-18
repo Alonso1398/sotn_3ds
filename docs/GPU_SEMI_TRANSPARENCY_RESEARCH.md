@@ -222,11 +222,16 @@ darker than the software renderer** and **candle jitter** (subpixel rounding
 in `add_vertex`/transform). Red doors not showing their glow animation is a
 separate newly reported issue (see docs/CURRENT_STATE.md).
 
-## Open field report (2026-12-18): Alucard black square behind HUD
+## Resolved field report (2026-12-18): Alucard black square behind HUD
 
-While walking as Alucard, a black square appears behind the HUD; it only
-shows while walking (not present for Richter or Maria, afterimages are
-probably unrelated, and it disappears when jumping). The wolf-transformation
-HUD duplicate (wolf form only; other transformations do not show it) appears
-in the same top-left area, suggesting a shared HUD/primitive issue. Tracked in
-`docs/CURRENT_STATE.md`; needs reproduction room and primitive trace.
+While walking as Alucard, a black square appeared behind the HUD; it only
+showed while walking (not present for Richter or Maria, and it disappeared
+when jumping). The wolf-transformation HUD duplicate (wolf form only) appeared
+in the same top-left area. Both come from the Alucard/wolf afterimage `DR_ENV`
+which sets an offscreen `(512,448) 64x64` draw area with `isbg=1`; the C3D
+backend treated that temporary draw area as the screen viewport. The same bug
+also made the warg-death offscreen draw area (`y=256`) render as a giant warg.
+Fixed renderer-only by rejecting primitives whose temporary draw area is
+vertically disjoint from the frame's base draw area; hardware-confirmed for
+walking Alucard and warg death and promoted to stable `e438b6565321`. Details:
+`docs/C3D_OFFSCREEN_DRAW_AREA_RESEARCH.md`.

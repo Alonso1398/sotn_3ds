@@ -222,15 +222,26 @@ stable.
 ### 2026-12-18 — issue register refresh (read this first for open work)
 
 **Stable (2026-12-18):** `dist/SOTN3DSGPU.3dsx` =
-`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`8746345661c8`** (65 sotn patches,
-19 psyz patches; promoted from `SOTN3DSGPU-v15-WhiteSquareFix.3dsx`;
-hardware-confirmed white-squares fix without performance loss + RNO3/GDN/
-RGDN/PRS/RPRS/RARE and boss overlays BO1/RBO0/RBO3/RBO4; includes all previous
-stable lineage through JP familiars and PSP Maria). Supersedes
+`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`e438b6565321`** (65 sotn patches,
+19 psyz patches; promoted from `SOTN3DSGPU-v15-OffscreenClip.3dsx`;
+hardware-confirmed Alucard walking black-square and warg-death giant-warg fixes
++ white-squares fix without performance loss + RNO3/GDN/RGDN/PRS/RPRS/RARE and
+boss overlays BO1/RBO0/RBO3/RBO4; includes all previous stable lineage through
+JP familiars and PSP Maria). Supersedes `8746345661c8` (65 patches),
 `f537b224f9fc` (65 patches), `a17bd55fa7d1` (60 patches), `e7249e1fa2e4`
 (58 patches), `31325da5eb14` (57) and `503a04c35d9e` (56).
 
 **Fixed & hardware-verified in the 2026-12-18 arc:**
+- **Alucard walking black square + giant warg in Entrance during warg death**
+  (renderer-only, patch series unchanged): the C3D backend treated temporary
+  offscreen PS1 draw areas as the screen viewport. Alucard/wolf afterimage
+  `DR_ENV` at `(512,448) 64x64` with `isbg` became a black square top-left;
+  warg death's offscreen `(0,256) 128x128` area became a giant warg background.
+  Fix captures the frame base draw-area Y range from `PutDrawEnv` and rejects
+  primitives while the temporary draw area is vertically disjoint from it.
+  Azahar direct NO3 before/after confirmed the black square gone; hardware
+  confirmed walking Alucard and warg death; promoted to stable
+  `e438b6565321`. Details: `docs/C3D_OFFSCREEN_DRAW_AREA_RESEARCH.md`.
 - **Persistent white squares after the Alucard prologue** (renderer-only,
   patch series unchanged): prologue filled the 200-entry texture cache
   (`free=1156K`), NO3 transition caused `C3D_TexInit` failures (`texfail=191`)
@@ -314,10 +325,10 @@ semi-transparency work — no longer open.
 - **Red door glow animation not rendered** (user report, not diagnosed):
   doors transition/open correctly but the glow/sparkle animation is absent.
   Check the red-door primitive/animation draw path and drawMode/blend.
-- **Wolf transformation HUD duplicates** (user report, not diagnosed):
-  transforming into wolf renders the wolf HUD element twice; only wolf form
-  shows this (other transformations do not), in the same top-left area as the
-  Alucard walking black square, so the two may share a HUD/primitive source.
+- **Wolf transformation HUD duplicates — likely fixed, confirm on hardware**:
+  wolf form uses the same afterimage `DR_ENV` `isbg=1` offscreen area that
+  caused the Alucard walking black square, so the OffscreenClip fix should
+  cover it; wolf form specifically was not separately reported after the fix.
 - **Olrox's Quarters big room (regular castle, NO2) renders completely black**
   (user report 2026-12-18, not diagnosed): tested with Maria; this is the big
   room that renders a 3D background (probably the largest room in Olrox's
@@ -325,17 +336,6 @@ semi-transparency work — no longer open.
   part on the right becomes visible; described as a big black square covering
   what should render. Needs room/layer check, primitive drawMode/ordering/UV
   trace, and GPU-vs-SW/3D comparison.
-- **Black square behind the HUD while walking as Alucard** (user report
-  2026-12-18, not diagnosed): a black square appears behind the HUD only
-  while walking as Alucard; not seen as Richter or Maria, afterimages are
-  probably not involved, and it disappears when jumping. Needs reproduction
-  room and primitive trace at that screen position.
-- **Giant warg in the Entrance background while a warg dies** (user report
-  2026-12-18, not diagnosed): in the Entrance stage(s), killing a warg
-  temporarily corrupts the background while the warg is dying, rendering a
-  giant warg in the background for some reason. Needs stage/room and a trace
-  of the background/entity primitives and C3D page cache around the death
-  animation.
 - **Anti-Chapel (RDAI) unlinked / crash** (`crash_dump_00000001`): RDAI is
   unlinked in v1.5; entering from RTOP leaves RTOP's rooms/tileLayers active
   and `LoadRoomLayer` reads a bogus tileLayoutId 48. Decision: port RDAI from

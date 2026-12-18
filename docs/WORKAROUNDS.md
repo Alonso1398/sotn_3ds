@@ -280,6 +280,18 @@ allocation after reclaiming one old cache entry. Hardware-confirmed without
 performance loss; stable promoted to `8746345661c8` (see
 `docs/WHITE_SQUARES_PROLOGUE_RESEARCH.md`).
 
+## 2026-12-18 — offscreen temporary draw areas (black square / giant warg)
+
+**RESOLVED (2026-12-18):** the C3D backend used the current PS1 draw area as
+the screen viewport, so temporary offscreen `DR_ENV` areas rendered onscreen:
+Alucard/wolf afterimage `(512,448) 64x64` with `isbg` became a black square
+behind the HUD, and the warg-death `(0,256) 128x128` area became a giant warg
+background. Fix in `port/3ds/source/c3d_rasterizer.c` (renderer-only): capture
+the frame base draw-area Y range after `PutDrawEnv` and reject primitives
+whose current temporary draw area is vertically disjoint from it. Hardware
+confirmed for walking Alucard and warg death; stable promoted to
+`e438b6565321`. See `docs/C3D_OFFSCREEN_DRAW_AREA_RESEARCH.md`.
+
 ## 2026-12-18 — Alucard familiars are statically linked on 3DS
 
 The 3DS target compiles `src/servant/tt_000..tt_004` directly and registers
