@@ -237,8 +237,9 @@ cache, decode-on-use preserved), player sprite shake regression corrected.
 semi-transparency work — no longer open.
 
 **Open issues (2026-12-18):**
-- **PSP Maria voices/HUD/Circle** (fix built, awaiting hardware test:
-  `dist/SOTN3DSGPU-v15-MariaPSP.3dsx`, md5 `7e7301a95ac3`, patch 0062):
+- **PSP Maria voices/HUD/Circle + garbled attack graphics** (fix built,
+  awaiting hardware test: `dist/SOTN3DSGPU-v15-MariaPSP.3dsx`, md5
+  `503a04c35d9e`, patch 0062):
   the 3DS static build compiled `src/maria` without the
   `mods/sotn-ultimate/src/maria_psp/mar2.c` glue and without
   `-DMARIA_SFX_MOD`, so `MARIA_PLAY_SFX` expanded to plain `PlaySfx()` with
@@ -262,6 +263,19 @@ semi-transparency work — no longer open.
   sel/nz0/weapons). Re-applied 0015; test build rebuilt as md5
   `7e7301a95ac3` (NO3_ModuleStart etc. now linked). The c4eb00dce656 file is
   superseded.
+- **PSP Maria world attack graphics garbled** (Owls/subweapons/crashes;
+  user confirmed HUD icons/voices/Circle now work on `7e7301a95ac3`):
+  root cause was load ordering. `InitPlayerMaria()` calls `MARIA_Load()`
+  during player-overlay load, queueing the six `wpn_*_img` gfx banks; the
+  new-game `BIN/F_GAME2.BIN` tileset load (`SIM_1`, `LoadStageTileset(..., y=0x100)`)
+  then writes blocks at VRAM x=0x240..0x2E0, y=0x100/0x180, exactly the
+  weapon pages, overwriting them. Upstream `mar2.c` reloads `MARIA_Load()`
+  in the overlay's first init at `Engine_Init` (after stage/tileset loads);
+  the static glue skipped that reload. Added `Mar2MarkFresh()` +
+  `MARIA_Load()` on the first `MarPsxInit` (patch 0062), rebuilt as md5
+  `503a04c35d9e`. If any weapon sprite is still wrong after this, the
+  remaining suspect is the sprite-part/VRAM render path (documented in
+  docs/MARIA_RESEARCH.md).
 - **Red door glow animation not rendered** (user report, not yet diagnosed):
   doors transition/open correctly but the glow/sparkle animation does not
   draw. Likely a missing prim/animation path (e.g. `DRAW_*`/blend or entity

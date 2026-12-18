@@ -1,7 +1,17 @@
 --- a/src/pc/pl_maria.c
 +++ b/src/pc/pl_maria.c
-@@ -34,10 +34,13 @@
+@@ -32,12 +32,23 @@
+     }
+ #endif
      MARIA_Load();
++#if defined(SOTN3DS)
++    // The first MarPsxInit reloads MARIA_Load()'s gfx at Engine_Init, after
++    // the new-game tileset loads (F_GAME2 overwrites the weapon VRAM pages).
++    {
++        extern void Mar2MarkFresh(void);
++        Mar2MarkFresh();
++    }
++#endif
  }
  
 +#if !defined(SOTN3DS)

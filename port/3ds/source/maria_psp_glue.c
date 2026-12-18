@@ -271,10 +271,23 @@ void MarPlaySfx(s32 sfx) {
 void MARIA_Load();
 void MarInit(s16 initParam);
 
-// Static counterpart of mar2.c's MarPsxInit: InitPlayerMaria()/MARIA_Load()
-// already copied MARIA_player into g_PlOvl, so there is no overlay reload or
-// BSS clear here. The damage callbacks are set once in sotn.c.
+// InitPlayerMaria() calls MARIA_Load() while the player overlay is loaded,
+// which queues the weapon gfx banks still early enough that the new-game
+// F_GAME2.BIN tileset load (VRAM y=0x100/0x180) overwrites them. mar2.c
+// reloads on the overlay's first init (g_Mar2Fresh) at Engine_Init, after
+// stage loading; preserve that: InitPlayerMaria marks fresh and the first
+// MarPsxInit reloads the weapon banks.
+static int s_Mar2Fresh = 1;
+
+void Mar2MarkFresh(void) { s_Mar2Fresh = 1; }
+
+// Static counterpart of mar2.c's MarPsxInit. The damage callbacks are set
+// once in sotn.c.
 void MarPsxInit(u16 initParam) {
+    if (s_Mar2Fresh) {
+        s_Mar2Fresh = 0;
+        MARIA_Load(); // reload weapon gfx after the stage/tileset loads
+    }
     g_ModSubwpnIcons = g_Mar2SubwpnIcons;
     g_ModMar2HudIcons = Mar2HudIcons;
     Mar2InitItemFrames();

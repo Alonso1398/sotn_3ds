@@ -595,7 +595,7 @@ parts under SOTN3DS), point `MARIA_player` (`src/maria/pl_header.c`) at
 This fixes voices, subweapon HUD/item-drop variants and Circle toggle
 together. The JP dub edge case (`JP_SD.BIN` clips) remains separate.
 
-### FIX BUILT (2026-12-18): `dist/SOTN3DSGPU-v15-MariaPSP.3dsx`, md5 `7e7301a95ac3`
+### FIX BUILT (2026-12-18): `dist/SOTN3DSGPU-v15-MariaPSP.3dsx`, md5 `503a04c35d9e`
 
 - `port/3ds/source/maria_psp_glue.c` ports the mar2.c glue for the static
   build: `MarPlaySfx` (PSP voices `0x8E6..0x8F5` -> Richter vab-1 slots
@@ -639,3 +639,23 @@ silently, leaving `g_api.o` zeroed. Re-applied 0015 (all stage module entries)
 and rebuilt: `7e7301a95ac3`. Note `verify_patches.sh` does not compare the
 psyz submodule; apply `patches/psyz/*.patch` to `build/upstream/tools/psyz`
 after any clean bootstrap.
+
+### Glitched world attack/weapon sprites — fixed (same build `503a04c35d9e`)
+
+After the voices/HUD/Circle glue test (`7e7301a95ac3`) the user confirmed
+subweapon HUD icons, voices and Circle swapping work, but world attack sprites
+(owl, subweapon attacks, item crashes) were still garbled. Cause: load-order /
+VRAM overwrite. `InitPlayerMaria()` (`src/pc/pl_maria.c`) calls
+`MARIA_Load()` while the player overlay is loaded; that queues the six
+`wpn_*_img` compressed gfx banks. At new game the `BIN/F_GAME2.BIN` load
+(`SIM_1` -> `LoadStageTileset(sim.addr, len, 0x100)`) writes 128x128 blocks
+at VRAM x=0x240..0x2E0, y=0x100/0x180 using `D_800AC958[]`, which is exactly
+the region where `ovl_load.c`'s PS1 branches place `wpn_owl/turtle/cat/
+cardinal/dragon/doll` (`0x240..0x2FF`, `0x100..0x1FF`), destroying them.
+Upstream `mar2.c`'s `MarPsxInit` calls `MARIA_Load()` on the overlay's first
+init (`g_Mar2Fresh`), which happens in `RunMainEngine` `Engine_Init` after
+the tileset/stage loads. Our static `MarPsxInit` omitted that reload.
+Fix in patch 0062 + `port/3ds/source/maria_psp_glue.c`: `InitPlayerMaria()`
+calls `Mar2MarkFresh()`, and the first `MarPsxInit()` calls `MARIA_Load()`
+after clearing the flag (weapon gfx queued at Engine_Init, before room gfx
+banks; HUD/items queues follow). Test build md5 `503a04c35d9e`.
