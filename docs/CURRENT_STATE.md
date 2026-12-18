@@ -284,8 +284,18 @@ semi-transparency work — no longer open.
   wrappers, register all five in `3ds_module.c`, expand `D_800A036C` with
   DEVIL/SWORD/FAIR2/DEVI2 entries and correct SD_* lengths, fix tt_003's
   static forward declarations, implement `CompMatrix`/`gte_stdp` for Sword,
-  and guard `InitializeServant` against an unavailable overlay (JP-only
-  tt_005/006 sources are still PS1 asm and not linked).
+  and guard `InitializeServant` against an unavailable overlay.
+- **JP-exclusive familiars (Sprite/Pixie and Nose Devil) showed a glitched copy
+  of the previous familiar**: reported after the first familiar fix. Cause:
+  `tt_005` (Sprite) and `tt_006` (Nose Devil) were still PS1-asm-only in v1.5
+  (`INCLUDE_ASM`), so their overlays were not registered; `g_Servant` switched
+  to 6/7 while `g_ServantDesc` kept the previous familiar's descriptor. Fix:
+  cherry-pick the completed upstream `origin/master` `src/servant/tt_005` and
+  `tt_006` C decomp (no asm left), add `servant_005/006` wrappers, extend the
+  static module registry to `tt_000..tt_006`, add the JP voice enum entries to
+  `include/sfx.h` (master block), and fix master's `tt_006` static declarations.
+  Test build `dist/SOTN3DSGPU-v15-JPFamiliars.3dsx`, md5 `a17bd55fa7d1`,
+  patch 0066; awaiting hardware test.
 - **PSP Maria -> Saturn Maria sound/voice corruption** (user report
   2026-12-18, not diagnosed): after playing PSP Maria and then starting /
   switching to Saturn Maria, some voices sound weird ("sound corruption").

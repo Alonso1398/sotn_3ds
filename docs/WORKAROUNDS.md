@@ -272,8 +272,9 @@ until the text page is fixed. (Patch `0057` now names the unrelated
 ## 2026-12-18 — Alucard familiars are statically linked on 3DS
 
 The 3DS target compiles `src/servant/tt_000..tt_004` directly and registers
-`tt_000..tt_004` in the PsyZ static module registry (`patches/psyz/0018`).
-`sim_pc.c`'s familiar bank table now has all seven servant bank pairs and the
-correct SD_* lengths; `InitializeServant` only calls `g_ServantDesc.Init` when
-an overlay was actually loaded. JP-only `tt_005/006` remain PS1 `INCLUDE_ASM`
-and are not linked (the guard keeps them from crashing if selected).
+`tt_000..tt_006` in the PsyZ static module registry (`patches/psyz/0018`);
+`tt_005/006` (Sprite/Pixie, Nose Devil) are cherry-picked from upstream
+`origin/master` (patch `0066`, completed C decomp) with their JP voice enum
+values added to `include/sfx.h`. `sim_pc.c`'s familiar bank table now has all
+seven servant bank pairs and correct SD_* lengths; `InitializeServant` only
+calls `g_ServantDesc.Init` when an overlay was actually loaded.

@@ -1,6 +1,6 @@
 --- a/psyz/src/platform/3ds/3ds_module.c
 +++ b/psyz/src/platform/3ds/3ds_module.c
-@@ -90,6 +90,16 @@
+@@ -90,6 +90,20 @@
  extern void RPRS_ModuleStop(void) __attribute__((weak));
  extern void RGDN_ModuleStop(void) __attribute__((weak));
  extern void PRS_ModuleStop(void) __attribute__((weak));
@@ -14,10 +14,14 @@
 +extern void TT_003_ModuleStop(void) __attribute__((weak));
 +extern void TT_004_ModuleStart(void* param) __attribute__((weak));
 +extern void TT_004_ModuleStop(void) __attribute__((weak));
++extern void TT_005_ModuleStart(void* param) __attribute__((weak));
++extern void TT_005_ModuleStop(void) __attribute__((weak));
++extern void TT_006_ModuleStart(void* param) __attribute__((weak));
++extern void TT_006_ModuleStop(void) __attribute__((weak));
  
  static const struct {
      const char* name;
-@@ -140,6 +150,11 @@
+@@ -140,6 +154,13 @@
      {"lib", LIB_ModuleStart, LIB_ModuleStop},
      {"no1", NO1_ModuleStart, NO1_ModuleStop},
      {"no0", NO0_ModuleStart, NO0_ModuleStop},
@@ -26,6 +30,8 @@
 +    {"tt_002", TT_002_ModuleStart, TT_002_ModuleStop},
 +    {"tt_003", TT_003_ModuleStart, TT_003_ModuleStop},
 +    {"tt_004", TT_004_ModuleStart, TT_004_ModuleStop},
++    {"tt_005", TT_005_ModuleStart, TT_005_ModuleStop},
++    {"tt_006", TT_006_ModuleStart, TT_006_ModuleStop},
  #include "static_weapon_entries.inc"
  };
  #endif

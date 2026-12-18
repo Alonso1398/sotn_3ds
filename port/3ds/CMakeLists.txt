@@ -283,6 +283,17 @@ set(SOTN3DS_SERVANT_RENAMES
     CheckAllEntitiesValid CheckEntityValid CreateEventEntity
     IsMovementAllowed ProcessEvent ProcessSfxState SearchForEntityInRange
     ServantUnk0 ServantUpdateAnim StepAngleTowards
+    CheckForValidAbility CreateEventEntity_Local DestroyEntityPassthrough
+    SelectAnimationFrame UpdateEntitySetRoomSpecialState UpdateEventAttack
+    UpdateServantBasicAttack UpdateServantOfferHint UpdateServantPressSwitch
+    UpdateServantSpecialAttack UpdateServantUseAntivenom
+    UpdateServantUseElementalResist UpdateServantUseHammer
+    UpdateServantUseLifeApple UpdateServantUsePotion UpdateServantUseUncurse
+    UpdateSubEntityUseItem UpdateSubEntityUseLifeApple UpdateSubEntityWings
+    UpdateSubentitySwitch UpdateServantSitOnShoulder
+    g_SfxEventRandomizer g_SfxRandomizerHammerResist
+    D_us_80172600 D_us_80172608 D_us_80172610 D_us_80172618 D_us_8017262C
+    D_us_80172640 D_us_80172654 D_us_80172660 D_us_801729A0
 )
 function(sotn3ds_add_servant id)
     set(srcs ${ARGN})
@@ -330,6 +341,20 @@ sotn3ds_add_servant(004
     src/servant/tt_004/servant_common.c
     src/servant/tt_004/sword.c
     src/pc/servants/servant_004.c
+)
+sotn3ds_add_servant(005
+    src/servant/tt_005/init.c
+    src/servant/tt_005/sprite.c
+    src/servant/tt_005/sprite_clutdata.c
+    src/servant/tt_005/sprite_spriteparts.c
+    src/pc/servants/servant_005.c
+)
+sotn3ds_add_servant(006
+    src/servant/tt_006/init.c
+    src/servant/tt_006/nosedevil.c
+    src/servant/tt_006/nosedevil_spriteparts.c
+    src/servant/tt_006/servant_clutdata.c
+    src/pc/servants/servant_006.c
 )
 
 target_include_directories(sotn3ds-game PRIVATE
