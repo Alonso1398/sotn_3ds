@@ -57,6 +57,10 @@ set(SOTN3DS_STAGE_SRC_GDN "${UPSTREAM_DIR}/mods/sotn-ultimate/src/garden/gdn")
 set(SOTN3DS_STAGE_SRC_RGDN "${UPSTREAM_DIR}/mods/sotn-ultimate/src/garden/rgdn")
 set(SOTN3DS_STAGE_SRC_PRS "${UPSTREAM_DIR}/mods/sotn-ultimate/src/prison/prs")
 set(SOTN3DS_STAGE_SRC_RPRS "${UPSTREAM_DIR}/mods/sotn-ultimate/src/prison/rprs")
+set(SOTN3DS_STAGE_SRC_BO1 "${UPSTREAM_DIR}/src/boss/bo1")
+set(SOTN3DS_STAGE_SRC_RBO0 "${UPSTREAM_DIR}/src/boss/rbo0")
+set(SOTN3DS_STAGE_SRC_RBO3 "${UPSTREAM_DIR}/src/boss/rbo3")
+set(SOTN3DS_STAGE_SRC_RBO4 "${UPSTREAM_DIR}/src/boss/rbo4")
 
 set(SOTN3DS_LINKED_STAGES
     SEL
@@ -92,6 +96,13 @@ set(SOTN3DS_LINKED_STAGES
     RWRP
     CEN
     RNO3
+)
+
+set(SOTN3DS_LINKED_BOSSES
+    BO1
+    RBO0
+    RBO3
+    RBO4
 )
 
 add_executable(sotn3ds-game
@@ -257,6 +268,10 @@ set_property(SOURCE "source/lba_char_sd.c"
 # with its own symbol-renaming definitions, so only the listed ones are built.
 foreach(stage ${SOTN3DS_LINKED_STAGES})
     target_sources(sotn3ds-game PRIVATE ${GAME_SOURCE_FILES_STAGE_${stage}})
+endforeach()
+
+foreach(boss ${SOTN3DS_LINKED_BOSSES})
+    target_sources(sotn3ds-game PRIVATE ${GAME_SOURCE_FILES_BOSS_${boss}})
 endforeach()
 
 # Alucard's familiars (servant overlays tt_000..tt_004: Bat, Ghost, Faerie,
@@ -460,6 +475,29 @@ foreach(stage ${SOTN3DS_LINKED_STAGES})
             set_property(SOURCE ${src} APPEND PROPERTY INCLUDE_DIRECTORIES
                 "${REPO}/src/st/st0")
         endif()
+    endforeach()
+endforeach()
+
+# Boss overlays use the same per-module renaming/registry mechanism; their
+# sources live under src/boss/<name> rather than src/st/<name>.
+foreach(stage ${SOTN3DS_LINKED_BOSSES})
+    string(TOLOWER "${stage}" stage_dir)
+    foreach(src ${GAME_SOURCE_FILES_BOSS_${stage}})
+        set(defs "")
+        foreach(sym ${STAGE_DUP_SYMS})
+            list(APPEND defs "${sym}=${stage}_${sym}")
+        endforeach()
+        list(APPEND defs
+            "Psyz_ModuleStart=${stage}_ModuleStart"
+            "Psyz_ModuleStop=${stage}_ModuleStop")
+        set_property(SOURCE ${src} APPEND PROPERTY COMPILE_DEFINITIONS ${defs})
+        if(DEFINED SOTN3DS_STAGE_SRC_${stage})
+            set(stage_src_dir "${SOTN3DS_STAGE_SRC_${stage}}")
+        else()
+            set(stage_src_dir "${REPO}/src/boss/${stage_dir}")
+        endif()
+        set_property(SOURCE ${src} APPEND PROPERTY INCLUDE_DIRECTORIES
+            "${stage_src_dir}")
     endforeach()
 endforeach()
 

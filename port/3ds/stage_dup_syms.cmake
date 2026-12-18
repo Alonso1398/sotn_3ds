@@ -34,6 +34,7 @@ set(STAGE_DUP_SYMS
     CreateEntityWhenInVerticalRange
     EntityBackgroundBlock
     EntityBigRedFireball
+    EntityCoffin
     EntityCutscene
     EntityDamageDisplay
     EntityDummy
@@ -678,6 +679,7 @@ set(STAGE_DUP_SYMS
     g_KillerFishDeathPuffAnim
     g_KillerFishDeathPuffPositions
     g_StageOverlay
+    g_BossOverlay
     g_bossDoorsLocked
     gfx_axe_knight_1
     gfx_axe_knight_2
@@ -756,4 +758,6 @@ set(STAGE_DUP_SYMS
     pal_frozen_half
     pal_salome
     pal_skeleton
+    g_BossMgrState
+    g_EInitBossDoor
 )
