@@ -111,6 +111,9 @@ add_executable(sotn3ds-game
     # own ModCharSdLocs(): src/dra/cd.c, which has them on the PlayStation, is
     # not compiled here.
     source/lba_char_sd.c
+    # PSP Maria's mar2.c glue (voice-id mapping, two-subweapon HUD/state,
+    # PSP item-drop frames, Circle swap) for the static build.
+    source/maria_psp_glue.c
     # The Richter/Maria pause menu's drawing (see charmenu_native.c): compiled
     # in because the mod ships it as a PS1 overlay only to save PS1 RAM.
     "${UPSTREAM_DIR}/mods/sotn-ultimate/src/menu/charmenu.c"
@@ -261,7 +264,10 @@ target_include_directories(sotn3ds-game PRIVATE
     "${UPSTREAM_DIR}/src/pc"
     "${UPSTREAM_DIR}/src/pc/3rd"
     "${UPSTREAM_DIR}/src/st"
+    "${UPSTREAM_DIR}/src/maria"
     "${UPSTREAM_DIR}/src/weapon"
+    # generated mar2_items.h (PSP Maria's drop frames, see maria_psp_glue.c)
+    "${UPSTREAM_DIR}/mods/sotn-ultimate/src/maria_psp"
     # the mod's CD glue headers: cd_mod_char_sd.h (ModCharSdLocs, see
     # source/lba_char_sd.c) and cd_mod_files.h (the disc layout it needs)
     "${UPSTREAM_DIR}/mods/sotn-ultimate/src/disc"
@@ -368,6 +374,10 @@ if(SOTN3DS_GPU)
     # Playable Maria (the mod offers Saturn and PSP variants in the character
     # select; the player overlay is statically linked like Ric's)
     target_compile_definitions(sotn3ds-game PRIVATE USE_PLAYER_MARIA=1)
+    # src/maria's PSP voice ids 0x8E6..0x8F5 need MarPlaySfx() (in
+    # source/maria_psp_glue.c) - without it MARIA_PLAY_SFX calls PlaySfx()
+    # with ids the PS1 sound table does not have, so her voices are silent.
+    target_compile_definitions(sotn3ds-game PRIVATE MARIA_SFX_MOD=1)
     if(SOTN3DS_GPU_PERF)
         target_compile_definitions(sotn3ds-game PRIVATE SOTN3DS_GPU_PERF)
     endif()

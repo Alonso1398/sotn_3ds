@@ -594,3 +594,35 @@ parts under SOTN3DS), point `MARIA_player` (`src/maria/pl_header.c`) at
 `mar2_items.h` (already emitted by `gen_mar2_items.py` in the pipeline).
 This fixes voices, subweapon HUD/item-drop variants and Circle toggle
 together. The JP dub edge case (`JP_SD.BIN` clips) remains separate.
+
+### FIX BUILT (2026-12-18): `dist/SOTN3DSGPU-v15-MariaPSP.3dsx`, md5 `c4eb00dce656`
+
+- `port/3ds/source/maria_psp_glue.c` ports the mar2.c glue for the static
+  build: `MarPlaySfx` (PSP voices `0x8E6..0x8F5` -> Richter vab-1 slots
+  `0x6F9..0x708` from `MARIA2_SD.BIN`), `g_Mar2SubwpnIcons` (her 9-entry
+  HUD icon table), `g_ModMar2HudIcons` (second/dim HUD icon + 10-frame swap
+  animation), `Mar2InitItemFrames` (PSP item-drop frames from generated
+  `mar2_items.h`), the two-subweapon slot layout (`MOD_FLAG_MARIA_SUB2`,
+  `g_Status.D_80097C40`), and real `PadReadPSP`/`func_psp_090E4C58`/`C18`/
+  `C68` (Circle swap).
+- `src/maria/pl_header.c` (`MARIA_player` under `SOTN3DS`) now points at
+  `MarPsxInit/MarPsxMain/MarPsxUpdate`; `src/pc/pl_maria.c` no longer defines
+  the zero stubs on 3DS; both in patch `0062-maria-psp-glue.patch`.
+- `port/3ds/CMakeLists.txt` adds the glue source, `MARIA_SFX_MOD=1` for the
+  3DS target, and the `src/maria` + `mods/sotn-ultimate/src/maria_psp` include
+  dirs (the latter for generated `mar2_items.h`; same prerequisite as
+  build_mar2.sh / `gen_mar2_items.py`).
+- Parity check also exposed that `build/upstream/src/dra/game_handlers.c` was
+  missing two patch-0040 hunks (new-game `InitStatsAndGear(false)` and
+  loading SD_MAR/vab 2 for a Maria game). Restored from the series; parity is
+  now `PARITY OK: 56 patches`.
+- Suspected explanation for the "scrambled ability sprites": `MarLoadGraphics()`
+  uploads PSP `hud_en` and `items_gfx` over the PS1 HUD/item VRAM, while the
+  missing glue left `g_ModSubwpnIcons` pointing at Richter's PS1-coordinate
+  icon table -> the HUD subweapon icon samples the PSP sheet at the wrong
+  coordinates, showing pieces of the real icon. The glue installs the PSP
+  coordinate table (plus the second HUD icon), and item drops use the PSP
+  frame table. If any *world* ability sprite is still scrambled after this
+  build, that is a separate render-path issue; check which entity/attack.
+- Not in this fix: PSP Maria's JP dub clips (`JP_SD.BIN` only) remain a
+  Saturn-bank fallback.

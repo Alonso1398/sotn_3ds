@@ -435,3 +435,11 @@ It reads `build/upstream/disks/us/ST/<ST>/<ST>.BIN` (or `disks/us-retail` if
 `src/st/<st>/gen/palette_def.h`, `palette_data.h` and `<st>_pal_*.h`. Run it
 after a `tools/bootstrap.py --clean`, alongside the other generated asset
 headers.
+
+## Generated headers for 3DS source builds
+
+Besides the mod headers (`mod_*.h`), `src/maria/gen/*` and
+`mods/sotn-ultimate/src/maria_psp/mar2_items.h` come from the SOTN Ultimate
+pipeline output (`gen_mar2_items.py` reads the PSP `dra.bin`). `maria_psp_glue.c`
+includes `mar2_items.h`, matching `build_mar2.sh`'s prerequisite; the shipped
+`.3dsx`/`.cia` release does not need these on SD.

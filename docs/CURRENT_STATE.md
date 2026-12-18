@@ -237,15 +237,23 @@ cache, decode-on-use preserved), player sprite shake regression corrected.
 semi-transparency work — no longer open.
 
 **Open issues (2026-12-18):**
-- **PSP Maria voices silent** (root cause found, not fixed): the 3DS static
-  build compiles `src/maria` without the `mods/sotn-ultimate/src/maria_psp/mar2.c`
-  glue and without `-DMARIA_SFX_MOD`, so `MARIA_PLAY_SFX` expands to plain
-  `PlaySfx()` with PSP voice ids `0x8E6..0x8F5` (PS1 sound table has no such
-  ids -> no sound). Missing mar2.c glue also means her subweapon HUD icon
-  table (`g_ModSubwpnIcons`), extra HUD sprite hook (`g_ModMar2HudIcons`),
-  item-drop frame table, and the two-subweapon slot state are absent; the
-  `PadReadPSP`/`func_psp_090E4C58`/`C18`/`C68` stubs in `src/pc/pl_maria.c`
-  make Circle do nothing. See docs/MARIA_RESEARCH.md.
+- **PSP Maria voices/HUD/Circle** (fix built, awaiting hardware test:
+  `dist/SOTN3DSGPU-v15-MariaPSP.3dsx`, md5 `c4eb00dce656`, patch 0062):
+  the 3DS static build compiled `src/maria` without the
+  `mods/sotn-ultimate/src/maria_psp/mar2.c` glue and without
+  `-DMARIA_SFX_MOD`, so `MARIA_PLAY_SFX` expanded to plain `PlaySfx()` with
+  PSP voice ids `0x8E6..0x8F5` (PS1 sound table has no such ids -> voices
+  silent). Missing glue also left her HUD icon table (`g_ModSubwpnIcons`)
+  unset while `MarLoadGraphics()` loads PSP `hud_en`/`items_gfx` over the
+  PS1 art -> her HUD subweapon icon sampled wrong coordinates (pieces of the
+  real art = scrambled-looking icon); no `g_ModMar2HudIcons` second-slot
+  sprite/swap animation; no item-drop frames; no two-subweapon slot state;
+  `pl_maria.c` stubs made Circle a no-op. Ported the glue into
+  `port/3ds/source/maria_psp_glue.c`, enabled `MARIA_SFX_MOD=1`, and pointed
+  `MARIA_player` at `MarPsxInit/Main/Update` (patch 0062). See
+  docs/MARIA_RESEARCH.md. Also `verify_patches.sh` caught two patch-0040
+  hunks missing from `build/upstream/src/dra/game_handlers.c` (InitStatsAndGear
+  + SD_MAR vab2 load for Maria); restored to match the series (parity 56).
 - **Red door glow animation not rendered** (user report, not yet diagnosed):
   doors transition/open correctly but the glow/sparkle animation does not
   draw. Likely a missing prim/animation path (e.g. `DRAW_*`/blend or entity
