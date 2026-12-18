@@ -1098,8 +1098,8 @@ patches) adds **RNO3**, **RGDN**, **RPRS**, **RARE** and boss overlays
   (`0070`), overlay registry missing the disc names `TE3`/`TE4` (psyz
   `0020`), and `sim_pc.c` asking for nonexistent `ST/TE3/SD_ZTE3.VH` and
   `ST/TE4/SD_ZTE4.VH` instead of the built `SD_ZKTE3`/`SD_ZKTE4` banks
-  (`0071`). Retest build `dist/SOTN3DSGPU-v15-RGDNRPRSFix2.3dsx` md5
-  `f537b224f9fc`.
+  (`0071`). Hardware-confirmed and **promoted to stable** as
+  `dist/SOTN3DSGPU.3dsx`, md5 `f537b224f9fc` (65 sotn / 19 psyz patches).
 
 ### Boss overlay identities
 

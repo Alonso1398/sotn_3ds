@@ -282,3 +282,8 @@ calls `g_ServantDesc.Init` when an overlay was actually loaded.
 **Status (2026-12-18):** hardware-confirmed — all seven familiars (Bat, Ghost,
 Faerie, Demon, Sword, Sprite/Pixie, Nose Devil) work; stable promoted to
 `a17bd55fa7d1`.
+
+**Status (2026-12-18):** stage/boss linking batch hardware-confirmed and
+promoted to stable `f537b224f9fc` (65 SOTN patches, 19 psyz patches):
+RNO3, RGDN, RPRS, RARE and boss overlays BO1/RBO0/RBO3/RBO4.
+

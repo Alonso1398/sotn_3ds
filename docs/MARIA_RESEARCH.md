@@ -676,3 +676,21 @@ stale `g_SimVabId` or leave SPU voice state/partial bodies behind. Next: log
 `LoadFileSim` 0x8002..0x8005 / `SsVabOpenHeadSticky` / `SsVabTransBodyPartly`
 ids+addresses and trace which `PlaySfx` ids (and resolved vab/prog) sound
 wrong on the Saturn switch. Keep as a separate post-stable fix.
+
+## 2026-12-18 — cross-character Maria voice/SFX carryover (both directions)
+
+Field reports on the stable `f537b224f9fc` build:
+
+1. **PSP Maria -> Saturn Maria:** after playing as PSP Maria then switching
+   to Saturn Maria, some voices sound weird.
+2. **Saturn Maria -> PSP Maria (new):** dying as Saturn Maria and then
+   starting/playing as PSP Maria carries over some Saturn Maria SFX to PSP
+   Maria.
+
+This is symmetric state leakage between the two Maria player variants, not a
+one-way PSP bank problem. The likely shared seam is the sim VAB slots 1/2
+(`aPbav_0/1`) / `g_SimVabId` and partial `SsVabTransBodyPartly` reload state
+when the player or character changes (including death/respawn). Parked as a
+combined investigation: trace `VH`/`VB` loads and `PlaySfx` ids across both
+transition directions before changing the loader.
+

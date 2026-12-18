@@ -222,19 +222,19 @@ stable.
 ### 2026-12-18 — issue register refresh (read this first for open work)
 
 **Stable (2026-12-18):** `dist/SOTN3DSGPU.3dsx` =
-`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`a17bd55fa7d1`** (60 patches; promoted
-from `SOTN3DSGPU-v15-JPFamiliars.3dsx`; hardware-verified RNO0 layer-table +
-Nova Skeleton + all seven Alucard familiars including Sprite/Pixie and Nose
-Devil; includes PSP Maria/full stable lineage). Supersedes
-`e7249e1fa2e4` (58 patches), `31325da5eb14` (57) and `503a04c35d9e` (56).
+`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`f537b224f9fc`** (65 sotn patches,
+19 psyz patches; promoted from `SOTN3DSGPU-v15-RGDNRPRSFix2.3dsx`;
+hardware-confirmed RNO3/GDN/RGDN/PRS/RPRS/RARE and boss overlays BO1/RBO0/
+RBO3/RBO4; includes all previous stable lineage through JP familiars and PSP
+Maria). Supersedes `a17bd55fa7d1` (60 patches), `e7249e1fa2e4` (58 patches),
+`31325da5eb14` (57) and `503a04c35d9e` (56).
 
-**Test build (2026-12-18, awaiting hardware retest):**
-`dist/SOTN3DSGPU-v15-RGDNRPRSFix2.3dsx`, md5 **`f537b224f9fc`** (65 sotn
-patches, 19 psyz patches). Adds linked **RNO3** (Reverse Entrance), **RGDN**
-(Hell Garden), **RPRS** (Soul Prison), **RARE** (Reverse Colosseum) and boss
-overlays **BO1** (Granfaloon/Legion), **RBO0** (Fake Trevor/Grant/Sypha),
-**RBO3** (Medusa), **RBO4** (The Creature); RARE assets are generated from
-the user's disc via its `config/assets.us.yaml` segments.
+**Added in the stable promotion (2026-12-18):**
+Linked **RNO3** (Reverse Entrance), **RGDN** (Hell Garden), **RPRS** (Soul
+Prison), **RARE** (Reverse Colosseum) and boss overlays **BO1**
+(Granfaloon/Legion), **RBO0** (Fake Trevor/Grant/Sypha), **RBO3** (Medusa),
+**RBO4** (The Creature); RARE assets are generated from the user's disc via
+its `config/assets.us.yaml` segments.
 - **RGDN/RPRS black screen at ~1 fps** (user report on first `NoPickLinks`
   test; reproduced in Azahar): three separate bugs in the new links:
   1. `stage_rgdn.c`/`stage_rprs.c` wrappers copied the overlay but never
@@ -289,12 +289,14 @@ semi-transparency work — no longer open.
   work (confirmed by user).
 
 **Open issues (next work):**
-- **PSP Maria -> Saturn Maria voice/sound corruption** (user report
+- **PSP Maria <-> Saturn Maria voice/sound corruption** (user reports
   2026-12-18, not diagnosed): after playing PSP Maria then switching to
-  Saturn Maria, some voices sound weird. Suspects: VAB slots 1/2 loaded from
+  Saturn Maria, some voices sound weird; the **opposite direction also
+  happens** — dying as Saturn Maria then playing as PSP Maria carries over
+  some Saturn Maria SFX to PSP Maria. Suspects: VAB slots 1/2 loaded from
   `MARIA2_SD.BIN` vs `MARIA_SD*` (`aPbav_0/1`, stale `g_SimVabId`, or partial
-  `SsVabTransBodyPartly` state across character changes). Next: trace
-  VH/VB loads + PlaySfx ids.
+  `SsVabTransBodyPartly` state across character death/switches). Next: trace
+  VH/VB loads + PlaySfx ids in both directions.
 - **PSP Maria JP dub clips** (`JP_SD.BIN` only; PSP Maria JP falls back to
   the Saturn bank).
 - **Red door glow animation not rendered** (user report, not diagnosed):
