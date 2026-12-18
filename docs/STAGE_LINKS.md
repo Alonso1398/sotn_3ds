@@ -1049,5 +1049,5 @@ calling `UnkPolyFunc2(prim)`, which writes `prim->next->...`
 allocated 2 primitives only under `VERSION_PSP` and 1 otherwise, but
 `UnkPolyFunc2` always needs two. Upstream master guards it with
 `#if defined(VERSION_PSP) || defined(FIX_UB)`; restored that guard in patch
-`0064-nova-skeleton-fix-ub.patch` (VERSION_PC defines FIX_UB). Test build
-`dist/SOTN3DSGPU-v15-NovaFix.3dsx`, md5 `e7249e1fa2e4`.
+`0064-nova-skeleton-fix-ub.patch` (VERSION_PC defines FIX_UB). Promoted to
+stable as `dist/SOTN3DSGPU.3dsx`, md5 `e7249e1fa2e4`; hardware-confirmed.
