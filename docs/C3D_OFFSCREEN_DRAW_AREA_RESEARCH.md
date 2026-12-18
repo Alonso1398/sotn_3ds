@@ -70,7 +70,6 @@ the screen viewport:
 
 ## Still open / not covered
 
-- Wolf HUD duplicate shares the exact afterimage `isbg` path, so it is expected
-  to be fixed too; hardware confirmation for wolf form specifically was not
-  separately reported.
+- Wolf HUD duplicate shares the exact afterimage `isbg` path — user confirmed
+  on hardware that wolf transformation is fixed as well (2026-12-18).
 - Olrox's Quarters big room (NO2) full-black render is a separate open issue.

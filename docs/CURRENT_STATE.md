@@ -322,13 +322,24 @@ semi-transparency work — no longer open.
   VH/VB loads + PlaySfx ids in both directions.
 - **PSP Maria JP dub clips** (`JP_SD.BIN` only; PSP Maria JP falls back to
   the Saturn bank).
+- **Wolf transformation / Wolf Rush player invisible** (hardware report
+  2026-12-18 on stable `e438b6565321`, not diagnosed): during the wolf
+  transformation animation Alucard is briefly invisible until the transformation
+  finishes (then the wolf is visible); using Wolf Rush (Down, Forward, Square)
+  makes him invisible during the rush as well — likely the same player draw
+  path/palette. Needs repro stage/room, whether the afterimage silhouette/HUD
+  is visible, and whether old stable `8746345661c8` shows it too.
+- **Richter arms invisible while standing on stairs** (hardware report
+  2026-12-18 on stable `e438b6565321`, not diagnosed): when Richter stands on
+  a stair, his arms disappear; "not terrible, just funny". Needs stage/room,
+  stair slope/direction, Richter mode (Saturn vs PSP), and a photo if handy.
 - **Red door glow animation not rendered** (user report, not diagnosed):
   doors transition/open correctly but the glow/sparkle animation is absent.
   Check the red-door primitive/animation draw path and drawMode/blend.
-- **Wolf transformation HUD duplicates — likely fixed, confirm on hardware**:
-  wolf form uses the same afterimage `DR_ENV` `isbg=1` offscreen area that
-  caused the Alucard walking black square, so the OffscreenClip fix should
-  cover it; wolf form specifically was not separately reported after the fix.
+- **Wolf transformation HUD duplicates — FIXED (hardware-confirmed)**: wolf
+  form used the same afterimage `DR_ENV` `isbg=1` offscreen area as the
+  Alucard walking black square; confirmed fixed by the OffscreenClip change on
+  stable `e438b6565321`.
 - **Olrox's Quarters big room (regular castle, NO2) renders completely black**
   (user report 2026-12-18, not diagnosed): tested with Maria; this is the big
   room that renders a 3D background (probably the largest room in Olrox's
