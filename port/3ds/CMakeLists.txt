@@ -258,6 +258,80 @@ foreach(stage ${SOTN3DS_LINKED_STAGES})
     target_sources(sotn3ds-game PRIVATE ${GAME_SOURCE_FILES_STAGE_${stage}})
 endforeach()
 
+# Alucard's familiars (servant overlays tt_000..tt_004: Bat, Ghost, Faerie,
+# Demon, Sword). The PC target loads them as separate overlays via
+# Psyz_ModuleOpen from HandleServantPrg; on 3DS they are statically linked and
+# registered in 3ds_module.c. Each module defines overlapping helper names
+# (ServantInit/UpdateServantDefault/shared data), so prefix them per module.
+set(SOTN3DS_SERVANT_RENAMES
+    ServantInit
+    UpdateServantDefault
+    DestroyServantEntity
+    ExecuteAbilityInitialize
+    UpdateServantAdditionalInit
+    UpdateServantSfxPassthrough
+    g_ServantClut
+    g_ServantSpriteParts
+    D_801700C8 D_801700E4 D_80170100 D_8017011C D_80170138 D_80170154
+    D_80170170 D_8017018C D_801701A8 D_801701C4 D_801701E0 D_801701FC
+    D_80170218 D_80170234 D_80170250 D_8017026C D_80170288 D_801702A4
+    D_801702C0 D_801702DC D_801702F8 D_80170314 D_80170330 D_8017034C
+    D_80170368 D_80170384 D_801703A0 D_801703BC D_801703D8 D_801703F4
+    D_80170410 D_8017042C
+    # common helper functions defined in included headers
+    AccumulateTowardZero CalculateAngleToEntity CalculateDistance
+    CheckAllEntitiesValid CheckEntityValid CreateEventEntity
+    IsMovementAllowed ProcessEvent ProcessSfxState SearchForEntityInRange
+    ServantUnk0 ServantUpdateAnim StepAngleTowards
+)
+function(sotn3ds_add_servant id)
+    set(srcs ${ARGN})
+    set(defs
+        "Psyz_ModuleStart=TT_${id}_ModuleStart"
+        "Psyz_ModuleStop=TT_${id}_ModuleStop")
+    foreach(sym ${SOTN3DS_SERVANT_RENAMES})
+        list(APPEND defs "${sym}=TT${id}_${sym}")
+    endforeach()
+    foreach(src ${srcs})
+        target_sources(sotn3ds-game PRIVATE "${UPSTREAM_DIR}/${src}")
+        set_property(SOURCE "${UPSTREAM_DIR}/${src}" APPEND PROPERTY COMPILE_DEFINITIONS ${defs})
+    endforeach()
+endfunction()
+
+sotn3ds_add_servant(000
+    src/servant/tt_000/init.c
+    src/servant/tt_000/bat.c
+    src/servant/tt_000/servant_clutdata.c
+    src/servant/tt_000/servant_spriteparts.c
+    src/pc/servants/servant_000.c
+)
+sotn3ds_add_servant(001
+    src/servant/tt_001/init.c
+    src/servant/tt_001/ghost.c
+    src/servant/tt_001/servant_clutdata.c
+    src/servant/tt_001/servant_spriteparts.c
+    src/pc/servants/servant_001.c
+)
+sotn3ds_add_servant(002
+    src/servant/tt_002/init.c
+    src/servant/tt_002/faerie.c
+    src/servant/tt_002/faerie_spriteparts.c
+    src/pc/servants/servant_002.c
+)
+sotn3ds_add_servant(003
+    src/servant/tt_003/init.c
+    src/servant/tt_003/demon.c
+    src/servant/tt_003/demon_spriteparts.c
+    src/pc/servants/servant_003.c
+)
+sotn3ds_add_servant(004
+    src/servant/tt_004/init.c
+    src/servant/tt_004/servant_clutdata.c
+    src/servant/tt_004/servant_common.c
+    src/servant/tt_004/sword.c
+    src/pc/servants/servant_004.c
+)
+
 target_include_directories(sotn3ds-game PRIVATE
     "${UPSTREAM_DIR}/include"
     "${UPSTREAM_DIR}/src/dra"

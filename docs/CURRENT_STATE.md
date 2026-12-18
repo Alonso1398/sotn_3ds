@@ -263,6 +263,29 @@ semi-transparency work — no longer open.
   it allocated 1, but `UnkPolyFunc2` always uses `prim->next`. Restored
   upstream master's `#if defined(VERSION_PSP) || defined(FIX_UB)` guard so
   `EntityNovaSkeleton` allocates 2 primitives.
+- **Alucard familiar activation pause-resume crash/freeze** (`crash_dump_00000005.dmp`):
+  diagnosed and fixed in test build `dist/SOTN3DSGPU-v15-FamiliarFix.3dsx`,
+  md5 `071e23c74545`, awaiting hardware test. Two causes:
+  1. `InitializeServant()` called `g_ServantDesc.Init(mode)` with `g_ServantDesc`
+     empty: the PC target loads `tt_000..tt_004` as separate overlays via
+     `HandleServantPrg()`/`LoadServantOverlay()`, but the 3DS static build never
+     linked the servant modules or registered `tt_000..tt_004` in
+     `3ds_module.c` -> NULL call / prefetch abort (Bat dump: `pc=0x0`,
+     `lr=0x5219fc` in `MenuHandle`).
+  2. `src/pc/sim_pc.c`'s `D_800A036C` familiar bank table only had Bat/Ghost/
+     Faerie entries (12), so `func_800E6250()`'s
+     `while (LOADFILESIM_PSPALT(...))` spun forever on an out-of-range
+     Demon/Sword familiar VH/VB (failed load returns -1, truthy) -> black
+     screen/whole-3DS freeze; Faerie bank lengths were also using the wrong
+     TUKA2 constants.
+  Fix (patch `0065` + psyz `0018` + port CMake/gte compat): link the complete
+  `src/servant/tt_000..tt_004` modules (Bat/Ghost/Faerie/Demon/Sword), prefix
+  their overlapping globals/helpers per module, add `servant_003/004`
+  wrappers, register all five in `3ds_module.c`, expand `D_800A036C` with
+  DEVIL/SWORD/FAIR2/DEVI2 entries and correct SD_* lengths, fix tt_003's
+  static forward declarations, implement `CompMatrix`/`gte_stdp` for Sword,
+  and guard `InitializeServant` against an unavailable overlay (JP-only
+  tt_005/006 sources are still PS1 asm and not linked).
 - **PSP Maria -> Saturn Maria sound/voice corruption** (user report
   2026-12-18, not diagnosed): after playing PSP Maria and then starting /
   switching to Saturn Maria, some voices sound weird ("sound corruption").

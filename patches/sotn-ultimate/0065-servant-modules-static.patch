@@ -1,0 +1,131 @@
+--- a/src/servant/tt_003/demon.c
++++ b/src/servant/tt_003/demon.c
+@@ -17,7 +17,8 @@
+ extern s16 D_092F2810[];
+ #define buggyPtr D_092F2810
+ #else
+-extern ServantEvent g_Events[];
++static ServantEvent g_Events[];
++static s32 g_PlaySfxStep;
+ #define buggyPtr ((s16*)g_Events)
+ #endif
+ 
+--- a/src/servant/tt_003/demon.h
++++ b/src/servant/tt_003/demon.h
+@@ -35,7 +35,6 @@
+     s32 abilityId;
+ } DemonAttackInfo;
+ 
+-extern s32 g_PlaySfxStep;
+ extern SpriteParts* g_DemonSpriteParts[];
+ 
+ #endif
+--- a/src/pc/sim_pc.c
++++ b/src/pc/sim_pc.c
+@@ -97,14 +97,62 @@
+     {
+         "SERVANT/SD_FAIRY.VH",
+         aPbav_1,
+-        SD_TUKA2_VH_LEN,
++        SD_TUKA1_VH_LEN,
+         SIM_VH,
+     },
+     {
+         "SERVANT/SD_FAIRY.VB",
+         D_80280000,
++        SD_TUKA1_VB_LEN,
++        SIM_VB,
++    },
++    {
++        "SERVANT/SD_DEVIL.VH",
++        aPbav_1,
++        SD_KOA1_VH_LEN,
++        SIM_VH,
++    },
++    {
++        "SERVANT/SD_DEVIL.VB",
++        D_80280000,
++        SD_KOA1_VB_LEN,
++        SIM_VB,
++    },
++    {
++        "SERVANT/SD_SWORD.VH",
++        aPbav_1,
++        SD_MAK_VH_LEN,
++        SIM_VH,
++    },
++    {
++        "SERVANT/SD_SWORD.VB",
++        D_80280000,
++        SD_MAK_VB_LEN,
++        SIM_VB,
++    },
++    {
++        "SERVANT/SD_FAIR2.VH",
++        aPbav_1,
++        SD_TUKA2_VH_LEN,
++        SIM_VH,
++    },
++    {
++        "SERVANT/SD_FAIR2.VB",
++        D_80280000,
+         SD_TUKA2_VB_LEN,
+         SIM_VB,
++    },
++    {
++        "SERVANT/SD_DEVI2.VH",
++        aPbav_1,
++        SD_KOA2_VH_LEN,
++        SIM_VH,
++    },
++    {
++        "SERVANT/SD_DEVI2.VB",
++        D_80280000,
++        SD_KOA2_VB_LEN,
++        SIM_VB,
+     }};
+ 
+ const char* D_800A04AC[] = {
+--- a/src/dra/game_handlers.c
++++ b/src/dra/game_handlers.c
+@@ -1330,7 +1330,7 @@
+ }
+ 
+ void InitializeServant(InitializeMode mode) {
+-    if (g_Servant != 0) {
++    if (g_Servant != 0 && g_ServantDesc.Init != NULL) {
+         g_ServantDesc.Init(mode);
+     }
+ }
+--- /dev/null
++++ b/src/pc/servants/servant_003.c
+@@ -0,0 +1,13 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include <psyz/module.h>
++#include "../../servant/tt_003/demon.h"
++#include "../stages/overlay.h"
++#include <string.h>
++
++extern ServantDesc demon_ServantDesc;
++void Psyz_ModuleStart(void* param) {
++    ServantDesc* o = param;
++    memcpy(o, &demon_ServantDesc, sizeof(ServantDesc));
++}
++
++void Psyz_ModuleStop(void) {}
+--- /dev/null
++++ b/src/pc/servants/servant_004.c
+@@ -0,0 +1,13 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include <psyz/module.h>
++#include "../../servant/tt_004/sword.h"
++#include "../stages/overlay.h"
++#include <string.h>
++
++extern ServantDesc sword_ServantDesc;
++void Psyz_ModuleStart(void* param) {
++    ServantDesc* o = param;
++    memcpy(o, &sword_ServantDesc, sizeof(ServantDesc));
++}
++
++void Psyz_ModuleStop(void) {}

@@ -1,0 +1,50 @@
+--- a/psyz/src/platform/3ds/3ds_module.c
++++ b/psyz/src/platform/3ds/3ds_module.c
+@@ -90,6 +90,16 @@
+ extern void RPRS_ModuleStop(void) __attribute__((weak));
+ extern void RGDN_ModuleStop(void) __attribute__((weak));
+ extern void PRS_ModuleStop(void) __attribute__((weak));
++extern void TT_000_ModuleStart(void* param) __attribute__((weak));
++extern void TT_000_ModuleStop(void) __attribute__((weak));
++extern void TT_001_ModuleStart(void* param) __attribute__((weak));
++extern void TT_001_ModuleStop(void) __attribute__((weak));
++extern void TT_002_ModuleStart(void* param) __attribute__((weak));
++extern void TT_002_ModuleStop(void) __attribute__((weak));
++extern void TT_003_ModuleStart(void* param) __attribute__((weak));
++extern void TT_003_ModuleStop(void) __attribute__((weak));
++extern void TT_004_ModuleStart(void* param) __attribute__((weak));
++extern void TT_004_ModuleStop(void) __attribute__((weak));
+ 
+ static const struct {
+     const char* name;
+@@ -140,6 +150,11 @@
+     {"lib", LIB_ModuleStart, LIB_ModuleStop},
+     {"no1", NO1_ModuleStart, NO1_ModuleStop},
+     {"no0", NO0_ModuleStart, NO0_ModuleStop},
++    {"tt_000", TT_000_ModuleStart, TT_000_ModuleStop},
++    {"tt_001", TT_001_ModuleStart, TT_001_ModuleStop},
++    {"tt_002", TT_002_ModuleStart, TT_002_ModuleStop},
++    {"tt_003", TT_003_ModuleStart, TT_003_ModuleStop},
++    {"tt_004", TT_004_ModuleStart, TT_004_ModuleStop},
+ #include "static_weapon_entries.inc"
+ };
+ #endif
+--- a/psyz/include/libgte.h
++++ b/psyz/include/libgte.h
+@@ -380,7 +380,7 @@
+  * @param m Pointer to output matrix
+  * @return Pointer to matrix
+  */
+-MATRIX* CompMatrix(SVECTOR* rot, VECTOR* trans, MATRIX* m);
++MATRIX* CompMatrix(MATRIX* m0, MATRIX* m1, MATRIX* m2);
+ 
+ /**
+  * @brief Set geometry offset
+@@ -2199,6 +2199,7 @@
+ #define gte_SetTransVector(r0) SetTransVector(r0)
+ #define gte_rtps() Psyz_GteRtps()
+ #define gte_stsxy(x) Psyz_GteStsxy((unsigned int*)(x))
++void gte_stdp(long* p);
+ #define gte_stszotz(x) Psyz_GteStszotz((unsigned int*)(x))
+ #define gte_stotz(x) Psyz_GteStotz((unsigned int*)(x))
+ #define gte_ldv3(x, y, z) Psyz_GteLdv3(x, y, z)
