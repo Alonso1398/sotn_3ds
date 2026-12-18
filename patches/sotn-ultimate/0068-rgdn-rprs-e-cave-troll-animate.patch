@@ -1,0 +1,22 @@
+diff --git a/mods/sotn-ultimate/src/enemies/e_cave_troll.h b/mods/sotn-ultimate/src/enemies/e_cave_troll.h
+index 2956247..f4bb0fe 100644
+--- a/mods/sotn-ultimate/src/enemies/e_cave_troll.h
++++ b/mods/sotn-ultimate/src/enemies/e_cave_troll.h
+@@ -213,7 +213,7 @@ void EntityCaveTroll(Entity* self) {
+             }
+ 
+         case 1:
+-            if (!AnimateEntity(anim_turn, self, explosion)) {
++            if (!AnimateEntity(anim_turn, self)) {
+                 self->facingLeft ^= 0x1;
+                 self->animCurFrame = 1;
+                 SetSubStep(2);
+@@ -335,7 +335,7 @@ void EntityCaveTroll(Entity* self) {
+             }
+ 
+         case 1:
+-            if (!AnimateEntity(anim_turn, self, explosion)) {
++            if (!AnimateEntity(anim_turn, self)) {
+                 self->facingLeft ^= 0x1;
+                 self->animCurFrame = 1;
+                 SetSubStep(2);

@@ -760,4 +760,43 @@ set(STAGE_DUP_SYMS
     pal_skeleton
     g_BossMgrState
     g_EInitBossDoor
+    EntityBitterfly
+    EntityModSkBreederDebris
+    g_EInitBitterfly
+    g_ModGdnPage0_0
+    g_ModGdnPage0_2
+    g_ModGdnPage0_3
+    g_ModGdnPage0_4
+    g_ModGdnPage0_5
+    g_ModGdnPage0_6
+    g_ModGdnPage0_7
+    g_ModGdnPage1_2
+    g_ModGdnPage1_3
+    g_ModGdnPage1_4
+    g_ModGdnPage1_5
+    g_ModGdnPage1_6
+    g_ModGdnPage1_7
+    g_ModGdnSpritePals
+    g_ModGdn_candles0
+    g_ModGdn_scene0
+    g_ModGdn_scene1
+    g_ModPrsSpritePals
+    g_ModPrs_gargoyles0
+    g_ModPrs_gargoyles1
+    g_ModPrs_objects0
+    g_ModPrs_objects1
+    gdn_tiledef_gdn
+    gdn_tilemap_0
+    gdn_tilemap_1
+    gdn_tilemap_2
+    gdn_tilemap_3
+    gdn_tilemap_4
+    gdn_tilemap_5
+    gdn_tilemap_6
+    gdn_tilemap_7
+    prs_tiledef_prs
+    prs_tilemap_0
+    prs_tilemap_1
+    prs_tilemap_2
+    prs_tilemap_3
 )
