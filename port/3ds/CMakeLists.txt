@@ -91,6 +91,7 @@ set(SOTN3DS_LINKED_STAGES
     DAI
     RWRP
     CEN
+    RNO3
 )
 
 add_executable(sotn3ds-game
