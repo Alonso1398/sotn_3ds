@@ -228,6 +228,14 @@ Nova Skeleton + all seven Alucard familiars including Sprite/Pixie and Nose
 Devil; includes PSP Maria/full stable lineage). Supersedes
 `e7249e1fa2e4` (58 patches), `31325da5eb14` (57) and `503a04c35d9e` (56).
 
+**Test build (2026-12-18, awaiting hardware test):**
+`dist/SOTN3DSGPU-v15-NoPickLinks.3dsx`, md5 **`96997148c998`** (63 sotn
+patches, 19 psyz patches). Adds linked **RNO3** (Reverse Entrance), **RGDN**
+(Hell Garden), **RPRS** (Soul Prison), **RARE** (Reverse Colosseum) and boss
+overlays **BO1** (Granfaloon/Legion), **RBO0** (Fake Trevor/Grant/Sypha),
+**RBO3** (Medusa), **RBO4** (The Creature); RARE assets are now generated
+from the user's disc via its `config/assets.us.yaml` segments.
+
 **Fixed since v1.5 sync:** 8x8 text (`sotn_str`), 12x16 text (own font +
 normalizer), popup strings cut at space, title screen black (removed old
 InitSel direct-NZ0 hook), save-room / objGfxId-0 pause resume
@@ -306,19 +314,25 @@ semi-transparency work — no longer open.
   assets; no transition guard.
 - **Other unlinked stages / data gaps** (tree audit 2026-12-18; split by
   whether upstream master code is needed):
-  - **No master cherry-pick needed (v1.5/source + own disc data + port code):**
-    - **RNO3 (Reverse Entrance)**: complete v1.5 C (46 files, 0 ASM); needs
-      type wiring (`s16**` vs `SpriteParts*`) and `gen/us/palette_def.h` from
-      the disc asset pipeline. Best next stage.
-    - **RARE (Reverse Colosseum)**: identical 29 C files, 0 ASM in v1.5 and
-      master; needs `gen/` generated from the disc + wiring.
-    - **RPRS (Soul Prison) / RGDN (Hell Garden)**: mod inverted twins already
-      in `mods/sotn-ultimate`; wrappers/source lists exist; only blocked on
-      a 3-arg `AnimateEntity` compatibility implementation in the port.
-    - **Boss overlays** **BO1, RBO0, RBO3, RBO4**: complete v1.5 C (0 ASM),
-      gen data and PC wrappers already present; need source-list/CMake and
-      module-registry wiring. **MAR** is also 0 ASM with gen data, but its
-      small PC wrapper (`boss_mar.c`) must be authored first.
+  - **Linked in the 2026-12-18 no-cherry-pick batch (test build above):**
+    - **RNO3 (Reverse Entrance)** — complete v1.5 C (46 files, 0 ASM), type
+      wiring + `gen/us` fixed (patch `0067`).
+    - **RGDN (Hell Garden) / RPRS (Soul Prison)** — mod inverted twins;
+      fixed the two 3-arg `AnimateEntity` decomp leftovers in
+      `e_cave_troll.h` (patch `0068`) + added their duplicate-symbol renames.
+    - **RARE (Reverse Colosseum)** — 29 C files, 0 ASM; added its asset
+      extraction segments to `config/assets.us.yaml`, generated the `gen/`
+      headers from the retail disc, and added the standard wrappers plus
+      `e_red_door_tiles.c` / `background_block_init.c` data (patch `0069`).
+    - **Boss overlays BO1, RBO0, RBO3, RBO4** — complete v1.5 C (0 ASM) +
+      gen data + existing PC wrappers; wired into the static module registry
+      (`patches/psyz/0019`).
+  - **No master cherry-pick needed, still open:**
+    - **MAR** — was incorrectly listed as a boss; it is the **Marble Gallery
+      Clock Room** special overlay, not Maria. v1.5 is not actually complete:
+      `CA94.c`/`cutscene.c` reference missing animation/portrait data and the
+      two portrait rawgfx segments (`0x15F0`, `0x2370`) are skipped in
+      v1.5's asset config, so it needs a small master data/config pick.
   - **Needs master cherry-pick (or replacing remaining ASM manually):**
     - **RNO4 (Reverse Caverns)**: v1.5 has 5 `INCLUDE_ASM` files
       (`e_blue_venus_weed`, `unk_44B0C`, `unk_52ED0`, `unk_58A30`,

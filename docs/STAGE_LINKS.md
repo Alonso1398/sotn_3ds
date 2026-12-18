@@ -9,15 +9,16 @@ Entries in the table: **136**. Linked stages: **24**
 (ARE, CAT, CEN, CHI, DAI, DRE, LIB, MAD, NO0, NO2, NO3, NO4, NP3, NZ0, RCEN, RCHI, RNO0, RNO2, RNZ0, RTOP, RWRP, SEL, ST0, WRP).
 Inbound teleports to **unlinked** stages: **52**.
 
-> **STATUS NOTE (2026-12-17):** this table is the early audit snapshot from
-> when 24 stages were linked. The port now links **32 stages**: the 24 above
-> plus **NZ1, NO1, RCAT, TOP, RNO1, RNZ1, GDN, PRS** (also CEN/DAI included
-> above). Stage palettes are now real for all of them (incl. NO1/NZ1/RNO1/
-> RNZ1/TOP/RCAT - see "RESOLVED (2026-12-17): stage palettes" at the end).
-> The main unlinked destinations left are the **boss overlays** (BO0-BO7,
-> MAR, RBO0-RBO8) and the decomp-data-gap stages (RARE, RLIB, RNO3, RNO4,
-> RDAI, TEK). The rest of this file is a chronological research log; where an
-> older section contradicts the end of the file, the RESOLVED notes win.
+> **STATUS NOTE (2026-12-18, latest):** this table is the early audit snapshot
+> from when 24 stages were linked. The port now links **36 stage modules**
+> (the 24 above + NZ1, NO1, RCAT, TOP, RNO1, RNZ1, GDN, PRS, RNO3, RGDN,
+> RPRS, RARE) and **4 boss overlays** (BO1, RBO0, RBO3, RBO4). Stage palettes
+> are real for all of them (see the RESOLVED notes at the end). Remaining
+> unlinked destinations: boss overlays BO0/BO2/BO3/BO4/BO5/BO6/BO7, MAR
+> (Clock Room; needs master data/config), RBO1/RBO2/RBO5/RBO6/RBO7/RBO8 and
+> stages RLIB, RNO4, RDAI, TEK. The rest of this file is a chronological
+> research log; where an older section contradicts the end, the last notes
+> win.
 
 ## Missing destinations, by number of connections into them
 
@@ -1072,3 +1073,45 @@ Audited v1.5 `src/st` and `src/boss` directly:
   - **BO3/BO5/RBO7**: master 0 ASM; BO0/BO2/BO4/BO6/BO7/RBO1/RBO2/RBO5/
     RBO6/RBO8 still have ASM in master.
 
+## 2026-12-18 — no-cherry-pick batch implemented (test build `NoPickLinks`)
+
+Test build `dist/SOTN3DSGPU-v15-NoPickLinks.3dsx` (63 sotn patches, 19 psyz
+patches) adds **RNO3**, **RGDN**, **RPRS**, **RARE** and boss overlays
+**BO1**, **RBO0**, **RBO3**, **RBO4**. Details:
+
+- **RNO3**: patch `0067` fixes the `s16**`/`SpriteParts*` clash in
+  `header.c` and fills `ModGfxBanksNativeInit` at module start.
+- **RGDN/RPRS**: patch `0068` drops the two trailing `explosion` arguments
+  in the mod's `e_cave_troll.h` (same decomp leftover already fixed in v1.5
+  `rno4/unk_55D5C.c`); many duplicated mod/stage globals were added to
+  `stage_dup_syms.cmake`.
+- **RARE**: patch `0069` adds extraction segments to `config/assets.us.yaml`
+  (from `sotn-assets info`, generated from the retail disc) plus wrappers
+  (`sprite_banks.c`, `palette_def.c`, `graphics_banks.c`, `layers.c`,
+  `tilemaps.c`, `stage_data.c`) and data tables `e_red_door_tiles.c` /
+  `background_block_init.c`. Generated `gen/` files are not committed.
+- **Boss overlays BO1/RBO0/RBO3/RBO4**: registered in `3ds_module.c`
+  (`patches/psyz/0019`) and built from existing v1.5 sources/wrappers.
+
+### Boss overlay identities
+
+| overlay | boss / purpose | v1.5 status |
+|---|---|---|
+| BO0 | Olrox | ASM in v1.5/master (master 1 ASM) |
+| BO1 | Granfaloon / Legion | **linked** (v1.5 0 ASM) |
+| BO2 | Minotaur & Werewolf | 5 ASM |
+| BO3 | Scylla (+ Scylla Wyrm) | master 0 ASM; v1.5 5 ASM |
+| BO4 | Doppelganger | 2 ASM |
+| BO5 | Hippogryph | master 0 ASM; v1.5 9 ASM |
+| BO6 | Richter Belmont / Shaft | 4 ASM |
+| BO7 | Cerberus | 6 ASM |
+| MAR | **Marble Gallery Clock Room** (not a boss) | needs master data/config |
+| RBO0 | Fake Trevor / Grant / Sypha (Reverse Colosseum) | **linked** (0 ASM) |
+| RBO1 | Beelzebub | 2 ASM |
+| RBO2 | Death | 5 ASM |
+| RBO3 | Medusa | **linked** (0 ASM) |
+| RBO4 | The Creature (Frankenstein) | **linked** (0 ASM) |
+| RBO5 | Doppelganger (inverted) | master 3 ASM |
+| RBO6 | Dracula | master 7 ASM |
+| RBO7 | Akmodan II | master 0 ASM; v1.5 1 ASM |
+| RBO8 | Galamoth | 2 ASM |
