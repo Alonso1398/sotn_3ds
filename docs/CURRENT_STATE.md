@@ -238,7 +238,7 @@ semi-transparency work — no longer open.
 
 **Open issues (2026-12-18):**
 - **PSP Maria voices/HUD/Circle** (fix built, awaiting hardware test:
-  `dist/SOTN3DSGPU-v15-MariaPSP.3dsx`, md5 `c4eb00dce656`, patch 0062):
+  `dist/SOTN3DSGPU-v15-MariaPSP.3dsx`, md5 `7e7301a95ac3`, patch 0062):
   the 3DS static build compiled `src/maria` without the
   `mods/sotn-ultimate/src/maria_psp/mar2.c` glue and without
   `-DMARIA_SFX_MOD`, so `MARIA_PLAY_SFX` expanded to plain `PlaySfx()` with
@@ -254,6 +254,14 @@ semi-transparency work — no longer open.
   docs/MARIA_RESEARCH.md. Also `verify_patches.sh` caught two patch-0040
   hunks missing from `build/upstream/src/dra/game_handlers.c` (InitStatsAndGear
   + SD_MAR vab2 load for Maria); restored to match the series (parity 56).
+- **New-game crash on first c4eb00dce656 test build**
+  (`dumps/crash_dump_00000002.dmp`): `pc=0x14b5c8` in `RunMainEngine`
+  (`func_800F14CC` inlined) read `g_api.o.rooms` == NULL; stage NO3 never
+  loaded because `build/upstream/tools/psyz/psyz/src/platform/3ds/3ds_module.c`
+  was missing `patches/psyz/0015-module-registry.patch` (registry only had
+  sel/nz0/weapons). Re-applied 0015; test build rebuilt as md5
+  `7e7301a95ac3` (NO3_ModuleStart etc. now linked). The c4eb00dce656 file is
+  superseded.
 - **Red door glow animation not rendered** (user report, not yet diagnosed):
   doors transition/open correctly but the glow/sparkle animation does not
   draw. Likely a missing prim/animation path (e.g. `DRAW_*`/blend or entity

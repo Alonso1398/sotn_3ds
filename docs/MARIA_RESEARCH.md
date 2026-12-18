@@ -595,7 +595,7 @@ parts under SOTN3DS), point `MARIA_player` (`src/maria/pl_header.c`) at
 This fixes voices, subweapon HUD/item-drop variants and Circle toggle
 together. The JP dub edge case (`JP_SD.BIN` clips) remains separate.
 
-### FIX BUILT (2026-12-18): `dist/SOTN3DSGPU-v15-MariaPSP.3dsx`, md5 `c4eb00dce656`
+### FIX BUILT (2026-12-18): `dist/SOTN3DSGPU-v15-MariaPSP.3dsx`, md5 `7e7301a95ac3`
 
 - `port/3ds/source/maria_psp_glue.c` ports the mar2.c glue for the static
   build: `MarPlaySfx` (PSP voices `0x8E6..0x8F5` -> Richter vab-1 slots
@@ -626,3 +626,16 @@ together. The JP dub edge case (`JP_SD.BIN` clips) remains separate.
   build, that is a separate render-path issue; check which entity/attack.
 - Not in this fix: PSP Maria's JP dub clips (`JP_SD.BIN` only) remain a
   Saturn-bank fallback.
+
+### Crashing new game on the first test build (c4eb00dce656) — fixed
+
+`dumps/crash_dump_00000002.dmp`: `pc=0x14b5c8` (`RunMainEngine`,
+`func_800F14CC` inlined), `r3=0x94`, `far=0x94`: `ldrb r0,[r3]` with
+`g_api.o.rooms == NULL`; `temp_a2 = &D_800A245C[0x36]` (NO3 Entrance spawn,
+roomId 0x90). Cause was not the Maria glue: `build/upstream/tools/psyz` was
+missing `patches/psyz/0015-module-registry.patch`, so the static module
+registry had only sel/nz0/weapons and `LoadStageOverlay("no3")` failed
+silently, leaving `g_api.o` zeroed. Re-applied 0015 (all stage module entries)
+and rebuilt: `7e7301a95ac3`. Note `verify_patches.sh` does not compare the
+psyz submodule; apply `patches/psyz/*.patch` to `build/upstream/tools/psyz`
+after any clean bootstrap.

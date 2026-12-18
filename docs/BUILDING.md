@@ -443,3 +443,11 @@ Besides the mod headers (`mod_*.h`), `src/maria/gen/*` and
 pipeline output (`gen_mar2_items.py` reads the PSP `dra.bin`). `maria_psp_glue.c`
 includes `mar2_items.h`, matching `build_mar2.sh`'s prerequisite; the shipped
 `.3dsx`/`.cia` release does not need these on SD.
+
+### PsyZ submodule patches
+
+`build/upstream/tools/psyz` is not part of `verify_patches.sh`'s source-path
+comparison. Make sure all `patches/psyz/*.patch` are applied there; in
+particular `0015-module-registry.patch` adds the static stage module entries
+to `3ds_module.c` (without it only sel/nz0/weapons are loadable and a new
+game crashes in `func_800F14CC` with `g_api.o.rooms == NULL`).
