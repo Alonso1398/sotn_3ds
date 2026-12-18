@@ -207,6 +207,11 @@ static int perf_tex_ready;
 
 static int draw_offset_x, draw_offset_y;
 static int area_x0, area_y0 = 0, area_x1 = VRAM_W - 1, area_y1 = VRAM_H - 1;
+// Base frame draw area, captured from PutDrawEnv before the OT walk. Temporary
+// DR_ENVs (afterimage scratch at 512,448, warg/hide at y=256, ...) are wholly
+// outside the visible stage lines and must not become the viewport: that
+// mapped their offscreen clear/sprites onto the top-left of the screen.
+static int base_area_y0, base_area_y1, base_area_valid, base_area_pending = 1;
 static u16 cur_tpage;
 static unsigned grid_source = 1, grid_target = 1;
 static int mask_set, mask_preserve;
@@ -1273,7 +1278,16 @@ static void C3D_SetTextureWindow(unsigned int mx, unsigned int my,
 }
 
 static void C3D_SetAreaStart(int x, int y) { area_x0 = x; area_y0 = y; }
-static void C3D_SetAreaEnd(int x, int y) { area_x1 = x; area_y1 = y; }
+static void C3D_SetAreaEnd(int x, int y) {
+    area_x1 = x;
+    area_y1 = y;
+    if (base_area_pending) {
+        base_area_y0 = area_y0;
+        base_area_y1 = area_y1;
+        base_area_valid = 1;
+        base_area_pending = 0;
+    }
+}
 static void C3D_SetOffset(int x, int y) {
     draw_offset_x = Sign11(x);
     draw_offset_y = Sign11(y);
@@ -1528,6 +1542,10 @@ static void C3D_MoveImage(PS1_RECT* rect, unsigned int x, unsigned int y) {
 
 static int bounds_intersects_area(int min_x, int min_y, int max_x,
                                   int max_y) {
+    if (base_area_valid && (area_y1 < base_area_y0 ||
+                            area_y0 > base_area_y1)) {
+        return 0; // temporary offscreen draw area (scratch/hidden)
+    }
     return max_x >= area_x0 && min_x <= area_x1 && max_y >= area_y0 &&
            min_y <= area_y1;
 }
@@ -1716,6 +1734,7 @@ static void C3D_ResetBuffer(void) {}
 static void C3D_FlushBuffer(void) {}
 static int C3D_ExequeSync(void) { return 0; }
 static void C3D_FrameReset(void) {
+    base_area_pending = 1;
     if (census_frame_count > census_peak) {
         census_peak = census_frame_count;
     }
