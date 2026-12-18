@@ -1040,3 +1040,14 @@ bogus LayerDef/tileDef, and `TileDefinition->collision` read as NULL.
 Patch `0063-rno0-rno4-native-room-layers.patch` points both RNO0 and RNO4
 (Reverse Caverns, not yet linked) at `g_ModRoomsLayersNative` like NO0/NO4.
 Test build `dist/SOTN3DSGPU-v15-RNO0Fix.3dsx`, md5 `31325da5eb14`.
+
+## 2026-12-18 — RNO0 Nova Skeleton crash fixed (`crash_dump_00000004.dmp`)
+
+`pc=0x4179ec` in `RNO0_EntityNovaSkeleton` (`src/st/e_nova_skeleton.h:196`)
+calling `UnkPolyFunc2(prim)`, which writes `prim->next->...`
+(`src/st/prim_helpers.h:209`); `prim->next` was NULL. The v1.5 source
+allocated 2 primitives only under `VERSION_PSP` and 1 otherwise, but
+`UnkPolyFunc2` always needs two. Upstream master guards it with
+`#if defined(VERSION_PSP) || defined(FIX_UB)`; restored that guard in patch
+`0064-nova-skeleton-fix-ub.patch` (VERSION_PC defines FIX_UB). Test build
+`dist/SOTN3DSGPU-v15-NovaFix.3dsx`, md5 `e7249e1fa2e4`.

@@ -222,11 +222,10 @@ stable.
 ### 2026-12-18 — issue register refresh (read this first for open work)
 
 **Stable (2026-12-18):** `dist/SOTN3DSGPU.3dsx` =
-`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`503a04c35d9e`** (56 patches; promoted
-from `SOTN3DSGPU-v15-MariaPSP.3dsx`; hardware-verified: PSP Maria voices, HUD
-icons, Circle swap, and owl/subweapon/item-crash world sprites all good).
-Supersedes `a6b355b38cf8` (Clock Tower perf / text / title / pause / palettes
-lineage).
+`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`31325da5eb14`** (57 patches; promoted
+from `SOTN3DSGPU-v15-RNO0Fix.3dsx`, hardware-verified RNO0 Black Marble
+Gallery fix; includes PSP Maria/full stable lineage). Supersedes
+`503a04c35d9e` (which had the RNO0 non-Alucard crash).
 
 **Fixed since v1.5 sync:** 8x8 text (`sotn_str`), 12x16 text (own font +
 normalizer), popup strings cut at space, title screen black (removed old
@@ -246,16 +245,24 @@ semi-transparency work — no longer open.
 
 **Open issues (2026-12-18):**
 - **Black Marble Gallery (RNO0) crash with non-Alucard** (`crash_dump_00000003.dmp`):
-  diagnosed and fixed in a test build (`dist/SOTN3DSGPU-v15-RNO0Fix.3dsx`, md5
-  `31325da5eb14`, patch 0063; Azahar-verified: 15 s direct RNO0 boot with
-  player=1 at 60 fps, continuous `PERF*` lines, no crash). `pc=0x133238` in
-  `UpdateGame` (`game_handlers_mod_access.h:92`, `ModCastleAccess`), faulting
-  on `coll[fg[i]]` with `g_Tilemap.tileDef->collision == NULL`, `g_StageId=0x20`
-  (RNO0). `rno0/header.c` (and `rno4/header.c`) defined the native
-  `g_ModRoomsLayersNative[]` table but still set `.tileLayers = g_ModRoomsLayers`,
-  the PS1 byte-offset table from `mod_rooms.h`; native code read garbage LayerDefs.
-  Changed RNO0/RNO4 headers to `g_ModRoomsLayersNative` (NO0/NO4 already did).
-  Stable `503a04c35d9e` is still affected for non-Alucard in RNO0 until promotion.
+  fixed (patch 0063) and **promoted to stable** as `31325da5eb14`.
+  `pc=0x133238` in `UpdateGame` (`game_handlers_mod_access.h:92`,
+  `ModCastleAccess`), faulting on `coll[fg[i]]` with
+  `g_Tilemap.tileDef->collision == NULL`, `g_StageId=0x20` (RNO0).
+  `rno0/header.c` (and `rno4/header.c`) defined `g_ModRoomsLayersNative[]` but
+  still pointed `.tileLayers` at the PS1 byte-offset `g_ModRoomsLayers`; fixed
+  to the native pointer table (NO0/NO4 already did). Azahar-verified 15 s
+  direct RNO0 boot at 60 fps with `stage=0x20 player=1
+  spawn=reverse-marble-soul`; user hardware-tested and confirmed.
+- **RNO0 Nova Skeleton crash** (`crash_dump_00000004.dmp`): diagnosed and
+  fixed in test build `dist/SOTN3DSGPU-v15-NovaFix.3dsx`, md5
+  `e7249e1fa2e4`, patch 0064; awaiting test. `pc=0x4179ec` in
+  `RNO0_EntityNovaSkeleton` -> `UnkPolyFunc2` (`src/st/prim_helpers.h:209`),
+  writing through `prim->next == NULL`. v1.5 `src/st/e_nova_skeleton.h` only
+  allocated 2 primitives under `VERSION_PSP`; on PC/3DS (`FIX_UB` defined)
+  it allocated 1, but `UnkPolyFunc2` always uses `prim->next`. Restored
+  upstream master's `#if defined(VERSION_PSP) || defined(FIX_UB)` guard so
+  `EntityNovaSkeleton` allocates 2 primitives.
 - **PSP Maria -> Saturn Maria sound/voice corruption** (user report
   2026-12-18, not diagnosed): after playing PSP Maria and then starting /
   switching to Saturn Maria, some voices sound weird ("sound corruption").

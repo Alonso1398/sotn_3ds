@@ -1,0 +1,13 @@
+--- a/src/st/e_nova_skeleton.h
++++ b/src/st/e_nova_skeleton.h
+@@ -178,8 +178,8 @@
+     case NOVA_INIT:
+         InitializeEntity(g_EInitNovaSkeleton);
+         self->ext.nova.cooldown = 0x50;
+-// what. why does psp need to allocate an extra prim.
+-#if defined(VERSION_PSP)
++// UnkPolyFunc2() writes through prim->next, so it needs two primitives.
++#if defined(VERSION_PSP) || defined(FIX_UB)
+         primIndex = g_api.AllocPrimitives(PRIM_GT4, 2);
+ #else
+         primIndex = g_api.AllocPrimitives(PRIM_GT4, 1);
