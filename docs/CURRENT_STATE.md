@@ -245,6 +245,16 @@ NO3 load fail with `g_api.o.rooms == NULL`, crash_dump_00000002).
 semi-transparency work — no longer open.
 
 **Open issues (2026-12-18):**
+- **Black Marble Gallery (RNO0) crash with non-Alucard** (`crash_dump_00000003.dmp`):
+  diagnosed and fixed in a test build (`dist/SOTN3DSGPU-v15-RNO0Fix.3dsx`, md5
+  `31325da5eb14`, patch 0063; awaiting hardware test). `pc=0x133238` in
+  `UpdateGame` (`game_handlers_mod_access.h:92`, `ModCastleAccess`), faulting
+  on `coll[fg[i]]` with `g_Tilemap.tileDef->collision == NULL`, `g_StageId=0x20`
+  (RNO0). `rno0/header.c` (and `rno4/header.c`) defined the native
+  `g_ModRoomsLayersNative[]` table but still set `.tileLayers = g_ModRoomsLayers`,
+  the PS1 byte-offset table from `mod_rooms.h`; native code read garbage LayerDefs.
+  Changed RNO0/RNO4 headers to `g_ModRoomsLayersNative` (NO0/NO4 already did).
+  Stable `503a04c35d9e` is still affected for non-Alucard in RNO0 until promotion.
 - **PSP Maria -> Saturn Maria sound/voice corruption** (user report
   2026-12-18, not diagnosed): after playing PSP Maria and then starting /
   switching to Saturn Maria, some voices sound weird ("sound corruption").

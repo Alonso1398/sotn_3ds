@@ -1026,3 +1026,17 @@ RDAI sources (master has 0 `INCLUDE_ASM`; v1.5 has 17) + extracting
 `SOTN3DS_LINKED_STAGES`/registry. The earlier transition-guard experiment was
 reverted (not in the tree/stable) per user preference. The same master
 cherry-pick batch can cover Hippogryph (`bo5`) and other boss overlays later.
+
+## 2026-12-18 — RNO0 (Black Marble Gallery) crash fixed: native room-layer table
+
+`crash_dump_00000003.dmp`: `pc=0x133238` (`UpdateGame`, `mods/sotn-ultimate/
+src/menu/game_handlers_mod_access.h:92` `ModCastleAccess`), reading
+`coll[fg[i]]` with `coll == NULL`; `g_StageId=0x20` (RNO0), `far=0x294`.
+`rno0/header.c` defined `g_ModRoomsLayersNative[]` (real `LayerDef*` pointers
+for the one non-static `layers[]` table) but still expanded
+`MOD_ROOMS_LAYERS` to `g_ModRoomsLayers` (the PS1 byte-offset table in
+`mod_rooms.h`). Native code dereferenced those offsets as pointers, got a
+bogus LayerDef/tileDef, and `TileDefinition->collision` read as NULL.
+Patch `0063-rno0-rno4-native-room-layers.patch` points both RNO0 and RNO4
+(Reverse Caverns, not yet linked) at `g_ModRoomsLayersNative` like NO0/NO4.
+Test build `dist/SOTN3DSGPU-v15-RNO0Fix.3dsx`, md5 `31325da5eb14`.
