@@ -68,8 +68,19 @@ the screen viewport:
   `e438b6565321655780ea2782a3045901`. Test build
   `SOTN3DSGPU-v15-OffscreenClip.3dsx` removed after promotion.
 
-## Still open / not covered
+## Also cleared by the same change
 
-- Wolf HUD duplicate shares the exact afterimage `isbg` path — user confirmed
-  on hardware that wolf transformation is fixed as well (2026-12-18).
-- Olrox's Quarters big room (NO2) full-black render is a separate open issue.
+- **Wolf HUD duplicate** shares the exact afterimage `isbg` path — user
+  confirmed on hardware that wolf transformation is fixed as well
+  (2026-12-18).
+- **Olrox's Quarters NO2 big room full-black render** was user-tested on the
+  promoted stable `e438b6565321` and is fixed too: the previously all-black
+  room with a small stereo-3D strip now renders. Almost certainly the same
+  class (an offscreen temporary draw area / background fill was mapped as the
+  screen viewport); the exact primitive was not separately traced.
+
+## Separate pre-existing issues logged, not covered
+
+- Wolf transformation / Wolf Rush player sprite vanishes mid-animation (first
+  frames show Alucard, then gone until the wolf appears; Wolf Rush invisible).
+- Richter's arms disappear while standing on any stair.

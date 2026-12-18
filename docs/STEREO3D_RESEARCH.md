@@ -372,10 +372,13 @@ Not possible: per-vertex depth for the pseudo-3D prims (the GTE discarded Z
 before the port sees the vertices), and any depth from sprite scale - both
 would need the retail's transform pipeline.
 
-## Open field report (2026-12-18): Olrox's Quarters big room black
+## Resolved field report (2026-12-18): Olrox's Quarters big room black
 
 In regular Olrox's Quarters (NO2), the big room with the rendered 3D
-background (likely the largest room in the area; tested with Maria) renders
-completely black on the 3DS; enabling stereo 3D reveals only a small strip to
-the right, as if a large black square covers the scene. Tracked in
-`docs/CURRENT_STATE.md`; needs room/layer and primitive trace.
+background (likely the largest room in the area; tested with Maria) rendered
+completely black on the 3DS; enabling stereo 3D revealed only a small strip
+to the right, as if a large black square covered the scene. Fixed by the
+renderer-only OffscreenClip change (temporary offscreen PS1 draw areas were
+being mapped as the screen viewport); user hardware-tested the big room on
+stable `e438b6565321` and it now renders. See
+`docs/C3D_OFFSCREEN_DRAW_AREA_RESEARCH.md`.

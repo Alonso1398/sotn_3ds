@@ -232,6 +232,12 @@ JP familiars and PSP Maria). Supersedes `8746345661c8` (65 patches),
 (58 patches), `31325da5eb14` (57) and `503a04c35d9e` (56).
 
 **Fixed & hardware-verified in the 2026-12-18 arc:**
+- **Olrox's Quarters NO2 big room black** (hardware-confirmed fixed by the
+  same OffscreenClip change, user tested on stable `e438b6565321`): the room
+  previously rendered fully black with only a small strip visible in stereo
+  3D; cleared with the offscreen-draw-area fix (almost certainly the same
+  class of offscreen temporary draw area / background fill being mapped as
+  the viewport; exact primitive not separately traced).
 - **Alucard walking black square + giant warg in Entrance during warg death**
   (renderer-only, patch series unchanged): the C3D backend treated temporary
   offscreen PS1 draw areas as the screen viewport. Alucard/wolf afterimage
@@ -322,17 +328,19 @@ semi-transparency work — no longer open.
   VH/VB loads + PlaySfx ids in both directions.
 - **PSP Maria JP dub clips** (`JP_SD.BIN` only; PSP Maria JP falls back to
   the Saturn bank).
-- **Wolf transformation / Wolf Rush player invisible** (hardware report
-  2026-12-18 on stable `e438b6565321`, not diagnosed): during the wolf
-  transformation animation Alucard is briefly invisible until the transformation
-  finishes (then the wolf is visible); using Wolf Rush (Down, Forward, Square)
-  makes him invisible during the rush as well — likely the same player draw
-  path/palette. Needs repro stage/room, whether the afterimage silhouette/HUD
-  is visible, and whether old stable `8746345661c8` shows it too.
-- **Richter arms invisible while standing on stairs** (hardware report
-  2026-12-18 on stable `e438b6565321`, not diagnosed): when Richter stands on
-  a stair, his arms disappear; "not terrible, just funny". Needs stage/room,
-  stair slope/direction, Richter mode (Saturn vs PSP), and a photo if handy.
+- **Wolf transformation / Wolf Rush player invisible** (preexisting hardware
+  report confirmed 2026-12-18 on stable `e438b6565321`, logged for later, not
+  diagnosed): during the wolf transformation animation the first frames show
+  Alucard normally, then the player sprite disappears halfway through (when it
+  should start looking like a wolf) and reappears as a visible wolf once the
+  transformation finishes. Using Wolf Rush (Down, Forward, Square) makes the
+  player sprite disappear during the rush as well. HUD stays visible; likely
+  the same player draw path/palette. Preexisting before the OffscreenClip fix.
+- **Richter arms invisible while standing on stairs** (preexisting hardware
+  report 2026-12-18 on stable `e438b6565321`, logged for later, not
+  diagnosed): when Richter stands on any stair his arms disappear (rest of
+  the sprite visible; "not terrible, just funny"). Not yet tested in the
+  inverted castle or with Saturn Richter sprites.
 - **Red door glow animation not rendered** (user report, not diagnosed):
   doors transition/open correctly but the glow/sparkle animation is absent.
   Check the red-door primitive/animation draw path and drawMode/blend.
@@ -340,13 +348,6 @@ semi-transparency work — no longer open.
   form used the same afterimage `DR_ENV` `isbg=1` offscreen area as the
   Alucard walking black square; confirmed fixed by the OffscreenClip change on
   stable `e438b6565321`.
-- **Olrox's Quarters big room (regular castle, NO2) renders completely black**
-  (user report 2026-12-18, not diagnosed): tested with Maria; this is the big
-  room that renders a 3D background (probably the largest room in Olrox's
-  Quarters). The room is fully black, but with stereoscopic 3D enabled a small
-  part on the right becomes visible; described as a big black square covering
-  what should render. Needs room/layer check, primitive drawMode/ordering/UV
-  trace, and GPU-vs-SW/3D comparison.
 - **Anti-Chapel (RDAI) unlinked / crash** (`crash_dump_00000001`): RDAI is
   unlinked in v1.5; entering from RTOP leaves RTOP's rooms/tileLayers active
   and `LoadRoomLayer` reads a bogus tileLayoutId 48. Decision: port RDAI from
