@@ -224,7 +224,9 @@ separate newly reported issue (see docs/CURRENT_STATE.md).
 
 ## Open field report (2026-12-18): Alucard black square behind HUD
 
-While walking as Alucard, a black square appears behind the HUD; not present
-for Richter or Maria. The wolf-transformation HUD duplicate appears in the
-same top-left area, suggesting a shared HUD/primitive issue. Tracked in
+While walking as Alucard, a black square appears behind the HUD; it only
+shows while walking (not present for Richter or Maria, afterimages are
+probably unrelated, and it disappears when jumping). The wolf-transformation
+HUD duplicate (wolf form only; other transformations do not show it) appears
+in the same top-left area, suggesting a shared HUD/primitive issue. Tracked in
 `docs/CURRENT_STATE.md`; needs reproduction room and primitive trace.
