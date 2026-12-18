@@ -293,6 +293,12 @@ semi-transparency work — no longer open.
   while walking as Alucard; not seen as Richter or Maria, afterimages are
   probably not involved, and it disappears when jumping. Needs reproduction
   room and primitive trace at that screen position.
+- **Giant warg in the Entrance background while a warg dies** (user report
+  2026-12-18, not diagnosed): in the Entrance stage(s), killing a warg
+  temporarily corrupts the background while the warg is dying, rendering a
+  giant warg in the background for some reason. Needs stage/room and a trace
+  of the background/entity primitives and C3D page cache around the death
+  animation.
 - **Anti-Chapel (RDAI) unlinked / crash** (`crash_dump_00000001`): RDAI is
   unlinked in v1.5; entering from RTOP leaves RTOP's rooms/tileLayers active
   and `LoadRoomLayer` reads a bogus tileLayoutId 48. Decision: port RDAI from
