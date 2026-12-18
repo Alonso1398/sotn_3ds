@@ -247,7 +247,8 @@ semi-transparency work — no longer open.
 **Open issues (2026-12-18):**
 - **Black Marble Gallery (RNO0) crash with non-Alucard** (`crash_dump_00000003.dmp`):
   diagnosed and fixed in a test build (`dist/SOTN3DSGPU-v15-RNO0Fix.3dsx`, md5
-  `31325da5eb14`, patch 0063; awaiting hardware test). `pc=0x133238` in
+  `31325da5eb14`, patch 0063; Azahar-verified: 15 s direct RNO0 boot with
+  player=1 at 60 fps, continuous `PERF*` lines, no crash). `pc=0x133238` in
   `UpdateGame` (`game_handlers_mod_access.h:92`, `ModCastleAccess`), faulting
   on `coll[fg[i]]` with `g_Tilemap.tileDef->collision == NULL`, `g_StageId=0x20`
   (RNO0). `rno0/header.c` (and `rno4/header.c`) defined the native

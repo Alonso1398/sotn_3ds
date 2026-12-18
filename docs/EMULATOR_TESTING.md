@@ -71,3 +71,19 @@ spawn=rnz1-big
 
 With `sdmc:/3ds/sotn/perf.txt` present the game writes the `PERF*` lines to
 `sdmc:/3ds/sotn/trace.log` (remove `perf.txt` to disable all tracing).
+
+## RNO0 crash repro/verify (2026-12-18)
+
+The Black Marble Gallery crash (`crash_dump_00000003.dmp`) is a CPU-side
+null `TileDefinition->collision` in `ModCastleAccess`, so Azahar reproduces it.
+Boot with:
+
+```
+stage=0x20
+player=1
+spawn=reverse-marble-soul
+```
+
+`dist/SOTN3DSGPU-v15-RNO0Fix.3dsx` (md5 `31325da5eb14`) ran 15 s in Azahar at
+60 emulated fps with continuous `PERF*` lines and no crash; the old
+`a6b355b38cf8`/`503a04c35d9e` builds hit the crash.
