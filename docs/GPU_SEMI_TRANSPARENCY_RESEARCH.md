@@ -221,3 +221,10 @@ the same candle/STP work). Still open from this family: **main menu slightly
 darker than the software renderer** and **candle jitter** (subpixel rounding
 in `add_vertex`/transform). Red doors not showing their glow animation is a
 separate newly reported issue (see docs/CURRENT_STATE.md).
+
+## Open field report (2026-12-18): Alucard black square behind HUD
+
+While walking as Alucard, a black square appears behind the HUD; not present
+for Richter or Maria. The wolf-transformation HUD duplicate appears in the
+same top-left area, suggesting a shared HUD/primitive issue. Tracked in
+`docs/CURRENT_STATE.md`; needs reproduction room and primitive trace.

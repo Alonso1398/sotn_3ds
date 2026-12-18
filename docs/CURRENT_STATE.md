@@ -280,6 +280,18 @@ semi-transparency work — no longer open.
 - **Wolf transformation HUD duplicates** (user report, not diagnosed):
   transforming into wolf renders the wolf HUD element twice (duplicate HUD
   primitive or re-init on transform).
+- **Olrox's Quarters big room (regular castle, NO2) renders completely black**
+  (user report 2026-12-18, not diagnosed): the big room is fully black, but
+  with stereoscopic 3D enabled a small part on the right becomes visible; the
+  user describes it as a big black square covering what should render. Needs
+  room index/layer check, primitive drawMode/ordering/UV trace, and a
+  GPU-vs-SW/3D comparison.
+- **Black square behind the HUD while walking as Alucard** (user report
+  2026-12-18, not diagnosed): a black square appears behind the HUD while
+  Alucard walks; not seen as Richter or Maria. The wolf-transformation
+  duplicate appears in the same top-left area, so the two may share a
+  HUD/primitive source. Needs reproduction stage/room and a trace of the
+  primitive(s) at that screen position.
 - **Anti-Chapel (RDAI) unlinked / crash** (`crash_dump_00000001`): RDAI is
   unlinked in v1.5; entering from RTOP leaves RTOP's rooms/tileLayers active
   and `LoadRoomLayer` reads a bogus tileLayoutId 48. Decision: port RDAI from

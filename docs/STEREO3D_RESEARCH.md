@@ -371,3 +371,10 @@ order, all CPU-side and effectively free:
 Not possible: per-vertex depth for the pseudo-3D prims (the GTE discarded Z
 before the port sees the vertices), and any depth from sprite scale - both
 would need the retail's transform pipeline.
+
+## Open field report (2026-12-18): Olrox's Quarters big room black
+
+In regular Olrox's Quarters (NO2), the big room renders completely black on
+the 3DS; enabling stereo 3D reveals only a small strip to the right, as if a
+large black square covers the scene. Tracked in `docs/CURRENT_STATE.md`; needs
+room/layer and primitive trace.
