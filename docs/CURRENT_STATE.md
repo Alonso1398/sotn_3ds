@@ -222,10 +222,11 @@ stable.
 ### 2026-12-18 — issue register refresh (read this first for open work)
 
 **Stable (2026-12-18):** `dist/SOTN3DSGPU.3dsx` =
-`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`e7249e1fa2e4`** (58 patches; promoted
-from `SOTN3DSGPU-v15-NovaFix.3dsx`, hardware-verified RNO0 layer-table fix +
-Nova Skeleton fix; includes PSP Maria/full stable lineage). Supersedes
-`31325da5eb14` (57 patches) and `503a04c35d9e`.
+`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`a17bd55fa7d1`** (60 patches; promoted
+from `SOTN3DSGPU-v15-JPFamiliars.3dsx`; hardware-verified RNO0 layer-table +
+Nova Skeleton + all seven Alucard familiars including Sprite/Pixie and Nose
+Devil; includes PSP Maria/full stable lineage). Supersedes
+`e7249e1fa2e4` (58 patches), `31325da5eb14` (57) and `503a04c35d9e` (56).
 
 **Fixed since v1.5 sync:** 8x8 text (`sotn_str`), 12x16 text (own font +
 normalizer), popup strings cut at space, title screen black (removed old
@@ -243,89 +244,68 @@ NO3 load fail with `g_api.o.rooms == NULL`, crash_dump_00000002).
 **MP-recovery outline** (old item 9): user confirms fixed by the candle/STP
 semi-transparency work — no longer open.
 
-**Open issues (2026-12-18):**
-- **Black Marble Gallery (RNO0) crash with non-Alucard** (`crash_dump_00000003.dmp`):
-  fixed (patch 0063) and **promoted to stable** as `31325da5eb14`.
-  `pc=0x133238` in `UpdateGame` (`game_handlers_mod_access.h:92`,
-  `ModCastleAccess`), faulting on `coll[fg[i]]` with
-  `g_Tilemap.tileDef->collision == NULL`, `g_StageId=0x20` (RNO0).
-  `rno0/header.c` (and `rno4/header.c`) defined `g_ModRoomsLayersNative[]` but
-  still pointed `.tileLayers` at the PS1 byte-offset `g_ModRoomsLayers`; fixed
-  to the native pointer table (NO0/NO4 already did). Azahar-verified 15 s
-  direct RNO0 boot at 60 fps with `stage=0x20 player=1
-  spawn=reverse-marble-soul`; user hardware-tested and confirmed.
-- **RNO0 Nova Skeleton crash** (`crash_dump_00000004.dmp`): diagnosed,
-  fixed (patch 0064) and **promoted to stable** (`e7249e1fa2e4`; user
-  hardware-confirmed Nova skeletons work). `pc=0x4179ec` in
-  `RNO0_EntityNovaSkeleton` -> `UnkPolyFunc2` (`src/st/prim_helpers.h:209`),
-  writing through `prim->next == NULL`. v1.5 `src/st/e_nova_skeleton.h` only
-  allocated 2 primitives under `VERSION_PSP`; on PC/3DS (`FIX_UB` defined)
-  it allocated 1, but `UnkPolyFunc2` always uses `prim->next`. Restored
-  upstream master's `#if defined(VERSION_PSP) || defined(FIX_UB)` guard so
-  `EntityNovaSkeleton` allocates 2 primitives.
-- **Alucard familiar activation pause-resume crash/freeze** (`crash_dump_00000005.dmp`):
-  diagnosed and fixed in test build `dist/SOTN3DSGPU-v15-FamiliarFix.3dsx`,
-  md5 `071e23c74545`, awaiting hardware test. Two causes:
-  1. `InitializeServant()` called `g_ServantDesc.Init(mode)` with `g_ServantDesc`
-     empty: the PC target loads `tt_000..tt_004` as separate overlays via
-     `HandleServantPrg()`/`LoadServantOverlay()`, but the 3DS static build never
-     linked the servant modules or registered `tt_000..tt_004` in
-     `3ds_module.c` -> NULL call / prefetch abort (Bat dump: `pc=0x0`,
-     `lr=0x5219fc` in `MenuHandle`).
-  2. `src/pc/sim_pc.c`'s `D_800A036C` familiar bank table only had Bat/Ghost/
-     Faerie entries (12), so `func_800E6250()`'s
-     `while (LOADFILESIM_PSPALT(...))` spun forever on an out-of-range
-     Demon/Sword familiar VH/VB (failed load returns -1, truthy) -> black
-     screen/whole-3DS freeze; Faerie bank lengths were also using the wrong
-     TUKA2 constants.
-  Fix (patch `0065` + psyz `0018` + port CMake/gte compat): link the complete
-  `src/servant/tt_000..tt_004` modules (Bat/Ghost/Faerie/Demon/Sword), prefix
-  their overlapping globals/helpers per module, add `servant_003/004`
-  wrappers, register all five in `3ds_module.c`, expand `D_800A036C` with
-  DEVIL/SWORD/FAIR2/DEVI2 entries and correct SD_* lengths, fix tt_003's
-  static forward declarations, implement `CompMatrix`/`gte_stdp` for Sword,
-  and guard `InitializeServant` against an unavailable overlay.
-- **JP-exclusive familiars (Sprite/Pixie and Nose Devil) showed a glitched copy
-  of the previous familiar**: reported after the first familiar fix. Cause:
-  `tt_005` (Sprite) and `tt_006` (Nose Devil) were still PS1-asm-only in v1.5
-  (`INCLUDE_ASM`), so their overlays were not registered; `g_Servant` switched
-  to 6/7 while `g_ServantDesc` kept the previous familiar's descriptor. Fix:
-  cherry-pick the completed upstream `origin/master` `src/servant/tt_005` and
-  `tt_006` C decomp (no asm left), add `servant_005/006` wrappers, extend the
-  static module registry to `tt_000..tt_006`, add the JP voice enum entries to
-  `include/sfx.h` (master block), and fix master's `tt_006` static declarations.
-  Test build `dist/SOTN3DSGPU-v15-JPFamiliars.3dsx`, md5 `a17bd55fa7d1`,
-  patch 0066; awaiting hardware test.
-- **PSP Maria -> Saturn Maria sound/voice corruption** (user report
-  2026-12-18, not diagnosed): after playing PSP Maria and then starting /
-  switching to Saturn Maria, some voices sound weird ("sound corruption").
-  Repro is the only known detail so far. Suspects to check: VAB/voice slots
-  1/2 left populated by PSP Maria's `MARIA2_SD.BIN` vs `MARIA_SD*` Saturn
-  banks (`LoadFileSim` skips/reloads vab 1/2 for Maria; `aPbav_0/1` and
-  `g_SimVabId` state across character changes/new game), or stale
-  `g_SimVabId` when `SsVabOpenHeadSticky`/`SsVabTransBodyPartly` loads the
-  Saturn bank after PSP. Record with a trace of VH/VB loads + PlaySfx ids.
-- **PSP Maria JP dub clips** (`JP_SD.BIN` only; PSP Maria JP still falls
-  back to the Saturn bank) — separate known edge case.
-- **Red door glow animation not rendered** (user report, not yet diagnosed):
-  doors transition/open correctly but the glow/sparkle animation does not
-  draw. Likely a missing prim/animation path (e.g. `DRAW_*`/blend or entity
-  update) - not investigated yet.
-- **Wolf transformation HUD duplicates** (user report, not yet diagnosed):
-  transforming into wolf shows the wolf transformation/HUD element twice
-  (duplicate HUD primitive or HUD re-init on transform).
-- **Anti-chapel (RDAI) crash** (`crash_dump_00000001`): RDAI is unlinked in
-  v1.5 and the failed overlay load leaves RTOP's rooms/tileLayers under the
-  new stage id; the RDAI teleport room offset reads `ring_vertices` as a
-  `RoomLoadDef` (tileLayoutId 48) and `LoadRoomLayer(48)` dereferences NULL.
-  Decision: **link RDAI from upstream master** (master has 0 `INCLUDE_ASM`
-  and full asset extraction config), not a transition guard (guard experiment
-  was reverted). See docs/STAGE_LINKS.md.
-- **Menu slightly darker than software** (candidates: menu backdrop/blend or
-  colour modulation; needs GPU-vs-SW frame diff).
-- **Candle jitter** (likely vertex subpixel rounding/transform difference vs
-  PS1 fixed-point; compare static candle frame with SW).
-- **Unlinked stage/data gaps**: RLIB (extract assets like NO1), RNO3/RNO4
-  (palette/sprite type wiring), RARE/TEK (missing gen data), boss overlays
-  (bo0-bo7/rbo*/mar; master has more decompiled, e.g. bo5/bo3).
-- Long-standing cosmetic: Konami FMV stub (accepted), `.cia` packaging broken.
+**Fixed & hardware-verified in the 2026-12-18 arc:**
+- **PSP Maria** voices, HUD icons, item drops, Circle two-subweapon swap and
+  owl/subweapon/item-crash world sprites (patch `0062`); plus the psyz `0015`
+  static stage registry restore and missing patch-0040 `game_handlers` hunks.
+- **Black Marble Gallery (RNO0) non-Alucard crash** (`crash_dump_00000003`):
+  `rno0/rno4/header.c` now point `.tileLayers` at `g_ModRoomsLayersNative`
+  instead of the PS1 byte-offset table (patch `0063`).
+- **RNO0 Nova Skeleton crash** (`crash_dump_00000004`): `e_nova_skeleton.h`
+  allocates 2 primitives under `FIX_UB` so `UnkPolyFunc2`'s `prim->next` is
+  valid (patch `0064`).
+- **Alucard familiar pause-resume crash/freeze** (`crash_dump_00000005`): all
+  seven servant modules `tt_000..tt_006` are statically linked and registered
+  (patches `0065`/`0066` + psyz `0018`); `D_800A036C` has all seven familiar
+  bank pairs with correct SD_* lengths; `InitializeServant` guards against a
+  missing overlay; `CompMatrix`/`gte_stdp` implemented for Sword.
+- **JP-exclusive familiars** (Sprite/Pixie `tt_005`, Nose Devil `tt_006`):
+  cherry-picked completed C decomp from upstream `origin/master`, added their
+  `include/sfx.h` voice enums; no longer duplicate the previous familiar.
+- **MP-recovery outline** fixed by the earlier candle/STP semi-transparency
+  work (confirmed by user).
+
+**Open issues (next work):**
+- **PSP Maria -> Saturn Maria voice/sound corruption** (user report
+  2026-12-18, not diagnosed): after playing PSP Maria then switching to
+  Saturn Maria, some voices sound weird. Suspects: VAB slots 1/2 loaded from
+  `MARIA2_SD.BIN` vs `MARIA_SD*` (`aPbav_0/1`, stale `g_SimVabId`, or partial
+  `SsVabTransBodyPartly` state across character changes). Next: trace
+  VH/VB loads + PlaySfx ids.
+- **PSP Maria JP dub clips** (`JP_SD.BIN` only; PSP Maria JP falls back to
+  the Saturn bank).
+- **Red door glow animation not rendered** (user report, not diagnosed):
+  doors transition/open correctly but the glow/sparkle animation is absent.
+  Check the red-door primitive/animation draw path and drawMode/blend.
+- **Wolf transformation HUD duplicates** (user report, not diagnosed):
+  transforming into wolf renders the wolf HUD element twice (duplicate HUD
+  primitive or re-init on transform).
+- **Anti-Chapel (RDAI) unlinked / crash** (`crash_dump_00000001`): RDAI is
+  unlinked in v1.5; entering from RTOP leaves RTOP's rooms/tileLayers active
+  and `LoadRoomLayer` reads a bogus tileLayoutId 48. Decision: port RDAI from
+  upstream `origin/master` (fully decompiled, 0 `INCLUDE_ASM`) + extract its
+  assets; no transition guard.
+- **Other unlinked stages / data gaps**:
+  - **RLIB (Forbidden Library)**: master has complete C decomp (34 files,
+    0 ASM) + asset config; ready to port like RDAI.
+  - **RNO3 (Reverse Entrance)**: v1.5 sources complete (0 ASM), has gen;
+    blocked on `gen/us/` + sprite/palette type wiring.
+  - **RNO4 (Reverse Caverns)**: has gen; needs type wiring + remaining
+    `INCLUDE_ASM` (v1.5 5 files / master 8).
+  - **RARE (Reverse Colosseum)**: sources complete but no `gen/` at all;
+    needs asset extraction + wiring.
+  - **RPRS (Soul Prison) / RGDN (Hell Garden)**: mod inverted twins; blocked
+    on 3-arg `AnimateEntity`/mod code, not upstream master.
+  - **Boss overlays** `BO0-BO7`, `MAR`, `RBO0-RBO8`: 18 overlays unlinked;
+    master has complete/no-ASM candidates BO1, BO3, BO5, MAR, RBO0, RBO3,
+    RBO4, RBO7 (others partial/ASM).
+  - **TEK**: debug/test stage, ignore.
+- **Menu slightly darker than software**: GPU vs SW frame diff needed
+  (backdrop/blend or color modulation).
+- **Candle jitter**: vertex subpixel rounding/transform difference; compare a
+  static candle frame with SW.
+- **Minor inherited issues**: inverted-castle minimap ~1 px outline; rare XA
+  music micro-stutters / occasional early loop after 2-3 passes
+  (`docs/C3D_XA_LOOP_KNOWN_ISSUE.md`); free memory low (~1.5 MB).
+- **Packaging**: `.cia` broken (`.3dsx` is the working dev path); Konami FMV
+  stub accepted.

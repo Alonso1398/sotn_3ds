@@ -278,3 +278,7 @@ The 3DS target compiles `src/servant/tt_000..tt_004` directly and registers
 values added to `include/sfx.h`. `sim_pc.c`'s familiar bank table now has all
 seven servant bank pairs and correct SD_* lengths; `InitializeServant` only
 calls `g_ServantDesc.Init` when an overlay was actually loaded.
+
+**Status (2026-12-18):** hardware-confirmed — all seven familiars (Bat, Ghost,
+Faerie, Demon, Sword, Sprite/Pixie, Nose Devil) work; stable promoted to
+`a17bd55fa7d1`.
