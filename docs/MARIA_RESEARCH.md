@@ -595,7 +595,12 @@ parts under SOTN3DS), point `MARIA_player` (`src/maria/pl_header.c`) at
 This fixes voices, subweapon HUD/item-drop variants and Circle toggle
 together. The JP dub edge case (`JP_SD.BIN` clips) remains separate.
 
-### FIX BUILT (2026-12-18): `dist/SOTN3DSGPU-v15-MariaPSP.3dsx`, md5 `503a04c35d9e`
+### FIX PROMOTED TO STABLE (2026-12-18): `dist/SOTN3DSGPU.3dsx` = `dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 `503a04c35d9e`
+
+Hardware-verified end to end: PSP Maria voices are back, HUD subweapon icons
+and item drops use her PSP art, Circle toggles her two subweapons, and owl /
+subweapon attack / item-crash world sprites render correctly. Promoted from
+`dist/SOTN3DSGPU-v15-MariaPSP.3dsx` (test file removed during cleanup).
 
 - `port/3ds/source/maria_psp_glue.c` ports the mar2.c glue for the static
   build: `MarPlaySfx` (PSP voices `0x8E6..0x8F5` -> Richter vab-1 slots
@@ -659,3 +664,15 @@ Fix in patch 0062 + `port/3ds/source/maria_psp_glue.c`: `InitPlayerMaria()`
 calls `Mar2MarkFresh()`, and the first `MarPsxInit()` calls `MARIA_Load()`
 after clearing the flag (weapon gfx queued at Engine_Init, before room gfx
 banks; HUD/items queues follow). Test build md5 `503a04c35d9e`.
+
+### Still open (reported 2026-12-18): PSP Maria -> Saturn Maria voice/sound corruption
+
+User report: after playing PSP Maria and then Saturn Maria, some voices sound
+weird ("sound corruption"). Not diagnosed yet. The PSP Maria path loads
+`MARIA2_SD.BIN` into `aPbav_0` (vab 1) / `aPbav_1` (vab 2) via `LoadFileSim`'s
+Maria voice-bank branch, and the Saturn path loads `MARIA_SD*` into the same
+banks; when switching back/forth in one session the second load might use a
+stale `g_SimVabId` or leave SPU voice state/partial bodies behind. Next: log
+`LoadFileSim` 0x8002..0x8005 / `SsVabOpenHeadSticky` / `SsVabTransBodyPartly`
+ids+addresses and trace which `PlaySfx` ids (and resolved vab/prog) sound
+wrong on the Saturn switch. Keep as a separate post-stable fix.

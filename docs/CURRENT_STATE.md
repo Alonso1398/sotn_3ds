@@ -221,10 +221,12 @@ stable.
 
 ### 2026-12-18 — issue register refresh (read this first for open work)
 
-**Stable:** `dist/SOTN3DSGPU.3dsx` = `dist/SOTN3DSGPU-v15-PalettePerf2.3dsx`,
-md5 **`a6b355b38cf8`** (62 patches? no - 55 patches; Clock Tower perf +
-decode-on-use skew fix + bomb fix + palette fix + text/title/pause all
-included).
+**Stable (2026-12-18):** `dist/SOTN3DSGPU.3dsx` =
+`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`503a04c35d9e`** (56 patches; promoted
+from `SOTN3DSGPU-v15-MariaPSP.3dsx`; hardware-verified: PSP Maria voices, HUD
+icons, Circle swap, and owl/subweapon/item-crash world sprites all good).
+Supersedes `a6b355b38cf8` (Clock Tower perf / text / title / pause / palettes
+lineage).
 
 **Fixed since v1.5 sync:** 8x8 text (`sotn_str`), 12x16 text (own font +
 normalizer), popup strings cut at space, title screen black (removed old
@@ -232,50 +234,28 @@ InitSel direct-NZ0 hook), save-room / objGfxId-0 pause resume
 (`LoadGfxAsync` short-enum guard), Roman/Maria charmenu magic restore, stage
 palettes for NO1/NZ1/RNO1/RNZ1/TOP/RCAT, RNZ1 thrown-bomb NULL write, Clock
 Tower palette-animation perf (lazy per-primitive tile decode + CLUT-index LUT
-cache, decode-on-use preserved), player sprite shake regression corrected.
+cache, decode-on-use preserved), player sprite shake regression corrected,
+**PSP Maria fully fixed (voices/HUD/Circle/world weapon sprites)**. The
+audit also restored two patch-0040 hunks missing from
+`build/upstream/src/dra/game_handlers.c` (new-game `InitStatsAndGear` + SD_MAR
+vab2 load for Maria) and `patches/psyz/0015-module-registry.patch` in
+`build/upstream/tools/psyz` (static stage registry; missing it made new-game
+NO3 load fail with `g_api.o.rooms == NULL`, crash_dump_00000002).
 **MP-recovery outline** (old item 9): user confirms fixed by the candle/STP
 semi-transparency work — no longer open.
 
 **Open issues (2026-12-18):**
-- **PSP Maria voices/HUD/Circle + garbled attack graphics** (fix built,
-  awaiting hardware test: `dist/SOTN3DSGPU-v15-MariaPSP.3dsx`, md5
-  `503a04c35d9e`, patch 0062):
-  the 3DS static build compiled `src/maria` without the
-  `mods/sotn-ultimate/src/maria_psp/mar2.c` glue and without
-  `-DMARIA_SFX_MOD`, so `MARIA_PLAY_SFX` expanded to plain `PlaySfx()` with
-  PSP voice ids `0x8E6..0x8F5` (PS1 sound table has no such ids -> voices
-  silent). Missing glue also left her HUD icon table (`g_ModSubwpnIcons`)
-  unset while `MarLoadGraphics()` loads PSP `hud_en`/`items_gfx` over the
-  PS1 art -> her HUD subweapon icon sampled wrong coordinates (pieces of the
-  real art = scrambled-looking icon); no `g_ModMar2HudIcons` second-slot
-  sprite/swap animation; no item-drop frames; no two-subweapon slot state;
-  `pl_maria.c` stubs made Circle a no-op. Ported the glue into
-  `port/3ds/source/maria_psp_glue.c`, enabled `MARIA_SFX_MOD=1`, and pointed
-  `MARIA_player` at `MarPsxInit/Main/Update` (patch 0062). See
-  docs/MARIA_RESEARCH.md. Also `verify_patches.sh` caught two patch-0040
-  hunks missing from `build/upstream/src/dra/game_handlers.c` (InitStatsAndGear
-  + SD_MAR vab2 load for Maria); restored to match the series (parity 56).
-- **New-game crash on first c4eb00dce656 test build**
-  (`dumps/crash_dump_00000002.dmp`): `pc=0x14b5c8` in `RunMainEngine`
-  (`func_800F14CC` inlined) read `g_api.o.rooms` == NULL; stage NO3 never
-  loaded because `build/upstream/tools/psyz/psyz/src/platform/3ds/3ds_module.c`
-  was missing `patches/psyz/0015-module-registry.patch` (registry only had
-  sel/nz0/weapons). Re-applied 0015; test build rebuilt as md5
-  `7e7301a95ac3` (NO3_ModuleStart etc. now linked). The c4eb00dce656 file is
-  superseded.
-- **PSP Maria world attack graphics garbled** (Owls/subweapons/crashes;
-  user confirmed HUD icons/voices/Circle now work on `7e7301a95ac3`):
-  root cause was load ordering. `InitPlayerMaria()` calls `MARIA_Load()`
-  during player-overlay load, queueing the six `wpn_*_img` gfx banks; the
-  new-game `BIN/F_GAME2.BIN` tileset load (`SIM_1`, `LoadStageTileset(..., y=0x100)`)
-  then writes blocks at VRAM x=0x240..0x2E0, y=0x100/0x180, exactly the
-  weapon pages, overwriting them. Upstream `mar2.c` reloads `MARIA_Load()`
-  in the overlay's first init at `Engine_Init` (after stage/tileset loads);
-  the static glue skipped that reload. Added `Mar2MarkFresh()` +
-  `MARIA_Load()` on the first `MarPsxInit` (patch 0062), rebuilt as md5
-  `503a04c35d9e`. If any weapon sprite is still wrong after this, the
-  remaining suspect is the sprite-part/VRAM render path (documented in
-  docs/MARIA_RESEARCH.md).
+- **PSP Maria -> Saturn Maria sound/voice corruption** (user report
+  2026-12-18, not diagnosed): after playing PSP Maria and then starting /
+  switching to Saturn Maria, some voices sound weird ("sound corruption").
+  Repro is the only known detail so far. Suspects to check: VAB/voice slots
+  1/2 left populated by PSP Maria's `MARIA2_SD.BIN` vs `MARIA_SD*` Saturn
+  banks (`LoadFileSim` skips/reloads vab 1/2 for Maria; `aPbav_0/1` and
+  `g_SimVabId` state across character changes/new game), or stale
+  `g_SimVabId` when `SsVabOpenHeadSticky`/`SsVabTransBodyPartly` loads the
+  Saturn bank after PSP. Record with a trace of VH/VB loads + PlaySfx ids.
+- **PSP Maria JP dub clips** (`JP_SD.BIN` only; PSP Maria JP still falls
+  back to the Saturn bank) — separate known edge case.
 - **Red door glow animation not rendered** (user report, not yet diagnosed):
   doors transition/open correctly but the glow/sparkle animation does not
   draw. Likely a missing prim/animation path (e.g. `DRAW_*`/blend or entity
