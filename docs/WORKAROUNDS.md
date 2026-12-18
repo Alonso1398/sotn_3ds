@@ -239,7 +239,7 @@ so a Dub change does not reload Maria's/Richter's banks on the 3DS.
 
 ---
 
-## 10. White squares after playing a while (open, reported 2026-12-15)
+## 10. White squares after playing a while (two separate causes: RESOLVED 2026-12-15, RESOLVED 2026-12-18)
 
 On the v1.5 builds (`v15-*`), after playing for a while and moving between
 rooms, **everything renders as white squares** and remains so even going back to
@@ -268,6 +268,17 @@ drawn untruncated -> texture keys 830 -> ~1137 -> `tex=200`,
 at 0x200 the Audio baseline is clean; the sprite pool must not be raised again
 until the text page is fixed. (Patch `0057` now names the unrelated
 `LoadGfxAsync` terminator fix.)
+
+**RESOLVED (2026-12-18) — second white-square cause (prologue -> NO3):**
+reproducible by new game Alucard -> Richter prologue -> Alucard Entrance.
+Trace `dumps/trace.log` showed prologue filled `tex=200/200` (`free=1156K`),
+the NO3 transition had `C3D_TexInit` failures (`texfail=191`) leaving dead
+`used=0` slots, and every later miss failed with `novictim~7400/s evict=0`.
+Fix in `port/3ds/source/c3d_rasterizer.c`: reuse unused slots, drain parked
+deletes synchronously on ring overflow/allocation failure, and retry a failed
+allocation after reclaiming one old cache entry. Hardware-confirmed without
+performance loss; stable promoted to `8746345661c8` (see
+`docs/WHITE_SQUARES_PROLOGUE_RESEARCH.md`).
 
 ## 2026-12-18 — Alucard familiars are statically linked on 3DS
 
