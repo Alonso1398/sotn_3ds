@@ -640,6 +640,59 @@ static void process_pending_deletes(void) {
     }
 }
 
+// Emergency drain when a 128 KB texture allocation fails or the parked
+// delete ring is full. A room/stage transition can evict dozens of pages in
+// one frame while linear memory is nearly exhausted; waiting three frames for
+// the normal countdown makes C3D_TexInit fail and used to leave the cache full
+// of dead slots that were never reused (the persistent white-square state).
+// Waiting for the GPU once is rare (transition only) and frees the parked
+// handles immediately so the slot can be reused.
+static void flush_pending_deletes_now(void) {
+    if (pending_delete_count == 0) return;
+    C3D_FrameSync();
+    while (pending_delete_count > 0) {
+        pending_delete_count--;
+        C3D_TexDelete(&pending_delete[pending_delete_count].tex);
+    }
+}
+
+// Last-resort reclamation when C3D_TexInit still fails after draining parked
+// deletes: free one old cache entry right now (GPU synced) so the allocation
+// can retry. Only used on allocation failure, never in the hot path.
+static int evict_cache_entry_now(void) {
+    int victim = -1;
+    static int fallback_hand;
+    C3D_FrameSync();
+    for (int pass = 0; pass < 3 && victim < 0; pass++) {
+        for (int n = 0; n < texture_count; n++) {
+            int i = (fallback_hand + n) % texture_count;
+            if (!textures[i].used) continue;
+            if (textures[i].last_used_frame == gpu_frame) continue;
+            if (textures[i].referenced && pass == 0) {
+                textures[i].referenced = 0;
+                continue;
+            }
+            victim = i;
+            break;
+        }
+    }
+    if (victim < 0) return 0;
+    TexCache* t = &textures[victim];
+    C3D_TexDelete(&t->tex);
+    if (t->idx) {
+        free(t->idx);
+        t->idx = NULL;
+        if (idx_tex_count > 0) idx_tex_count--;
+    }
+    t->used = 0;
+    t->initialized = 0;
+    t->dirty = 0;
+    t->idx_valid[0] = 0;
+    fallback_hand = (victim + 1) % (texture_count ? texture_count : 1);
+    dbg_evict++;
+    return 1;
+}
+
 static void maybe_decode_for_prim(int id, int umin, int vmin, int umax,
                                   int vmax) {
     if (id < 0) return;
@@ -751,55 +804,73 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant, int umin,
             break;
         }
     }
+    int new_entry = 0;
     if (id < 0) {
         dbg_misses++;
-        if (texture_count >= MAX_TEX) {
-            int victim = -1;
-            // CLOCK / second-chance instead of LRU. LRU is worst-case for a
-            // *cyclic* working set - it evicts precisely the entry that is
-            // needed next - and this room cycles palettes (keys keep growing
-            // over a session while each frame only needs ~100). Second chance
-            // gives every recently-used entry one more round before eviction.
-            static int clock_hand;
-            for (int pass = 0; pass < 3 && victim < 0; pass++) {
-                for (int n = 0; n < texture_count; n++) {
-                    int i = (clock_hand + n) % texture_count;
-                    if (!textures[i].used) continue;
-                    if (textures[i].last_used_frame == gpu_frame) continue;
-                    if (textures[i].referenced && pass == 0) {
-                        textures[i].referenced = 0; // second chance
-                        continue;
-                    }
-                    victim = i;
-                    break;
-                }
+        new_entry = 1;
+        // A failed C3D_TexInit (or invalidation) leaves used=0 slots behind.
+        // Reuse them before evicting anything; otherwise texture_count stays
+        // at MAX_TEX and the cache can stay poisoned with dead slots forever.
+        for (int i = 0; i < texture_count; i++) {
+            if (!textures[i].used) {
+                id = i;
+                break;
             }
-            if (victim >= 0) {
-                clock_hand = (victim + 1) % (texture_count ? texture_count : 1);
-            }
-            if (victim < 0) {
-                // Cache full and every entry used this frame: return -1 (white
-                // texture). Returning 0 hands back a real cache entry, i.e.
-                // silently draws an unrelated page.
-                dbg_novictim++;
-                return -1;
-            }
-            // NONBLOCK frames may still reference this texture, so it cannot
-            // be freed immediately - but stalling the GPU here (the old
-            // C3D_FrameSync) costs tens of ms and happens several times per
-            // frame when the cache is too small for a room.
-            dbg_evict++;
-            if (!queue_texture_delete(&textures[victim].tex)) {
-                // Never stall in the record path (that was the 10 fps bug).
-                // Dropping the delete leaks one texture instead of costing a
-                // pipeline flush.
-                dbg_texsync++;
-            }
-            id = victim;
-            dbg_ovf++;
-        } else {
-            id = texture_count++;
         }
+        if (id < 0) {
+            if (texture_count >= MAX_TEX) {
+                int victim = -1;
+                // CLOCK / second-chance instead of LRU. LRU is worst-case for a
+                // *cyclic* working set - it evicts precisely the entry that is
+                // needed next - and this room cycles palettes (keys keep growing
+                // over a session while each frame only needs ~100). Second chance
+                // gives every recently-used entry one more round before eviction.
+                static int clock_hand;
+                for (int pass = 0; pass < 3 && victim < 0; pass++) {
+                    for (int n = 0; n < texture_count; n++) {
+                        int i = (clock_hand + n) % texture_count;
+                        if (!textures[i].used) continue;
+                        if (textures[i].last_used_frame == gpu_frame) continue;
+                        if (textures[i].referenced && pass == 0) {
+                            textures[i].referenced = 0; // second chance
+                            continue;
+                        }
+                        victim = i;
+                        break;
+                    }
+                }
+                if (victim >= 0) {
+                    clock_hand =
+                        (victim + 1) % (texture_count ? texture_count : 1);
+                }
+                if (victim < 0) {
+                    // Cache full and every entry used this frame: return -1 (white
+                    // texture). Returning 0 hands back a real cache entry, i.e.
+                    // silently draws an unrelated page.
+                    dbg_novictim++;
+                    return -1;
+                }
+                // NONBLOCK frames may still reference this texture, so it cannot
+                // be freed immediately - but stalling the GPU here (the old
+                // C3D_FrameSync) costs tens of ms and happens several times per
+                // frame when the cache is too small for a room.
+                dbg_evict++;
+                if (!queue_texture_delete(&textures[victim].tex)) {
+                    // Parked-delete ring full (large transition turnover): drain
+                    // it synchronously instead of leaking the old handle, then
+                    // queue this victim.
+                    dbg_texsync++;
+                    flush_pending_deletes_now();
+                    (void)queue_texture_delete(&textures[victim].tex);
+                }
+                id = victim;
+                dbg_ovf++;
+            } else {
+                id = texture_count++;
+            }
+        }
+    }
+    if (new_entry) {
         TexCache* t = &textures[id];
         t->tpage = tpage;
         t->clut = clut;
@@ -830,7 +901,20 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant, int umin,
         // 8bpp 128, 16bpp 256. Convert dirty rects into texel space.
         int depth = (tpage >> 7) & 3;
         t->texel_scale = depth == 0 ? 4 : (depth == 1 ? 2 : 1);
-        if (!C3D_TexInit(&t->tex, 256, 256, GPU_RGBA5551)) {
+        int tex_ok = C3D_TexInit(&t->tex, 256, 256, GPU_RGBA5551);
+        if (!tex_ok) {
+            // Out of linear memory: parked deletions may not have counted
+            // down yet (large room transition). Drain them now and retry;
+            // if there were no parked deletes, reclaim one old cache entry.
+            flush_pending_deletes_now();
+            tex_ok = C3D_TexInit(&t->tex, 256, 256, GPU_RGBA5551);
+        }
+        if (!tex_ok) {
+            if (evict_cache_entry_now()) {
+                tex_ok = C3D_TexInit(&t->tex, 256, 256, GPU_RGBA5551);
+            }
+        }
+        if (!tex_ok) {
             dbg_texfail++;
             printf("gpu: tex init failed tp=%03x cl=%03x\n", tpage, clut);
             t->used = 0;

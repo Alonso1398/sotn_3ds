@@ -229,6 +229,19 @@ RBO3/RBO4; includes all previous stable lineage through JP familiars and PSP
 Maria). Supersedes `a17bd55fa7d1` (60 patches), `e7249e1fa2e4` (58 patches),
 `31325da5eb14` (57) and `503a04c35d9e` (56).
 
+**Test build (2026-12-18, awaiting hardware test):**
+`dist/SOTN3DSGPU-v15-WhiteSquareFix.3dsx`, md5 **`8746345661c8`**
+(renderer-only, 65 SOTN patches / 19 psyz patches). Fixes the persistent
+white squares after the Alucard prologue. See
+`docs/WHITE_SQUARES_PROLOGUE_RESEARCH.md`: prologue filled the 200-entry
+texture cache (`free=1156K`), NO3 transition caused `C3D_TexInit` failures
+(`texfail=191`) and left dead `used=0` slots that `get_texture()` never
+reused; every later miss returned the white fallback (`novictim~7400/s`,
+`evict=0`). Fix adds unused-slot reuse, synchronous parked-delete drain on
+ring overflow/allocation failure, and a one-entry synchronous eviction retry
+on `C3D_TexInit` failure. Azahar direct-boot and simulated-full-cache tests
+pass (`novictim=0`, `texfail=0`, 60 fps). Stable unchanged until confirmed.
+
 **Added in the stable promotion (2026-12-18):**
 Linked **RNO3** (Reverse Entrance), **RGDN** (Hell Garden), **RPRS** (Soul
 Prison), **RARE** (Reverse Colosseum) and boss overlays **BO1**
@@ -289,6 +302,9 @@ semi-transparency work — no longer open.
   work (confirmed by user).
 
 **Open issues (next work):**
+- **White squares after Alucard prologue**: fixed in test build
+  `SOTN3DSGPU-v15-WhiteSquareFix.3dsx` (`8746345661c8`); awaiting hardware
+  confirmation (details in `docs/WHITE_SQUARES_PROLOGUE_RESEARCH.md`).
 - **PSP Maria <-> Saturn Maria voice/sound corruption** (user reports
   2026-12-18, not diagnosed): after playing PSP Maria then switching to
   Saturn Maria, some voices sound weird; the **opposite direction also
