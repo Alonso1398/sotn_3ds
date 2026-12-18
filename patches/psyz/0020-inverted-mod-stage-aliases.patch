@@ -1,0 +1,12 @@
+--- a/psyz/src/platform/3ds/3ds_module.c
++++ b/psyz/src/platform/3ds/3ds_module.c
+@@ -124,6 +124,9 @@
+     {"te1", GDN_ModuleStart, GDN_ModuleStop},
+     {"rprs", RPRS_ModuleStart, RPRS_ModuleStop},
+     {"rgdn", RGDN_ModuleStart, RGDN_ModuleStop},
++    // Inverted twins use the TE4 / TE3 slots on disc (g_StagesLba ovlName)
++    {"te4", RPRS_ModuleStart, RPRS_ModuleStop},
++    {"te3", RGDN_ModuleStart, RGDN_ModuleStop},
+     {"prs", PRS_ModuleStart, PRS_ModuleStop},
+     {"te2", PRS_ModuleStart, PRS_ModuleStop},
+     {"sel", SEL_ModuleStart, SEL_ModuleStop},
