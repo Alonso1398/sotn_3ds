@@ -304,20 +304,35 @@ semi-transparency work — no longer open.
   and `LoadRoomLayer` reads a bogus tileLayoutId 48. Decision: port RDAI from
   upstream `origin/master` (fully decompiled, 0 `INCLUDE_ASM`) + extract its
   assets; no transition guard.
-- **Other unlinked stages / data gaps**:
-  - **RLIB (Forbidden Library)**: master has complete C decomp (34 files,
-    0 ASM) + asset config; ready to port like RDAI.
-  - **RNO3 (Reverse Entrance)**: v1.5 sources complete (0 ASM), has gen;
-    blocked on `gen/us/` + sprite/palette type wiring.
-  - **RNO4 (Reverse Caverns)**: has gen; needs type wiring + remaining
-    `INCLUDE_ASM` (v1.5 5 files / master 8).
-  - **RARE (Reverse Colosseum)**: sources complete but no `gen/` at all;
-    needs asset extraction + wiring.
-  - **RPRS (Soul Prison) / RGDN (Hell Garden)**: mod inverted twins; blocked
-    on 3-arg `AnimateEntity`/mod code, not upstream master.
-  - **Boss overlays** `BO0-BO7`, `MAR`, `RBO0-RBO8`: 18 overlays unlinked;
-    master has complete/no-ASM candidates BO1, BO3, BO5, MAR, RBO0, RBO3,
-    RBO4, RBO7 (others partial/ASM).
+- **Other unlinked stages / data gaps** (tree audit 2026-12-18; split by
+  whether upstream master code is needed):
+  - **No master cherry-pick needed (v1.5/source + own disc data + port code):**
+    - **RNO3 (Reverse Entrance)**: complete v1.5 C (46 files, 0 ASM); needs
+      type wiring (`s16**` vs `SpriteParts*`) and `gen/us/palette_def.h` from
+      the disc asset pipeline. Best next stage.
+    - **RARE (Reverse Colosseum)**: identical 29 C files, 0 ASM in v1.5 and
+      master; needs `gen/` generated from the disc + wiring.
+    - **RPRS (Soul Prison) / RGDN (Hell Garden)**: mod inverted twins already
+      in `mods/sotn-ultimate`; wrappers/source lists exist; only blocked on
+      a 3-arg `AnimateEntity` compatibility implementation in the port.
+    - **Boss overlays** **BO1, RBO0, RBO3, RBO4**: complete v1.5 C (0 ASM),
+      gen data and PC wrappers already present; need source-list/CMake and
+      module-registry wiring. **MAR** is also 0 ASM with gen data, but its
+      small PC wrapper (`boss_mar.c`) must be authored first.
+  - **Needs master cherry-pick (or replacing remaining ASM manually):**
+    - **RNO4 (Reverse Caverns)**: v1.5 has 5 `INCLUDE_ASM` files
+      (`e_blue_venus_weed`, `unk_44B0C`, `unk_52ED0`, `unk_58A30`,
+      `unk_55D5C`), missing `gen/us/`, and type wiring; master has expanded
+      decomp (39 C files, 8 ASM) but not zero-ASM.
+    - **RLIB (Forbidden Library)**: v1.5 has 3 ASM files and missing
+      `D_us_8018xxxx` tables; master has 0 ASM, extra C sources and asset
+      config.
+    - **RDAI (Anti-Chapel)**: v1.5 has 9 ASM files and no gen data; master
+      has 0 ASM + asset config.
+    - **Boss overlays** **BO3, BO5, RBO7**: master has 0 ASM while v1.5 still
+      has ASM (BO3 5, BO5 9, RBO7 1). **BO0/BO2/BO4/BO6/BO7/RBO1/RBO2/RBO5/
+      RBO6/RBO8** still contain ASM in master (BO0 1, BO2 5, BO4 2, BO6 4,
+      BO7 6, RBO1 2, RBO2 5, RBO5 3, RBO6 7, RBO8 2).
   - **TEK**: debug/test stage, ignore.
 - **Menu slightly darker than software**: GPU vs SW frame diff needed
   (backdrop/blend or color modulation).

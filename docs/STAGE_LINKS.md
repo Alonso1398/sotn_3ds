@@ -1051,3 +1051,24 @@ allocated 2 primitives only under `VERSION_PSP` and 1 otherwise, but
 `#if defined(VERSION_PSP) || defined(FIX_UB)`; restored that guard in patch
 `0064-nova-skeleton-fix-ub.patch` (VERSION_PC defines FIX_UB). Promoted to
 stable as `dist/SOTN3DSGPU.3dsx`, md5 `e7249e1fa2e4`; hardware-confirmed.
+
+## 2026-12-18 — no-cherry-pick candidates vs master-needed
+
+Audited v1.5 `src/st` and `src/boss` directly:
+
+- **Can be fixed without upstream master cherry-pick:**
+  - **RNO3**: 46 C / 0 ASM; type wiring + `gen/us/palette_def.h`.
+  - **RARE**: 29 C / 0 ASM (same as master); needs generated `gen/`.
+  - **RPRS/RGDN**: mod sources already present; 3-arg `AnimateEntity`
+    compatibility work only.
+  - **Boss overlays BO1, RBO0, RBO3, RBO4**: 0 ASM, gen present, wrappers
+    exist; need linking/registry. **MAR**: 0 ASM + gen present, wrapper to be
+    authored (`boss_mar.c`).
+- **Need master cherry-pick (or manual ASM replacement):**
+  - **RNO4**: v1.5 5 ASM files + missing `gen/us/` + type wiring (master 8
+    ASM files, expanded C).
+  - **RLIB**: v1.5 3 ASM + missing data tables (master 0 ASM + asset config).
+  - **RDAI**: v1.5 9 ASM + no gen data (master 0 ASM + asset config).
+  - **BO3/BO5/RBO7**: master 0 ASM; BO0/BO2/BO4/BO6/BO7/RBO1/RBO2/RBO5/
+    RBO6/RBO8 still have ASM in master.
+
