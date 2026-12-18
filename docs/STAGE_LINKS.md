@@ -1092,10 +1092,14 @@ patches) adds **RNO3**, **RGDN**, **RPRS**, **RARE** and boss overlays
   `background_block_init.c`. Generated `gen/` files are not committed.
 - **Boss overlays BO1/RBO0/RBO3/RBO4**: registered in `3ds_module.c`
   (`patches/psyz/0019`) and built from existing v1.5 sources/wrappers.
-- **RGDN/RPRS black screen at ~1 fps**: wrappers did not set
-  `PfnEntityUpdates` / `g_pStObjLayoutHorizontal/Vertical` (GDN/PRS do), so
-  the engine kept the previous stage's entity table; fixed by patch `0070`.
-  Retest build `dist/SOTN3DSGPU-v15-RGDNRPRSFix.3dsx` md5 `0123903c9f21`.
+- **RGDN/RPRS black screen at ~1 fps**: reproduced in Azahar (stuck in
+  `HandleNowLoading` at `Play_LoadStageSfx`, `gstate=4 gstep=7`). Three
+  causes fixed: wrappers missing `PfnEntityUpdates`/layout publication
+  (`0070`), overlay registry missing the disc names `TE3`/`TE4` (psyz
+  `0020`), and `sim_pc.c` asking for nonexistent `ST/TE3/SD_ZTE3.VH` and
+  `ST/TE4/SD_ZTE4.VH` instead of the built `SD_ZKTE3`/`SD_ZKTE4` banks
+  (`0071`). Retest build `dist/SOTN3DSGPU-v15-RGDNRPRSFix2.3dsx` md5
+  `f537b224f9fc`.
 
 ### Boss overlay identities
 

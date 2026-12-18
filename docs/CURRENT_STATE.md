@@ -229,18 +229,27 @@ Devil; includes PSP Maria/full stable lineage). Supersedes
 `e7249e1fa2e4` (58 patches), `31325da5eb14` (57) and `503a04c35d9e` (56).
 
 **Test build (2026-12-18, awaiting hardware retest):**
-`dist/SOTN3DSGPU-v15-RGDNRPRSFix.3dsx`, md5 **`0123903c9f21`** (64 sotn
-patches, 19 psyz patches). Adds linked **RNO3** (Reverse Entrance), **RGDN**
+`dist/SOTN3DSGPU-v15-RGDNRPRSFix2.3dsx`, md5 **`f537b224f9fc`** (65 sotn
+patches, 20 psyz patches). Adds linked **RNO3** (Reverse Entrance), **RGDN**
 (Hell Garden), **RPRS** (Soul Prison), **RARE** (Reverse Colosseum) and boss
 overlays **BO1** (Granfaloon/Legion), **RBO0** (Fake Trevor/Grant/Sypha),
 **RBO3** (Medusa), **RBO4** (The Creature); RARE assets are generated from
 the user's disc via its `config/assets.us.yaml` segments.
 - **RGDN/RPRS black screen at ~1 fps** (user report on first `NoPickLinks`
-  test): their `stage_rgdn.c`/`stage_rprs.c` wrappers copied the overlay but
-  never published `PfnEntityUpdates = EntityUpdates` or nulled the two
-  `g_pStObjLayout*` pointers (GDN/PRS wrappers do). The engine therefore kept
-  the previous stage's entity table and rendered black while the game loop
-  still ran. Patch `0070` adds the same three assignments as GDN/PRS.
+  test; reproduced in Azahar): three separate bugs in the new links:
+  1. `stage_rgdn.c`/`stage_rprs.c` wrappers copied the overlay but never
+     published `PfnEntityUpdates = EntityUpdates` or nulled the two
+     `g_pStObjLayout*` pointers (GDN/PRS wrappers do) — patch `0070`.
+  2. `3ds_module.c` registered `rgdn`/`rprs` but the disc's `ovlName` for the
+     inverted twins is **`TE3`/`TE4`**, so the overlay never opened — psyz
+     patch `0020` adds the aliases.
+  3. `sim_pc.c` selected `ST/TE3/SD_ZTE3.VH` / `ST/TE4/SD_ZTE4.VH` because the
+     stage has the inverted flag, but those mod banks are built as the normal
+     `SD_ZKTE3`/`SD_ZKTE4` files. `/Play_LoadStageSfx` retried the missing file
+     forever (black screen, ~1 fps hardware). Patch `0071` special-cases TE3/TE4.
+  Azahar direct boot of `stage=0x31` (RGDN) and `stage=0x30` (RPRS) now opens
+  `te3`/`te4`, loads weapons, reaches `gstate=2` (Game_Play) and holds 60
+  emulated fps with ~90 cmds / ~19k hit pixels.
 
 **Fixed since v1.5 sync:** 8x8 text (`sotn_str`), 12x16 text (own font +
 normalizer), popup strings cut at space, title screen black (removed old
