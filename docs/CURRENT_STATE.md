@@ -228,13 +228,19 @@ Nova Skeleton + all seven Alucard familiars including Sprite/Pixie and Nose
 Devil; includes PSP Maria/full stable lineage). Supersedes
 `e7249e1fa2e4` (58 patches), `31325da5eb14` (57) and `503a04c35d9e` (56).
 
-**Test build (2026-12-18, awaiting hardware test):**
-`dist/SOTN3DSGPU-v15-NoPickLinks.3dsx`, md5 **`96997148c998`** (63 sotn
+**Test build (2026-12-18, awaiting hardware retest):**
+`dist/SOTN3DSGPU-v15-RGDNRPRSFix.3dsx`, md5 **`0123903c9f21`** (64 sotn
 patches, 19 psyz patches). Adds linked **RNO3** (Reverse Entrance), **RGDN**
 (Hell Garden), **RPRS** (Soul Prison), **RARE** (Reverse Colosseum) and boss
 overlays **BO1** (Granfaloon/Legion), **RBO0** (Fake Trevor/Grant/Sypha),
-**RBO3** (Medusa), **RBO4** (The Creature); RARE assets are now generated
-from the user's disc via its `config/assets.us.yaml` segments.
+**RBO3** (Medusa), **RBO4** (The Creature); RARE assets are generated from
+the user's disc via its `config/assets.us.yaml` segments.
+- **RGDN/RPRS black screen at ~1 fps** (user report on first `NoPickLinks`
+  test): their `stage_rgdn.c`/`stage_rprs.c` wrappers copied the overlay but
+  never published `PfnEntityUpdates = EntityUpdates` or nulled the two
+  `g_pStObjLayout*` pointers (GDN/PRS wrappers do). The engine therefore kept
+  the previous stage's entity table and rendered black while the game loop
+  still ran. Patch `0070` adds the same three assignments as GDN/PRS.
 
 **Fixed since v1.5 sync:** 8x8 text (`sotn_str`), 12x16 text (own font +
 normalizer), popup strings cut at space, title screen black (removed old

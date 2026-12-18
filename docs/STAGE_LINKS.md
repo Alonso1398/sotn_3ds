@@ -1092,6 +1092,10 @@ patches) adds **RNO3**, **RGDN**, **RPRS**, **RARE** and boss overlays
   `background_block_init.c`. Generated `gen/` files are not committed.
 - **Boss overlays BO1/RBO0/RBO3/RBO4**: registered in `3ds_module.c`
   (`patches/psyz/0019`) and built from existing v1.5 sources/wrappers.
+- **RGDN/RPRS black screen at ~1 fps**: wrappers did not set
+  `PfnEntityUpdates` / `g_pStObjLayoutHorizontal/Vertical` (GDN/PRS do), so
+  the engine kept the previous stage's entity table; fixed by patch `0070`.
+  Retest build `dist/SOTN3DSGPU-v15-RGDNRPRSFix.3dsx` md5 `0123903c9f21`.
 
 ### Boss overlay identities
 
