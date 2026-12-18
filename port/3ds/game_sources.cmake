@@ -1511,6 +1511,8 @@ set(GAME_SOURCE_FILES_STAGE_RARE
     ${REPO}/src/st/rare/e_boss_doors.c
     ${REPO}/src/st/rare/e_boss_torch.c
     ${REPO}/src/st/rare/e_breakable.c
+    ${REPO}/src/st/rare/e_red_door_tiles.c
+    ${REPO}/src/st/rare/background_block_init.c
     ${REPO}/src/st/rare/e_collect.c
     ${REPO}/src/st/rare/e_fountain_water.c
     ${REPO}/src/st/rare/e_init.c
@@ -1531,6 +1533,16 @@ set(GAME_SOURCE_FILES_STAGE_RARE
     ${REPO}/src/st/rare/prim_helpers.c
     ${REPO}/src/st/rare/st_common.c
     ${REPO}/src/st/rare/st_update.c
+    ${REPO}/src/st/rare/sprite_banks.c
+    ${REPO}/src/st/rare/palette_def.c
+    ${REPO}/src/st/rare/graphics_banks.c
+    ${REPO}/src/st/rare/layers.c
+    ${REPO}/src/st/rare/tilemaps.c
+    ${REPO}/src/st/rare/stage_data.c
+    ${REPO}/src/st/rare/gen/e_laydef.c
+    ${REPO}/src/st/rare/gen/e_layout.c
+    ${REPO}/src/st/rare/gen/us/rooms.c
+    ${REPO}/src/st/rare/gen/us/sprites.c
 )
 
 set(GAME_SOURCE_FILES_STAGE_RTOP

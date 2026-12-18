@@ -1,0 +1,315 @@
+diff --git a/config/assets.us.yaml b/config/assets.us.yaml
+index 1ed1431..d168ee0 100644
+--- a/config/assets.us.yaml
++++ b/config/assets.us.yaml
+@@ -1160,6 +1160,49 @@ files:
+     asset_path: assets/st/rare
+     src_path: src/st/rare
+     splat_config_path: config/splat.us.strare.yaml
++    segments:
++      - start: 0
++        vram: 0x80180000
++        assets:
++          - [0x2C, sprite_banks, us/sprite_banks]
++          - [0x8C, paldef, palette_def]
++          - [0xE0, layers, us/layers]
++          - [0x2B0, gfx_banks, graphics_banks]
++          - [0x4BC, layout, entity_layouts]
++          - [0x664, skip]
++          - [0x1C58, rooms, us/rooms]
++          - [0x1CFC, skip]
++          - [0x2AB8, cmpgfx, gfx_2AB8, 128, 128, 4] # guessed: unreferenced, inflates to 0x2000
++          - [0x2DFC, cmpgfx, gfx_2DFC, 128, 128, 4]
++          - [0x3AEC, cmpgfx, gfx_3AEC, 128, 128, 4]
++          - [0x4B18, cmpgfx, gfx_4B18, 128, 128, 4]
++          - [0x5AF8, cmpgfx, gfx_5AF8, 128, 128, 4]
++          - [0x6B98, cmpgfx, gfx_6B98, 128, 128, 4]
++          - [0x7CE4, cmpgfx, gfx_7CE4, 128, 128, 4]
++          - [0x8BF4, cmpgfx, gfx_8BF4, 128, 128, 4]
++          - [0x9704, cmpgfx, gfx_9704, 128, 128, 4]
++          - [0xA67C, cmpgfx, gfx_A67C, 128, 128, 4]
++          - [0xB5A8, cmpgfx, gfx_B5A8, 128, 128, 4]
++          - [0xC5B8, cmpgfx, gfx_C5B8, 128, 128, 4]
++          - [0xD520, cmpgfx, gfx_D520, 128, 128, 4]
++          - [0xE2EC, cmpgfx, gfx_E2EC, 128, 128, 4]
++          - [0xE564, cmpgfx, gfx_E564, 128, 128, 4]
++          - [0xF348, cmpgfx, gfx_F348, 128, 128, 4]
++          - [0xFC10, cmpgfx, gfx_FC10, 128, 128, 4]
++          - [0xFF84, cmpgfx, gfx_FF84, 128, 128, 4]
++          - [0x103B0, cmpgfx, gfx_103B0, 128, 128, 4]
++          - [0x10C08, cmpgfx, gfx_10C08, 128, 128, 4]
++          - [0x1194C, cmpgfx, gfx_1194C, 128, 128, 4]
++          - [0x125F4, palette, pal_125F4, 16] # 0x2E0
++          - [0x127F4, palette, pal_127F4, 16] # guessed: unused, no palette def refers to it
++          - [0x128B4, palette, pal_128B4, 16] # 0x200
++          - [0x129B4, palette, pal_129B4, 16] # guessed: unused, no palette def refers to it
++          - [0x12A34, palette, pal_12A34, 16] # 0x229
++          - [0x12B74, palette, pal_12B74, 16] # 0x211
++          - [0x12C34, palette, pal_12C34, 16] # 0x217
++          - [0x12C54, palette, pal_12C54, 16] # 0x228
++          - [0x12C74, skip] # 0xE430 unreferenced bytes, unrecognized
++          - [0x3944C, skip]
+   - target: disks/us/ST/RCAT/RCAT.BIN
+     asset_path: assets/st/rcat
+     src_path: src/st/rcat
+diff --git a/src/st/rare/sprite_banks.c b/src/st/rare/sprite_banks.c
+new file mode 100644
+--- /dev/null
++++ b/src/st/rare/sprite_banks.c
+@@ -0,0 +1,4 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include "rare.h"
++
++#include GEN_VERSION(sprite_banks.h)
+diff --git a/src/st/rare/palette_def.c b/src/st/rare/palette_def.c
+new file mode 100644
+--- /dev/null
++++ b/src/st/rare/palette_def.c
+@@ -0,0 +1,4 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include "rare.h"
++
++#include <gen/palette_def.h>
+diff --git a/src/st/rare/graphics_banks.c b/src/st/rare/graphics_banks.c
+new file mode 100644
+--- /dev/null
++++ b/src/st/rare/graphics_banks.c
+@@ -0,0 +1,4 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include "rare.h"
++
++#include <gen/graphics_banks.h>
+diff --git a/src/st/rare/layers.c b/src/st/rare/layers.c
+new file mode 100644
+--- /dev/null
++++ b/src/st/rare/layers.c
+@@ -0,0 +1,4 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include "rare.h"
++
++#include GEN_VERSION(layers.h)
+diff --git a/src/st/rare/tilemaps.c b/src/st/rare/tilemaps.c
+new file mode 100644
+--- /dev/null
++++ b/src/st/rare/tilemaps.c
+@@ -0,0 +1,24 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include <stage.h>
++
++#include <gen/rare_tilemap_0.h>
++#include <gen/rare_tilemap_1.h>
++#include <gen/rare_tilemap_2.h>
++#include <gen/rare_tilemap_3.h>
++#include <gen/rare_tilemap_4.h>
++#include <gen/rare_tilemap_5.h>
++#include <gen/rare_tilemap_6.h>
++#include <gen/rare_tilemap_7.h>
++#include <gen/rare_tilemap_8.h>
++#include <gen/rare_tilemap_9.h>
++#include <gen/rare_tilemap_10.h>
++#include <gen/rare_tilemap_11.h>
++#include <gen/rare_tilemap_12.h>
++#include <gen/rare_tilemap_13.h>
++#include <gen/rare_tilemap_14.h>
++#include <gen/rare_tilemap_15.h>
++#include <gen/rare_tilemap_16.h>
++#include <gen/rare_tilemap_17.h>
++#include <gen/rare_tiledef_rare.h>
++#include <gen/rare_tiledef_rload.h>
++#include <gen/rare_tiledef_rsave.h>
+diff --git a/src/st/rare/stage_data.c b/src/st/rare/stage_data.c
+new file mode 100644
+--- /dev/null
++++ b/src/st/rare/stage_data.c
+@@ -0,0 +1,118 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include <stage.h>
++
++u16 pal_125F4[] = {
++#include <gen/pal_125F4.h>
++};
++
++u16 pal_127F4[] = {
++#include <gen/pal_127F4.h>
++};
++
++u16 pal_128B4[] = {
++#include <gen/pal_128B4.h>
++};
++
++u16 pal_129B4[] = {
++#include <gen/pal_129B4.h>
++};
++
++u16 pal_12A34[] = {
++#include <gen/pal_12A34.h>
++};
++
++u16 pal_12B74[] = {
++#include <gen/pal_12B74.h>
++};
++
++u16 pal_12C34[] = {
++#include <gen/pal_12C34.h>
++};
++
++u16 pal_12C54[] = {
++#include <gen/pal_12C54.h>
++};
++
++u8 gfx_103B0[] = {
++#include <gen/gfx_103B0.h>
++};
++
++u8 gfx_10C08[] = {
++#include <gen/gfx_10C08.h>
++};
++
++u8 gfx_1194C[] = {
++#include <gen/gfx_1194C.h>
++};
++
++u8 gfx_2AB8[] = {
++#include <gen/gfx_2AB8.h>
++};
++
++u8 gfx_2DFC[] = {
++#include <gen/gfx_2DFC.h>
++};
++
++u8 gfx_3AEC[] = {
++#include <gen/gfx_3AEC.h>
++};
++
++u8 gfx_4B18[] = {
++#include <gen/gfx_4B18.h>
++};
++
++u8 gfx_5AF8[] = {
++#include <gen/gfx_5AF8.h>
++};
++
++u8 gfx_6B98[] = {
++#include <gen/gfx_6B98.h>
++};
++
++u8 gfx_7CE4[] = {
++#include <gen/gfx_7CE4.h>
++};
++
++u8 gfx_8BF4[] = {
++#include <gen/gfx_8BF4.h>
++};
++
++u8 gfx_9704[] = {
++#include <gen/gfx_9704.h>
++};
++
++u8 gfx_A67C[] = {
++#include <gen/gfx_A67C.h>
++};
++
++u8 gfx_B5A8[] = {
++#include <gen/gfx_B5A8.h>
++};
++
++u8 gfx_C5B8[] = {
++#include <gen/gfx_C5B8.h>
++};
++
++u8 gfx_D520[] = {
++#include <gen/gfx_D520.h>
++};
++
++u8 gfx_E2EC[] = {
++#include <gen/gfx_E2EC.h>
++};
++
++u8 gfx_E564[] = {
++#include <gen/gfx_E564.h>
++};
++
++u8 gfx_F348[] = {
++#include <gen/gfx_F348.h>
++};
++
++u8 gfx_FC10[] = {
++#include <gen/gfx_FC10.h>
++};
++
++u8 gfx_FF84[] = {
++#include <gen/gfx_FF84.h>
++};
+diff --git a/src/st/rare/e_red_door_tiles.c b/src/st/rare/e_red_door_tiles.c
+new file mode 100644
+--- /dev/null
++++ b/src/st/rare/e_red_door_tiles.c
+@@ -0,0 +1,7 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include "rare.h"
++
++u16 g_RedDoorTiles[][8] = {
++    {0x0032, 0x0033, 0x0032, 0x0031, 0x01C8, 0x0266, 0x01C8, 0x01C1},
++    {0x0035, 0x0036, 0x0035, 0x0034, 0x01CB, 0x0269, 0x01CB, 0x01C4},
++};
+diff --git a/src/st/rare/background_block_init.c b/src/st/rare/background_block_init.c
+new file mode 100644
+--- /dev/null
++++ b/src/st/rare/background_block_init.c
+@@ -0,0 +1,56 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include "rare.h"
++
++static u8 anim_0[] = {0x10, 0x0B, 0x00, 0x00};
++static u8 anim_1[] = {0x08, 0x0C, 0x08, 0x0D, 0x08, 0x0E, 0x08, 0x0F, 0x08, 0x10, 0x00, 0x00};
++static u8 anim_2[] = {0x10, 0x13, 0xFF, 0x00};
++static u8 anim_3[] = {0x10, 0x0D, 0xFF, 0x00};
++static u8 anim_4[] = {0x10, 0x0E, 0xFF, 0x00};
++
++ObjInit2 BackgroundBlockInit[] = {
++    {.animSet = ANIMSET_OVL(2),
++     .zPriority = 0x69,
++     .facingLeft = 0,
++     .unk5A = 0,
++     .palette = 0,
++     .drawFlags = 0,
++     .blendMode = 0,
++     .flags = 0,
++     .animFrames = anim_0},
++    {.animSet = ANIMSET_OVL(2),
++     .zPriority = 0x69,
++     .facingLeft = 0,
++     .unk5A = 0,
++     .palette = 0,
++     .drawFlags = 0,
++     .blendMode = BLEND_TRANSP | BLEND_ADD,
++     .flags = 0,
++     .animFrames = anim_1},
++    {.animSet = ANIMSET_OVL(2),
++     .zPriority = 0x6C,
++     .facingLeft = 0,
++     .unk5A = 0,
++     .palette = 0,
++     .drawFlags = 0,
++     .blendMode = 0,
++     .flags = 0,
++     .animFrames = anim_2},
++    {.animSet = ANIMSET_OVL(2),
++     .zPriority = 0x6C,
++     .facingLeft = 0,
++     .unk5A = 0,
++     .palette = 0,
++     .drawFlags = 0,
++     .blendMode = 0,
++     .flags = 0,
++     .animFrames = anim_3},
++    {.animSet = ANIMSET_OVL(2),
++     .zPriority = 0x6C,
++     .facingLeft = 0,
++     .unk5A = 0,
++     .palette = 0,
++     .drawFlags = 0,
++     .blendMode = 0,
++     .flags = 0,
++     .animFrames = anim_4},
++};
