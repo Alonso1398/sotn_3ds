@@ -230,7 +230,7 @@ Devil; includes PSP Maria/full stable lineage). Supersedes
 
 **Test build (2026-12-18, awaiting hardware retest):**
 `dist/SOTN3DSGPU-v15-RGDNRPRSFix2.3dsx`, md5 **`f537b224f9fc`** (65 sotn
-patches, 20 psyz patches). Adds linked **RNO3** (Reverse Entrance), **RGDN**
+patches, 19 psyz patches). Adds linked **RNO3** (Reverse Entrance), **RGDN**
 (Hell Garden), **RPRS** (Soul Prison), **RARE** (Reverse Colosseum) and boss
 overlays **BO1** (Granfaloon/Legion), **RBO0** (Fake Trevor/Grant/Sypha),
 **RBO3** (Medusa), **RBO4** (The Creature); RARE assets are generated from
