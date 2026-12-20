@@ -172,7 +172,9 @@ as real separate objects with a manifest instead of `-D` bulk renames.
 **Workaround**: instead of sampling the retail map page (as the top-screen
 map does), the port re-implements the retail reveal painter
 (`func_800F1B08`'s 5×5 window, 2→1 conversion, index 14 borders) in
-software and uploads its own texture.
+software and uploads its own texture. It also simulates opened secret passages
+(`D_800A2BC0` + `g_CastleFlags`, `DrawSecretPassageOnMap`) and uses its own
+palette (teleport rooms index 5 = dark amber `#C88410`; save rooms red).
 
 **Why**: the retail map page's palette (clut `0x1C0`) has **no loader
 anywhere in this tree** - the DRA palette ops cover `0x000/0x100/0x1A1/
@@ -279,6 +281,15 @@ deletes synchronously on ring overflow/allocation failure, and retry a failed
 allocation after reclaiming one old cache entry. Hardware-confirmed without
 performance loss; stable promoted to `8746345661c8` (see
 `docs/WHITE_SQUARES_PROLOGUE_RESEARCH.md`).
+
+## 2026-12-20 — Lesser Demon projectile null pointer (crash_dump_00000007)
+
+**RESOLVED (2026-12-20):** `func_us_801BCC10` (`src/st/lib/e_lesser_demon.c`)
+read `uninitializedPrim->x0` into `prim->x3`; the decomp's uninitialized local
+became NULL under the 3DS LTO build -> data abort at `0x0c` (PC `0x2ae2f4`,
+line 636) when a Lesser Demon fired its projectile. Fixed to use
+`prim->x0` (matching the PSP branch) in patch `0072`; hardware-confirmed after
+`MapPolish3`.
 
 ## 2026-12-18 — offscreen temporary draw areas (black square / giant warg)
 

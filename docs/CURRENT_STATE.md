@@ -221,17 +221,35 @@ stable.
 
 ### 2026-12-18 — issue register refresh (read this first for open work)
 
-**Stable (2026-12-18):** `dist/SOTN3DSGPU.3dsx` =
-`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`e438b6565321`** (65 sotn patches,
-19 psyz patches; promoted from `SOTN3DSGPU-v15-OffscreenClip.3dsx`;
-hardware-confirmed Alucard walking black-square and warg-death giant-warg fixes
+**Stable (2026-12-20):** `dist/SOTN3DSGPU.3dsx` =
+`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`282d7638b553`** (66 sotn patches,
+19 psyz patches; promoted from `SOTN3DSGPU-v15-MapPolish3.3dsx`;
+hardware-confirmed bottom-map teleport amber/opened-secret passages + Lesser
+Demon projectile crash fix + Alucard walking black-square/warg-death/Olrox-NO2
 + white-squares fix without performance loss + RNO3/GDN/RGDN/PRS/RPRS/RARE and
 boss overlays BO1/RBO0/RBO3/RBO4; includes all previous stable lineage through
-JP familiars and PSP Maria). Supersedes `8746345661c8` (65 patches),
-`f537b224f9fc` (65 patches), `a17bd55fa7d1` (60 patches), `e7249e1fa2e4`
-(58 patches), `31325da5eb14` (57) and `503a04c35d9e` (56).
+JP familiars and PSP Maria). Supersedes `e438b6565321` (65 patches),
+`8746345661c8` (65 patches), `f537b224f9fc` (65 patches), `a17bd55fa7d1`
+(60 patches), `e7249e1fa2e4` (58 patches), `31325da5eb14` (57) and
+`503a04c35d9e` (56).
 
-**Fixed & hardware-verified in the 2026-12-18 arc:**
+**Fixed & hardware-verified in the 2026-12-18/20 arc:**
+- **Lesser Demon projectile crash** (`crash_dump_00000007`, patch `0072`):
+  `func_us_801BCC10` (`src/st/lib/e_lesser_demon.c`, the Lesser Demon
+  projectile/effect entity) initialised `prim->x3` from the uninitialized local
+  `uninitializedPrim->x0`. The 3DS LTO build materialised it as NULL -> data
+  abort reading `0x0c` (PC `0x2ae2f4`, line 636). Fixed to
+  `prim->x3 = prim->x0` (the same assignment the PSP branch already had);
+  hardware-confirmed after `MapPolish3`.
+- **Bottom-screen map polish** (patch `0039` updated + rasterizer cache key):
+  teleport rooms (`F_MAP.BIN` index 5) now render dark amber/orange
+  `#C88410` instead of white (upper-screen retail tone sampled from the user's
+  screenshot is `#FF8400`; bottom map uses the darker matching tone). Opened
+  secret passages now remove the wall texel by simulating
+  `DrawSecretPassageOnMap()` from `D_800A2BC0` + `g_CastleFlags`, including the
+  180-degree mapping for the inverted castle. The map cache is additionally
+  keyed on `Sotn3dsMapSecretState()` so opening a secret rebuilds immediately.
+  Hardware-confirmed on `MapPolish3` (maps look fine; amber tone approved).
 - **Olrox's Quarters NO2 big room black** (hardware-confirmed fixed by the
   same OffscreenClip change, user tested on stable `e438b6565321`): the room
   previously rendered fully black with only a small strip visible in stereo

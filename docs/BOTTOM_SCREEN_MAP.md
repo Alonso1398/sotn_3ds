@@ -30,6 +30,16 @@ loader anywhere in this tree - that is documented in
   live in the *player's* space (proven with a console dump: cells
   `(24..32, 54..56)` for a cursor at `(24,54)`), so the page is written and
   displayed unrotated; only the blueprint lookup is mirrored.
+- **Palette**: blue room fill, red save rooms (index 4), dark amber/orange
+  teleport rooms (index 5, `#C88410`, chosen as a darker version of the retail
+  upper-screen `#FF8400`), white borders (14) and dim partial borders (13).
+- **Opened secret passages**: after the page build, each opened entry in
+  `D_800A2BC0` (using `g_CastleFlags`, with the reverse-castle flag selected
+  for inverted) applies the same wall-texel copy as retail
+  `DrawSecretPassageOnMap()`; for the inverted castle the retail page is
+  rotated 180 degrees relative to our unrotated page (`Q = 255 - P`). The
+  cache also compares `Sotn3dsMapSecretState()` so opening a secret rebuilds
+  the map immediately.
 - Marker: 1 px ring around the tile, drawn from the tile index.
 - FPS digits bottom-left.
 
@@ -1395,3 +1405,23 @@ State of the minimap in `87464ce`:
   page dump waits for the retail painter (raw u16, `PAG2`).
 
 `dist/SOTN3DSGPU-Map87464ce.3dsx` is exactly that state.
+
+
+## 2026-12-20: teleport amber + opened secret passages (promoted)
+
+User-reported map polish:
+
+- Teleport rooms were white because `F_MAP.BIN` index 5 was mapped to the
+  near-white mark color. Retail upper-screen screenshot sampling showed the
+  actual teleport-room color is `#FF8400` (RGB 255,132,0); the bottom map now
+  uses the darker matching tone `#C88410` (RGB 200,132,16), consistent with
+  the user-preferred darker bottom-screen palette.
+- Opened secret rooms still looked like walls because the bottom map only
+  read the blueprint + reveal flags and never simulated retail's
+  `DrawSecretPassageOnMap()` page edit. `Sotn3dsMapBuild` now applies each
+  opened `D_800A2BC0` entry (correct normal/reverse flag, full-reveal gate,
+  and 180-degree page mapping for inverted), and `c3d_rasterizer.c` keys its
+  cache on the new `Sotn3dsMapSecretState()` bitmask.
+- Regenerated patch `0039-bottom-screen-map-hook.patch`.
+- Hardware-confirmed on `MapPolish3` and promoted to stable
+  `282d7638b5532016fd8362506f205bd7` (66 SOTN patches, 19 psyz patches).
