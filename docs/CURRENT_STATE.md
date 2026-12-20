@@ -407,8 +407,31 @@ semi-transparency work — no longer open.
       RBO6/RBO8** still contain ASM in master (BO0 1, BO2 5, BO4 2, BO6 4,
       BO7 6, RBO1 2, RBO2 5, RBO5 3, RBO6 7, RBO8 2).
   - **TEK**: debug/test stage, ignore.
-- **Menu slightly darker than software**: GPU vs SW frame diff needed
-  (backdrop/blend or color modulation).
+- **Title screen / main menu darker than software** (long-standing GPU issue,
+  confirmed on stable `282d7638b553`; software looks right): the **title
+  screen** is uniformly darker overall; on the **main menu** specific elements
+  are darker, while the mod-added **Sound menu** option renders normally
+  (probably a different backdrop/primitive path than the normal options). Next
+  step: capture GPU vs software frames of both screens and diff the affected
+  elements; candidates are full-screen backdrop blend/color modulation and
+  preserve-masked/`DRAW_HIDE` handling.
+- **Frozen Shade ice attack renders completely white** (hardware report
+  2026-12-20, not diagnosed): the attack keeps its correct shape (not a white
+  square), but is all white instead of the intended ice/blue effect. Possibly
+  semi-transparency/STP or palette/color-modulation path; check primitive trace
+  and GPU-vs-SW comparison.
+- **Richter prologue epilogue text image has wrong background colors**
+  (hardware report 2026-12-20, not diagnosed): after completing the Richter
+  prologue in Alucard story mode, the story-recap image with text has completely
+  wrong colors in the background; rest of game looks clean. Likely a specific
+  CG/background CLUT or palette upload/format path; needs stage/cutscene and
+  primitive/texture trace.
+- **Alucard pause menu equip cursor missing** (hardware report 2026-12-20, not
+  diagnosed): normally the selected menu element has a red background cursor;
+  when equipping/navigating the inventory, the cursor does not appear at all
+  (user recalls it may have been another color or white square outline). Check
+  the equip menu cursor primitive/drawMode/blend and whether it is skipped or
+  hidden on 3DS.
 - **Candle jitter**: vertex subpixel rounding/transform difference; compare a
   static candle frame with SW.
 - **Minor inherited issues**: inverted-castle minimap ~1 px outline; rare XA
