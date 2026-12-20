@@ -222,19 +222,26 @@ stable.
 ### 2026-12-18 — issue register refresh (read this first for open work)
 
 **Stable (2026-12-20):** `dist/SOTN3DSGPU.3dsx` =
-`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`76f9833cd41e`** (66 sotn patches,
-19 psyz patches; promoted from `SOTN3DSGPU-v15-ColorMod.3dsx`;
-hardware-confirmed PS1 texture-modulation 2x gain fix for title/main-menu
-brightness + bottom-map teleport amber/opened-secret passages + Lesser Demon
-projectile crash fix + Alucard walking black-square/warg-death/Olrox-NO2 +
-white-squares fix without performance loss + RNO3/GDN/RGDN/PRS/RPRS/RARE and
-boss overlays BO1/RBO0/RBO3/RBO4; includes all previous stable lineage through
-JP familiars and PSP Maria). Supersedes `282d7638b553` (66 patches),
-`e438b6565321` (65 patches), `8746345661c8` (65 patches), `f537b224f9fc`
-(65 patches), `a17bd55fa7d1` (60 patches), `e7249e1fa2e4` (58 patches),
-`31325da5eb14` (57) and `503a04c35d9e` (56).
+`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`4ab60bf834c9`** (67 sotn patches,
+19 psyz patches; promoted from `SOTN3DSGPU-v15-LesserDemonInv.3dsx`;
+hardware-confirmed inverted-castle Lesser Demon fireball crash fix + PS1
+texture-modulation 2x gain fix for title/main-menu brightness + bottom-map
+teleport amber/opened-secret passages + LIB Lesser Demon projectile crash fix +
+Alucard walking black-square/warg-death/Olrox-NO2 + white-squares fix without
+performance loss + RNO3/GDN/RGDN/PRS/RPRS/RARE and boss overlays
+BO1/RBO0/RBO3/RBO4; includes all previous stable lineage through JP familiars
+and PSP Maria). Supersedes `76f9833cd41e` (66 patches), `282d7638b553`
+(66 patches), `e438b6565321` (65 patches), `8746345661c8` (65 patches),
+`f537b224f9fc` (65 patches), `a17bd55fa7d1` (60 patches), `e7249e1fa2e4`
+(58 patches), `31325da5eb14` (57) and `503a04c35d9e` (56).
 
 **Fixed & hardware-verified in the 2026-12-18/20 arc:**
+- **Inverted-castle Lesser Demon fireball crash** (`crash_dump_00000008`,
+  patch `0073`): the RNZ0 counterpart `EntityLesserDemonFireball`
+  (`src/st/rnz0/e_lesser_demon.c:632`) had the same uninitialized
+  `uninitializedPrim->x0` null dereference as patch `0072`; fixed to
+  `prim->x3 = prim->x0`; hardware-confirmed and promoted to
+  `4ab60bf834c9`.
 - **Title screen / main menu darkness** (renderer-only, patch series
   unchanged): PS1 textured modulation has a 2x gain (`texel * color / 128`,
   so `0x80` is neutral); the C3D shader multiplied by `color / 255`, rendering

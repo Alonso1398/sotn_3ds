@@ -289,7 +289,9 @@ read `uninitializedPrim->x0` into `prim->x3`; the decomp's uninitialized local
 became NULL under the 3DS LTO build -> data abort at `0x0c` (PC `0x2ae2f4`,
 line 636) when a Lesser Demon fired its projectile. Fixed to use
 `prim->x0` (matching the PSP branch) in patch `0072`; hardware-confirmed after
-`MapPolish3`.
+`MapPolish3`. The inverted-castle twin `EntityLesserDemonFireball`
+(`src/st/rnz0/e_lesser_demon.c`) had the identical bug and was fixed in patch
+`0073` (`crash_dump_00000008`), promoted to stable `4ab60bf834c9`.
 
 ## 2026-12-18 — offscreen temporary draw areas (black square / giant warg)
 
