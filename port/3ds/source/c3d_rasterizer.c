@@ -1148,6 +1148,13 @@ static void add_vertex(const SwVertex* v, int tex, int u, int vv, int r, int g,
     }
 }
 
+// PS1 textured modulation has a 2x gain: out = min(255, texel * color / 128).
+// The vertex color 0x80 is neutral/full brightness (SOTN's title/menu prims
+// use SetPrimGrey(0x80)); the C3D shader multiplies by color/255, so pre-scale
+// textured non-raw vertex colors by 2 (saturating) to match PS1/software.
+// Untextured primitives use the 8-bit color directly.
+static inline int ps1_tex_color(int c) { return c > 127 ? 255 : c * 2; }
+
 // `alpha` is the PS1 flat semi-transparency factor (0x80 = 0.5 for mode 0,
 // 0x40 = 0.25 for mode 3, 0xff for modes 1/2 and for opaque passes). The
 // fragment alpha is MODULATE(texAlpha, alpha), so the mask variants decide
@@ -1155,23 +1162,22 @@ static void add_vertex(const SwVertex* v, int tex, int u, int vv, int r, int g,
 static void add_triangle(SwVertex a, SwVertex b, SwVertex c, int tex, int raw,
                          int textured, int ua, int va, int ub, int vb, int uc,
                          int vc, int alpha, int blend) {
-    int modulate = !(textured && raw);
     if (g_prim_skip & 2) {
         return; // bisect: no vertex building
     }
-    int cr = modulate ? a.r : 255;
-    int cg = modulate ? a.g : 255;
-    int cb = modulate ? a.b : 255;
+    int cr = textured ? (raw ? 255 : ps1_tex_color(a.r)) : a.r;
+    int cg = textured ? (raw ? 255 : ps1_tex_color(a.g)) : a.g;
+    int cb = textured ? (raw ? 255 : ps1_tex_color(a.b)) : a.b;
     add_vertex(&a, tex, textured ? ua : 0, textured ? va : 0, cr, cg, cb,
                alpha, blend);
-    cr = modulate ? b.r : 255;
-    cg = modulate ? b.g : 255;
-    cb = modulate ? b.b : 255;
+    cr = textured ? (raw ? 255 : ps1_tex_color(b.r)) : b.r;
+    cg = textured ? (raw ? 255 : ps1_tex_color(b.g)) : b.g;
+    cb = textured ? (raw ? 255 : ps1_tex_color(b.b)) : b.b;
     add_vertex(&b, tex, textured ? ub : 0, textured ? vb : 0, cr, cg, cb,
                alpha, blend);
-    cr = modulate ? c.r : 255;
-    cg = modulate ? c.g : 255;
-    cb = modulate ? c.b : 255;
+    cr = textured ? (raw ? 255 : ps1_tex_color(c.r)) : c.r;
+    cg = textured ? (raw ? 255 : ps1_tex_color(c.g)) : c.g;
+    cb = textured ? (raw ? 255 : ps1_tex_color(c.b)) : c.b;
     add_vertex(&c, tex, textured ? uc : 0, textured ? vc : 0, cr, cg, cb,
                alpha, blend);
 }
@@ -1196,10 +1202,9 @@ static void add_sprite(SwVertex o, int w, int h, int u, int v, int tex, int raw,
     SwVertex c = {o.x + w, o.y + h, 0, 0, o.r, o.g, o.b};
     SwVertex d = {o.x, o.y + h, 0, 0, o.r, o.g, o.b};
     int t = textured ? tex : -1;
-    int modulate = !(textured && raw);
-    int cr = modulate ? a.r : 255;
-    int cg = modulate ? a.g : 255;
-    int cb = modulate ? a.b : 255;
+    int cr = textured ? (raw ? 255 : ps1_tex_color(a.r)) : a.r;
+    int cg = textured ? (raw ? 255 : ps1_tex_color(a.g)) : a.g;
+    int cb = textured ? (raw ? 255 : ps1_tex_color(a.b)) : a.b;
     add_vertex(&a, t, u, v, cr, cg, cb, alpha, blend);
     add_vertex(&b, t, u + w, v, cr, cg, cb, alpha, blend);
     add_vertex(&c, t, u + w, v + h, cr, cg, cb, alpha, blend);
