@@ -20,7 +20,7 @@ The rasterizer (port/3ds) memcmp's the flags per frame and rebuilds only
 on room reveals.
 
 diff --git a/src/dra/5087C.c b/src/dra/5087C.c
-index 6a2f598..72e73f7 100644
+index b0be435..d56efa6 100644
 --- a/src/dra/5087C.c
 +++ b/src/dra/5087C.c
 @@ -2,6 +2,7 @@
@@ -31,7 +31,7 @@ index 6a2f598..72e73f7 100644
  #include "menu.h"
  #include "servant.h" // for InitializeMode enum
  
-@@ -1089,6 +1090,234 @@ void RevealSecretPassageOnMap(s32 playerTileX, s32 playerTileY, s32 flagId) {
+@@ -965,6 +966,323 @@ void RevealSecretPassageOnMap(s32 playerTileX, s32 playerTileY, s32 flagId) {
      }
  }
  
@@ -88,7 +88,7 @@ index 6a2f598..72e73f7 100644
 +    0x304878FF, // 2: never appears (the reveal maps 2 -> 1, as retail does)
 +    0x304878FF, // 3: partial-reveal fill (same blue; tunable)
 +    0xC83830FF, // 4: save rooms (red)
-+    0xE8F0F8FF, // 5: bright marks
++    0xC88410FF, // 5: teleport rooms (dark amber/orange, upper map is FF8400)
 +    0x505868FF, 0x606878FF, 0x707888FF, 0x808898FF, // 6..: grey ramp
 +    0x8890A0FF, 0x9098A8FF, 0xA0A8B0FF,
 +    0xA8A8B4FF, // 13: the game's partial-reveal border
@@ -112,6 +112,32 @@ index 6a2f598..72e73f7 100644
 +const u8* Sotn3dsMapFlags(void) {
 +    return g_CastleMap +
 +           ((g_StageId & STAGE_INVERTEDCASTLE_FLAG) ? 0x400 : 0);
++}
++
++// Bitmask of opened secret passages relevant to the displayed castle, so the
++// rasterizer's map cache rebuilds when a secret opens (the retail page is
++// modified in place by DrawSecretPassageOnMap, without changing g_CastleMap).
++u32 Sotn3dsMapSecretState(void) {
++    const u8* entry = D_800A2BC0;
++    u32 mask = 0;
++    u32 bit = 1;
++    int inverted = (g_StageId & STAGE_INVERTEDCASTLE_FLAG) != 0;
++    while (*entry) {
++        s32 flag;
++        entry += 3; // tileX, tileY, direction
++        if (inverted) {
++            entry++; // normal flag
++            flag = *entry++;
++        } else {
++            flag = *entry++;
++            entry++; // reverse flag
++        }
++        if (flag != 0xFF && g_CastleFlags[flag]) {
++            mask |= bit;
++        }
++        bit <<= 1;
++    }
++    return mask;
 +}
 +
 +// Render the 256x256 map image, row-linear RGBA8, from the blueprint and
@@ -208,6 +234,69 @@ index 6a2f598..72e73f7 100644
 +                        page[vy * 256 + vx] = bp ? 3 : 13;
 +                    }
 +                }
++            }
++        }
++    }
++
++    // Opened secret passages: the retail page is modified in place by
++    // DrawSecretPassageOnMap() after a full-revealed tile is painted. It
++    // copies the texel just inside a wall onto the wall texel (the 5x5
++    // window's edge), which opens a gap in the outlined wall.
++    {
++        const u8* entry = D_800A2BC0;
++        while (*entry) {
++            s32 ex = *entry++;
++            s32 ey = *entry++;
++            s32 dir = *entry++;
++            s32 normalFlag = *entry++;
++            s32 reverseFlag = *entry++;
++            s32 flag = inverted ? reverseFlag : normalFlag;
++            s32 tx;
++            s32 ty;
++            int px, py, dx, dy, sx, sy;
++            if (flag == 0xFF || !g_CastleFlags[flag]) {
++                continue;
++            }
++            // The reveal call happens only for a FULL-revealed player tile.
++            // In the inverted castle the retail page coords are rotated 180
++            // relative to the flag/player space.
++            tx = inverted ? 63 - ex : ex;
++            ty = inverted ? 63 - ey : ey;
++            {
++                u8 bits = flags[(tx >> 2) + ty * 16];
++                int shift = (3 - (tx & 3)) * 2;
++                if (!(bits & (1 << shift))) {
++                    continue;
++                }
++            }
++            px = ex * 4;
++            py = ey * 4;
++            if (dir == WALL_TOP) {
++                dx = px + 2; dy = py + 0;
++                sx = px + 2; sy = py + 1;
++            } else if (dir == WALL_LEFT) {
++                dx = px + 0; dy = py + 2;
++                sx = px + 1; sy = py + 2;
++            } else if (dir == WALL_BOTTOM) {
++                dx = px + 2; dy = py + 4;
++                sx = px + 2; sy = py + 3;
++            } else if (dir == WALL_RIGHT) {
++                dx = px + 4; dy = py + 2;
++                sx = px + 3; sy = py + 2;
++            } else {
++                continue;
++            }
++            // Our page is unrotated display space: retail inverted page is
++            // the 180-degree mirror (Q = 255 - P) of it.
++            if (inverted) {
++                dx = 255 - dx;
++                dy = 255 - dy;
++                sx = 255 - sx;
++                sy = 255 - sy;
++            }
++            if (dx >= 0 && dx < 256 && dy >= 0 && dy < 256 &&
++                sx >= 0 && sx < 256 && sy >= 0 && sy < 256) {
++                page[dy * 256 + dx] = page[sy * 256 + sx];
 +            }
 +        }
 +    }

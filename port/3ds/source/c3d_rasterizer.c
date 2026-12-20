@@ -2188,8 +2188,10 @@ void Sotn3dsGpuPresent(void) {
     // port loads. Rebuild only when the reveal flags change (memcmp 0x400).
     {
         extern const u8* Sotn3dsMapFlags(void) __attribute__((weak));
+        extern u32 Sotn3dsMapSecretState(void) __attribute__((weak));
         extern void Sotn3dsMapBuild(u32*) __attribute__((weak));
         static u8 saved_flags[0x400];
+        static u32 saved_secrets;
         static u8 have_saved;
         // The image also depends on the STAGE (the normal and inverted castles
         // map their tiles differently), so a flags-only cache served a stale
@@ -2197,6 +2199,7 @@ void Sotn3dsGpuPresent(void) {
         static int saved_stage = -1;
         if (Sotn3dsMapFlags && Sotn3dsMapBuild) {
             const u8* flags = Sotn3dsMapFlags();
+            u32 secrets = Sotn3dsMapSecretState ? Sotn3dsMapSecretState() : 0;
             int in_play = 0;
             {
                 int tx = -1, ty = -1;
@@ -2207,6 +2210,7 @@ void Sotn3dsGpuPresent(void) {
             }
             if (in_play &&
                 (!have_saved || saved_stage != g_StageId ||
+                 saved_secrets != secrets ||
                  memcmp(saved_flags, flags, 0x400) != 0)) {
                 static u32 linear[MAP_IMG_W * MAP_IMG_H];
                 // full pow2 texture buffer: the image's 40x40 blocks sit
@@ -2237,6 +2241,7 @@ void Sotn3dsGpuPresent(void) {
                 C3D_TexFlush(&map_cache.tex);
                 map_cache.initialized = 1;
                 memcpy(saved_flags, flags, 0x400);
+                saved_secrets = secrets;
                 saved_stage = g_StageId;
                 have_saved = 1;
             }

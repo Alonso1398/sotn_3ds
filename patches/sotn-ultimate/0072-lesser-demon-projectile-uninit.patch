@@ -1,0 +1,35 @@
+Subject: [PATCH] 0072: Lesser Demon projectile null uninitializedPrim crash
+
+func_us_801BCC10 (the Lesser Demon's projectile/effect entity) read
+uninitializedPrim->x0 when initializing the quad's x3. That local was
+uninitialized in the decomp; on PS1 it happened to hold a register
+value, while the 3DS LTO build materialized it as NULL -> data abort at
+address 0xc (crash_dump_00000007.dmp, PC 0x2ae2f4, line 636).
+
+Use prim->x0 for x3 (the same assignment the PSP branch already did),
+which is also what the surrounding geometry expects.
+
+diff --git a/src/st/lib/e_lesser_demon.c b/src/st/lib/e_lesser_demon.c
+index 98bd5aa..627d374 100644
+--- a/src/st/lib/e_lesser_demon.c
++++ b/src/st/lib/e_lesser_demon.c
+@@ -589,7 +589,6 @@ void func_us_801BC814(Primitive* prim) {
+ 
+ void func_us_801BCC10(Entity* self) {
+     Primitive* prim;
+-    Primitive* uninitializedPrim;
+     s32 primIndex;
+     s32 i;
+ 
+@@ -630,11 +629,7 @@ void func_us_801BCC10(Entity* self) {
+         prim->v0 = prim->v1 = 0x40;
+         prim->v2 = prim->v3 = 0x5F;
+         prim->x0 = self->posX.i.hi;
+-#ifdef VERSION_PSP
+         prim->x3 = prim->x0;
+-#else
+-        prim->x3 = uninitializedPrim->x0;
+-#endif
+         prim->x1 = prim->x0 + 16;
+         prim->x2 = prim->x0 - 16;
+         prim->y1 = self->posY.i.hi;
