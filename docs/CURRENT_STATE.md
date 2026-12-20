@@ -222,18 +222,27 @@ stable.
 ### 2026-12-18 — issue register refresh (read this first for open work)
 
 **Stable (2026-12-20):** `dist/SOTN3DSGPU.3dsx` =
-`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`282d7638b553`** (66 sotn patches,
-19 psyz patches; promoted from `SOTN3DSGPU-v15-MapPolish3.3dsx`;
-hardware-confirmed bottom-map teleport amber/opened-secret passages + Lesser
-Demon projectile crash fix + Alucard walking black-square/warg-death/Olrox-NO2
-+ white-squares fix without performance loss + RNO3/GDN/RGDN/PRS/RPRS/RARE and
+`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`76f9833cd41e`** (66 sotn patches,
+19 psyz patches; promoted from `SOTN3DSGPU-v15-ColorMod.3dsx`;
+hardware-confirmed PS1 texture-modulation 2x gain fix for title/main-menu
+brightness + bottom-map teleport amber/opened-secret passages + Lesser Demon
+projectile crash fix + Alucard walking black-square/warg-death/Olrox-NO2 +
+white-squares fix without performance loss + RNO3/GDN/RGDN/PRS/RPRS/RARE and
 boss overlays BO1/RBO0/RBO3/RBO4; includes all previous stable lineage through
-JP familiars and PSP Maria). Supersedes `e438b6565321` (65 patches),
-`8746345661c8` (65 patches), `f537b224f9fc` (65 patches), `a17bd55fa7d1`
-(60 patches), `e7249e1fa2e4` (58 patches), `31325da5eb14` (57) and
-`503a04c35d9e` (56).
+JP familiars and PSP Maria). Supersedes `282d7638b553` (66 patches),
+`e438b6565321` (65 patches), `8746345661c8` (65 patches), `f537b224f9fc`
+(65 patches), `a17bd55fa7d1` (60 patches), `e7249e1fa2e4` (58 patches),
+`31325da5eb14` (57) and `503a04c35d9e` (56).
 
 **Fixed & hardware-verified in the 2026-12-18/20 arc:**
+- **Title screen / main menu darkness** (renderer-only, patch series
+  unchanged): PS1 textured modulation has a 2x gain (`texel * color / 128`,
+  so `0x80` is neutral); the C3D shader multiplied by `color / 255`, rendering
+  SOTN's `SetPrimGrey(0x80)` title/menu prims at ~50% brightness. Fixed by
+  pre-scaling textured non-raw vertex RGB by 2x (saturating), leaving
+  untextured/raw/alpha unchanged. Azahar GPU-vs-software ratios went 0.53 ->
+  1.06 (title) and 0.62 -> 1.06 (menu); hardware-confirmed and promoted to
+  `76f9833cd41e`. Details: `docs/C3D_COLOR_MODULATION_RESEARCH.md`.
 - **Lesser Demon projectile crash** (`crash_dump_00000007`, patch `0072`):
   `func_us_801BCC10` (`src/st/lib/e_lesser_demon.c`, the Lesser Demon
   projectile/effect entity) initialised `prim->x3` from the uninitialized local
@@ -407,14 +416,13 @@ semi-transparency work — no longer open.
       RBO6/RBO8** still contain ASM in master (BO0 1, BO2 5, BO4 2, BO6 4,
       BO7 6, RBO1 2, RBO2 5, RBO5 3, RBO6 7, RBO8 2).
   - **TEK**: debug/test stage, ignore.
-- **Title screen / main menu darker than software** (long-standing GPU issue,
-  confirmed on stable `282d7638b553`; software looks right): the **title
-  screen** is uniformly darker overall; on the **main menu** specific elements
-  are darker, while the mod-added **Sound menu** option renders normally
-  (probably a different backdrop/primitive path than the normal options). Next
-  step: capture GPU vs software frames of both screens and diff the affected
-  elements; candidates are full-screen backdrop blend/color modulation and
-  preserve-masked/`DRAW_HIDE` handling.
+- **Missing white effect primitives** (hardware report 2026-12-20, old bugs,
+  not fixed by the color-modulation change): Alucard's **Hellfire** white glow
+  around him is missing; **Cross** shows the huge crosses but not the white
+  flash; **bouncing/ricochet rock** leaves no white line trail. Likely shared
+  renderer path (line primitives are not drawn by C3D; check white
+  additive/semi/untextured effect prims too). Logged for the next graphical
+  pass.
 - **Frozen Shade ice attack renders completely white** (hardware report
   2026-12-20, not diagnosed): the attack keeps its correct shape (not a white
   square), but is all white instead of the intended ice/blue effect. Possibly

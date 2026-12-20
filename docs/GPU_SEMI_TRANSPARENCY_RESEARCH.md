@@ -217,10 +217,11 @@ darkening, menu brightness vs the software build, no cutout boxes.
 
 Hardware reports after the STP/mask implementation and later color/palette
 fixes: the **MP-recovery animation/outline is fixed** (user confirmed it was
-the same candle/STP work). Still open from this family: **main menu slightly
-darker than the software renderer** and **candle jitter** (subpixel rounding
-in `add_vertex`/transform). Red doors not showing their glow animation is a
-separate newly reported issue (see docs/CURRENT_STATE.md).
+the same candle/STP work). **Main menu/title darkness** was later resolved by
+the PS1 texture-modulation 2x gain fix (stable `76f9833cd41e`; see
+`docs/C3D_COLOR_MODULATION_RESEARCH.md`). Still open from this family:
+**candle jitter** (subpixel rounding in `add_vertex`/transform) and missing
+white effect primitives / red door glow (see docs/CURRENT_STATE.md).
 
 ## Resolved field report (2026-12-18): Alucard black square behind HUD
 
