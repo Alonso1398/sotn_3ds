@@ -2,8 +2,8 @@
 
 Status: **fixed visually, performance-optimized test build awaiting hardware
 confirmation**. Logged after promoting Summon Spirit to stable `7f794943469a`;
-test artifact `dist/SOTN3DSGPU-v15-WolfPerf.3dsx`, md5
-`ab65f20850b131c66db466be724277e9`.
+test artifact `dist/SOTN3DSGPU-v15-OffscreenPerf.3dsx`, md5
+`562d637cf079304d1b465522ec2f6b88`.
 
 ## Hardware observations
 
@@ -134,16 +134,35 @@ Optimizations in `WolfPerf`:
   opaque row writes when masks are clear.
 - Retained triangle fallback for rotated/gouraud-colour-varying quads.
 
-Azahar sanity check on `WolfPerf`: forced wolf morph still renders the scratch
-target/trail and runs without crash; hardware FPS needs re-checking for both
-wolf transformation and Cthulhu death.
+### Second performance follow-up (`OffscreenPerf`)
 
-Pending hardware confirmation (`WolfPerf`):
+Hardware report after `WolfPerf`: wolf transformation feels much better, but
+Cthulhu death is still very slow, and the **RNO2 (Death Wing's Lair)** big room
+— the inverted Olrox's Quarters equivalents — also lags a lot. `e_house_shader.c`
+in `src/st/rno2/` explains that room: it sets an 80x192 offscreen target at
+`(0,0x100)` with `isbg=1` (priorities `0x13F..0x141`) and draws three nested
+15bpp quads (up to 80x80) at priority `0x140`, the same CPU offscreen path.
+
+Further optimizations in `OffscreenPerf`:
+- Flat-colour palette texture (4bpp/8bpp) axis quads now precompute the shaded
+  CLUT once per quad (`u32 cl[16/256]` with a validity flag), so the inner loop
+  is only index extraction + table lookup (no per-pixel modulation).
+- 15bpp direct flat-colour axis quads precompute per-channel 32-entry
+  modulation tables (helps the RNO2 house-shader quads).
+- Inline `off_store_pixel()` for already-clipped axis loops (no per-pixel
+  bounds/area checks); untextured clears use the fast row fill.
+
+Azahar sanity check: builds and runs normal/wolf scenes without crash; hardware
+FPS needs re-checking for wolf, Cthulhu death, and RNO2 big room.
+
+Pending hardware confirmation (`OffscreenPerf`):
 - fresh load wolf transformation visible without Summon Spirit,
 - Wolf Rush trail/ghost visible,
 - no square after summoning a spirit then transforming,
 - wolf transformation stays at/near 60 fps,
 - Cthulhu death flame swarm stays at/near 60 fps (no 30 fps drop),
+- RNO2 / Death Wing's Lair big room (house shader offscreen target) stays
+  at/near 60 fps,
 - no regression to HUD duplicates / warg death / giant warg,
 - CD-room / area transition visual check on stable + test build.
 

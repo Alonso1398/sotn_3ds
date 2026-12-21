@@ -245,14 +245,15 @@ and PSP Maria). Supersedes `57a4fb97415e` (69 patches), `ee372dac7641`
 `a17bd55fa7d1` (60 patches), `e7249e1fa2e4` (58 patches), `31325da5eb14`
 (57) and `503a04c35d9e` (56).
 
-**Pending hardware test:** `dist/SOTN3DSGPU-v15-WolfPerf.3dsx`, md5
-`ab65f20850b131c66db466be724277e9` (renderer-only, same 69 patches). Implements
-offscreen render-to-VRAM rasterization for wolf scratch `(0x200,0x1C0)` and
-Cthulhu death's `(0,0x100/0x180)` 128x128 offscreen flame target, with
-performance optimizations (axis-aligned quad fast path, deferred dirty flush,
-fast clear fill). Azahar-confirmed visuals; awaiting hardware confirmation of
-correctness + 60 fps on wolf transformation and Cthulhu death flame swarm.
-Details: `docs/WOLF_TRANSFORM_RESEARCH.md`.
+**Pending hardware test:** `dist/SOTN3DSGPU-v15-OffscreenPerf.3dsx`, md5
+`562d637cf079304d1b465522ec2f6b88` (renderer-only, same 69 patches). Implements
+offscreen render-to-VRAM rasterization for wolf scratch `(0x200,0x1C0)`,
+Cthulhu death's 128x128 flame target, and RNO2 Death Wing's Lair's 80x192
+house-shader target, with performance optimizations (axis-aligned quad fast
+path, palette/15bpp flat-colour LUTs, inline blend stores, deferred dirty
+flush, fast clear fill). Awaiting hardware confirmation of visuals + 60 fps on
+wolf transformation, Cthulhu death flame swarm, and RNO2 big room. Details:
+`docs/WOLF_TRANSFORM_RESEARCH.md`.
 
 **Fixed & hardware-verified in the 2026-12-18/21 arc:**
 - **Summon Spirit background warp + death/game-over transition capture**
@@ -421,15 +422,16 @@ semi-transparency work — no longer open.
   the Saturn bank).
 - **Wolf transformation / Wolf Rush player invisible + square after Summon
   Spirit — fixed in test build, awaiting hardware** (`WolfFix`, md5
-  `ab65f20850b131c66db466be724277e9`): root cause was C3D dropping the
+  `562d637cf079304d1b465522ec2f6b88`): root cause was C3D dropping the
   offscreen VRAM scratch target `(0x200,0x1C0)` instead of rendering it. Test
-  build software-rasterizes offscreen draw areas (63x63 wolf scratch and
-  Cthulhu death's 128x128 flame target) into `vram[]` and marks destination
-  dirty, keeping them off the visible screen. Performance follow-up adds an
-  axis-aligned quad fast path, deferred dirty flush once per offscreen area,
-  and fast clear fill. Azahar-confirmed visuals; pending hardware test for
-  correctness + 60 fps on wolf transform and Cthulhu death. Full analysis:
-  `docs/WOLF_TRANSFORM_RESEARCH.md`.
+  build software-rasterizes offscreen draw areas (wolf 63x63 scratch, Cthulhu
+  death's 128x128 flame target, RNO2 Death Wing's Lair 80x192 house-shader
+  target) into `vram[]` and marks destination dirty, keeping them off the
+  visible screen. Performance follow-up adds axis-aligned quad fast path,
+  palette/15bpp flat-colour LUTs, inline blend stores, deferred dirty flush
+  once per offscreen area, and fast clear fill. Pending hardware test for
+  correctness + 60 fps on wolf transform, Cthulhu death, and RNO2 big room.
+  Full analysis: `docs/WOLF_TRANSFORM_RESEARCH.md`.
 - **CD-room / area transition image corruption — likely addressed by
   framebuffer MoveImage capture**: `Play_LoadStageChr` (`game_handlers.c:664`)
   calls `MoveImage(&D_800ACD80,0,0x100)` (`{0,0,256,256}`) copying the previous

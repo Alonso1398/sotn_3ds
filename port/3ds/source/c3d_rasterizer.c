@@ -1804,12 +1804,7 @@ static inline u16 off_shade(u16 texel, int r, int g, int b, int raw) {
     return (u16)(tr | (tg << 5) | (tb << 10) | (texel & 0x8000));
 }
 
-static void off_write_pixel(int x, int y, u16 src, int semi, int abr) {
-    if (x < area_x0 || x > area_x1 || y < area_y0 || y > area_y1 ||
-        x < 0 || x >= VRAM_W || y < 0 || y >= VRAM_H) {
-        return;
-    }
-    u16* out = &vram[y * VRAM_W + x];
+static inline void off_store_pixel(u16* out, u16 src, int semi, int abr) {
     if (mask_preserve && (*out & 0x8000)) return;
     if (semi) {
         u16 dst = *out;
@@ -1832,6 +1827,14 @@ static void off_write_pixel(int x, int y, u16 src, int semi, int abr) {
         src = PackColor(sr, sg, sb) | (src & 0x8000);
     }
     *out = (u16)((src & 0x7fff) | ((src | (mask_set ? 0x8000 : 0)) & 0x8000));
+}
+
+static inline void off_write_pixel(int x, int y, u16 src, int semi, int abr) {
+    if (x < area_x0 || x > area_x1 || y < area_y0 || y > area_y1 ||
+        x < 0 || x >= VRAM_W || y < 0 || y >= VRAM_H) {
+        return;
+    }
+    off_store_pixel(&vram[y * VRAM_W + x], src, semi, abr);
 }
 
 static int off_edge(const SwVertex* a, const SwVertex* b, int px2, int py2) {
@@ -1956,6 +1959,93 @@ static int off_raster_axis_quad(const SwVertex* v, int textured, int raw,
     }
     int abr = (tpage >> 5) & 3;
     int r = v[0].r, g = v[0].g, b = v[0].b;
+    int simple_win = twin_and_x == 0xff && twin_and_y == 0xff &&
+                     twin_or_x == 0 && twin_or_y == 0;
+    int depth = (tpage >> 7) & 3;
+    if (textured && simple_win && depth < 2) {
+        // Palette texture: precompute the flat-colour shaded CLUT once per
+        // quad. This removes the per-pixel texture fetch + modulation math
+        // from the Cthulhu death flame swarm.
+        int count = depth == 0 ? 16 : 256;
+        int clut_x = (clut & 0x3f) * 16;
+        int clut_y = (clut >> 6) & 511;
+        u32 cl[256];
+        for (int i = 0; i < count; i++) {
+            u16 c = vram[clut_y * VRAM_W + ((clut_x + i) & 1023)];
+            if (c == 0) {
+                cl[i] = 0;
+            } else {
+                cl[i] = 0x10000u | off_shade(c, r, g, b, raw);
+            }
+        }
+        int page_x = (tpage & 0xf) * 64;
+        int page_y = ((tpage >> 4) & 1) * 256;
+        for (int y = min_y; y <= max_y; y++) {
+            int vv = (vt + ((y - y0) * (vb - vt)) / (y1 - y0)) & 255;
+            const u16* srcrow = &vram[(page_y + vv) * VRAM_W + page_x];
+            u16* outrow = &vram[y * VRAM_W];
+            if (depth == 0) {
+                for (int x = min_x; x <= max_x; x++) {
+                    int u = u_for_x[x - min_x];
+                    u16 packed = srcrow[(u >> 2) & 63];
+                    int idx = (packed >> ((u & 3) * 4)) & 15;
+                    u32 e = cl[idx];
+                    if (!e) continue;
+                    u16 color = (u16)(e & 0xffff);
+                    int blend = semi && (color & 0x8000);
+                    if (!blend && !mask_preserve && !mask_set)
+                        outrow[x] = color;
+                    else
+                        off_store_pixel(&outrow[x], color, blend, abr);
+                }
+            } else {
+                for (int x = min_x; x <= max_x; x++) {
+                    int u = u_for_x[x - min_x];
+                    u16 packed = srcrow[(u >> 1) & 127];
+                    int idx = (packed >> ((u & 1) * 8)) & 255;
+                    u32 e = cl[idx];
+                    if (!e) continue;
+                    u16 color = (u16)(e & 0xffff);
+                    int blend = semi && (color & 0x8000);
+                    if (!blend && !mask_preserve && !mask_set)
+                        outrow[x] = color;
+                    else
+                        off_store_pixel(&outrow[x], color, blend, abr);
+                }
+            }
+        }
+        return 1;
+    }
+    if (textured && simple_win && depth == 2 && !raw) {
+        // 15bpp direct: precompute per-channel modulation for the flat colour.
+        int mr[32], mg[32], mb[32];
+        for (int i = 0; i < 32; i++) {
+            mr[i] = CLAMP((i * r) >> 7, 0, 31);
+            mg[i] = CLAMP((i * g) >> 7, 0, 31);
+            mb[i] = CLAMP((i * b) >> 7, 0, 31);
+        }
+        int page_x = (tpage & 0xf) * 64;
+        int page_y = ((tpage >> 4) & 1) * 256;
+        for (int y = min_y; y <= max_y; y++) {
+            int vv = (vt + ((y - y0) * (vb - vt)) / (y1 - y0)) & 255;
+            const u16* srcrow = &vram[(page_y + vv) * VRAM_W + page_x];
+            u16* outrow = &vram[y * VRAM_W];
+            for (int x = min_x; x <= max_x; x++) {
+                int u = u_for_x[x - min_x] & 255;
+                u16 texel = srcrow[u];
+                if (texel == 0) continue;
+                u16 color = (u16)(mr[texel & 31] | (mg[(texel >> 5) & 31] << 5) |
+                                  (mb[(texel >> 10) & 31] << 10) |
+                                  (texel & 0x8000));
+                int blend = semi && (color & 0x8000);
+                if (!blend && !mask_preserve && !mask_set)
+                    outrow[x] = color;
+                else
+                    off_store_pixel(&outrow[x], color, blend, abr);
+            }
+        }
+        return 1;
+    }
     for (int y = min_y; y <= max_y; y++) {
         int vv = (u16)(vt + ((y - y0) * (vb - vt)) / (y1 - y0));
         u16* outrow = &vram[y * VRAM_W];
