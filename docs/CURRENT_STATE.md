@@ -222,20 +222,30 @@ stable.
 ### 2026-12-18 — issue register refresh (read this first for open work)
 
 **Stable (2026-12-20):** `dist/SOTN3DSGPU.3dsx` =
-`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`4ab60bf834c9`** (67 sotn patches,
-19 psyz patches; promoted from `SOTN3DSGPU-v15-LesserDemonInv.3dsx`;
-hardware-confirmed inverted-castle Lesser Demon fireball crash fix + PS1
+`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`7a3a3d787dd8`** (67 sotn patches,
+19 psyz patches; promoted from `SOTN3DSGPU-v15-WhiteFx.3dsx`;
+hardware-confirmed Hellfire/Cross white effects + rebound-stone trail +
+inventory equip cursor + inverted-castle Lesser Demon fireball crash fix + PS1
 texture-modulation 2x gain fix for title/main-menu brightness + bottom-map
 teleport amber/opened-secret passages + LIB Lesser Demon projectile crash fix +
 Alucard walking black-square/warg-death/Olrox-NO2 + white-squares fix without
 performance loss + RNO3/GDN/RGDN/PRS/RPRS/RARE and boss overlays
 BO1/RBO0/RBO3/RBO4; includes all previous stable lineage through JP familiars
-and PSP Maria). Supersedes `76f9833cd41e` (66 patches), `282d7638b553`
-(66 patches), `e438b6565321` (65 patches), `8746345661c8` (65 patches),
-`f537b224f9fc` (65 patches), `a17bd55fa7d1` (60 patches), `e7249e1fa2e4`
-(58 patches), `31325da5eb14` (57) and `503a04c35d9e` (56).
+and PSP Maria). Supersedes `4ab60bf834c9` (67 patches), `76f9833cd41e`
+(66 patches), `282d7638b553` (66 patches), `e438b6565321` (65 patches),
+`8746345661c8` (65 patches), `f537b224f9fc` (65 patches), `a17bd55fa7d1`
+(60 patches), `e7249e1fa2e4` (58 patches), `31325da5eb14` (57) and
+`503a04c35d9e` (56).
 
 **Fixed & hardware-verified in the 2026-12-18/20 arc:**
+- **Missing white effect primitives + inventory equip cursor** (renderer-only,
+  patch series unchanged): implemented C3D `LINE_G2/F2` rasterization (same
+  1px screen-space parallelogram as software DrawLine; fixes rebound-stone
+  trail, Agunea lightning, etc.) and a constant-axis half-texel UV bias so
+  1-row/1-column textures (Hellfire glow, Crash Cross flash, inventory equip
+  cursor) no longer sample the adjacent empty row at a texel boundary. Normal
+  varying-U/V textures unchanged. Hardware-confirmed on `WhiteFx`; promoted to
+  `7a3a3d787dd8`. Details: `docs/C3D_WHITE_EFFECTS_RESEARCH.md`.
 - **Inverted-castle Lesser Demon fireball crash** (`crash_dump_00000008`,
   patch `0073`): the RNZ0 counterpart `EntityLesserDemonFireball`
   (`src/st/rnz0/e_lesser_demon.c:632`) had the same uninitialized
@@ -423,13 +433,6 @@ semi-transparency work — no longer open.
       RBO6/RBO8** still contain ASM in master (BO0 1, BO2 5, BO4 2, BO6 4,
       BO7 6, RBO1 2, RBO2 5, RBO5 3, RBO6 7, RBO8 2).
   - **TEK**: debug/test stage, ignore.
-- **Missing white effect primitives** (hardware report 2026-12-20, old bugs,
-  not fixed by the color-modulation change): Alucard's **Hellfire** white glow
-  around him is missing; **Cross** shows the huge crosses but not the white
-  flash; **bouncing/ricochet rock** leaves no white line trail. Likely shared
-  renderer path (line primitives are not drawn by C3D; check white
-  additive/semi/untextured effect prims too). Logged for the next graphical
-  pass.
 - **Frozen Shade ice attack renders completely white** (hardware report
   2026-12-20, not diagnosed): the attack keeps its correct shape (not a white
   square), but is all white instead of the intended ice/blue effect. Possibly
@@ -441,12 +444,19 @@ semi-transparency work — no longer open.
   wrong colors in the background; rest of game looks clean. Likely a specific
   CG/background CLUT or palette upload/format path; needs stage/cutscene and
   primitive/texture trace.
-- **Alucard pause menu equip cursor missing** (hardware report 2026-12-20, not
-  diagnosed): normally the selected menu element has a red background cursor;
-  when equipping/navigating the inventory, the cursor does not appear at all
-  (user recalls it may have been another color or white square outline). Check
-  the equip menu cursor primitive/drawMode/blend and whether it is skipped or
-  hidden on 3DS.
+- **Summon Spirit background deformation missing** (hardware report
+  2026-12-20, old bug, not diagnosed): when Alucard uses Summon Spirit there
+  should be an animation where the background deforms slightly as the spirit
+  emerges; currently just a black square appears where the spirit comes from.
+  Needs the spirit/background primitive trace (likely a backdrop/effect prim
+  or drawMode/blend path).
+- **Vertical 1-pixel lines / tile seams** (known old issue, conclusion
+  recalled): vertical seams come from rasterizing independently positioned
+  tile quads at fractional horizontal positions under the ×1.25 256→320
+  scaling; stereo 3D proved it is a sub-pixel rounding phase (one eye clean,
+  the other shows lines depending on slider). Not a game-data bug. Documented
+  in `docs/C3D_VISUAL_PERF_RESEARCH.md`; candidate fixes are snapping vertices
+  to the half-pixel grid or expanding right/bottom edges by half a pixel.
 - **Candle jitter**: vertex subpixel rounding/transform difference; compare a
   static candle frame with SW.
 - **Minor inherited issues**: inverted-castle minimap ~1 px outline; rare XA
