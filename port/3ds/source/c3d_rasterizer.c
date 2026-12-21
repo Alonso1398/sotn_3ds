@@ -1685,13 +1685,18 @@ static void C3D_ProcessFbCaptures(void) {
                     tpx = 40 + (int)(sx_n * 320.0f / (float)src_w);
                 }
                 u16 color = 0x8000; // opaque black for out-of-frame samples
-                if ((unsigned)tpx < (unsigned)tw &&
-                    (unsigned)tpy < (unsigned)th) {
-                    // Portrait target: C3D x = tw-1-screen_y,
-                    // C3D y = th-1-screen_x. RGBA8 u32 is 0xRRGGBBAA.
-                    int fx = tw - 1 - tpy;
-                    int fy = th - 1 - tpx;
-                    u32 v = fb[fy * tw + fx];
+                // Portrait target: screen_y maps to memory x (mirrored),
+                // screen_x maps to memory y. RGBA8 uses 8x8 tiles, tiles in
+                // row-major order, pixels inside a tile row-major. u32 is
+                // 0xRRGGBBAA.
+                int mx = tw - 1 - tpy;
+                int my = tpx;
+                if ((unsigned)mx < (unsigned)tw &&
+                    (unsigned)my < (unsigned)th) {
+                    int tiles_per_row = tw >> 3;
+                    int tx = mx >> 3, ty = my >> 3;
+                    int px = mx & 7, py = my & 7;
+                    u32 v = fb[(ty * tiles_per_row + tx) * 64 + py * 8 + px];
                     int r = (v >> 24) & 0xff;
                     int g = (v >> 16) & 0xff;
                     int b = (v >> 8) & 0xff;

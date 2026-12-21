@@ -41,6 +41,15 @@ in `docs/C3D_RENDERER_RESEARCH.md`.)
   grid shrink, `1:1/FIT` aspect), converts to PS1 RGB555 with the mask bit set,
   writes it to the destination VRAM rect, and marks the destination texture
   dirty.
+- **C3D render targets are 8x8 tiled in memory**, not linear. The first test
+  build read `fb[y*width+x]`, which copied scrambled bytes from the target
+  (the warp showed background-coloured garbage). The top target is a portrait
+  240x400 RGBA8 buffer laid out as a 30x50 grid of 8x8 tiles in row-major tile
+  order, with pixels row-major inside each tile:
+  - `mx = width - 1 - screen_y`, `my = screen_x`
+  - tile `(mx>>3, my>>3)`, pixel `(mx&7, my&7)`
+  - index `((my>>3) * (width>>3) + (mx>>3)) * 64 + (my&7)*8 + (mx&7)`
+  The bounds check must also use `screen_x < height` and `screen_y < width`.
 - `C3D_MoveImage` now marks the **destination** rect dirty for the normal
   VRAM-to-VRAM path too (previously it passed the source rect).
 
@@ -54,8 +63,12 @@ square; after the fix the 8 quads sample the captured background and render the
 radial background warp with the black hole in the centre, repeated casts work,
 and no crash occurred.
 
+With the tiled read corrected, Azahar shows a clean upright 63x63 background
+crop (pillar/bricks) and the warped ring matches the background instead of
+garbled pixels; repeated casts work.
+
 Test artifact (not yet promoted):
-`dist/SOTN3DSGPU-v15-SummonSpirit.3dsx`, md5 `9e43d6f80071812304e86ccb68b98b02`.
+`dist/SOTN3DSGPU-v15-SummonSpirit2.3dsx`, md5 `c2262a399c1109be09e5460e74d5d41d`.
 Stable remains `dist/SOTN3DSGPU.3dsx` md5 `57a4fb97415e73ed8db85dd7ef75f134`
 (69 patches; renderer-only change, patch series unchanged).
 
