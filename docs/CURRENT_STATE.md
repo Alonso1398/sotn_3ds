@@ -251,6 +251,14 @@ and PSP Maria). Supersedes `6320327f55db` (69 patches),
 `a17bd55fa7d1` (60 patches), `e7249e1fa2e4` (58 patches), `31325da5eb14`
 (57) and `503a04c35d9e` (56).
 
+**Measurement test build:** `dist/SOTN3DSGPU-v15-CthulhuPerf8.3dsx`, md5
+`8cfa0584ee881b2673b358cf96ef303d` (same code as stable `8f630b3466e2` plus
+PERF8 diagnostic timing/counters; writes them only when
+`sdmc:/3ds/sotn/perf.txt` exists). To profile the ~55 fps Cthulhu residual:
+copy this `.3dsx`, ensure `perf.txt` exists, trigger Cthulhu's death, and
+capture `trace.log` `PERF8` lines (`ms/s spr/quad/tri/dirty/clut`, counts,
+`pal/dir/gen` path split, `clut` cache hit/miss, flush area). Not for stable.
+
 **Fixed & hardware-verified in the 2026-12-18/21 arc:**
 - **Cthulhu death further offscreen performance** (promoted from
   `CthulhuPerf` to `8f630b3466e2`): SWAR constant black fill for the 128x128
