@@ -411,20 +411,35 @@ semi-transparency work — no longer open.
 - **PSP Maria JP dub clips** (`JP_SD.BIN` only; PSP Maria JP falls back to
   the Saturn bank).
 - **Wolf transformation / Wolf Rush player invisible + square after Summon
-  Spirit** (preexisting hardware report confirmed 2026-12-18 on stable
-  `e438b6565321`; updated 2026-12-21 on stable `7f794943469a`, still open):
-  after a fresh game load the wolf transformation animation is invisible
-  (first frames show Alucard, then the player sprite vanishes and reappears as
-  a wolf at the end; Wolf Rush also makes the player disappear). After casting
-  Summon Spirit, a square appears in the transformation area instead. Strong
-  lead: `func_8012F178` (`src/dra/wolfForm.c`) samples `TPAGE 0x118` with
-  `V_OFFSET 0xC0`, the exact page/V region Summon Spirit's `MoveImage` writes
-  to (`(0x200,0x1C0)`): before Summon Spirit the page is stale/empty
-  (invisible), after Summon Spirit it holds the last framebuffer capture
-  (square). Need find what should populate page 0x118/V0xC0 for morph (likely
-  another missing framebuffer/VRAM copy or overlay load). Details and next
-  steps: `docs/WOLF_TRANSFORM_RESEARCH.md`. Separate from the already-fixed
-  wolf HUD duplicate / warg-death offscreen draw-area issue.
+  Spirit — ROOT CAUSE FOUND, fix not implemented** (preexisting hardware
+  report confirmed 2026-12-18 on stable `e438b6565321`; updated 2026-12-21 on
+  stable `7f794943469a`): after a fresh game load the wolf transformation
+  animation is invisible (first frames show Alucard, then the player sprite
+  vanishes and reappears as a wolf at the end; Wolf Rush also makes the player
+  disappear). After casting Summon Spirit, a square appears in the
+  transformation area instead. Root cause: wolf form uses an offscreen
+  render-to-VRAM scratch target at `(0x200,0x1C0)` 63x63 (page 0x118 local
+  V0xC0). `func_801093C4` (`692E8.c`) sets a DR_ENV at priority 0x190 with
+  `ofs=(0x200,0x1C0)`, `clip=D_800ACE60`, plus `isbg` clear for wolf status,
+  and restores at 0x1B0; `RenderEntities` (`4B758.c`) adds extra `animSet ==
+  0xF` wolf copies at fixed scratch coords into priority 0x1A0; `func_8012F178`
+  (`wolfForm.c`) and other `animSet==0xF` paths sample that page. C3D's
+  OffscreenClip fix logs/drops offscreen primitives instead of rasterizing
+  them into PS1 VRAM, so the scratch page stays empty/stale; Summon Spirit's
+  `MoveImage` writes the same page/V region, leaving a square. Fix plan:
+  software-rasterize offscreen draw areas (clear + textured GT4 copies) into
+  `vram[]`, mark destination dirty, keep them off the visible top target.
+  Full analysis and validation plan: `docs/WOLF_TRANSFORM_RESEARCH.md`.
+  Separate from the already-fixed wolf HUD duplicate / warg-death offscreen
+  draw-area issue.
+- **CD-room / area transition image corruption — likely addressed by
+  framebuffer MoveImage capture**: `Play_LoadStageChr` (`game_handlers.c:664`)
+  calls `MoveImage(&D_800ACD80,0,0x100)` (`{0,0,256,256}`) copying the previous
+  framebuffer into VRAM page `0x110`, then draws 16 transition wedge primitives
+  (`tpage 0x110`, `D_800A01C0`). This is the same framebuffer-source MoveImage
+  path fixed in stable `7f794943469a` for Summon Spirit/death. If corruption
+  still appears on `7f794943469a`, trace page 0x110 dirty/decode and source-y
+  mapping separately; see `docs/WOLF_TRANSFORM_RESEARCH.md`.
 - **Richter arms invisible while standing on stairs** (preexisting hardware
   report 2026-12-18 on stable `e438b6565321`, logged for later, not
   diagnosed): when Richter stands on any stair his arms disappear (rest of
