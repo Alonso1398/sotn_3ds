@@ -250,6 +250,14 @@ and PSP Maria). Supersedes `ff819984a3e8` (69 patches),
 `a17bd55fa7d1` (60 patches), `e7249e1fa2e4` (58 patches), `31325da5eb14`
 (57) and `503a04c35d9e` (56).
 
+**Pending hardware test:** `dist/SOTN3DSGPU-v15-CthulhuPerf.3dsx`, md5
+`8f630b3466e2ae78b86eaeab5bcd8c91` (renderer-only, same 69 patches). Further
+Cthulhu-death offscreen optimizations: SWAR constant black add/subtract fill
+for the 128x128 `PRIM_TILE`, cached shaded CLUT across flame quads (invalidated
+on VRAM/CLUT writes), and divide-free 1:1 UV stepping for axis quads. Awaiting
+hardware confirmation of Cthulhu death (~50 fps -> 60?), visual parity, and
+RNO2/wolf regressions. Details: `docs/WOLF_TRANSFORM_RESEARCH.md`.
+
 **Fixed & hardware-verified in the 2026-12-18/21 arc:**
 - **Blue-flame wall candle jitter fix narrowed** (patch `0075` corrected):
   restored retail UV-only geometry for all single-part flip frames, keeping
@@ -278,15 +286,6 @@ and PSP Maria). Supersedes `ff819984a3e8` (69 patches),
   square and its garbled-capture iterations; hardware-confirmed Summon Spirit
   and death/game-over animations fully working; promoted to `7f794943469a`.
   Details: `docs/C3D_FRAMEBUFFER_MOVEIMAGE_RESEARCH.md`.
-- **Blue-flame wall candle jitter** (patch `0075`, `src/dra/4B758.c`):
-  D_800D0F68_2 (animSet 3, pose 2) stores its flipped frame pivot -12 vs -11,
-  so UV-only flip shifted it 1px left. Patch 0075 originally mirrored geometry
-  for all single-part flip frames; that regressed other sprites (big 5-heart
-  pickup, inverted candelabra, explosions, gold sparkle, rising heart, tall
-  CHI/RCHI candles). Corrected patch 0075 reverts to retail UV-only flipping
-  and applies only a narrow `r->xPivot++` for the blue-flame frame. Original
-  broad fix hardware-confirmed on `57a4fb97415e`; narrow correction awaiting
-  hardware test in `BlueFlameFix`. Details: `docs/CANDLE_JITTER_RESEARCH.md`.
 - **Glass-candle flickering vertical line** (renderer-only, patch series
   unchanged): entity `POLY_GT4` sprites now get the same tiny 0.01-texel UV
   inset on varying U/V axes as tilemap `SPRT_16`s; fixed the flickering 1px

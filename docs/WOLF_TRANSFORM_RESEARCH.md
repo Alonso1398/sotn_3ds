@@ -182,6 +182,36 @@ The same Z-order fix applies to Cthulhu death's flame quads and wolf scratch
 quads, so both should also see the large CPU-raster reduction. Hardware FPS
 still needs re-checking.
 
+### Third performance follow-up (`CthulhuPerf`)
+
+Hardware report on `OffscreenPerf2`: RNO2 big room is 60 fps and Cthulhu death
+improved greatly (30 -> ~50 fps), with the small Cthulhu residual left as an
+optional perf item. Further targeted work on the remaining Cthulhu cost:
+
+- **Constant black add/subtract fills** (`off_raster_sprite` untextured semi
+  path): Cthulhu's per-frame 128x128 `PRIM_TILE` has color 0 with abr 1/2,
+  which leaves destination color unchanged and only adjusts the mask bit.
+  Now handled as a clipped SWAR u32 row fill (`out &= 0x7fff` or
+  `out |= 0x8000`) instead of per-pixel generic blend math.
+- **Shaded CLUT cache** across axis quads, keyed by depth/clut/colour/raw and
+  invalidated on VRAM image writes, offscreen flush, or offscreen writes that
+  touch the CLUT rows. Cthulhu's many flame quads now share one shaded palette
+  build per frame instead of rebuilding 256 entries per flame.
+- **Divide-free 1:1 UV stepping**: axis quads whose U/V deltas equal pixel size
+  (`du == ±dx`, `dv == ±dy`, true for entity sprites/flames) use direct
+  add/subtract steps instead of integer divisions per row/column.
+- Test artifact: `dist/SOTN3DSGPU-v15-CthulhuPerf.3dsx`, md5
+  `8f630b3466e2ae78b86eaeab5bcd8c91` (renderer-only, same 69 patches).
+
+Pending hardware confirmation (`CthulhuPerf`):
+- Cthulhu death flame swarm reaches/stays near 60 fps (or further improves
+  from ~50),
+- visual parity of Cthulhu death flames/fade and RNO2 big room (still 60 fps),
+- wolf transformation/Wolf Rush, Summon Spirit, and game-over capture remain
+  correct,
+- no regressions from CLUT cache invalidation (palette-animated effects,
+  transformed sprites, explosions).
+
 Hardware confirmation (2026-12-21, stable `ff819984a3e8`):
 - fresh-load wolf transformation and Wolf Rush render correctly (no square
   after Summon Spirit) and feel much faster;
