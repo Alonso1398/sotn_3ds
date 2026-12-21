@@ -242,8 +242,8 @@ and PSP Maria). Supersedes `ee372dac7641` (68 patches), `15e5c9d8e8d7`
 `a17bd55fa7d1` (60 patches), `e7249e1fa2e4` (58 patches), `31325da5eb14`
 (57) and `503a04c35d9e` (56).
 
-**Pending hardware test:** `dist/SOTN3DSGPU-v15-SummonSpirit2.3dsx`, md5
-`c2262a399c1109be09e5460e74d5d41d` (renderer-only, same 69 patches). Fixes the
+**Pending hardware test:** `dist/SOTN3DSGPU-v15-SummonSpirit3.3dsx`, md5
+`7f794943469aca30b3f9fa6827e8b8d5` (renderer-only, same 69 patches). Fixes the
 Summon Spirit black square / missing background warp by implementing
 framebuffer-source `MoveImage` capture; Azahar-confirmed, awaiting hardware.
 Details: `docs/C3D_FRAMEBUFFER_MOVEIMAGE_RESEARCH.md`.
@@ -478,7 +478,7 @@ semi-transparency work — no longer open.
   CG/background CLUT or palette upload/format path; needs stage/cutscene and
   primitive/texture trace.
 - **Summon Spirit background deformation — fixed in test build, awaiting
-  hardware**: `dist/SOTN3DSGPU-v15-SummonSpirit2.3dsx` implements
+  hardware**: `dist/SOTN3DSGPU-v15-SummonSpirit3.3dsx` implements
   framebuffer-source `MoveImage` capture (the warped quads sample the previous
   top-screen frame instead of stale VRAM, so the black square becomes the
   intended background warp). Azahar-confirmed in Marble Gallery; pending

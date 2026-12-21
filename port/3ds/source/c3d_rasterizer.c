@@ -1644,6 +1644,13 @@ static void C3D_MoveImage(PS1_RECT* rect, unsigned int x, unsigned int y) {
 // top target into PS1 VRAM. Must run after C3D_FrameBegin (previous GPU frame
 // complete) and before draw_top_scene clears the target. Uses the previous
 // frame's viewport snapshot (prev_frame_map), not the current globals.
+// PICA200 8x8 framebuffer tile: pixels are stored in Morton (Z) order within
+// the tile (x bits at even positions, y bits at odd positions).
+static inline int fb_morton3(int x, int y) {
+    return ((x & 1) << 0) | ((y & 1) << 1) | ((x & 2) << 1) |
+           ((y & 2) << 2) | ((x & 4) << 2) | ((y & 4) << 3);
+}
+
 static void C3D_ProcessFbCaptures(void) {
     if (fb_capture_count <= 0) return;
     int n = fb_capture_count;
@@ -1686,9 +1693,9 @@ static void C3D_ProcessFbCaptures(void) {
                 }
                 u16 color = 0x8000; // opaque black for out-of-frame samples
                 // Portrait target: screen_y maps to memory x (mirrored),
-                // screen_x maps to memory y. RGBA8 uses 8x8 tiles, tiles in
-                // row-major order, pixels inside a tile row-major. u32 is
-                // 0xRRGGBBAA.
+                // screen_x maps to memory y. RGBA8 is stored as 8x8 tiles in
+                // row-major tile order, with Morton/Z-order pixels inside each
+                // tile. u32 is 0xRRGGBBAA.
                 int mx = tw - 1 - tpy;
                 int my = tpx;
                 if ((unsigned)mx < (unsigned)tw &&
@@ -1696,7 +1703,8 @@ static void C3D_ProcessFbCaptures(void) {
                     int tiles_per_row = tw >> 3;
                     int tx = mx >> 3, ty = my >> 3;
                     int px = mx & 7, py = my & 7;
-                    u32 v = fb[(ty * tiles_per_row + tx) * 64 + py * 8 + px];
+                    int off = fb_morton3(px, py);
+                    u32 v = fb[(ty * tiles_per_row + tx) * 64 + off];
                     int r = (v >> 24) & 0xff;
                     int g = (v >> 16) & 0xff;
                     int b = (v >> 8) & 0xff;
