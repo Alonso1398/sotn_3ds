@@ -222,33 +222,38 @@ stable.
 ### 2026-12-18 — issue register refresh (read this first for open work)
 
 **Stable (2026-12-21):** `dist/SOTN3DSGPU.3dsx` =
-`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`57a4fb97415e`** (69 sotn patches,
-19 psyz patches; promoted from `SOTN3DSGPU-v15-CandleFlip2.3dsx`;
-hardware-confirmed glass-candle jitter fix (single-part flipped-frame
-geometry/pivot mirror) + glass-candle flickering vertical-line fix (tiny
-entity-quad UV inset) + fit-mode vertical tile-seam fix (tiny SPRT_16 UV
-inset), bottom-right `1:1/FIT` aspect debug toggle, tilemap layer stereo-depth
-registration + Hellfire/Cross white effects + rebound-stone trail + inventory
-equip cursor + inverted-castle Lesser Demon fireball crash fix + PS1
-texture-modulation 2x gain fix for title/main-menu brightness + bottom-map
-teleport amber/opened-secret passages + LIB Lesser Demon projectile crash fix +
-Alucard walking black-square/warg-death/Olrox-NO2 + white-squares fix without
-performance loss + RNO3/GDN/RGDN/PRS/RPRS/RARE and boss overlays
+`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`7f794943469a`** (69 sotn patches,
+19 psyz patches; promoted from `SOTN3DSGPU-v15-SummonSpirit3.3dsx`;
+hardware-confirmed Summon Spirit background warp + death/game-over transition
+capture via framebuffer-source `MoveImage` (PS1 framebuffer -> PS1 VRAM copy,
+reading the PICA200 top target as 8x8 Morton-tiled RGBA8) + glass-candle jitter
+fix (single-part flipped-frame geometry/pivot mirror) + glass-candle flickering
+vertical-line fix (tiny entity-quad UV inset) + fit-mode vertical tile-seam fix
+(tiny SPRT_16 UV inset), bottom-right `1:1/FIT` aspect debug toggle, tilemap
+layer stereo-depth registration + Hellfire/Cross white effects + rebound-stone
+trail + inventory equip cursor + inverted-castle Lesser Demon fireball crash
+fix + PS1 texture-modulation 2x gain fix for title/main-menu brightness +
+bottom-map teleport amber/opened-secret passages + LIB Lesser Demon projectile
+crash fix + Alucard walking black-square/warg-death/Olrox-NO2 + white-squares
+fix without performance loss + RNO3/GDN/RGDN/PRS/RPRS/RARE and boss overlays
 BO1/RBO0/RBO3/RBO4; includes all previous stable lineage through JP familiars
-and PSP Maria). Supersedes `ee372dac7641` (68 patches), `15e5c9d8e8d7`
+and PSP Maria). Supersedes `57a4fb97415e` (69 patches), `ee372dac7641`
+(68 patches), `15e5c9d8e8d7`
 (68 patches), `7a3a3d787dd8` (67 patches), `4ab60bf834c9` (67 patches),
 `76f9833cd41e` (66 patches), `282d7638b553` (66 patches), `e438b6565321`
 (65 patches), `8746345661c8` (65 patches), `f537b224f9fc` (65 patches),
 `a17bd55fa7d1` (60 patches), `e7249e1fa2e4` (58 patches), `31325da5eb14`
 (57) and `503a04c35d9e` (56).
 
-**Pending hardware test:** `dist/SOTN3DSGPU-v15-SummonSpirit3.3dsx`, md5
-`7f794943469aca30b3f9fa6827e8b8d5` (renderer-only, same 69 patches). Fixes the
-Summon Spirit black square / missing background warp by implementing
-framebuffer-source `MoveImage` capture; Azahar-confirmed, awaiting hardware.
-Details: `docs/C3D_FRAMEBUFFER_MOVEIMAGE_RESEARCH.md`.
-
 **Fixed & hardware-verified in the 2026-12-18/21 arc:**
+- **Summon Spirit background warp + death/game-over transition capture**
+  (renderer-only, patch series unchanged): implemented PS1 framebuffer-source
+  `MoveImage` capture (queued during update, executed at next present after GPU
+  sync before the target clear, reading the top target's portrait RGBA8 8x8
+  Morton-tiled layout into PS1 15bpp VRAM). Fixed the Summon Spirit black
+  square and its garbled-capture iterations; hardware-confirmed Summon Spirit
+  and death/game-over animations fully working; promoted to `7f794943469a`.
+  Details: `docs/C3D_FRAMEBUFFER_MOVEIMAGE_RESEARCH.md`.
 - **Glass-candle jitter** (patch `0075`, `src/dra/4B758.c`): flipped animation
   frames (`animFrameFlags & 2`) now mirror pivot/geometry for single-part
   frames, so D_800D0F68_2 no longer jumps 1px left every 4 frames; multi-part
@@ -405,14 +410,21 @@ semi-transparency work — no longer open.
   VH/VB loads + PlaySfx ids in both directions.
 - **PSP Maria JP dub clips** (`JP_SD.BIN` only; PSP Maria JP falls back to
   the Saturn bank).
-- **Wolf transformation / Wolf Rush player invisible** (preexisting hardware
-  report confirmed 2026-12-18 on stable `e438b6565321`, logged for later, not
-  diagnosed): during the wolf transformation animation the first frames show
-  Alucard normally, then the player sprite disappears halfway through (when it
-  should start looking like a wolf) and reappears as a visible wolf once the
-  transformation finishes. Using Wolf Rush (Down, Forward, Square) makes the
-  player sprite disappear during the rush as well. HUD stays visible; likely
-  the same player draw path/palette. Preexisting before the OffscreenClip fix.
+- **Wolf transformation / Wolf Rush player invisible + square after Summon
+  Spirit** (preexisting hardware report confirmed 2026-12-18 on stable
+  `e438b6565321`; updated 2026-12-21 on stable `7f794943469a`, still open):
+  after a fresh game load the wolf transformation animation is invisible
+  (first frames show Alucard, then the player sprite vanishes and reappears as
+  a wolf at the end; Wolf Rush also makes the player disappear). After casting
+  Summon Spirit, a square appears in the transformation area instead. Strong
+  lead: `func_8012F178` (`src/dra/wolfForm.c`) samples `TPAGE 0x118` with
+  `V_OFFSET 0xC0`, the exact page/V region Summon Spirit's `MoveImage` writes
+  to (`(0x200,0x1C0)`): before Summon Spirit the page is stale/empty
+  (invisible), after Summon Spirit it holds the last framebuffer capture
+  (square). Need find what should populate page 0x118/V0xC0 for morph (likely
+  another missing framebuffer/VRAM copy or overlay load). Details and next
+  steps: `docs/WOLF_TRANSFORM_RESEARCH.md`. Separate from the already-fixed
+  wolf HUD duplicate / warg-death offscreen draw-area issue.
 - **Richter arms invisible while standing on stairs** (preexisting hardware
   report 2026-12-18 on stable `e438b6565321`, logged for later, not
   diagnosed): when Richter stands on any stair his arms disappear (rest of
@@ -477,13 +489,6 @@ semi-transparency work — no longer open.
   wrong colors in the background; rest of game looks clean. Likely a specific
   CG/background CLUT or palette upload/format path; needs stage/cutscene and
   primitive/texture trace.
-- **Summon Spirit background deformation — fixed in test build, awaiting
-  hardware**: `dist/SOTN3DSGPU-v15-SummonSpirit3.3dsx` implements
-  framebuffer-source `MoveImage` capture (the warped quads sample the previous
-  top-screen frame instead of stale VRAM, so the black square becomes the
-  intended background warp). Azahar-confirmed in Marble Gallery; pending
-  hardware test in `FIT`/`1:1` and with stereo on/off. See
-  `docs/C3D_FRAMEBUFFER_MOVEIMAGE_RESEARCH.md`.
 - **Hell Garden (mod stage) 3D tile movement inconsistency** (hardware
   report 2026-12-20 on `15e5c9d8e8d7`): in the mod-added Hell Garden, some
   background tiles still move at different 3D-slider rates within what looks

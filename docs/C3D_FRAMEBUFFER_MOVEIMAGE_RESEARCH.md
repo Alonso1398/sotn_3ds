@@ -68,16 +68,17 @@ and no crash occurred.
 
 With the Morton tile read corrected, Azahar shows a clean upright 63x63
 background crop (pillar/bricks) and a smooth background warp around the hole,
-with no alternating-line garble; repeated casts work. The same capture path is
-used by other framebuffer-source MoveImage effects (wolf transformation/rush
-captures, game-over screen snapshot), so those benefit from the corrected
-layout too.
+with no alternating-line garble; repeated casts work.
 
-Test artifact (not yet promoted):
-`dist/SOTN3DSGPU-v15-SummonSpirit3.3dsx`, md5 `7f794943469aca30b3f9fa6827e8b8d5`.
-Stable remains `dist/SOTN3DSGPU.3dsx` md5 `57a4fb97415e73ed8db85dd7ef75f134`
-(69 patches; renderer-only change, patch series unchanged).
+Hardware-confirmed on promoted stable `7f794943469a`: Summon Spirit animation
+and death/game-over transition animation work correctly in `FIT` and `1:1`,
+with and without 3D. The same capture path covers other framebuffer-source
+`MoveImage` snapshots.
 
-Pending hardware confirmation: Summon Spirit warp in Marble Gallery, `1:1` and
-`FIT`, 3D slider on/off; plus wolf transformation/rush and game-over transition
-captures.
+Wolf transformation is still open and has a separate shared-page lead (its
+quads sample page 0x118/V0xC0, which Summon Spirit's MoveImage also writes);
+see `docs/WOLF_TRANSFORM_RESEARCH.md`.
+
+Stable: `dist/SOTN3DSGPU.3dsx` = `dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5
+`7f794943469aca30b3f9fa6827e8b8d5` (69 patches; renderer-only change, patch
+series unchanged). Supersedes `57a4fb97415e73ed8db85dd7ef75f134`.
