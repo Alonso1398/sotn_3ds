@@ -1935,162 +1935,6 @@ static void off_raster_tri(SwVertex a, SwVertex b, SwVertex c, int textured,
     }
 }
 
-static inline u16 off_pal_blend_add(u16 dst, u16 src) {
-    int r = (dst & 31) + (src & 31);
-    int g = ((dst >> 5) & 31) + ((src >> 5) & 31);
-    int b = ((dst >> 10) & 31) + ((src >> 10) & 31);
-    if (r > 31) r = 31;
-    if (g > 31) g = 31;
-    if (b > 31) b = 31;
-    return (u16)(r | (g << 5) | (b << 10) | 0x8000);
-}
-
-static inline u16 off_pal_blend_sub(u16 dst, u16 src) {
-    int r = (dst & 31) - (src & 31);
-    int g = ((dst >> 5) & 31) - ((src >> 5) & 31);
-    int b = ((dst >> 10) & 31) - ((src >> 10) & 31);
-    if (r < 0) r = 0;
-    if (g < 0) g = 0;
-    if (b < 0) b = 0;
-    return (u16)(r | (g << 5) | (b << 10) | 0x8000);
-}
-
-static inline u16 off_pal_blend_avg(u16 dst, u16 src) {
-    int r = ((dst & 31) + (src & 31)) >> 1;
-    int g = (((dst >> 5) & 31) + ((src >> 5) & 31)) >> 1;
-    int b = (((dst >> 10) & 31) + ((src >> 10) & 31)) >> 1;
-    return (u16)(r | (g << 5) | (b << 10) | 0x8000);
-}
-
-static inline u16 off_pal_blend_quarter(u16 dst, u16 src) {
-    int r = (dst & 31) + ((src & 31) >> 2);
-    int g = ((dst >> 5) & 31) + (((src >> 5) & 31) >> 2);
-    int b = ((dst >> 10) & 31) + (((src >> 10) & 31) >> 2);
-    if (r > 31) r = 31;
-    if (g > 31) g = 31;
-    if (b > 31) b = 31;
-    return (u16)(r | (g << 5) | (b << 10) | 0x8000);
-}
-
-// Scan one axis-quad row of palette texels into VRAM. mode: 0..3 = semi blend
-// abr with masks clear, 4 = opaque (no semi/masks), -1 = generic fallback.
-static inline void off_pal_scan_row(const u16* srcrow, u16* outrow,
-                                    const u16* ufx, int n, int depth,
-                                    const u32* cl, int mode, int semi,
-                                    int abr) {
-    if (mode == 4) {
-        for (int i = 0; i < n; i++) {
-            int u = ufx[i];
-            int idx = depth == 0
-                          ? (int)(((srcrow[(u >> 2) & 63] >>
-                                    ((u & 3) * 4)) &
-                                   15))
-                          : (int)(((srcrow[(u >> 1) & 127] >>
-                                    ((u & 1) * 8)) &
-                                   255));
-            u32 e = cl[idx];
-            if (e) outrow[i] = (u16)e;
-        }
-        return;
-    }
-    if (mode == 2) {
-        for (int i = 0; i < n; i++) {
-            int u = ufx[i];
-            int idx = depth == 0
-                          ? (int)(((srcrow[(u >> 2) & 63] >>
-                                    ((u & 3) * 4)) &
-                                   15))
-                          : (int)(((srcrow[(u >> 1) & 127] >>
-                                    ((u & 1) * 8)) &
-                                   255));
-            u32 e = cl[idx];
-            if (!e) continue;
-            u16 c = (u16)e;
-            if (c & 0x8000)
-                outrow[i] = off_pal_blend_sub(outrow[i], c);
-            else
-                outrow[i] = c;
-        }
-        return;
-    }
-    if (mode == 1) {
-        for (int i = 0; i < n; i++) {
-            int u = ufx[i];
-            int idx = depth == 0
-                          ? (int)(((srcrow[(u >> 2) & 63] >>
-                                    ((u & 3) * 4)) &
-                                   15))
-                          : (int)(((srcrow[(u >> 1) & 127] >>
-                                    ((u & 1) * 8)) &
-                                   255));
-            u32 e = cl[idx];
-            if (!e) continue;
-            u16 c = (u16)e;
-            if (c & 0x8000)
-                outrow[i] = off_pal_blend_add(outrow[i], c);
-            else
-                outrow[i] = c;
-        }
-        return;
-    }
-    if (mode == 0) {
-        for (int i = 0; i < n; i++) {
-            int u = ufx[i];
-            int idx = depth == 0
-                          ? (int)(((srcrow[(u >> 2) & 63] >>
-                                    ((u & 3) * 4)) &
-                                   15))
-                          : (int)(((srcrow[(u >> 1) & 127] >>
-                                    ((u & 1) * 8)) &
-                                   255));
-            u32 e = cl[idx];
-            if (!e) continue;
-            u16 c = (u16)e;
-            if (c & 0x8000)
-                outrow[i] = off_pal_blend_avg(outrow[i], c);
-            else
-                outrow[i] = c;
-        }
-        return;
-    }
-    if (mode == 3) {
-        for (int i = 0; i < n; i++) {
-            int u = ufx[i];
-            int idx = depth == 0
-                          ? (int)(((srcrow[(u >> 2) & 63] >>
-                                    ((u & 3) * 4)) &
-                                   15))
-                          : (int)(((srcrow[(u >> 1) & 127] >>
-                                    ((u & 1) * 8)) &
-                                   255));
-            u32 e = cl[idx];
-            if (!e) continue;
-            u16 c = (u16)e;
-            if (c & 0x8000)
-                outrow[i] = off_pal_blend_quarter(outrow[i], c);
-            else
-                outrow[i] = c;
-        }
-        return;
-    }
-    for (int i = 0; i < n; i++) {
-        int u = ufx[i];
-        int idx = depth == 0
-                      ? (int)(((srcrow[(u >> 2) & 63] >> ((u & 3) * 4)) &
-                               15))
-                      : (int)(((srcrow[(u >> 1) & 127] >> ((u & 1) * 8)) &
-                               255));
-        u32 e = cl[idx];
-        if (!e) continue;
-        u16 c = (u16)e;
-        int blend = semi && (c & 0x8000);
-        if (!blend && !mask_preserve && !mask_set)
-            outrow[i] = c;
-        else
-            off_store_pixel(&outrow[i], c, blend, abr);
-    }
-}
-
 // Fast path for screen-aligned PS1 quads (most offscreen flame/wolf sprites).
 static int off_raster_axis_quad(const SwVertex* v, int textured, int raw,
                                 int semi, int gouraud, u16 tpage, u16 clut) {
@@ -2185,17 +2029,40 @@ static int off_raster_axis_quad(const SwVertex* v, int textured, int raw,
         }
         int page_x = (tpage & 0xf) * 64;
         int page_y = ((tpage >> 4) & 1) * 256;
-        int mode = (semi && !mask_preserve && !mask_set)
-                       ? abr
-                       : ((!semi && !mask_preserve && !mask_set) ? 4 : -1);
-        int n = max_x - min_x + 1;
         for (int y = min_y; y <= max_y; y++) {
             int vv = (vdir ? vt + (y - y0) * vdir
                            : vt + ((y - y0) * row_dv) / row_dy) & 255;
             const u16* srcrow = &vram[(page_y + vv) * VRAM_W + page_x];
-            u16* outrow = &vram[y * VRAM_W + min_x];
-            off_pal_scan_row(srcrow, outrow, &u_for_x[min_x - min_x], n,
-                             depth, cl, mode, semi, abr);
+            u16* outrow = &vram[y * VRAM_W];
+            if (depth == 0) {
+                for (int x = min_x; x <= max_x; x++) {
+                    int u = u_for_x[x - min_x];
+                    u16 packed = srcrow[(u >> 2) & 63];
+                    int idx = (packed >> ((u & 3) * 4)) & 15;
+                    u32 e = cl[idx];
+                    if (!e) continue;
+                    u16 color = (u16)(e & 0xffff);
+                    int blend = semi && (color & 0x8000);
+                    if (!blend && !mask_preserve && !mask_set)
+                        outrow[x] = color;
+                    else
+                        off_store_pixel(&outrow[x], color, blend, abr);
+                }
+            } else {
+                for (int x = min_x; x <= max_x; x++) {
+                    int u = u_for_x[x - min_x];
+                    u16 packed = srcrow[(u >> 1) & 127];
+                    int idx = (packed >> ((u & 1) * 8)) & 255;
+                    u32 e = cl[idx];
+                    if (!e) continue;
+                    u16 color = (u16)(e & 0xffff);
+                    int blend = semi && (color & 0x8000);
+                    if (!blend && !mask_preserve && !mask_set)
+                        outrow[x] = color;
+                    else
+                        off_store_pixel(&outrow[x], color, blend, abr);
+                }
+            }
         }
         off_clut_touch(min_x, min_y, max_x, max_y);
         return 1;
