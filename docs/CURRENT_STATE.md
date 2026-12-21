@@ -222,10 +222,12 @@ stable.
 ### 2026-12-18 — issue register refresh (read this first for open work)
 
 **Stable (2026-12-21):** `dist/SOTN3DSGPU.3dsx` =
-`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`ff819984a3e8`** (69 sotn patches,
-19 psyz patches; promoted from `SOTN3DSGPU-v15-OffscreenPerf2.3dsx`;
-hardware-confirmed offscreen VRAM render-to-texture rasterization (wolf
-transformation/Wolf Rush, RNO2 big room 60 fps, Cthulhu death flame target) +
+`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`6320327f55db`** (69 sotn patches,
+19 psyz patches; promoted from `SOTN3DSGPU-v15-BlueFlameFix.3dsx`;
+hardware-confirmed blue-flame candle jitter fix (narrow flip-frame pivot
+correction; restores other sprites) + offscreen VRAM render-to-texture
+rasterization (wolf transformation/Wolf Rush, RNO2 big room 60 fps, Cthulhu
+death flame target) +
 Summon Spirit background warp + death/game-over transition capture via
 framebuffer-source `MoveImage` (PS1 framebuffer -> PS1 VRAM copy, reading the
 PICA200 top target as 8x8 Morton-tiled RGBA8) + blue-flame candle jitter fix
@@ -239,7 +241,8 @@ bottom-map teleport amber/opened-secret passages + LIB Lesser Demon projectile
 crash fix + Alucard walking black-square/warg-death/Olrox-NO2 + white-squares
 fix without performance loss + RNO3/GDN/RGDN/PRS/RPRS/RARE and boss overlays
 BO1/RBO0/RBO3/RBO4; includes all previous stable lineage through JP familiars
-and PSP Maria). Supersedes `57a4fb97415e` (69 patches), `ee372dac7641`
+and PSP Maria). Supersedes `ff819984a3e8` (69 patches),
+`57a4fb97415e` (69 patches), `ee372dac7641`
 (68 patches), `7f794943469a` (69 patches), `15e5c9d8e8d7`
 (68 patches), `7a3a3d787dd8` (67 patches), `4ab60bf834c9` (67 patches),
 `76f9833cd41e` (66 patches), `282d7638b553` (66 patches), `e438b6565321`
@@ -247,15 +250,14 @@ and PSP Maria). Supersedes `57a4fb97415e` (69 patches), `ee372dac7641`
 `a17bd55fa7d1` (60 patches), `e7249e1fa2e4` (58 patches), `31325da5eb14`
 (57) and `503a04c35d9e` (56).
 
-**Pending hardware test:** `dist/SOTN3DSGPU-v15-BlueFlameFix.3dsx`, md5
-`6320327f55db2a6ab63614fd24ee153c` (patch `0075` corrected; 69 patches).
-Restores retail UV-only geometry for all single-part flip frames and keeps the
-blue-flame candle fix only for the blue-flame frame (`animSet==3`,
-`pose==2`). Awaiting hardware confirmation on blue-flame candles, large
-5-heart pickup, inverted candelabra, explosions, gold sparkle, small rising
-heart, and CHI/RCHI tall candles. Details: `docs/CANDLE_JITTER_RESEARCH.md`.
-
 **Fixed & hardware-verified in the 2026-12-18/21 arc:**
+- **Blue-flame wall candle jitter fix narrowed** (patch `0075` corrected):
+  restored retail UV-only geometry for all single-part flip frames, keeping
+  the +1 `xPivot` correction only for `animSet==3 && pose==2 && spriteSheetIdx
+  ==1 && flags&2`. Hardware-confirmed: blue-flame candles flicker cleanly and
+  large 5-heart pickup, inverted candelabra, explosions, gold sparkle, small
+  rising heart, and CHI/RCHI tall candles look fine; promoted to
+  `6320327f55db`. Details: `docs/CANDLE_JITTER_RESEARCH.md`.
 - **Wolf transformation / Wolf Rush + offscreen VRAM draw targets**
   (renderer-only, patch series unchanged): C3D now CPU-rasterizes temporary
   offscreen PS1 draw areas into `vram[]` (63x63 wolf scratch at

@@ -59,12 +59,10 @@ save/CD foregrounds on stable `57a4fb97415e`. This narrow correction keeps the
 blue-flame candle box identical while restoring the other sprites' pre-0075
 UV-only geometry.
 
-Test artifact: `dist/SOTN3DSGPU-v15-BlueFlameFix.3dsx`, md5
-`6320327f55db2a6ab63614fd24ee153c` (awaiting hardware confirmation).
+Hardware-confirmed on promoted stable `6320327f55db`: blue-flame wall candles
+still flicker without jitter, and the previously regressed sprites (large
+5-heart pickup, inverted-castle candelabra with big stands, candle explosions,
+gold sparkle, small rising heart, tall CHI/RCHI candles) all look fine.
 
-Check on hardware:
-- Marble Gallery blue-flame wall candles still flicker without jitter.
-- Large 5-heart pickup animation smooth (no 3px/1px jump).
-- Inverted-castle candelabra with big stands do not pop.
-- Candle explosions / gold sparkle / small rising heart / tall CHI/RCHI
-  candles do not jitter.
+Promoted from `dist/SOTN3DSGPU-v15-BlueFlameFix.3dsx`, md5
+`6320327f55db2a6ab63614fd24ee153c`; test artifact removed.
