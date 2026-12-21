@@ -239,5 +239,8 @@ detail columns. The working fix is a **tiny 0.01-texel horizontal UV inset on
 `SPRT_16` tilemap sprites only** (`u0 + 0.01 .. u1 - 0.01`, V untouched):
 vertical lines between tiles are gone in both eyes at every 3D slider level and
 player sub-tile position, with tile detail columns intact. The bottom-right
-`1:1/FIT` debug toggle is now in stable. Hell Garden (mod stage) still shows
-some per-tile 3D movement differences, logged separately.
+`1:1/FIT` debug toggle is now in stable. The same tiny UV inset was later
+extended to textured `POLY_GT4` entity quads (stable `ee372dac7641`), fixing
+the flickering vertical line beside Marble Gallery's glass candles. Hell
+Garden (mod stage) still shows some per-tile 3D movement differences, logged
+separately.
