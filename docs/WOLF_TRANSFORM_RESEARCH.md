@@ -1,9 +1,9 @@
 # Wolf transformation / Wolf Rush visual glitch — research (2026-12-21)
 
-Status: **fixed visually, performance-optimized test build awaiting hardware
-confirmation**. Logged after promoting Summon Spirit to stable `7f794943469a`;
-test artifact `dist/SOTN3DSGPU-v15-OffscreenPerf2.3dsx`, md5
-`ff819984a3e8e902c370fa8e0595aafb`.
+Status: **fixed and hardware-confirmed, promoted to stable `ff819984a3e8`**.
+Logged after promoting Summon Spirit to stable `7f794943469a`; promoted from
+`dist/SOTN3DSGPU-v15-OffscreenPerf2.3dsx` (md5
+`ff819984a3e8e902c370fa8e0595aafb`; test artifact removed).
 
 ## Hardware observations
 
@@ -182,16 +182,15 @@ The same Z-order fix applies to Cthulhu death's flame quads and wolf scratch
 quads, so both should also see the large CPU-raster reduction. Hardware FPS
 still needs re-checking.
 
-Pending hardware confirmation (`OffscreenPerf2`):
-- fresh load wolf transformation visible without Summon Spirit,
-- Wolf Rush trail/ghost visible,
-- no square after summoning a spirit then transforming,
-- wolf transformation stays at/near 60 fps,
-- Cthulhu death flame swarm stays at/near 60 fps (no 30 fps drop),
-- RNO2 / Death Wing's Lair big room (house shader offscreen target) stays
-  at/near 60 fps,
-- no regression to HUD duplicates / warg death / giant warg,
-- CD-room / area transition visual check on stable + test build.
+Hardware confirmation (2026-12-21, stable `ff819984a3e8`):
+- fresh-load wolf transformation and Wolf Rush render correctly (no square
+  after Summon Spirit) and feel much faster;
+- RNO2 / Death Wing's Lair big room runs at **60 fps** (was 20 fps in Azahar
+  repro; fixed by making Z-order axis quads hit the fast path);
+- Cthulhu death flame swarm improved from ~30 to **~50 fps** — major
+  improvement, small residual cost logged as low-priority perf note;
+- no regression reported to HUD duplicates / warg death / giant warg.
+- CD-room / area transition visual check remains a watch item on stable.
 
 ## Related: CD-room / area transition image corruption
 

@@ -86,6 +86,6 @@ the screen viewport:
   Root cause found later: the offscreen `(0x200,0x1C0)` scratch target is
   intentionally rendered to VRAM for the wolf effect, but C3D only dropped
   offscreen primitives instead of rendering them to VRAM. Fixed in test build
-  `WolfFix` by software-rasterizing offscreen areas into `vram[]`; see
-  `docs/WOLF_TRANSFORM_RESEARCH.md`.
+  `ff819984a3e8` by software-rasterizing offscreen areas into `vram[]` with
+  performance fast paths; see `docs/WOLF_TRANSFORM_RESEARCH.md`.
 - Richter's arms disappear while standing on any stair.
