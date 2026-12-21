@@ -206,6 +206,10 @@ static C3D_Tex perf_tex;
 static int perf_tex_ready;
 
 static int draw_offset_x, draw_offset_y;
+// Half-texel bias for primitives whose U or V is constant: the GPU samples at
+// pixel centres, which naturally adds +0.5 along varying axes, but a constant
+// coordinate stays on a texel boundary (NEAREST can pick the wrong row/column).
+static float uv_bias_u, uv_bias_v;
 static int area_x0, area_y0 = 0, area_x1 = VRAM_W - 1, area_y1 = VRAM_H - 1;
 // Base frame draw area, captured from PutDrawEnv before the OT walk. Temporary
 // DR_ENVs (afterimage scratch at 512,448, warg/hide at y=256, ...) are wholly
@@ -1111,10 +1115,10 @@ static void add_vertex(const SwVertex* v, int tex, int u, int vv, int r, int g,
     }
     out->z = 0.0f; // depth is carried on the CPU, never in the vertex z
     out->w = 1.0f;
-    out->u = (float)u / 256.0f;
+    out->u = ((float)u + uv_bias_u) / 256.0f;
     // C3D texture V=0 is the bottom of the texture; PS1 pages decode with
     // row 0 at the top. Flip V when sampling page textures.
-    out->v = 1.0f - (float)vv / 256.0f;
+    out->v = 1.0f - ((float)vv + uv_bias_v) / 256.0f;
     out->r = (float)r / 255.0f;
     out->g = (float)g / 255.0f;
     out->b = (float)b / 255.0f;
@@ -1638,6 +1642,8 @@ static int C3D_PushPrimImpl(u_long* words, int max_len) {
         int tex = textured
                       ? get_texture(tpage, clut, raw, 0, umin, vmin, umax, vmax)
                       : -1;
+        uv_bias_u = (umin == umax) ? 0.5f : 0.0f;
+        uv_bias_v = (vmin == vmax) ? 0.5f : 0.0f;
         if (cls != 3) {
             // opaque (cls 1: no STP bits), whole-prim blend (cls 2), or an
             // untextured/opaque primitive
@@ -1666,14 +1672,62 @@ static int C3D_PushPrimImpl(u_long* words, int max_len) {
                              v[1].v, v[3].u, v[3].v, v[2].u, v[2].v, factor,
                              blend);
         }
+        uv_bias_u = uv_bias_v = 0.0f;
         return at;
     }
     if (line) {
         int points = ((code >> 2) & 3) + 1;
+        int padding = points != 1;
         if (points == 1) points = 2;
-        int required = 1 + points + (points - 1) * gouraud + (points != 1);
+        int required = 1 + points + (points - 1) * gouraud + padding;
         if (max_len < required) return max_len;
-        at = required; // lines are not drawn yet
+        SwVertex prev = {0};
+        u32 color = words[0];
+        // LINE_G2/F2 etc. PS1 lines are one framebuffer pixel wide. Build the
+        // same 1px-thick screen-space parallelogram as the software
+        // DrawLine(), using untextured triangles so they follow the same
+        // draw-area/viewport transform and semi-transparency mode as other
+        // prims (rebound-stone trail, Agunea lightning, cutscene lines...).
+        int blend = semi ? ((cur_tpage >> 5) & 3) : 0;
+        int factor = blend == 0 ? 0x80 : (blend == 3 ? 0x40 : 0xff);
+        for (int i = 0; i < points && at < max_len; i++) {
+            SwVertex cur = vertex_xy(words[at++], color);
+            if (i) {
+                int dx = abs(cur.x - prev.x);
+                int dy = abs(cur.y - prev.y);
+                int min_x = prev.x < cur.x ? prev.x : cur.x;
+                int max_x = prev.x > cur.x ? prev.x : cur.x;
+                int min_y = prev.y < cur.y ? prev.y : cur.y;
+                int max_y = prev.y > cur.y ? prev.y : cur.y;
+                if ((dx || dy) &&
+                    bounds_intersects_area(min_x, min_y, max_x, max_y)) {
+                    int ox, oy, ex, ey;
+                    if (dx >= dy) {
+                        ox = 0; oy = 1;
+                        ex = cur.x >= prev.x ? 1 : -1; ey = 0;
+                    } else {
+                        ox = 1; oy = 0;
+                        ex = 0; ey = cur.y >= prev.y ? 1 : -1;
+                    }
+                    SwVertex q0 = prev;
+                    SwVertex q3 = prev;
+                    SwVertex q1 = cur;
+                    SwVertex q2 = cur;
+                    q1.x += ex; q1.y += ey;
+                    q2.x += ex + ox; q2.y += ey + oy;
+                    q3.x += ox; q3.y += oy;
+                    add_triangle(q0, q1, q2, -1, 0, 0, 0, 0, 0, 0, 0, 0,
+                                 factor, blend);
+                    add_triangle(q0, q2, q3, -1, 0, 0, 0, 0, 0, 0, 0, 0,
+                                 factor, blend);
+                }
+            }
+            prev = cur;
+            if (gouraud && i + 1 < points && at < max_len) {
+                color = words[at++];
+            }
+        }
+        if (padding && at < max_len) at++;
         return at;
     }
     if ((code & 0x60) == 0x60) {
@@ -1714,6 +1768,7 @@ static int C3D_PushPrimImpl(u_long* words, int max_len) {
         int blend = semi ? ((cur_tpage >> 5) & 3) : 0;
         int factor = blend == 0 ? 0x80 : (blend == 3 ? 0x40 : 0xff);
         int cls = (semi && textured) ? clut_mask_class(cur_tpage, clut) : 0;
+        uv_bias_u = uv_bias_v = 0.0f;
         if (cls != 3) {
             int tex = textured ? get_texture(cur_tpage, clut, raw, 0, u, v,
                                              u + w, v + h)
