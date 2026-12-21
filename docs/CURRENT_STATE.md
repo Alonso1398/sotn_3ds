@@ -228,8 +228,8 @@ hardware-confirmed offscreen VRAM render-to-texture rasterization (wolf
 transformation/Wolf Rush, RNO2 big room 60 fps, Cthulhu death flame target) +
 Summon Spirit background warp + death/game-over transition capture via
 framebuffer-source `MoveImage` (PS1 framebuffer -> PS1 VRAM copy, reading the
-PICA200 top target as 8x8 Morton-tiled RGBA8) + glass-candle jitter fix
-(single-part flipped-frame geometry/pivot mirror) + glass-candle flickering
+PICA200 top target as 8x8 Morton-tiled RGBA8) + blue-flame candle jitter fix
+(narrow flipped-frame pivot correction) + glass-candle flickering
 vertical-line fix (tiny entity-quad UV inset) + fit-mode vertical tile-seam fix
 (tiny SPRT_16 UV inset), bottom-right `1:1/FIT` aspect debug toggle, tilemap
 layer stereo-depth registration + Hellfire/Cross white effects + rebound-stone
@@ -246,6 +246,14 @@ and PSP Maria). Supersedes `57a4fb97415e` (69 patches), `ee372dac7641`
 (65 patches), `8746345661c8` (65 patches), `f537b224f9fc` (65 patches),
 `a17bd55fa7d1` (60 patches), `e7249e1fa2e4` (58 patches), `31325da5eb14`
 (57) and `503a04c35d9e` (56).
+
+**Pending hardware test:** `dist/SOTN3DSGPU-v15-BlueFlameFix.3dsx`, md5
+`6320327f55db2a6ab63614fd24ee153c` (patch `0075` corrected; 69 patches).
+Restores retail UV-only geometry for all single-part flip frames and keeps the
+blue-flame candle fix only for the blue-flame frame (`animSet==3`,
+`pose==2`). Awaiting hardware confirmation on blue-flame candles, large
+5-heart pickup, inverted candelabra, explosions, gold sparkle, small rising
+heart, and CHI/RCHI tall candles. Details: `docs/CANDLE_JITTER_RESEARCH.md`.
 
 **Fixed & hardware-verified in the 2026-12-18/21 arc:**
 - **Wolf transformation / Wolf Rush + offscreen VRAM draw targets**
@@ -268,12 +276,15 @@ and PSP Maria). Supersedes `57a4fb97415e` (69 patches), `ee372dac7641`
   square and its garbled-capture iterations; hardware-confirmed Summon Spirit
   and death/game-over animations fully working; promoted to `7f794943469a`.
   Details: `docs/C3D_FRAMEBUFFER_MOVEIMAGE_RESEARCH.md`.
-- **Glass-candle jitter** (patch `0075`, `src/dra/4B758.c`): flipped animation
-  frames (`animFrameFlags & 2`) now mirror pivot/geometry for single-part
-  frames, so D_800D0F68_2 no longer jumps 1px left every 4 frames; multi-part
-  composite frames (save/CD foreground) keep UV-only flip boxes. Hardware
-  confirmed flames flicker in place and foreground elements intact; promoted to
-  `57a4fb97415e`. Details: `docs/CANDLE_JITTER_RESEARCH.md`.
+- **Blue-flame wall candle jitter** (patch `0075`, `src/dra/4B758.c`):
+  D_800D0F68_2 (animSet 3, pose 2) stores its flipped frame pivot -12 vs -11,
+  so UV-only flip shifted it 1px left. Patch 0075 originally mirrored geometry
+  for all single-part flip frames; that regressed other sprites (big 5-heart
+  pickup, inverted candelabra, explosions, gold sparkle, rising heart, tall
+  CHI/RCHI candles). Corrected patch 0075 reverts to retail UV-only flipping
+  and applies only a narrow `r->xPivot++` for the blue-flame frame. Original
+  broad fix hardware-confirmed on `57a4fb97415e`; narrow correction awaiting
+  hardware test in `BlueFlameFix`. Details: `docs/CANDLE_JITTER_RESEARCH.md`.
 - **Glass-candle flickering vertical line** (renderer-only, patch series
   unchanged): entity `POLY_GT4` sprites now get the same tiny 0.01-texel UV
   inset on varying U/V axes as tilemap `SPRT_16`s; fixed the flickering 1px
