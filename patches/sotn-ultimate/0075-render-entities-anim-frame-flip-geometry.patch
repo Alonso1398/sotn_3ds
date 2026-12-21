@@ -1,0 +1,111 @@
+Subject: [PATCH] 0075: mirror single-part entity frames for flipped animation flags
+
+Single-part animation frames with animFrameFlags bit 1 (horizontal flip) and a
+mirrored pivot (e.g. glass candle D_800D0F68_2, xPivot -12 vs frame 1 -11)
+were drawn 1px left on every frame flip: RenderEntities flipped the UVs but
+did not mirror the geometry/pivot side. Multi-part composite frames (room
+foreground overlays in save/CD rooms) keep their part boxes fixed and only
+flip UVs, so restrict the pivot/geometry mirror to single-part frames.
+
+diff --git a/src/dra/4B758.c b/src/dra/4B758.c
+index 29519f6..7684c27 100644
+--- a/src/dra/4B758.c
++++ b/src/dra/4B758.c
+@@ -141,6 +141,7 @@ void RenderEntities(void) {
+     s16 polyX;
+     s16 polyY;
+     s32 animFrameFlags;
++    s32 geomFlip;
+     Entity* entity;
+     s16* animFrame; // might be a struct
+     u8 uvRight;
+@@ -342,6 +343,15 @@ void RenderEntities(void) {
+                     break;
+                 }
+                 animFrameFlags = animFrame[0];
++                // Animation frame flip (bit 1) must mirror the geometry and
++                // pivot side too, not only the UVs; otherwise mirrored frames
++                // (e.g. D_800D0F68_2 glass candle) jump 1px left.
++                tempFlagCheck = (animFrameFlags & 2) ^ r->flipX;
++                // Single-part frames (e.g. D_800D0F68_2 glass candle) use
++                // their pivot for in-place mirroring; multi-part composite
++                // frames (foreground overlays) keep the part box fixed and
++                // flip only the UVs as before.
++                geomFlip = (r->spriteSheetIdx == 1) ? tempFlagCheck : r->flipX;
+                 poly->tpage = animFrame[6];
+                 poly->tpage += entity->unk5A;
+                 r->unk0 = poly->tpage & 3;
+@@ -374,13 +384,13 @@ void RenderEntities(void) {
+                         r->yPivot++;
+                     }
+                 }
+-                if (entity->facingLeft) {
++                if (geomFlip) {
+                     polyX = r->x - r->xPivot;
+                 } else {
+                     polyX = r->x + r->xPivot;
+                 }
+                 polyY = r->y + r->yPivot;
+-                if (r->flipX) {
++                if (geomFlip) {
+                     poly->x0 = polyX - r->w + 1;
+                     poly->y0 = polyY;
+                     poly->x1 = polyX + 1;
+@@ -402,7 +412,7 @@ void RenderEntities(void) {
+                 if (r->eDrawFlags &
+                     (ENTITY_SCALEX | ENTITY_SCALEY | ENTITY_ROTATE)) {
+                     func_800EB758(
+-                        r->x, r->y, entity, r->eDrawFlags, poly, r->flipX);
++                        r->x, r->y, entity, r->eDrawFlags, poly, geomFlip);
+                 }
+                 palette = entity->palette;
+                 if (palette & PAL_UNK_FLAG) {
+@@ -636,6 +646,7 @@ void RenderEntitiesPSP(void) {
+     s16 polyX;
+     s16 polyY;
+     s32 animFrameFlags;
++    s32 geomFlip;
+     Entity* entity;
+     s16* animFrame; // might be a struct
+     u8 uvRight;
+@@ -838,6 +849,15 @@ void RenderEntitiesPSP(void) {
+                     break;
+                 }
+                 animFrameFlags = animFrame[0];
++                // Animation frame flip (bit 1) must mirror the geometry and
++                // pivot side too, not only the UVs; otherwise mirrored frames
++                // (e.g. D_800D0F68_2 glass candle) jump 1px left.
++                tempFlagCheck = (animFrameFlags & 2) ^ r->flipX;
++                // Single-part frames (e.g. D_800D0F68_2 glass candle) use
++                // their pivot for in-place mirroring; multi-part composite
++                // frames (foreground overlays) keep the part box fixed and
++                // flip only the UVs as before.
++                geomFlip = (r->spriteSheetIdx == 1) ? tempFlagCheck : r->flipX;
+                 poly->tpage = animFrame[6];
+                 poly->tpage += entity->unk5A;
+                 r->unk0 = poly->tpage & 3;
+@@ -870,13 +890,13 @@ void RenderEntitiesPSP(void) {
+                         r->yPivot++;
+                     }
+                 }
+-                if (entity->facingLeft) {
++                if (geomFlip) {
+                     polyX = r->x - r->xPivot;
+                 } else {
+                     polyX = r->x + r->xPivot;
+                 }
+                 polyY = r->y + r->yPivot;
+-                if (r->flipX) {
++                if (geomFlip) {
+                     poly->x0 = polyX - r->w + 1;
+                     poly->y0 = polyY;
+                     poly->x1 = polyX + 1;
+@@ -904,7 +924,7 @@ void RenderEntitiesPSP(void) {
+                         poly->x3++;
+                     }
+                     func_800EB758(
+-                        r->x, r->y, entity, r->eDrawFlags, poly, r->flipX);
++                        r->x, r->y, entity, r->eDrawFlags, poly, geomFlip);
+                 }
+                 palette = entity->palette;
+                 if (palette & PAL_UNK_FLAG) {
