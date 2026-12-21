@@ -1916,10 +1916,10 @@ static void off_raster_tri(SwVertex a, SwVertex b, SwVertex c, int textured,
 // Fast path for screen-aligned PS1 quads (most offscreen flame/wolf sprites).
 static int off_raster_axis_quad(const SwVertex* v, int textured, int raw,
                                 int semi, int gouraud, u16 tpage, u16 clut) {
-    if (v[0].y != v[1].y || v[2].y != v[3].y || v[0].x != v[3].x ||
-        v[1].x != v[2].x) {
-        return 0;
-    }
+    if (v[0].y != v[1].y || v[2].y != v[3].y) return 0;
+    int zorder = (v[0].x == v[2].x && v[1].x == v[3].x);
+    int border = (v[0].x == v[3].x && v[1].x == v[2].x);
+    if (!zorder && !border) return 0;
     if (gouraud && (v[0].r != v[1].r || v[0].r != v[2].r ||
                     v[0].r != v[3].r || v[0].g != v[1].g ||
                     v[0].g != v[2].g || v[0].g != v[3].g ||
@@ -1929,12 +1929,14 @@ static int off_raster_axis_quad(const SwVertex* v, int textured, int raw,
     }
     int x0 = v[0].x, x1 = v[1].x;
     int ul = v[0].u, ur = v[1].u;
+    int y0 = v[0].y;
+    int y1 = zorder ? v[2].y : v[3].y;
+    int vt = v[0].v;
+    int vb = zorder ? v[2].v : v[3].v;
     if (x0 > x1) {
         int t = x0; x0 = x1; x1 = t;
         t = ul; ul = ur; ur = t;
     }
-    int y0 = v[0].y, y1 = v[2].y;
-    int vt = v[0].v, vb = v[2].v;
     if (y0 > y1) {
         int t = y0; y0 = y1; y1 = t;
         t = vt; vt = vb; vb = t;

@@ -245,15 +245,15 @@ and PSP Maria). Supersedes `57a4fb97415e` (69 patches), `ee372dac7641`
 `a17bd55fa7d1` (60 patches), `e7249e1fa2e4` (58 patches), `31325da5eb14`
 (57) and `503a04c35d9e` (56).
 
-**Pending hardware test:** `dist/SOTN3DSGPU-v15-OffscreenPerf.3dsx`, md5
-`562d637cf079304d1b465522ec2f6b88` (renderer-only, same 69 patches). Implements
-offscreen render-to-VRAM rasterization for wolf scratch `(0x200,0x1C0)`,
-Cthulhu death's 128x128 flame target, and RNO2 Death Wing's Lair's 80x192
-house-shader target, with performance optimizations (axis-aligned quad fast
-path, palette/15bpp flat-colour LUTs, inline blend stores, deferred dirty
-flush, fast clear fill). Awaiting hardware confirmation of visuals + 60 fps on
-wolf transformation, Cthulhu death flame swarm, and RNO2 big room. Details:
-`docs/WOLF_TRANSFORM_RESEARCH.md`.
+**Pending hardware test:** `dist/SOTN3DSGPU-v15-OffscreenPerf2.3dsx`, md5
+`ff819984a3e8e902c370fa8e0595aafb` (renderer-only, same 69 patches). Fixes the
+axis-quad vertex-order test so Z-order PS1/GPU quads actually use the fast
+path (previously every offscreen quad fell back to two generic software
+triangles). Azahar RNO2 big-room repro: 20 fps -> 60 fps, offscreen raster
+~27.6 ms/frame -> ~3.6 ms/frame, `axis=300/0`. Also covers Cthulhu death's
+flame quads and wolf scratch quads. Awaiting hardware confirmation of visuals +
+60 fps on wolf transformation, Cthulhu death flame swarm, and RNO2 big room.
+Details: `docs/WOLF_TRANSFORM_RESEARCH.md`.
 
 **Fixed & hardware-verified in the 2026-12-18/21 arc:**
 - **Summon Spirit background warp + death/game-over transition capture**
@@ -422,16 +422,18 @@ semi-transparency work — no longer open.
   the Saturn bank).
 - **Wolf transformation / Wolf Rush player invisible + square after Summon
   Spirit — fixed in test build, awaiting hardware** (`WolfFix`, md5
-  `562d637cf079304d1b465522ec2f6b88`): root cause was C3D dropping the
+  `ff819984a3e8e902c370fa8e0595aafb`): root cause was C3D dropping the
   offscreen VRAM scratch target `(0x200,0x1C0)` instead of rendering it. Test
   build software-rasterizes offscreen draw areas (wolf 63x63 scratch, Cthulhu
   death's 128x128 flame target, RNO2 Death Wing's Lair 80x192 house-shader
   target) into `vram[]` and marks destination dirty, keeping them off the
-  visible screen. Performance follow-up adds axis-aligned quad fast path,
+  visible screen. Performance follow-ups add axis-aligned quad fast path,
   palette/15bpp flat-colour LUTs, inline blend stores, deferred dirty flush
-  once per offscreen area, and fast clear fill. Pending hardware test for
-  correctness + 60 fps on wolf transform, Cthulhu death, and RNO2 big room.
-  Full analysis: `docs/WOLF_TRANSFORM_RESEARCH.md`.
+  once per offscreen area, fast clear fill, and the critical Z-order vertex
+  test fix (all standard quads were missing the axis fast path). Azahar RNO2
+  big room: 20 -> 60 fps. Pending hardware test for correctness + 60 fps on
+  wolf transform, Cthulhu death, and RNO2 big room. Full analysis:
+  `docs/WOLF_TRANSFORM_RESEARCH.md`.
 - **CD-room / area transition image corruption — likely addressed by
   framebuffer MoveImage capture**: `Play_LoadStageChr` (`game_handlers.c:664`)
   calls `MoveImage(&D_800ACD80,0,0x100)` (`{0,0,256,256}`) copying the previous

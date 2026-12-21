@@ -2,8 +2,8 @@
 
 Status: **fixed visually, performance-optimized test build awaiting hardware
 confirmation**. Logged after promoting Summon Spirit to stable `7f794943469a`;
-test artifact `dist/SOTN3DSGPU-v15-OffscreenPerf.3dsx`, md5
-`562d637cf079304d1b465522ec2f6b88`.
+test artifact `dist/SOTN3DSGPU-v15-OffscreenPerf2.3dsx`, md5
+`ff819984a3e8e902c370fa8e0595aafb`.
 
 ## Hardware observations
 
@@ -152,10 +152,37 @@ Further optimizations in `OffscreenPerf`:
 - Inline `off_store_pixel()` for already-clipped axis loops (no per-pixel
   bounds/area checks); untextured clears use the fast row fill.
 
-Azahar sanity check: builds and runs normal/wolf scenes without crash; hardware
-FPS needs re-checking for wolf, Cthulhu death, and RNO2 big room.
+### Root cause of the remaining slowdown (found by Azahar repro)
 
-Pending hardware confirmation (`OffscreenPerf`):
+Reproduced the RNO2 big room in Azahar with a temporary `spawn=rno2-big` point
+(room 8, coords 8960/11776) plus temporary `OFFSTAT` timers in the renderer.
+
+- Azahar ran the room at **20 fps**; `OFFSTAT` stats showed:
+  - 120 offscreen primitives/s (5 polys + 1 clear per frame),
+  - 613,700 offscreen pixels/s (~30.7k/frame),
+  - ~553 ms/s inside offscreen rasterization (~27.6 ms/frame),
+  - `axis=0/100` — **every quad missed the axis-quad fast path** and fell back
+    to two software triangles (200 triangle calls/s), each using generic
+    per-pixel texture/shade code.
+- Cause: `off_raster_axis_quad()` inherited the legacy vertex-order test
+  `v[0].x == v[3].x && v[1].x == v[2].x`. Actual PS1/GPU `GT4` packets here
+  (RenderEntities and game primitives) use **Z order**: `v0/v2` are the left
+  edge, `v1/v3` the right edge, with `v0/v1` top and `v2/v3` bottom. The test
+  therefore rejected all standard axis-aligned quads.
+- Fixed the test to accept the Z order (`v0.x == v2.x && v1.x == v3.x`) as
+  well as the old border order, mapping UVs from the correct corners.
+
+Azahar measurement after the fix:
+- **60 fps** in the RNO2 big room;
+- `axis=300/0`, `tris=0`;
+- ~214 ms/s offscreen (~3.56 ms/frame), down from ~553 ms/s, and DrawOTag from
+  ~35.5 ms/frame to ~11.4 ms/frame (including normal GPU recording).
+
+The same Z-order fix applies to Cthulhu death's flame quads and wolf scratch
+quads, so both should also see the large CPU-raster reduction. Hardware FPS
+still needs re-checking.
+
+Pending hardware confirmation (`OffscreenPerf2`):
 - fresh load wolf transformation visible without Summon Spirit,
 - Wolf Rush trail/ghost visible,
 - no square after summoning a spirit then transforming,
