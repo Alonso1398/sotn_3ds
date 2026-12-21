@@ -1304,6 +1304,7 @@ static void C3D_TracePoly(const char* kind, int code, u16 tpage, u16 clut,
 
 static void off_flush_dirty(void);
 static int offscreen_area_active(void);
+static void off_clut_invalidate(void);
 
 static void C3D_Reset(void) {
     cur_tpage = 0;
@@ -1513,6 +1514,7 @@ static void mark_textures_dirty(PS1_RECT* rect, const u64* changed_cols) {
 }
 
 static void C3D_ClearImage(PS1_RECT* rect, u_char r, u_char g, u_char b) {
+    off_clut_invalidate();
     unsigned long long ld_t0 = osGetTime();
     bud_ldcalls++;
     u16 color = PackColor(r >> 3, g >> 3, b >> 3);
@@ -1537,6 +1539,7 @@ static void C3D_ClearImage(PS1_RECT* rect, u_char r, u_char g, u_char b) {
 }
 
 static void C3D_LoadImage(PS1_RECT* rect, u_long* data) {
+    off_clut_invalidate();
     unsigned long long ld_t0 = osGetTime();
     bud_ldcalls++;
     const u16* src = (const u16*)data;
@@ -1603,6 +1606,7 @@ static void C3D_StoreImage(PS1_RECT* rect, u_long* data) {
         }
 }
 static void C3D_MoveImage(PS1_RECT* rect, unsigned int x, unsigned int y) {
+    off_clut_invalidate();
     // Must be bounds-safe: the character-select mod scrolls portrait/panel
     // rects, and an unchecked out-of-range VRAM write corrupts globals
     // (observed as absurd ccount/vcount followed by a GPUCMD svcBreak).
@@ -1661,6 +1665,7 @@ static inline int fb_morton3(int x, int y) {
 }
 
 static void C3D_ProcessFbCaptures(void) {
+    off_clut_invalidate();
     if (fb_capture_count <= 0) return;
     int n = fb_capture_count;
     fb_capture_count = 0;
@@ -1782,11 +1787,28 @@ static void off_mark_dirty(void) {
 static void off_flush_dirty(void) {
     if (!off_dirty_valid) return;
     off_dirty_valid = 0;
+    off_clut_invalidate();
     if (off_dirty_x1 < off_dirty_x0 || off_dirty_y1 < off_dirty_y0) return;
     PS1_RECT dst = {(short)off_dirty_x0, (short)off_dirty_y0,
                     (short)(off_dirty_x1 - off_dirty_x0 + 1),
                     (short)(off_dirty_y1 - off_dirty_y0 + 1)};
     mark_textures_dirty(&dst, NULL);
+}
+
+static int off_clut_valid;
+static u16 off_clut_depth, off_clut_id;
+static int off_clut_r, off_clut_g, off_clut_b, off_clut_raw, off_clut_count;
+static u16 off_clut_x, off_clut_y;
+static u32 off_clut_lut[256];
+
+static void off_clut_invalidate(void) { off_clut_valid = 0; }
+
+static inline void off_clut_touch(int x0, int y0, int x1, int y1) {
+    if (!off_clut_valid) return;
+    if (y0 <= (int)off_clut_y && y1 >= (int)off_clut_y) {
+        int cx0 = off_clut_x, cx1 = off_clut_x + off_clut_count - 1;
+        if (x0 <= cx1 && x1 >= cx0) off_clut_valid = 0;
+    }
 }
 
 static inline u16 off_sample(int u, int v, u16 tpage, u16 clut) {
@@ -1956,9 +1978,19 @@ static int off_raster_axis_quad(const SwVertex* v, int textured, int raw,
     u16 u_for_x[256];
     int dx = x1 - x0;
     int du = ur - ul;
-    for (int x = min_x; x <= max_x; x++) {
-        u_for_x[x - min_x] = (u16)(ul + ((x - x0) * du) / dx);
+    int udir = du == dx ? 1 : (du == -dx ? -1 : 0);
+    if (udir) {
+        for (int x = min_x; x <= max_x; x++) {
+            u_for_x[x - min_x] = (u16)(ul + (x - x0) * udir);
+        }
+    } else {
+        for (int x = min_x; x <= max_x; x++) {
+            u_for_x[x - min_x] = (u16)(ul + ((x - x0) * du) / dx);
+        }
     }
+    int row_dy = y1 - y0;
+    int row_dv = vb - vt;
+    int vdir = row_dv == row_dy ? 1 : (row_dv == -row_dy ? -1 : 0);
     int abr = (tpage >> 5) & 3;
     int r = v[0].r, g = v[0].g, b = v[0].b;
     int simple_win = twin_and_x == 0xff && twin_and_y == 0xff &&
@@ -1971,19 +2003,35 @@ static int off_raster_axis_quad(const SwVertex* v, int textured, int raw,
         int count = depth == 0 ? 16 : 256;
         int clut_x = (clut & 0x3f) * 16;
         int clut_y = (clut >> 6) & 511;
-        u32 cl[256];
-        for (int i = 0; i < count; i++) {
-            u16 c = vram[clut_y * VRAM_W + ((clut_x + i) & 1023)];
-            if (c == 0) {
-                cl[i] = 0;
-            } else {
-                cl[i] = 0x10000u | off_shade(c, r, g, b, raw);
+        u32* cl = off_clut_lut;
+        if (!off_clut_valid || off_clut_depth != depth ||
+            off_clut_id != clut || off_clut_r != r || off_clut_g != g ||
+            off_clut_b != b || off_clut_raw != raw ||
+            off_clut_count != count) {
+            for (int i = 0; i < count; i++) {
+                u16 c = vram[clut_y * VRAM_W + ((clut_x + i) & 1023)];
+                if (c == 0) {
+                    cl[i] = 0;
+                } else {
+                    cl[i] = 0x10000u | off_shade(c, r, g, b, raw);
+                }
             }
+            off_clut_valid = 1;
+            off_clut_depth = (u16)depth;
+            off_clut_id = clut;
+            off_clut_r = r;
+            off_clut_g = g;
+            off_clut_b = b;
+            off_clut_raw = raw;
+            off_clut_count = count;
+            off_clut_x = (u16)clut_x;
+            off_clut_y = (u16)clut_y;
         }
         int page_x = (tpage & 0xf) * 64;
         int page_y = ((tpage >> 4) & 1) * 256;
         for (int y = min_y; y <= max_y; y++) {
-            int vv = (vt + ((y - y0) * (vb - vt)) / (y1 - y0)) & 255;
+            int vv = (vdir ? vt + (y - y0) * vdir
+                           : vt + ((y - y0) * row_dv) / row_dy) & 255;
             const u16* srcrow = &vram[(page_y + vv) * VRAM_W + page_x];
             u16* outrow = &vram[y * VRAM_W];
             if (depth == 0) {
@@ -2016,6 +2064,7 @@ static int off_raster_axis_quad(const SwVertex* v, int textured, int raw,
                 }
             }
         }
+        off_clut_touch(min_x, min_y, max_x, max_y);
         return 1;
     }
     if (textured && simple_win && depth == 2 && !raw) {
@@ -2029,7 +2078,8 @@ static int off_raster_axis_quad(const SwVertex* v, int textured, int raw,
         int page_x = (tpage & 0xf) * 64;
         int page_y = ((tpage >> 4) & 1) * 256;
         for (int y = min_y; y <= max_y; y++) {
-            int vv = (vt + ((y - y0) * (vb - vt)) / (y1 - y0)) & 255;
+            int vv = (vdir ? vt + (y - y0) * vdir
+                           : vt + ((y - y0) * row_dv) / row_dy) & 255;
             const u16* srcrow = &vram[(page_y + vv) * VRAM_W + page_x];
             u16* outrow = &vram[y * VRAM_W];
             for (int x = min_x; x <= max_x; x++) {
@@ -2046,10 +2096,12 @@ static int off_raster_axis_quad(const SwVertex* v, int textured, int raw,
                     off_store_pixel(&outrow[x], color, blend, abr);
             }
         }
+        off_clut_touch(min_x, min_y, max_x, max_y);
         return 1;
     }
     for (int y = min_y; y <= max_y; y++) {
-        int vv = (u16)(vt + ((y - y0) * (vb - vt)) / (y1 - y0));
+        int vv = (u16)(vdir ? vt + (y - y0) * vdir
+                            : vt + ((y - y0) * row_dv) / row_dy);
         u16* outrow = &vram[y * VRAM_W];
         if (textured) {
             for (int x = min_x; x <= max_x; x++) {
@@ -2074,6 +2126,7 @@ static int off_raster_axis_quad(const SwVertex* v, int textured, int raw,
             }
         }
     }
+    off_clut_touch(min_x, min_y, max_x, max_y);
     return 1;
 }
 
@@ -2122,13 +2175,53 @@ static void off_raster_sprite(SwVertex origin, int w, int src_w, int h, int u,
         if (x1 >= VRAM_W) x1 = VRAM_W - 1;
         if (y0 < 0) y0 = 0;
         if (y1 >= VRAM_H) y1 = VRAM_H - 1;
-        for (int y = y0; y <= y1; y++) {
+        if (x0 <= x1 && y0 <= y1) {
+            off_clut_touch(x0, y0, x1, y1);
             if (!semi && !mask_preserve && !mask_set) {
-                u16* out = &vram[y * VRAM_W];
-                for (int x = x0; x <= x1; x++) out[x] = color;
+                if (color == 0) {
+                    size_t bytes = (size_t)(x1 - x0 + 1) * sizeof(u16);
+                    for (int y = y0; y <= y1; y++)
+                        memset(&vram[y * VRAM_W + x0], 0, bytes);
+                } else {
+                    for (int y = y0; y <= y1; y++) {
+                        u16* out = &vram[y * VRAM_W];
+                        for (int x = x0; x <= x1; x++) out[x] = color;
+                    }
+                }
+            } else if (semi && !mask_preserve &&
+                       (color & 0x7fff) == 0 && (abr == 1 || abr == 2)) {
+                // Constant black add/subtract fill: dst color is unchanged;
+                // only the mask bit is cleared/set. Cthulhu death uses this as
+                // its 128x128 per-frame PRIM_TILE.
+                u16 maskbit = mask_set ? 0x8000 : 0;
+                int x = x0;
+                if (x & 1) {
+                    for (int y = y0; y <= y1; y++) {
+                        u16* out = &vram[y * VRAM_W];
+                        out[x] = (u16)((out[x] & 0x7fff) | maskbit);
+                    }
+                    x++;
+                }
+                u32 pairmask = maskbit ? 0x80008000u : 0x7fff7fffu;
+                for (int y = y0; y <= y1; y++) {
+                    u16* out = &vram[y * VRAM_W];
+                    u32* p32 = (u32*)&out[x];
+                    int pairs = (x1 - x + 1) >> 1;
+                    if (maskbit) {
+                        for (int i = 0; i < pairs; i++) p32[i] |= 0x80008000u;
+                    } else {
+                        for (int i = 0; i < pairs; i++) p32[i] &= pairmask;
+                    }
+                    if ((x1 - x + 1) & 1) {
+                        out[x1] = (u16)((out[x1] & 0x7fff) | maskbit);
+                    }
+                }
             } else {
-                for (int x = x0; x <= x1; x++)
-                    off_write_pixel(x, y, color, semi, abr);
+                for (int y = y0; y <= y1; y++) {
+                    u16* out = &vram[y * VRAM_W];
+                    for (int x = x0; x <= x1; x++)
+                        off_store_pixel(&out[x], color, semi, abr);
+                }
             }
         }
         return;
