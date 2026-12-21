@@ -251,14 +251,6 @@ and PSP Maria). Supersedes `6320327f55db` (69 patches),
 `a17bd55fa7d1` (60 patches), `e7249e1fa2e4` (58 patches), `31325da5eb14`
 (57) and `503a04c35d9e` (56).
 
-**Measurement test build:** `dist/SOTN3DSGPU-v15-CthulhuPerf8.3dsx`, md5
-`8cfa0584ee881b2673b358cf96ef303d` (same code as stable `8f630b3466e2` plus
-PERF8 diagnostic timing/counters; writes them only when
-`sdmc:/3ds/sotn/perf.txt` exists). To profile the ~55 fps Cthulhu residual:
-copy this `.3dsx`, ensure `perf.txt` exists, trigger Cthulhu's death, and
-capture `trace.log` `PERF8` lines (`ms/s spr/quad/tri/dirty/clut`, counts,
-`pal/dir/gen` path split, `clut` cache hit/miss, flush area). Not for stable.
-
 **Fixed & hardware-verified in the 2026-12-18/21 arc:**
 - **Cthulhu death further offscreen performance** (promoted from
   `CthulhuPerf` to `8f630b3466e2`): SWAR constant black fill for the 128x128
@@ -521,11 +513,15 @@ semi-transparency work — no longer open.
   background tiles still move at different 3D-slider rates within what looks
   like one layer; standard stages are consistent. Probably a mod layer/order
   or separate tile source; 2D looks fine. Logged for later.
-- **Cthulhu death residual performance (~55 fps)** (hardware report
-  2026-12-21 on stable `8f630b3466e2`): improved from ~30 fps to ~55 fps with
-  the offscreen raster optimizations; remaining cost is the per-frame flame
-  blend/decode work. Optional low-priority optimization; not a correctness
-  issue. Measurement-only PERF8 test build available to locate the last ~1.5ms.
+- **Cthulhu death residual performance (~55 fps) — accepted low priority**
+  (hardware report 2026-12-21 on stable `8f630b3466e2`): improved from ~30 fps
+  to ~55 fps with the offscreen raster optimizations. PERF8 hardware log
+  showed the residual is mostly palette flame blending (~2.7 ms/frame peak) +
+  scratch decode/flush (~1.0-1.3 ms/frame), not GPU or setup. A further
+  blend-loop specialization (`CthulhuPerf2`) gave no clear gain and was
+  reverted (`51aed03`); test artifact removed. Remaining gap is small during
+  a brief death effect and not worth riskier changes; revisit only if it
+  becomes a priority.
 - **Minor inherited issues**: inverted-castle minimap ~1 px outline; rare XA
   music micro-stutters / occasional early loop after 2-3 passes
   (`docs/C3D_XA_LOOP_KNOWN_ISSUE.md`); free memory low (~1.5 MB).

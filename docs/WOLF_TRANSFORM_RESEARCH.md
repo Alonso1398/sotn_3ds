@@ -205,12 +205,15 @@ optional perf item. Further targeted work on the remaining Cthulhu cost:
   `8f630b3466e2ae78b86eaeab5bcd8c91`; test artifact removed): Cthulhu death
   improved from ~50 to ~55 fps with no visual regressions; RNO2 big room
   remains 60 fps and wolf/Summon Spirit/game-over captures remain correct.
-- Residual ~55 fps is optional low-priority work; next step is the
-  measurement-only PERF8 build (`dist/SOTN3DSGPU-v15-CthulhuPerf8.3dsx`, md5
-  `8cfa0584ee881b2673b358cf96ef303d`) to see the remaining split between
-  flame CPU-blend (`spr`/`quad`/`tri` ms/s, path counts, CLUT cache hit/miss),
-  dirty/decode/flush (`dirty` ms/s + PERF7 `dec_ms`/`flush_ms`/`tiles`), and
-  GPU (`sync`).
+- Residual ~55 fps is accepted low-priority work. A measurement-only PERF8
+  build (removed) showed peak Cthulhu cost at `quad=124.84 ms/s` (~2.65
+  ms/frame, all palette axis quads; `clut hit/miss=1915/47`, fill/dirty cheap)
+  plus scratch decode/flush ~1.0-1.3 ms/frame; `sync=0`. A fourth attempt
+  specializing the palette semi-blend loop (`CthulhuPerf2`, md5
+  `183532b1fbb94457f16ee4180fe38d53`) produced no clearly measurable gain
+  with no visual regressions, so it was reverted (`51aed03`) and the test
+  artifact removed. Stop optimizing here unless Cthulhu death becomes a
+  priority; the next low-risk area would be page-0x110 decode/flush spans.
 
 Hardware confirmation (2026-12-21, stable `ff819984a3e8`):
 - fresh-load wolf transformation and Wolf Rush render correctly (no square
