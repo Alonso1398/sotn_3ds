@@ -206,10 +206,21 @@ static C3D_Tex perf_tex;
 static int perf_tex_ready;
 
 static int draw_offset_x, draw_offset_y;
+// Debug/user aspect toggle (bottom-screen button): 1 = pixel-perfect 1:1 for
+// 256x240-ish stage content, 0 = current 320-wide stretched fit.
+static int aspect_1to1;
+// Tilemap sprites are added to OT slots order..order+23 (one per texture page);
+// stereo depth must use the layer's base order, not the per-page slot, or
+// adjacent tiles get different parallax shifts in the right eye.
+static int tile_slot_depth[512];
 // Half-texel bias for primitives whose U or V is constant: the GPU samples at
 // pixel centres, which naturally adds +0.5 along varying axes, but a constant
 // coordinate stays on a texel boundary (NEAREST can pick the wrong row/column).
 static float uv_bias_u, uv_bias_v;
+// Tiny horizontal UV inset for tilemap SPRT_16 tiles (fraction of a texel).
+// Prevents nearest sampling on the shared page from rounding a tile-edge
+// sample into the adjacent tile column under the 1.25x fit scaling.
+static float uv_inset_u;
 static int area_x0, area_y0 = 0, area_x1 = VRAM_W - 1, area_y1 = VRAM_H - 1;
 // Base frame draw area, captured from PutDrawEnv before the OT walk. Temporary
 // DR_ENVs (afterimage scratch at 512,448, warg/hide at y=256, ...) are wholly
@@ -1058,6 +1069,29 @@ static void bdigit(int d, float x, float y, float px, u32 rgba) {
     }
 }
 
+static void bchar(char c, float x, float y, float px, u32 rgba) {
+    static const u8 one[5] = {2, 6, 2, 2, 7};
+    static const u8 colon[5] = {0, 2, 0, 2, 0};
+    static const u8 f[5] = {7, 4, 6, 4, 4};
+    static const u8 i[5] = {7, 2, 2, 2, 7};
+    static const u8 t[5] = {7, 2, 2, 2, 2};
+    const u8* g = NULL;
+    if (c == '1') g = one;
+    else if (c == ':') g = colon;
+    else if (c == 'F') g = f;
+    else if (c == 'I') g = i;
+    else if (c == 'T') g = t;
+    if (!g) return;
+    for (int row = 0; row < 5; row++) {
+        for (int col = 0; col < 3; col++) {
+            if (g[row] & (1 << (2 - col))) {
+                bquad(x + col * px, y + row * px, px, px, 0, 0, 8, 8, rgba,
+                      0);
+            }
+        }
+    }
+}
+
 // Push a decoded texture's pixels to memory the GPU can see. The bottom
 // minimap decodes *after* the main flush pass, so it calls this directly.
 static void flush_texture(TexCache* t) {
@@ -1082,8 +1116,8 @@ static int content_h(void) {
     return (h >= 64 && h <= 480) ? h : 240;
 }
 
-static void add_vertex(const SwVertex* v, int tex, int u, int vv, int r, int g,
-                       int b, int a, int blend) {
+static void add_vertex(const SwVertex* v, int tex, float u, float vv, int r,
+                       int g, int b, int a, int blend) {
     if (vcount >= MAX_VTX) {
         return;
     }
@@ -1100,8 +1134,16 @@ static void add_vertex(const SwVertex* v, int tex, int u, int vv, int r, int g,
     if (grid_source != grid_target) {
         sx = (sx * (int)grid_target) / (int)grid_source;
     }
-    float px = 40.0f + (float)sx * 320.0f / (float)src_w;
-    float py = (float)sy * 240.0f / (float)src_h;
+    float px, py;
+    if (aspect_1to1 && src_w <= 320 && src_h <= 240) {
+        // Pixel-perfect 1:1 centered in the 320x240 content window (black
+        // bars on the sides/top-bottom) for debugging seams/aspect.
+        px = 40.0f + (float)((320 - src_w) / 2) + (float)sx;
+        py = (float)((240 - src_h) / 2) + (float)sy;
+    } else {
+        px = 40.0f + (float)sx * 320.0f / (float)src_w;
+        py = (float)sy * 240.0f / (float)src_h;
+    }
     int tw = top ? top->frameBuf.width : 240;
     int th = top ? top->frameBuf.height : 400;
     GpuVertex* out = &vertices[gpu_frame & 1][vcount++];
@@ -1115,10 +1157,10 @@ static void add_vertex(const SwVertex* v, int tex, int u, int vv, int r, int g,
     }
     out->z = 0.0f; // depth is carried on the CPU, never in the vertex z
     out->w = 1.0f;
-    out->u = ((float)u + uv_bias_u) / 256.0f;
+    out->u = (u + uv_bias_u) / 256.0f;
     // C3D texture V=0 is the bottom of the texture; PS1 pages decode with
     // row 0 at the top. Flip V when sampling page textures.
-    out->v = 1.0f - ((float)vv + uv_bias_v) / 256.0f;
+    out->v = 1.0f - (vv + uv_bias_v) / 256.0f;
     out->r = (float)r / 255.0f;
     out->g = (float)g / 255.0f;
     out->b = (float)b / 255.0f;
@@ -1209,12 +1251,14 @@ static void add_sprite(SwVertex o, int w, int h, int u, int v, int tex, int raw,
     int cr = textured ? (raw ? 255 : ps1_tex_color(a.r)) : a.r;
     int cg = textured ? (raw ? 255 : ps1_tex_color(a.g)) : a.g;
     int cb = textured ? (raw ? 255 : ps1_tex_color(a.b)) : a.b;
-    add_vertex(&a, t, u, v, cr, cg, cb, alpha, blend);
-    add_vertex(&b, t, u + w, v, cr, cg, cb, alpha, blend);
-    add_vertex(&c, t, u + w, v + h, cr, cg, cb, alpha, blend);
-    add_vertex(&a, t, u, v, cr, cg, cb, alpha, blend);
-    add_vertex(&c, t, u + w, v + h, cr, cg, cb, alpha, blend);
-    add_vertex(&d, t, u, v + h, cr, cg, cb, alpha, blend);
+    float u0 = (float)u + uv_inset_u;
+    float u1 = (float)u + (float)w - uv_inset_u;
+    add_vertex(&a, t, u0, v, cr, cg, cb, alpha, blend);
+    add_vertex(&b, t, u1, v, cr, cg, cb, alpha, blend);
+    add_vertex(&c, t, u1, v + h, cr, cg, cb, alpha, blend);
+    add_vertex(&a, t, u0, v, cr, cg, cb, alpha, blend);
+    add_vertex(&c, t, u1, v + h, cr, cg, cb, alpha, blend);
+    add_vertex(&d, t, u0, v + h, cr, cg, cb, alpha, blend);
 }
 
 static void C3D_TracePoly(const char* kind, int code, u16 tpage, u16 clut,
@@ -1549,6 +1593,29 @@ static void C3D_MoveImage(PS1_RECT* rect, unsigned int x, unsigned int y) {
     mark_textures_dirty(rect, NULL);
 }
 
+// Called by RenderTilemap (game side, weak) at the start of each frame: clear
+// last frame's registrations. (C3D_FrameReset runs at VSync *before* DrawOTag,
+// so it must NOT clear this table: RenderTilemap registers before VSync and
+// DrawOTag records after it.)
+void Sotn3dsClearTilemapDepths(void) {
+    for (int i = 0; i < 512; i++) {
+        tile_slot_depth[i] = -1;
+    }
+}
+
+// Called by RenderTilemap (game side, weak) before OT dispatch: make every
+// page slot of a tilemap/background layer use the layer's base order as its
+// stereo depth, so neighbouring tiles do not shift by different fractions.
+void Sotn3dsRegisterTilemapDepth(int first, int last, int depth_slot) {
+    if (first < 0) first = 0;
+    if (last > 511) last = 511;
+    if (depth_slot < 0) depth_slot = 0;
+    if (depth_slot > 511) depth_slot = 511;
+    for (int i = first; i <= last; i++) {
+        tile_slot_depth[i] = depth_slot;
+    }
+}
+
 static int bounds_intersects_area(int min_x, int min_y, int max_x,
                                   int max_y) {
     if (base_area_valid && (area_y1 < base_area_y0 ||
@@ -1568,6 +1635,7 @@ static int C3D_PushPrimImpl(u_long* words, int max_len) {
     int slot = g_psyz_ot_slot;
     if (slot < 0) slot = 0;
     if (slot > 511) slot = 511;
+    int depth_slot = tile_slot_depth[slot] >= 0 ? tile_slot_depth[slot] : slot;
     // TEST: non-negative depth only. PICA's clip volume may be one-sided
     // (z in [0, w] like Direct3D); a negative-only or positive-only range
     // tells us which half survives, and the parallax sign is carried by the
@@ -1582,7 +1650,7 @@ static int C3D_PushPrimImpl(u_long* words, int max_len) {
     if (slot >= SOTN3DS_HUD_SLOT_MIN) {
         cur_depth = SOTN3DS_HUD_DEPTH;
     } else {
-        cur_depth = (float)slot * (0.5f / 511.0f);
+        cur_depth = (float)depth_slot * (0.5f / 511.0f);
     }
     int code = (int)(words[0] >> 24);
     dbg_code_hist[(code >> 5) & 7]++;
@@ -1769,6 +1837,10 @@ static int C3D_PushPrimImpl(u_long* words, int max_len) {
         int factor = blend == 0 ? 0x80 : (blend == 3 ? 0x40 : 0xff);
         int cls = (semi && textured) ? clut_mask_class(cur_tpage, clut) : 0;
         uv_bias_u = uv_bias_v = 0.0f;
+        // Tilemap tiles are SPRT_16 (code 0x7C): tiny U inset (0.01 texel)
+        // keeps nearest sampling inside the tile without dropping any texel
+        // column (the earlier 0.5-texel inset removed real tile detail).
+        uv_inset_u = ((code & ~3) == 0x7C) ? 0.01f : 0.0f;
         if (cls != 3) {
             int tex = textured ? get_texture(cur_tpage, clut, raw, 0, u, v,
                                              u + w, v + h)
@@ -1785,6 +1857,7 @@ static int C3D_PushPrimImpl(u_long* words, int max_len) {
             add_sprite(origin, w, h, u, v, tex_s, raw, textured, factor,
                        blend);
         }
+        uv_inset_u = 0.0f;
         return at;
     }
     return 1;
@@ -1861,6 +1934,9 @@ static void LoadPrimSkip(void) {
 }
 
 void Sotn3dsGpuInit(void) {
+    for (int i = 0; i < 512; i++) {
+        tile_slot_depth[i] = -1;
+    }
     printf("renderer: C3D GPU\n");
     LoadPrimSkip();
     LoadPerfTrace();
@@ -2050,6 +2126,16 @@ static void draw_top_scene(C3D_RenderTarget* tgt, C3D_BufInfo* info,
 
 void Sotn3dsGpuPresent(void) {
     unsigned long long fr_t0 = osGetTime();
+    {
+        // Minimal debug toggle: tap the small bottom-right aspect button.
+        if (hidKeysDown() & KEY_TOUCH) {
+            touchPosition tp;
+            hidTouchRead(&tp);
+            if (tp.px >= 284 && tp.py <= 26) {
+                aspect_1to1 ^= 1;
+            }
+        }
+    }
     if (g_perf_trace) {
         extern void Sotn3dsGpuTraceState(void) __attribute__((weak));
         if (Sotn3dsGpuTraceState) Sotn3dsGpuTraceState();
@@ -2429,6 +2515,24 @@ void Sotn3dsGpuPresent(void) {
             u32 grey = 0xB0B0B0FFu;
             bdigit(fps >= 100 ? 9 : d0, x, y, px, grey);
             bdigit(d1, x + 8.0f, y, px, grey);
+        }
+        // Small tappable aspect toggle, bottom-right: green "1:1" = pixel
+        // perfect, amber "FIT" = current 320-wide stretch.
+        {
+            float bx = (float)(MAP_BOTTOM_W - 32);
+            float by = 4.0f;
+            u32 bg = 0x202020FFu;
+            u32 fg = aspect_1to1 ? 0x40E060FFu : 0xE0A020FFu;
+            bquad(bx, by, 28.0f, 16.0f, 0, 0, 8, 8, bg, 0);
+            if (aspect_1to1) {
+                bchar('1', bx + 3.0f, by + 3.0f, 2.0f, fg);
+                bchar(':', bx + 11.0f, by + 3.0f, 2.0f, fg);
+                bchar('1', bx + 17.0f, by + 3.0f, 2.0f, fg);
+            } else {
+                bchar('F', bx + 3.0f, by + 3.0f, 2.0f, fg);
+                bchar('I', bx + 11.0f, by + 3.0f, 2.0f, fg);
+                bchar('T', bx + 17.0f, by + 3.0f, 2.0f, fg);
+            }
         }
         int n_mark = bcount - s_mark;
         if (bcount > 0) {

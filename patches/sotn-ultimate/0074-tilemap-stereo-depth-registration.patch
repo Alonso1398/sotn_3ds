@@ -1,0 +1,73 @@
+Subject: [PATCH] 0074: register tilemap OT slot ranges for consistent stereo depth
+
+RenderTilemap adds tile sprites to OT slots `order + page` (one slot per
+texture page). The C3D stereo renderer derives parallax depth from the OT
+slot, so adjacent tiles in one background layer could get slightly different
+parallax shifts in the right eye, causing seams / apparent stretching that
+changed with the 3D slider.
+
+Call weak Sotn3dsClearTilemapDepths() at the start of RenderTilemap and
+Sotn3dsRegisterTilemapDepth(order, order+23, order) for the foreground tilemap
+and each background layer. The C3D backend maps every page slot in that layer
+to the layer's base order for stereo depth. The clear happens here (not in
+C3D_FrameReset) because VSync/present runs before DrawOTag records the frame.
+Non-3DS targets link unchanged (weak symbols).
+
+diff --git a/src/dra/4CE2C.c b/src/dra/4CE2C.c
+index 9895386..f4ae156 100644
+--- a/src/dra/4CE2C.c
++++ b/src/dra/4CE2C.c
+@@ -1,6 +1,16 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ //! PSPO=4,p
+ #include "dra.h"
++
++#if defined(SOTN3DS)
++// Register a tilemap/background layer's OT slot range with the C3D backend so
++// all page slots in that layer share one stereo depth (adjacent tiles must not
++// shift by different fractional parallax in the right eye). Weak so non-3DS
++// targets link unchanged.
++extern void Sotn3dsRegisterTilemapDepth(int first, int last, int depth_slot)
++    __attribute__((weak));
++extern void Sotn3dsClearTilemapDepths(void) __attribute__((weak));
++#endif
+ #include "dra_bss.h"
+ #include <scratchpad.h>
+ 
+@@ -37,6 +47,11 @@ typedef struct {
+ 
+ void RenderTilemap(void) {
+     s32 i, j;
++#if defined(SOTN3DS)
++    if (Sotn3dsClearTilemapDepths) {
++        Sotn3dsClearTilemapDepths();
++    }
++#endif
+     s32 l;
+     BgLayer* bg;
+     s32 subX, subY;
+@@ -81,6 +96,12 @@ void RenderTilemap(void) {
+             r->gfx = t->tileDef->gfxIndex;
+             r->clut = t->tileDef->clut;
+             r->order = t->order;
++#if defined(SOTN3DS)
++            if (Sotn3dsRegisterTilemapDepth) {
++                Sotn3dsRegisterTilemapDepth(r->order, r->order + 23,
++                                            r->order);
++            }
++#endif
+             r->roomTileWidth = t->hSize * 16;
+             r->roomTileHeight = t->vSize * 16;
+             subX = t->scrollX.i.hi & 0xF;
+@@ -172,6 +193,11 @@ void RenderTilemap(void) {
+         r->gfx = bg->tileDef->gfxIndex;
+         r->clut = bg->tileDef->clut;
+         r->order = bg->order;
++#if defined(SOTN3DS)
++        if (Sotn3dsRegisterTilemapDepth) {
++            Sotn3dsRegisterTilemapDepth(r->order, r->order + 23, r->order);
++        }
++#endif
+         r->roomTileWidth = bg->w * 16;
+         r->roomTileHeight = bg->h * 16;
+         subX = bg->scrollX.i.hi & 0xF;
