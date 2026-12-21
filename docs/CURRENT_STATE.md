@@ -251,13 +251,13 @@ and PSP Maria). Supersedes `6320327f55db` (69 patches),
 `a17bd55fa7d1` (60 patches), `e7249e1fa2e4` (58 patches), `31325da5eb14`
 (57) and `503a04c35d9e` (56).
 
-**Measurement test build:** `dist/SOTN3DSGPU-v15-CthulhuPerf8.3dsx`, md5
-`8cfa0584ee881b2673b358cf96ef303d` (same code as stable `8f630b3466e2` plus
-PERF8 diagnostic timing/counters; writes them only when
-`sdmc:/3ds/sotn/perf.txt` exists). To profile the ~55 fps Cthulhu residual:
-copy this `.3dsx`, ensure `perf.txt` exists, trigger Cthulhu's death, and
-capture `trace.log` `PERF8` lines (`ms/s spr/quad/tri/dirty/clut`, counts,
-`pal/dir/gen` path split, `clut` cache hit/miss, flush area). Not for stable.
+**Pending hardware test:** `dist/SOTN3DSGPU-v15-CthulhuPerf2.3dsx`, md5
+`183532b1fbb94457f16ee4180fe38d53` (renderer-only, same 69 patches). Follow-up
+from the PERF8 hardware log: specialized palette axis-quad row scanner with
+hoisted semi/abr/mask modes and direct add/sub/avg/quarter blends (no
+per-pixel `off_store_pixel` switch/clamp), targeting the Cthulhu flame
+`quad` cost (~125 ms/s peak). Awaiting hardware confirmation (Cthulhu death
+FPS + visual parity). Details: `docs/WOLF_TRANSFORM_RESEARCH.md`.
 
 **Fixed & hardware-verified in the 2026-12-18/21 arc:**
 - **Cthulhu death further offscreen performance** (promoted from

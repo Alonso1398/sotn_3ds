@@ -205,12 +205,34 @@ optional perf item. Further targeted work on the remaining Cthulhu cost:
   `8f630b3466e2ae78b86eaeab5bcd8c91`; test artifact removed): Cthulhu death
   improved from ~50 to ~55 fps with no visual regressions; RNO2 big room
   remains 60 fps and wolf/Summon Spirit/game-over captures remain correct.
-- Residual ~55 fps is optional low-priority work; next step is the
-  measurement-only PERF8 build (`dist/SOTN3DSGPU-v15-CthulhuPerf8.3dsx`, md5
-  `8cfa0584ee881b2673b358cf96ef303d`) to see the remaining split between
-  flame CPU-blend (`spr`/`quad`/`tri` ms/s, path counts, CLUT cache hit/miss),
-  dirty/decode/flush (`dirty` ms/s + PERF7 `dec_ms`/`flush_ms`/`tiles`), and
-  GPU (`sync`).
+### PERF8 hardware log analysis & fourth optimization (`CthulhuPerf2`)
+
+Hardware `trace.log` from the PERF8 build during Cthulhu death (logging itself
+adds overhead; baseline logged ~53-54 fps, death burst ~47 fps):
+
+- Offscreen path at peak second: `quad=124.84 ms/s` (1974 quads/s, ~2.96M
+  pixels/s), `spr=10.36 ms/s` (SWAR fill small), `dirty=9.36 ms/s`,
+  `clut=0.16 ms/s`, `pal=1962 / dir=0 / gen=0`, `clut hit/miss=1915/47`.
+- So all axes quads hit the palette path, CLUT cache works (47 builds/s vs
+  1974 quads), fill/dirty/CLUT-build are cheap; **the dominant CPU raster cost
+  is the per-pixel palette semi-blend inner loop**.
+- Texture decode/flush adds ~1.0-1.3 ms/frame at peak (`dec_ms` 1.2-1.6 ->
+  2.5, `flush_ms` ~0.5 -> 0.85, tiles ~180 -> 382/frame).
+- GPU `sync=0.0`; `pushus` rises only with normal primitive count.
+
+Fourth optimization (`CthulhuPerf2`, test artifact md5
+`183532b1fbb94457f16ee4180fe38d53`):
+- Added `off_pal_scan_row()` for palette axis quads: hoists semi/abr/mask mode
+  selection out of the per-pixel loop and uses direct inline add/sub/avg/
+  quarter blend functions for the semi modes plus a direct opaque mode, removing
+  per-pixel `off_store_pixel` switch/clamps/branching.
+- Same bounds/clipping semantics and CLUT cache; all flame pixels still go
+  through the exact PS1 modulation/blend rules.
+
+Pending hardware test (`CthulhuPerf2`): Cthulhu death FPS (target near 60 with
+normal logging off), visual parity of flames/fade, RNO2 60 fps, wolf/Summon
+Spirit/game-over captures. If ~1 ms decode/flush remains the bottleneck, next
+low-risk target is tightening tile decode/flush spans on page `0x110`.
 
 Hardware confirmation (2026-12-21, stable `ff819984a3e8`):
 - fresh-load wolf transformation and Wolf Rush render correctly (no square
