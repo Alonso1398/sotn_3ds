@@ -1,7 +1,9 @@
 # Wolf transformation / Wolf Rush visual glitch — research (2026-12-21)
 
-Status: **open, root cause identified, implementation not started**. Logged after
-promoting Summon Spirit to stable `7f794943469a`.
+Status: **fixed in test build, awaiting hardware confirmation**. Logged after
+promoting Summon Spirit to stable `7f794943469a`; test artifact
+`dist/SOTN3DSGPU-v15-WolfFix.3dsx`, md5
+`af469fd50da716a028f98099f3db2c61`.
 
 ## Hardware observations
 
@@ -74,31 +76,45 @@ giant warg), but C3D does **not** rasterize those primitives into VRAM at
 This is separate from the already-fixed wolf HUD duplicate / warg-death
 offscreen-area bug; the correct fix is to support the offscreen target.
 
-## Implementation plan
+## Implemented fix (test build `WolfFix`)
 
-1. Detect a temporary offscreen draw area in `c3d_rasterizer.c` (base draw area
-   already captured for the frame; offscreen area is disjoint in Y and small,
-   e.g. `D_800ACE60` at `(0x200,0x1C0,63x63)`).
-2. Instead of returning early for those primitives, rasterize them into the
-   CPU PS1 `vram[]` at their final GPU coordinates (after `draw_offset`) clipped
-   to `[area_x0..area_x1] x [area_y0..area_y1]`:
-   - handle the scratch clear (`isbg` emits a GP0 monochrome rectangle `0x60`
-     / fill command) by filling the clipped rect with black/mask bit;
-   - handle textured `GT4` wolf sprite copies (CLUT, texture modulation/raw,
-     PS1 semi-transparency/additive blend, masks) using the software
-     rasterizer's PS1 pixel rules or a small dedicated CPU path;
-   - mark the destination VRAM rect dirty (`mark_textures_dirty` on the
-     offscreen area) so the page-0x118 texture cache decodes the updated
-     scratch pixels for the wolf effect quads.
-3. Avoid `C3D_RenderTargetCreateFromTex` / GPU offscreen targets — previous
-   experiments froze (`docs/C3D_RENDERER_RESEARCH.md`). The scratch is only
-   63x63 and gets a few sprites per frame, so a CPU VRAM raster path is small
-   and deterministic.
-4. Validate on hardware/Azahar every frame order case:
-   - fresh load wolf transform visible (no Summon Spirit required),
-   - Wolf Rush trail/ghost visible,
-   - no square after Summon Spirit,
-   - no regression to HUD duplicates / warg death / giant warg.
+`port/3ds/source/c3d_rasterizer.c`:
+
+- `offscreen_area_active()` uses the same temporary-area test as the old
+  OffscreenClip guard (draw area Y wholly outside the captured base frame area).
+- Offscreen primitives are no longer dropped: they are software-rasterized into
+  the CPU PS1 `vram[]` at final GPU coordinates (after draw offset), clipped to
+  the active `area_x0..area_x1 / area_y0..area_y1`:
+  - `off_raster_sprite()` handles the 63x63 `isbg` monochrome-rectangle clear
+    (GP0 `0x60`) as well as textured sprites;
+  - `off_raster_poly()` / `off_raster_tri()` handle textured/gouraud polygons
+    with PS1 CLUT sampling, raw/modulated texture shading, mask bits and
+    semi-transparency modes (0/1/2/3), matching the software renderer's PS1
+    pixel rules;
+  - offscreen lines are routed through the same CPU path.
+- `off_mark_dirty()` marks the destination VRAM rect dirty so the page-0x118
+  texture cache decodes the updated scratch pixels for the wolf effect quads.
+- Offscreen primitives are still never added to the visible GPU scene, so the
+  old HUD black-square / giant-warg regression cannot return.
+
+## Validation
+
+Azahar (Marble Gallery, forced wolf morph on fresh load):
+
+- before the fix the scratch primitives were dropped and the transformation
+  trail sampled an empty page (effect invisible);
+- after the fix the trace shows the per-frame 63x63 scratch clear and wolf
+  `GT4` copy being rasterized into VRAM, and the fighter has a visible wolf
+  transformation/morph trail instead of nothing;
+- no crash; normal Alucard gameplay (no `animSet == 0xF`) does not enter the
+  offscreen raster path.
+
+Pending hardware confirmation:
+- fresh load wolf transformation visible without Summon Spirit,
+- Wolf Rush trail/ghost visible,
+- no square after summoning a spirit then transforming,
+- no regression to HUD duplicates / warg death / giant warg,
+- CD-room / area transition visual check on stable + test build.
 
 ## Related: CD-room / area transition image corruption
 

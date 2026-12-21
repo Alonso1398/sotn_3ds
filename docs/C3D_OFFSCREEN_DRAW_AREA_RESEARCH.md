@@ -84,7 +84,8 @@ the screen viewport:
 - Wolf transformation / Wolf Rush player sprite vanishes mid-animation (first
   frames show Alucard, then gone until the wolf appears; Wolf Rush invisible).
   Root cause found later: the offscreen `(0x200,0x1C0)` scratch target is
-  intentionally rendered to VRAM for the wolf effect, but C3D only drops
-  offscreen primitives instead of rendering them to VRAM. See
+  intentionally rendered to VRAM for the wolf effect, but C3D only dropped
+  offscreen primitives instead of rendering them to VRAM. Fixed in test build
+  `WolfFix` by software-rasterizing offscreen areas into `vram[]`; see
   `docs/WOLF_TRANSFORM_RESEARCH.md`.
 - Richter's arms disappear while standing on any stair.
