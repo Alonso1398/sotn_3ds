@@ -245,12 +245,13 @@ and PSP Maria). Supersedes `57a4fb97415e` (69 patches), `ee372dac7641`
 `a17bd55fa7d1` (60 patches), `e7249e1fa2e4` (58 patches), `31325da5eb14`
 (57) and `503a04c35d9e` (56).
 
-**Pending hardware test:** `dist/SOTN3DSGPU-v15-WolfFix.3dsx`, md5
-`af469fd50da716a028f98099f3db2c61` (renderer-only, same 69 patches). Implements
-offscreen render-to-VRAM rasterization for the wolf scratch target
-`(0x200,0x1C0)` so wolf transformation/Wolf Rush trails have their page-0x118
-source. Azahar-confirmed fresh-load transform effect visible; awaiting hardware
-confirmation (including after Summon Spirit and CD-room transitions).
+**Pending hardware test:** `dist/SOTN3DSGPU-v15-WolfPerf.3dsx`, md5
+`ab65f20850b131c66db466be724277e9` (renderer-only, same 69 patches). Implements
+offscreen render-to-VRAM rasterization for wolf scratch `(0x200,0x1C0)` and
+Cthulhu death's `(0,0x100/0x180)` 128x128 offscreen flame target, with
+performance optimizations (axis-aligned quad fast path, deferred dirty flush,
+fast clear fill). Azahar-confirmed visuals; awaiting hardware confirmation of
+correctness + 60 fps on wolf transformation and Cthulhu death flame swarm.
 Details: `docs/WOLF_TRANSFORM_RESEARCH.md`.
 
 **Fixed & hardware-verified in the 2026-12-18/21 arc:**
@@ -420,13 +421,15 @@ semi-transparency work — no longer open.
   the Saturn bank).
 - **Wolf transformation / Wolf Rush player invisible + square after Summon
   Spirit — fixed in test build, awaiting hardware** (`WolfFix`, md5
-  `af469fd50da716a028f98099f3db2c61`): root cause was C3D dropping the
+  `ab65f20850b131c66db466be724277e9`): root cause was C3D dropping the
   offscreen VRAM scratch target `(0x200,0x1C0)` instead of rendering it. Test
-  build software-rasterizes offscreen draw areas (63x63 `isbg` clear + textured
-  wolf `GT4` copies, lines) into `vram[]` and marks destination dirty, keeping
-  them off the visible screen. Azahar-confirmed fresh-load wolf transform trail
-  now visible; pending hardware test including after Summon Spirit and Wolf
-  Rush. Full analysis: `docs/WOLF_TRANSFORM_RESEARCH.md`.
+  build software-rasterizes offscreen draw areas (63x63 wolf scratch and
+  Cthulhu death's 128x128 flame target) into `vram[]` and marks destination
+  dirty, keeping them off the visible screen. Performance follow-up adds an
+  axis-aligned quad fast path, deferred dirty flush once per offscreen area,
+  and fast clear fill. Azahar-confirmed visuals; pending hardware test for
+  correctness + 60 fps on wolf transform and Cthulhu death. Full analysis:
+  `docs/WOLF_TRANSFORM_RESEARCH.md`.
 - **CD-room / area transition image corruption — likely addressed by
   framebuffer MoveImage capture**: `Play_LoadStageChr` (`game_handlers.c:664`)
   calls `MoveImage(&D_800ACD80,0,0x100)` (`{0,0,256,256}`) copying the previous

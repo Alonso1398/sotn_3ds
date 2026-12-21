@@ -1302,6 +1302,9 @@ static void C3D_TracePoly(const char* kind, int code, u16 tpage, u16 clut,
     PrimTraceVram("c3d", vram, VRAM_W, VRAM_H);
 }
 
+static void off_flush_dirty(void);
+static int offscreen_area_active(void);
+
 static void C3D_Reset(void) {
     cur_tpage = 0;
     draw_offset_x = draw_offset_y = 0;
@@ -1355,7 +1358,12 @@ static void C3D_SetTextureWindow(unsigned int mx, unsigned int my,
     // room's 73 ms.
 }
 
-static void C3D_SetAreaStart(int x, int y) { area_x0 = x; area_y0 = y; }
+static void C3D_SetAreaStart(int x, int y) {
+    int was_off = offscreen_area_active();
+    area_x0 = x;
+    area_y0 = y;
+    if (was_off && !offscreen_area_active()) off_flush_dirty();
+}
 static void C3D_SetAreaEnd(int x, int y) {
     area_x1 = x;
     area_y1 = y;
@@ -1365,6 +1373,7 @@ static void C3D_SetAreaEnd(int x, int y) {
         base_area_valid = 1;
         base_area_pending = 0;
     }
+    if (!offscreen_area_active()) off_flush_dirty();
 }
 static void C3D_SetOffset(int x, int y) {
     draw_offset_x = Sign11(x);
@@ -1753,11 +1762,38 @@ static int offscreen_area_active(void) {
            (area_y1 < base_area_y0 || area_y0 > base_area_y1);
 }
 
-static u16 off_sample(int u, int v, u16 tpage, u16 clut) {
+static int off_dirty_valid;
+static int off_dirty_x0, off_dirty_y0, off_dirty_x1, off_dirty_y1;
+static void off_mark_dirty(void) {
+    if (area_x1 < area_x0 || area_y1 < area_y0) return;
+    if (!off_dirty_valid) {
+        off_dirty_x0 = area_x0;
+        off_dirty_y0 = area_y0;
+        off_dirty_x1 = area_x1;
+        off_dirty_y1 = area_y1;
+        off_dirty_valid = 1;
+    } else {
+        if (area_x0 < off_dirty_x0) off_dirty_x0 = area_x0;
+        if (area_y0 < off_dirty_y0) off_dirty_y0 = area_y0;
+        if (area_x1 > off_dirty_x1) off_dirty_x1 = area_x1;
+        if (area_y1 > off_dirty_y1) off_dirty_y1 = area_y1;
+    }
+}
+static void off_flush_dirty(void) {
+    if (!off_dirty_valid) return;
+    off_dirty_valid = 0;
+    if (off_dirty_x1 < off_dirty_x0 || off_dirty_y1 < off_dirty_y0) return;
+    PS1_RECT dst = {(short)off_dirty_x0, (short)off_dirty_y0,
+                    (short)(off_dirty_x1 - off_dirty_x0 + 1),
+                    (short)(off_dirty_y1 - off_dirty_y0 + 1)};
+    mark_textures_dirty(&dst, NULL);
+}
+
+static inline u16 off_sample(int u, int v, u16 tpage, u16 clut) {
     return sample_ps1(u, v, tpage, clut);
 }
 
-static u16 off_shade(u16 texel, int r, int g, int b, int raw) {
+static inline u16 off_shade(u16 texel, int r, int g, int b, int raw) {
     if (raw) return texel;
     int tr = texel & 31;
     int tg = (texel >> 5) & 31;
@@ -1874,6 +1910,81 @@ static void off_raster_tri(SwVertex a, SwVertex b, SwVertex c, int textured,
     }
 }
 
+// Fast path for screen-aligned PS1 quads (most offscreen flame/wolf sprites).
+static int off_raster_axis_quad(const SwVertex* v, int textured, int raw,
+                                int semi, int gouraud, u16 tpage, u16 clut) {
+    if (v[0].y != v[1].y || v[2].y != v[3].y || v[0].x != v[3].x ||
+        v[1].x != v[2].x) {
+        return 0;
+    }
+    if (gouraud && (v[0].r != v[1].r || v[0].r != v[2].r ||
+                    v[0].r != v[3].r || v[0].g != v[1].g ||
+                    v[0].g != v[2].g || v[0].g != v[3].g ||
+                    v[0].b != v[1].b || v[0].b != v[2].b ||
+                    v[0].b != v[3].b)) {
+        return 0;
+    }
+    int x0 = v[0].x, x1 = v[1].x;
+    int ul = v[0].u, ur = v[1].u;
+    if (x0 > x1) {
+        int t = x0; x0 = x1; x1 = t;
+        t = ul; ul = ur; ur = t;
+    }
+    int y0 = v[0].y, y1 = v[2].y;
+    int vt = v[0].v, vb = v[2].v;
+    if (y0 > y1) {
+        int t = y0; y0 = y1; y1 = t;
+        t = vt; vt = vb; vb = t;
+    }
+    if (x0 == x1 || y0 == y1) return 1;
+    if (x1 - x0 > 256 || y1 - y0 > 256) return 0;
+    int min_x = x0, max_x = x1 - 1, min_y = y0, max_y = y1 - 1;
+    if (min_x < area_x0) min_x = area_x0;
+    if (max_x > area_x1) max_x = area_x1;
+    if (min_y < area_y0) min_y = area_y0;
+    if (max_y > area_y1) max_y = area_y1;
+    if (min_x < 0) min_x = 0;
+    if (max_x >= VRAM_W) max_x = VRAM_W - 1;
+    if (min_y < 0) min_y = 0;
+    if (max_y >= VRAM_H) max_y = VRAM_H - 1;
+    if (min_x > max_x || min_y > max_y) return 1;
+    u16 u_for_x[256];
+    int dx = x1 - x0;
+    int du = ur - ul;
+    for (int x = min_x; x <= max_x; x++) {
+        u_for_x[x - min_x] = (u16)(ul + ((x - x0) * du) / dx);
+    }
+    int abr = (tpage >> 5) & 3;
+    int r = v[0].r, g = v[0].g, b = v[0].b;
+    for (int y = min_y; y <= max_y; y++) {
+        int vv = (u16)(vt + ((y - y0) * (vb - vt)) / (y1 - y0));
+        u16* outrow = &vram[y * VRAM_W];
+        if (textured) {
+            for (int x = min_x; x <= max_x; x++) {
+                u16 texel = off_sample(u_for_x[x - min_x], vv, tpage, clut);
+                if (texel == 0) continue;
+                int blend = semi && (texel & 0x8000);
+                u16 color = off_shade(texel, r, g, b, raw);
+                if (!blend && !mask_preserve && !mask_set) {
+                    outrow[x] = color;
+                } else {
+                    off_write_pixel(x, y, color, blend, abr);
+                }
+            }
+        } else {
+            u16 color = PackColor(r >> 3, g >> 3, b >> 3);
+            if (!semi && !mask_preserve && !mask_set) {
+                for (int x = min_x; x <= max_x; x++) outrow[x] = color;
+            } else {
+                for (int x = min_x; x <= max_x; x++) {
+                    off_write_pixel(x, y, color, semi, abr);
+                }
+            }
+        }
+    }
+    return 1;
+}
+
 static void off_raster_poly(const SwVertex* v, int count, int textured,
                             int raw, int semi, int gouraud, u16 tpage,
                             u16 clut) {
@@ -1885,6 +1996,10 @@ static void off_raster_poly(const SwVertex* v, int count, int textured,
                        (tmp[i].x - draw_offset_x) * (int)grid_target /
                            (int)grid_source;
         }
+    }
+    if (count == 4 &&
+        off_raster_axis_quad(tmp, textured, raw, semi, gouraud, tpage, clut)) {
+        return;
     }
     off_raster_tri(tmp[0], tmp[1], tmp[2], textured, raw, semi, gouraud,
                    tpage, clut);
@@ -1903,35 +2018,43 @@ static void off_raster_sprite(SwVertex origin, int w, int src_w, int h, int u,
                        (int)grid_source;
     }
     int abr = (tpage >> 5) & 3;
+    if (!textured) {
+        u16 color = PackColor(origin.r >> 3, origin.g >> 3, origin.b >> 3);
+        int x0 = origin.x < area_x0 ? area_x0 : origin.x;
+        int x1 = origin.x + w - 1;
+        if (x1 > area_x1) x1 = area_x1;
+        int y0 = origin.y < area_y0 ? area_y0 : origin.y;
+        int y1 = origin.y + h - 1;
+        if (y1 > area_y1) y1 = area_y1;
+        if (x0 < 0) x0 = 0;
+        if (x1 >= VRAM_W) x1 = VRAM_W - 1;
+        if (y0 < 0) y0 = 0;
+        if (y1 >= VRAM_H) y1 = VRAM_H - 1;
+        for (int y = y0; y <= y1; y++) {
+            if (!semi && !mask_preserve && !mask_set) {
+                u16* out = &vram[y * VRAM_W];
+                for (int x = x0; x <= x1; x++) out[x] = color;
+            } else {
+                for (int x = x0; x <= x1; x++)
+                    off_write_pixel(x, y, color, semi, abr);
+            }
+        }
+        return;
+    }
     for (int py = 0; py < h; py++) {
         int y = origin.y + py;
         if (y < area_y0 || y > area_y1 || y < 0 || y >= VRAM_H) continue;
         for (int px = 0; px < w; px++) {
             int x = origin.x + px;
             if (x < area_x0 || x > area_x1 || x < 0 || x >= VRAM_W) continue;
-            u16 color;
-            int blend = semi;
-            if (textured) {
-                int sx = w ? px * src_w / w : 0;
-                u16 texel = off_sample(u + sx, v + py, tpage, clut);
-                if (texel == 0) continue;
-                blend = semi && (texel & 0x8000);
-                color = off_shade(texel, origin.r, origin.g, origin.b, raw);
-            } else {
-                color = PackColor(origin.r >> 3, origin.g >> 3,
-                                  origin.b >> 3);
-            }
+            int sx = w ? px * src_w / w : 0;
+            u16 texel = off_sample(u + sx, v + py, tpage, clut);
+            if (texel == 0) continue;
+            int blend = semi && (texel & 0x8000);
+            u16 color = off_shade(texel, origin.r, origin.g, origin.b, raw);
             off_write_pixel(x, y, color, blend, abr);
         }
     }
-}
-
-static void off_mark_dirty(void) {
-    if (area_x1 < area_x0 || area_y1 < area_y0) return;
-    PS1_RECT dst = {(short)area_x0, (short)area_y0,
-                    (short)(area_x1 - area_x0 + 1),
-                    (short)(area_y1 - area_y0 + 1)};
-    mark_textures_dirty(&dst, NULL);
 }
 
 static int bounds_intersects_area(int min_x, int min_y, int max_x,
@@ -2229,7 +2352,11 @@ static int C3D_PushPrimImpl(u_long* words, int max_len) {
 static void C3D_ResetBuffer(void) {}
 static void C3D_FlushBuffer(void) {}
 static int C3D_ExequeSync(void) { return 0; }
+static void off_flush_dirty(void);
+static int offscreen_area_active(void);
+
 static void C3D_FrameReset(void) {
+    off_flush_dirty();
     base_area_pending = 1;
     if (census_frame_count > census_peak) {
         census_peak = census_frame_count;

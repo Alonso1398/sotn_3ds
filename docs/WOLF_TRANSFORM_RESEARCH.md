@@ -1,9 +1,9 @@
 # Wolf transformation / Wolf Rush visual glitch — research (2026-12-21)
 
-Status: **fixed in test build, awaiting hardware confirmation**. Logged after
-promoting Summon Spirit to stable `7f794943469a`; test artifact
-`dist/SOTN3DSGPU-v15-WolfFix.3dsx`, md5
-`af469fd50da716a028f98099f3db2c61`.
+Status: **fixed visually, performance-optimized test build awaiting hardware
+confirmation**. Logged after promoting Summon Spirit to stable `7f794943469a`;
+test artifact `dist/SOTN3DSGPU-v15-WolfPerf.3dsx`, md5
+`ab65f20850b131c66db466be724277e9`.
 
 ## Hardware observations
 
@@ -109,10 +109,41 @@ Azahar (Marble Gallery, forced wolf morph on fresh load):
 - no crash; normal Alucard gameplay (no `animSet == 0xF`) does not enter the
   offscreen raster path.
 
-Pending hardware confirmation:
+### Performance follow-up (hardware report 2026-12-21 on `WolfFix`)
+
+First `WolfFix` test build was visually correct but hardware reported:
+- wolf transformation dropped 60 -> ~55 fps;
+- killing enemies such as Cthulhu (death spawns many flame sprites) dropped
+  60 -> ~30 fps.
+
+Both use the new CPU offscreen VRAM path. Cthulhu death
+(`src/st/e_ctulhu.h` around lines 368-570) sets up a **128x128 offscreen
+target** at `(0,0x100/0x180)` with `isbg=1` and spawns many `E_CTULHU_DEATH`
+flame sprites with `zPriority=0x10` between DR_ENVs at `0xF..0x12`; those
+flames are now rasterized into VRAM every frame by the offscreen path.
+
+Optimizations in `WolfPerf`:
+- Added an axis-aligned quad fast path (`off_raster_axis_quad`): most flame
+  and wolf scratch quads are screen-aligned and flat-coloured; it skips the
+  per-pixel triangle edge math and uses precomputed per-column U values.
+- Deferred `mark_textures_dirty()`: offscreen dirty bounds are accumulated and
+  flushed **once when the draw area returns to the visible screen** (or at
+  frame end), instead of scanning the whole texture-cache entry list after
+  every primitive.
+- Fast untextured rect/clear fill for the `isbg` scratch clear, and direct
+  opaque row writes when masks are clear.
+- Retained triangle fallback for rotated/gouraud-colour-varying quads.
+
+Azahar sanity check on `WolfPerf`: forced wolf morph still renders the scratch
+target/trail and runs without crash; hardware FPS needs re-checking for both
+wolf transformation and Cthulhu death.
+
+Pending hardware confirmation (`WolfPerf`):
 - fresh load wolf transformation visible without Summon Spirit,
 - Wolf Rush trail/ghost visible,
 - no square after summoning a spirit then transforming,
+- wolf transformation stays at/near 60 fps,
+- Cthulhu death flame swarm stays at/near 60 fps (no 30 fps drop),
 - no regression to HUD duplicates / warg death / giant warg,
 - CD-room / area transition visual check on stable + test build.
 
