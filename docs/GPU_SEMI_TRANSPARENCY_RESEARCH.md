@@ -219,11 +219,12 @@ Hardware reports after the STP/mask implementation and later color/palette
 fixes: the **MP-recovery animation/outline is fixed** (user confirmed it was
 the same candle/STP work). **Main menu/title darkness** was later resolved by
 the PS1 texture-modulation 2x gain fix (stable `76f9833cd41e`; see
-`docs/C3D_COLOR_MODULATION_RESEARCH.md`). Still open from this family:
-**candle jitter** (subpixel rounding in `add_vertex`/transform) and red door
-glow (see docs/CURRENT_STATE.md). Missing white effect primitives were fixed
-by line rasterization + constant-axis half-texel UV bias (stable
-`7a3a3d787dd8`, see `docs/C3D_WHITE_EFFECTS_RESEARCH.md`).
+`docs/C3D_COLOR_MODULATION_RESEARCH.md`). Still open from this family: red door glow (see docs/CURRENT_STATE.md).
+Missing white effect primitives were fixed by line rasterization +
+constant-axis half-texel UV bias (stable `7a3a3d787dd8`, see
+`docs/C3D_WHITE_EFFECTS_RESEARCH.md`). Glass-candle jitter was fixed by the
+single-part flipped-frame pivot/geometry mirror in patch `0075`
+(`docs/CANDLE_JITTER_RESEARCH.md`, stable `57a4fb97415e`).
 
 ## Resolved field report (2026-12-18): Alucard black square behind HUD
 

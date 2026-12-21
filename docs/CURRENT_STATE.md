@@ -222,25 +222,33 @@ stable.
 ### 2026-12-18 — issue register refresh (read this first for open work)
 
 **Stable (2026-12-21):** `dist/SOTN3DSGPU.3dsx` =
-`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`ee372dac7641`** (68 sotn patches,
-19 psyz patches; promoted from `SOTN3DSGPU-v15-EntityUV.3dsx`;
-hardware-confirmed glass-candle flickering vertical-line fix (tiny entity-quad
-UV inset) + fit-mode vertical tile-seam fix (tiny SPRT_16 UV inset), bottom-right
-`1:1/FIT` aspect debug toggle, tilemap layer stereo-depth registration +
-Hellfire/Cross white effects + rebound-stone trail + inventory equip cursor +
-inverted-castle Lesser Demon fireball crash fix + PS1 texture-modulation 2x
-gain fix for title/main-menu brightness + bottom-map teleport
-amber/opened-secret passages + LIB Lesser Demon projectile crash fix + Alucard
-walking black-square/warg-death/Olrox-NO2 + white-squares fix without
+`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`57a4fb97415e`** (69 sotn patches,
+19 psyz patches; promoted from `SOTN3DSGPU-v15-CandleFlip2.3dsx`;
+hardware-confirmed glass-candle jitter fix (single-part flipped-frame
+geometry/pivot mirror) + glass-candle flickering vertical-line fix (tiny
+entity-quad UV inset) + fit-mode vertical tile-seam fix (tiny SPRT_16 UV
+inset), bottom-right `1:1/FIT` aspect debug toggle, tilemap layer stereo-depth
+registration + Hellfire/Cross white effects + rebound-stone trail + inventory
+equip cursor + inverted-castle Lesser Demon fireball crash fix + PS1
+texture-modulation 2x gain fix for title/main-menu brightness + bottom-map
+teleport amber/opened-secret passages + LIB Lesser Demon projectile crash fix +
+Alucard walking black-square/warg-death/Olrox-NO2 + white-squares fix without
 performance loss + RNO3/GDN/RGDN/PRS/RPRS/RARE and boss overlays
 BO1/RBO0/RBO3/RBO4; includes all previous stable lineage through JP familiars
-and PSP Maria). Supersedes `15e5c9d8e8d7` (68 patches), `7a3a3d787dd8`
-(67 patches), `4ab60bf834c9` (67 patches), `76f9833cd41e` (66 patches),
-`282d7638b553` (66 patches), `e438b6565321` (65 patches), `8746345661c8`
-(65 patches), `f537b224f9fc` (65 patches), `a17bd55fa7d1` (60 patches),
-`e7249e1fa2e4` (58 patches), `31325da5eb14` (57) and `503a04c35d9e` (56).
+and PSP Maria). Supersedes `ee372dac7641` (68 patches), `15e5c9d8e8d7`
+(68 patches), `7a3a3d787dd8` (67 patches), `4ab60bf834c9` (67 patches),
+`76f9833cd41e` (66 patches), `282d7638b553` (66 patches), `e438b6565321`
+(65 patches), `8746345661c8` (65 patches), `f537b224f9fc` (65 patches),
+`a17bd55fa7d1` (60 patches), `e7249e1fa2e4` (58 patches), `31325da5eb14`
+(57) and `503a04c35d9e` (56).
 
 **Fixed & hardware-verified in the 2026-12-18/21 arc:**
+- **Glass-candle jitter** (patch `0075`, `src/dra/4B758.c`): flipped animation
+  frames (`animFrameFlags & 2`) now mirror pivot/geometry for single-part
+  frames, so D_800D0F68_2 no longer jumps 1px left every 4 frames; multi-part
+  composite frames (save/CD foreground) keep UV-only flip boxes. Hardware
+  confirmed flames flicker in place and foreground elements intact; promoted to
+  `57a4fb97415e`. Details: `docs/CANDLE_JITTER_RESEARCH.md`.
 - **Glass-candle flickering vertical line** (renderer-only, patch series
   unchanged): entity `POLY_GT4` sprites now get the same tiny 0.01-texel UV
   inset on varying U/V axes as tilemap `SPRT_16`s; fixed the flickering 1px
@@ -474,17 +482,6 @@ semi-transparency work — no longer open.
   background tiles still move at different 3D-slider rates within what looks
   like one layer; standard stages are consistent. Probably a mod layer/order
   or separate tile source; 2D looks fine. Logged for later.
-- **Candle jitter (glass candles in Marble Gallery) — traced, still open**:
-  trace of NO0 room 0 wall candles (`idx 67/68`) shows `animSet=3` frames
-  `1↔2` every 4 frames; `D_800D0F68_1` = flags 0, pivot -11, 24x24 UV
-  128..152; `D_800D0F68_2` = flags 2, pivot -12, same rect horizontally
-  flipped. Thus the game data mirrors and shifts the whole 24x24 sprite 1px
-  every 4 frames (not temporal texture skew; page/CLUT/TPAGE constant). User
-  checked official gameplay: flames should flicker but the candle body itself
-  should not jitter; needs comparison with retail rendering / animation-frame
-  handling (possibly flags=2/pivot/x geometry or sprite art decomposition).
-- **Candle jitter (other)**: vertex subpixel rounding/transform difference;
-  compare a static candle frame with SW.
 - **Minor inherited issues**: inverted-castle minimap ~1 px outline; rare XA
   music micro-stutters / occasional early loop after 2-3 passes
   (`docs/C3D_XA_LOOP_KNOWN_ISSUE.md`); free memory low (~1.5 MB).
