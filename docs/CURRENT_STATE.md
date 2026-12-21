@@ -222,12 +222,13 @@ stable.
 ### 2026-12-18 — issue register refresh (read this first for open work)
 
 **Stable (2026-12-21):** `dist/SOTN3DSGPU.3dsx` =
-`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`6320327f55db`** (69 sotn patches,
-19 psyz patches; promoted from `SOTN3DSGPU-v15-BlueFlameFix.3dsx`;
-hardware-confirmed blue-flame candle jitter fix (narrow flip-frame pivot
-correction; restores other sprites) + offscreen VRAM render-to-texture
-rasterization (wolf transformation/Wolf Rush, RNO2 big room 60 fps, Cthulhu
-death flame target) +
+`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`8f630b3466e2`** (69 sotn patches,
+19 psyz patches; promoted from `SOTN3DSGPU-v15-CthulhuPerf.3dsx`;
+hardware-confirmed further Cthulhu death offscreen optimizations (CLUT cache,
+SWAR black fill, divide-free UV; ~50 -> ~55 fps, no visual regressions) +
+blue-flame candle jitter fix (narrow flip-frame pivot correction; restores
+other sprites) + offscreen VRAM render-to-texture rasterization (wolf
+transformation/Wolf Rush, RNO2 big room 60 fps, Cthulhu death flame target) +
 Summon Spirit background warp + death/game-over transition capture via
 framebuffer-source `MoveImage` (PS1 framebuffer -> PS1 VRAM copy, reading the
 PICA200 top target as 8x8 Morton-tiled RGBA8) + blue-flame candle jitter fix
@@ -241,8 +242,8 @@ bottom-map teleport amber/opened-secret passages + LIB Lesser Demon projectile
 crash fix + Alucard walking black-square/warg-death/Olrox-NO2 + white-squares
 fix without performance loss + RNO3/GDN/RGDN/PRS/RPRS/RARE and boss overlays
 BO1/RBO0/RBO3/RBO4; includes all previous stable lineage through JP familiars
-and PSP Maria). Supersedes `ff819984a3e8` (69 patches),
-`57a4fb97415e` (69 patches), `ee372dac7641`
+and PSP Maria). Supersedes `6320327f55db` (69 patches),
+`ff819984a3e8` (69 patches), `57a4fb97415e` (69 patches), `ee372dac7641`
 (68 patches), `7f794943469a` (69 patches), `15e5c9d8e8d7`
 (68 patches), `7a3a3d787dd8` (67 patches), `4ab60bf834c9` (67 patches),
 `76f9833cd41e` (66 patches), `282d7638b553` (66 patches), `e438b6565321`
@@ -250,15 +251,13 @@ and PSP Maria). Supersedes `ff819984a3e8` (69 patches),
 `a17bd55fa7d1` (60 patches), `e7249e1fa2e4` (58 patches), `31325da5eb14`
 (57) and `503a04c35d9e` (56).
 
-**Pending hardware test:** `dist/SOTN3DSGPU-v15-CthulhuPerf.3dsx`, md5
-`8f630b3466e2ae78b86eaeab5bcd8c91` (renderer-only, same 69 patches). Further
-Cthulhu-death offscreen optimizations: SWAR constant black add/subtract fill
-for the 128x128 `PRIM_TILE`, cached shaded CLUT across flame quads (invalidated
-on VRAM/CLUT writes), and divide-free 1:1 UV stepping for axis quads. Awaiting
-hardware confirmation of Cthulhu death (~50 fps -> 60?), visual parity, and
-RNO2/wolf regressions. Details: `docs/WOLF_TRANSFORM_RESEARCH.md`.
-
 **Fixed & hardware-verified in the 2026-12-18/21 arc:**
+- **Cthulhu death further offscreen performance** (promoted from
+  `CthulhuPerf` to `8f630b3466e2`): SWAR constant black fill for the 128x128
+  `PRIM_TILE`, cached shaded CLUT across flame quads, and divide-free 1:1 UV
+  stepping. Hardware-confirmed ~55 fps with no visual regressions; RNO2 60 fps
+  and wolf/Summon Spirit/game-over captures remain correct. Details:
+  `docs/WOLF_TRANSFORM_RESEARCH.md`.
 - **Blue-flame wall candle jitter fix narrowed** (patch `0075` corrected):
   restored retail UV-only geometry for all single-part flip frames, keeping
   the +1 `xPivot` correction only for `animSet==3 && pose==2 && spriteSheetIdx
@@ -276,7 +275,7 @@ RNO2/wolf regressions. Details: `docs/WOLF_TRANSFORM_RESEARCH.md`.
   and fast clear fill; fixed axis-quad test to accept PS1/Ot Z-order vertices.
   Hardware-confirmed: wolf transformation/Wolf Rush fixed and much faster;
   RNO2 big room 60 fps (Azahar 20->60 fps repro); Cthulhu death improved from
-  ~30 to ~50 fps. Promoted to `ff819984a3e8`. Details:
+  ~30 to ~55 fps. Promoted to `ff819984a3e8`. Details:
   `docs/WOLF_TRANSFORM_RESEARCH.md`.
 - **Summon Spirit background warp + death/game-over transition capture**
   (renderer-only, patch series unchanged): implemented PS1 framebuffer-source
@@ -514,11 +513,11 @@ semi-transparency work — no longer open.
   background tiles still move at different 3D-slider rates within what looks
   like one layer; standard stages are consistent. Probably a mod layer/order
   or separate tile source; 2D looks fine. Logged for later.
-- **Cthulhu death residual performance (~50 fps)** (hardware report
-  2026-12-21 on stable `ff819984a3e8`): improved from ~30 fps to ~50 fps with
-  the offscreen raster optimizations; remaining cost is the 128x128 per-frame
-  clear + many active flame quads. Optional low-priority optimization; not a
-  correctness issue.
+- **Cthulhu death residual performance (~55 fps)** (hardware report
+  2026-12-21 on stable `8f630b3466e2`): improved from ~30 fps to ~55 fps with
+  the offscreen raster optimizations; remaining cost is the per-frame flame
+  blend/decode work. Optional low-priority optimization; not a correctness
+  issue. Measurement-only PERF8 test build available to locate the last ~1.5ms.
 - **Minor inherited issues**: inverted-castle minimap ~1 px outline; rare XA
   music micro-stutters / occasional early loop after 2-3 passes
   (`docs/C3D_XA_LOOP_KNOWN_ISSUE.md`); free memory low (~1.5 MB).

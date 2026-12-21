@@ -200,17 +200,14 @@ optional perf item. Further targeted work on the remaining Cthulhu cost:
 - **Divide-free 1:1 UV stepping**: axis quads whose U/V deltas equal pixel size
   (`du == ±dx`, `dv == ±dy`, true for entity sprites/flames) use direct
   add/subtract steps instead of integer divisions per row/column.
-- Test artifact: `dist/SOTN3DSGPU-v15-CthulhuPerf.3dsx`, md5
-  `8f630b3466e2ae78b86eaeab5bcd8c91` (renderer-only, same 69 patches).
-
-Pending hardware confirmation (`CthulhuPerf`):
-- Cthulhu death flame swarm reaches/stays near 60 fps (or further improves
-  from ~50),
-- visual parity of Cthulhu death flames/fade and RNO2 big room (still 60 fps),
-- wolf transformation/Wolf Rush, Summon Spirit, and game-over capture remain
-  correct,
-- no regressions from CLUT cache invalidation (palette-animated effects,
-  transformed sprites, explosions).
+- Hardware-confirmed on promoted stable `8f630b3466e2` (promoted from
+  `SOTN3DSGPU-v15-CthulhuPerf.3dsx`, md5
+  `8f630b3466e2ae78b86eaeab5bcd8c91`; test artifact removed): Cthulhu death
+  improved from ~50 to ~55 fps with no visual regressions; RNO2 big room
+  remains 60 fps and wolf/Summon Spirit/game-over captures remain correct.
+- Residual ~55 fps is optional low-priority work; next step is a
+  measurement-only PERF8 build to see the remaining split between flame
+  CPU-blend, dirty/decode/flush, and GPU.
 
 Hardware confirmation (2026-12-21, stable `ff819984a3e8`):
 - fresh-load wolf transformation and Wolf Rush render correctly (no square
