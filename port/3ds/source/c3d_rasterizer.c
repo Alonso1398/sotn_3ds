@@ -234,6 +234,31 @@ static int texture_window[4] = {0, 0, 0, 0};
 static u8 twin_and_x = 0xff, twin_and_y = 0xff;
 static u8 twin_or_x, twin_or_y;
 
+// Previous presented frame's viewport mapping, needed for PS1 MoveImage
+// copies that read from the display framebuffer (Summon Spirit's background
+// warp, game-over screen snapshot). The GPU target still holds the previous
+// frame when the game runs its next update, so MapImage can sample it before
+// C3D clear/draw overwrite it.
+typedef struct {
+    int valid;
+    int area_y0;
+    int src_w, src_h;
+    unsigned grid_source, grid_target;
+    int aspect_1to1;
+} PrevFrameMap;
+static PrevFrameMap prev_frame_map;
+
+// Framebuffer-source MoveImage requests are queued during UpdateGame (when
+// the previous GPU frame may still be in flight) and executed at the next
+// present, after C3D_FrameBegin guarantees the GPU finished writing the last
+// frame and before our clear overwrites it.
+#define MAX_FB_CAPTURES 8
+typedef struct {
+    int sx, sy, w, h, dx, dy;
+} FbCapture;
+static FbCapture fb_captures[MAX_FB_CAPTURES];
+static int fb_capture_count;
+
 static u32 win_signature(void) {
     return (u32)twin_and_x | ((u32)twin_and_y << 8) | ((u32)twin_or_x << 16) |
            ((u32)twin_or_y << 24);
@@ -1586,11 +1611,99 @@ static void C3D_MoveImage(PS1_RECT* rect, unsigned int x, unsigned int y) {
     if (h > VRAM_H - sy) h = VRAM_H - sy;
     if (h > VRAM_H - dy) h = VRAM_H - dy;
     if (w <= 0 || h <= 0) return;
+
+    // PS1 framebuffer-source MoveImage (Summon Spirit: copies the displayed
+    // 64x64 background into VRAM page 0x118 for its warped quads). The direct
+    // C3D path normally has no software framebuffer, so the old VRAM-to-VRAM
+    // copy read stale texture bytes and the spell drew a black square.
+    // Stage framebuffers are 256-wide at VRAM x=0/256, y=0..239; all other
+    // MoveImage callers are texture/CLUT copies at y>=240 (dialogue glyphs,
+    // font/shop strips) and keep the VRAM path.
+    int framebuffer_src = prev_frame_map.valid && top &&
+                          top->frameBuf.colorBuf &&
+                          prev_frame_map.src_w == 256 &&
+                          rect->y >= 0 && rect->y + rect->h <= 0x100 &&
+                          rect->x >= 0 && rect->x + rect->w <= 0x200;
+    if (framebuffer_src && fb_capture_count < MAX_FB_CAPTURES) {
+        FbCapture* c = &fb_captures[fb_capture_count++];
+        c->sx = sx; c->sy = sy; c->w = w; c->h = h;
+        c->dx = dx; c->dy = dy;
+        return;
+    }
     for (int row = 0; row < h; row++)
         memmove(&vram[(dy + row) * VRAM_W + dx],
                 &vram[(sy + row) * VRAM_W + sx],
                 (size_t)w * sizeof(u16));
-    mark_textures_dirty(rect, NULL);
+    {
+        PS1_RECT dst = { (short)dx, (short)dy, (short)w, (short)h };
+        mark_textures_dirty(&dst, NULL);
+    }
+}
+
+// Execute queued framebuffer-source MoveImage copies from the last presented
+// top target into PS1 VRAM. Must run after C3D_FrameBegin (previous GPU frame
+// complete) and before draw_top_scene clears the target. Uses the previous
+// frame's viewport snapshot (prev_frame_map), not the current globals.
+static void C3D_ProcessFbCaptures(void) {
+    if (fb_capture_count <= 0) return;
+    int n = fb_capture_count;
+    fb_capture_count = 0;
+    if (!top || !top->frameBuf.colorBuf || !prev_frame_map.valid) return;
+    int tw = top->frameBuf.width;
+    int th = top->frameBuf.height;
+    u32* fb = (u32*)top->frameBuf.colorBuf;
+    svcInvalidateProcessDataCache(CUR_PROCESS_HANDLE, (u32)fb,
+                                  (u32)(tw * th * 4));
+    int src_w = prev_frame_map.src_w;
+    int src_h = prev_frame_map.src_h;
+    for (int k = 0; k < n; k++) {
+        FbCapture* c = &fb_captures[k];
+        int screen_x = c->sx;
+        if (screen_x >= src_w) screen_x -= src_w;
+        for (int row = 0; row < c->h; row++) {
+            int ps1_y = c->sy + row;
+            float sy_n = (float)(ps1_y - prev_frame_map.area_y0) + 0.5f;
+            int tpy;
+            if (prev_frame_map.aspect_1to1 && src_w <= 320 &&
+                src_h <= 240) {
+                tpy = (240 - src_h) / 2 + (int)sy_n;
+            } else {
+                tpy = (int)(sy_n * 240.0f / (float)src_h);
+            }
+            for (int col = 0; col < c->w; col++) {
+                int px_ps1 = screen_x + col;
+                float sx_n = (float)px_ps1 + 0.5f;
+                if (prev_frame_map.grid_source != prev_frame_map.grid_target) {
+                    sx_n = sx_n * (float)prev_frame_map.grid_target /
+                           (float)prev_frame_map.grid_source;
+                }
+                int tpx;
+                if (prev_frame_map.aspect_1to1 && src_w <= 320 &&
+                    src_h <= 240) {
+                    tpx = 40 + (320 - src_w) / 2 + (int)sx_n;
+                } else {
+                    tpx = 40 + (int)(sx_n * 320.0f / (float)src_w);
+                }
+                u16 color = 0x8000; // opaque black for out-of-frame samples
+                if ((unsigned)tpx < (unsigned)tw &&
+                    (unsigned)tpy < (unsigned)th) {
+                    // Portrait target: C3D x = tw-1-screen_y,
+                    // C3D y = th-1-screen_x. RGBA8 u32 is 0xRRGGBBAA.
+                    int fx = tw - 1 - tpy;
+                    int fy = th - 1 - tpx;
+                    u32 v = fb[fy * tw + fx];
+                    int r = (v >> 24) & 0xff;
+                    int g = (v >> 16) & 0xff;
+                    int b = (v >> 8) & 0xff;
+                    color = (u16)((r >> 3) | ((g >> 3) << 5) |
+                                  ((b >> 3) << 10) | 0x8000);
+                }
+                vram[(c->dy + row) * VRAM_W + c->dx + col] = color;
+            }
+        }
+        PS1_RECT dst = { (short)c->dx, (short)c->dy, (short)c->w, (short)c->h };
+        mark_textures_dirty(&dst, NULL);
+    }
 }
 
 // Called by RenderTilemap (game side, weak) at the start of each frame: clear
@@ -2426,6 +2539,16 @@ void Sotn3dsGpuPresent(void) {
         }
     }
     bud_sync += osGetTime() - sync_t0;
+    C3D_ProcessFbCaptures();
+    if (top) {
+        prev_frame_map.valid = 1;
+        prev_frame_map.area_y0 = area_y0;
+        prev_frame_map.src_w = content_w();
+        prev_frame_map.src_h = content_h();
+        prev_frame_map.grid_source = grid_source;
+        prev_frame_map.grid_target = grid_target;
+        prev_frame_map.aspect_1to1 = aspect_1to1;
+    }
     {
         static int traced;
         if (!traced) {

@@ -242,6 +242,12 @@ and PSP Maria). Supersedes `ee372dac7641` (68 patches), `15e5c9d8e8d7`
 `a17bd55fa7d1` (60 patches), `e7249e1fa2e4` (58 patches), `31325da5eb14`
 (57) and `503a04c35d9e` (56).
 
+**Pending hardware test:** `dist/SOTN3DSGPU-v15-SummonSpirit.3dsx`, md5
+`9e43d6f80071812304e86ccb68b98b02` (renderer-only, same 69 patches). Fixes the
+Summon Spirit black square / missing background warp by implementing
+framebuffer-source `MoveImage` capture; Azahar-confirmed, awaiting hardware.
+Details: `docs/C3D_FRAMEBUFFER_MOVEIMAGE_RESEARCH.md`.
+
 **Fixed & hardware-verified in the 2026-12-18/21 arc:**
 - **Glass-candle jitter** (patch `0075`, `src/dra/4B758.c`): flipped animation
   frames (`animFrameFlags & 2`) now mirror pivot/geometry for single-part
@@ -471,12 +477,13 @@ semi-transparency work — no longer open.
   wrong colors in the background; rest of game looks clean. Likely a specific
   CG/background CLUT or palette upload/format path; needs stage/cutscene and
   primitive/texture trace.
-- **Summon Spirit background deformation missing** (hardware report
-  2026-12-20, old bug, not diagnosed): when Alucard uses Summon Spirit there
-  should be an animation where the background deforms slightly as the spirit
-  emerges; currently just a black square appears where the spirit comes from.
-  Needs the spirit/background primitive trace (likely a backdrop/effect prim
-  or drawMode/blend path).
+- **Summon Spirit background deformation — fixed in test build, awaiting
+  hardware**: `dist/SOTN3DSGPU-v15-SummonSpirit.3dsx` implements
+  framebuffer-source `MoveImage` capture (the warped quads sample the previous
+  top-screen frame instead of stale VRAM, so the black square becomes the
+  intended background warp). Azahar-confirmed in Marble Gallery; pending
+  hardware test in `FIT`/`1:1` and with stereo on/off. See
+  `docs/C3D_FRAMEBUFFER_MOVEIMAGE_RESEARCH.md`.
 - **Hell Garden (mod stage) 3D tile movement inconsistency** (hardware
   report 2026-12-20 on `15e5c9d8e8d7`): in the mod-added Hell Garden, some
   background tiles still move at different 3D-slider rates within what looks
