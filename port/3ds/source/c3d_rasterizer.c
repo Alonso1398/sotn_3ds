@@ -1206,8 +1206,8 @@ static inline int ps1_tex_color(int c) { return c > 127 ? 255 : c * 2; }
 // fragment alpha is MODULATE(texAlpha, alpha), so the mask variants decide
 // *which* texels blend and this decides *how much*.
 static void add_triangle(SwVertex a, SwVertex b, SwVertex c, int tex, int raw,
-                         int textured, int ua, int va, int ub, int vb, int uc,
-                         int vc, int alpha, int blend) {
+                         int textured, float ua, float va, float ub, float vb,
+                         float uc, float vc, int alpha, int blend) {
     if (g_prim_skip & 2) {
         return; // bisect: no vertex building
     }
@@ -1712,32 +1712,52 @@ static int C3D_PushPrimImpl(u_long* words, int max_len) {
                       : -1;
         uv_bias_u = (umin == umax) ? 0.5f : 0.0f;
         uv_bias_v = (vmin == vmax) ? 0.5f : 0.0f;
+        // Tiny UV inset for textured entity quads (same reason as SPRT_16):
+        // under 1.25x FIT scaling, nearest sampling at a shared-page edge can
+        // pick the neighbouring sprite frame's edge column and flicker as an
+        // animated sprite changes frame (glass candles in Marble Gallery).
+        // 0.01 texel is enough to leave the boundary without dropping texels.
+        float uu[4], vv[4];
+        for (int ui = 0; ui < count; ui++) {
+            uu[ui] = (float)v[ui].u;
+            vv[ui] = (float)v[ui].v;
+            if (textured) {
+                if (umax > umin) {
+                    if (v[ui].u == umin) uu[ui] += 0.01f;
+                    else if (v[ui].u == umax) uu[ui] -= 0.01f;
+                }
+                if (vmax > vmin) {
+                    if (v[ui].v == vmin) vv[ui] += 0.01f;
+                    else if (v[ui].v == vmax) vv[ui] -= 0.01f;
+                }
+            }
+        }
         if (cls != 3) {
             // opaque (cls 1: no STP bits), whole-prim blend (cls 2), or an
             // untextured/opaque primitive
             int alpha = cls == 1 ? 0xff : (semi ? factor : 0xff);
             int bl = cls == 1 ? 0 : blend;
-            add_triangle(v[0], v[1], v[2], tex, raw, textured, v[0].u,
-                         v[0].v, v[1].u, v[1].v, v[2].u, v[2].v, alpha, bl);
+            add_triangle(v[0], v[1], v[2], tex, raw, textured, uu[0], vv[0],
+                         uu[1], vv[1], uu[2], vv[2], alpha, bl);
             if (count == 4)
-                add_triangle(v[1], v[3], v[2], tex, raw, textured, v[1].u,
-                             v[1].v, v[3].u, v[3].v, v[2].u, v[2].v, alpha, bl);
+                add_triangle(v[1], v[3], v[2], tex, raw, textured, uu[1],
+                             vv[1], uu[3], vv[3], uu[2], vv[2], alpha, bl);
         } else {
             // mixed CLUT: opaque texels first, then the STP texels blended
             int tex_o =
                 get_texture(tpage, clut, raw, 1, umin, vmin, umax, vmax);
             int tex_s =
                 get_texture(tpage, clut, raw, 2, umin, vmin, umax, vmax);
-            add_triangle(v[0], v[1], v[2], tex_o, raw, textured, v[0].u,
-                         v[0].v, v[1].u, v[1].v, v[2].u, v[2].v, 0xff, 0);
+            add_triangle(v[0], v[1], v[2], tex_o, raw, textured, uu[0], vv[0],
+                         uu[1], vv[1], uu[2], vv[2], 0xff, 0);
             if (count == 4)
-                add_triangle(v[1], v[3], v[2], tex_o, raw, textured, v[1].u,
-                             v[1].v, v[3].u, v[3].v, v[2].u, v[2].v, 0xff, 0);
-            add_triangle(v[0], v[1], v[2], tex_s, raw, textured, v[0].u,
-                         v[0].v, v[1].u, v[1].v, v[2].u, v[2].v, factor, blend);
+                add_triangle(v[1], v[3], v[2], tex_o, raw, textured, uu[1],
+                             vv[1], uu[3], vv[3], uu[2], vv[2], 0xff, 0);
+            add_triangle(v[0], v[1], v[2], tex_s, raw, textured, uu[0], vv[0],
+                         uu[1], vv[1], uu[2], vv[2], factor, blend);
             if (count == 4)
-                add_triangle(v[1], v[3], v[2], tex_s, raw, textured, v[1].u,
-                             v[1].v, v[3].u, v[3].v, v[2].u, v[2].v, factor,
+                add_triangle(v[1], v[3], v[2], tex_s, raw, textured, uu[1],
+                             vv[1], uu[3], vv[3], uu[2], vv[2], factor,
                              blend);
         }
         uv_bias_u = uv_bias_v = 0.0f;
