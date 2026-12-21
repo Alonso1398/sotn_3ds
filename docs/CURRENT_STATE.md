@@ -222,22 +222,35 @@ stable.
 ### 2026-12-18 — issue register refresh (read this first for open work)
 
 **Stable (2026-12-20):** `dist/SOTN3DSGPU.3dsx` =
-`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`7a3a3d787dd8`** (67 sotn patches,
-19 psyz patches; promoted from `SOTN3DSGPU-v15-WhiteFx.3dsx`;
-hardware-confirmed Hellfire/Cross white effects + rebound-stone trail +
+`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`15e5c9d8e8d7`** (68 sotn patches,
+19 psyz patches; promoted from `SOTN3DSGPU-v15-TileFit.3dsx`;
+hardware-confirmed fit-mode vertical tile-seam fix (tiny SPRT_16 UV inset),
+bottom-right `1:1/FIT` aspect debug toggle, tilemap layer stereo-depth
+registration + Hellfire/Cross white effects + rebound-stone trail +
 inventory equip cursor + inverted-castle Lesser Demon fireball crash fix + PS1
 texture-modulation 2x gain fix for title/main-menu brightness + bottom-map
 teleport amber/opened-secret passages + LIB Lesser Demon projectile crash fix +
 Alucard walking black-square/warg-death/Olrox-NO2 + white-squares fix without
 performance loss + RNO3/GDN/RGDN/PRS/RPRS/RARE and boss overlays
 BO1/RBO0/RBO3/RBO4; includes all previous stable lineage through JP familiars
-and PSP Maria). Supersedes `4ab60bf834c9` (67 patches), `76f9833cd41e`
-(66 patches), `282d7638b553` (66 patches), `e438b6565321` (65 patches),
-`8746345661c8` (65 patches), `f537b224f9fc` (65 patches), `a17bd55fa7d1`
-(60 patches), `e7249e1fa2e4` (58 patches), `31325da5eb14` (57) and
-`503a04c35d9e` (56).
+and PSP Maria). Supersedes `7a3a3d787dd8` (67 patches), `4ab60bf834c9`
+(67 patches), `76f9833cd41e` (66 patches), `282d7638b553` (66 patches),
+`e438b6565321` (65 patches), `8746345661c8` (65 patches), `f537b224f9fc`
+(65 patches), `a17bd55fa7d1` (60 patches), `e7249e1fa2e4` (58 patches),
+`31325da5eb14` (57) and `503a04c35d9e` (56).
 
 **Fixed & hardware-verified in the 2026-12-18/20 arc:**
+- **Fit-mode vertical tile seams + aspect debug toggle** (patch `0074` +
+  renderer): a tiny **0.01-texel horizontal UV inset on `SPRT_16` tilemap
+  sprites** keeps nearest sampling inside each tile at the 1.25× horizontal
+  fit scale: vertical tile lines are gone in both eyes at every 3D slider level
+  and for every player sub-tile position, with tile detail columns intact
+  (unlike the earlier 0.5-texel inset). Added a small tappable bottom-right
+  bottom-screen button: green `1:1` = pixel-perfect 1:1 stage rendering, amber
+  `FIT` = stretched fit. Patch `0074` also registers tilemap layer OT ranges
+  for consistent stereo depth. Hardware-confirmed; promoted to
+  `15e5c9d8e8d7`. Stereo double-column parity between depth layers remains
+  inherently layer-dependent (reverted the integer-parallax experiment).
 - **Missing white effect primitives + inventory equip cursor** (renderer-only,
   patch series unchanged): implemented C3D `LINE_G2/F2` rasterization (same
   1px screen-space parallelogram as software DrawLine; fixes rebound-stone
@@ -450,13 +463,15 @@ semi-transparency work — no longer open.
   emerges; currently just a black square appears where the spirit comes from.
   Needs the spirit/background primitive trace (likely a backdrop/effect prim
   or drawMode/blend path).
-- **Vertical 1-pixel lines / tile seams** (known old issue, conclusion
-  recalled): vertical seams come from rasterizing independently positioned
-  tile quads at fractional horizontal positions under the ×1.25 256→320
-  scaling; stereo 3D proved it is a sub-pixel rounding phase (one eye clean,
-  the other shows lines depending on slider). Not a game-data bug. Documented
-  in `docs/C3D_VISUAL_PERF_RESEARCH.md`; candidate fixes are snapping vertices
-  to the half-pixel grid or expanding right/bottom edges by half a pixel.
+- **Hell Garden (mod stage) 3D tile movement inconsistency** (hardware
+  report 2026-12-20 on `15e5c9d8e8d7`): in the mod-added Hell Garden, some
+  background tiles still move at different 3D-slider rates within what looks
+  like one layer; standard stages are consistent. Probably a mod layer/order
+  or separate tile source; 2D looks fine. Logged for later.
+- **Candle-adjacent flickering vertical line** (hardware report 2026-12-20,
+  old/related): next to some candle sprites a vertical line flickers with the
+  candle animation. Possibly related to candle jitter or tile/sprite sampling;
+  investigate with candle jitter.
 - **Candle jitter**: vertex subpixel rounding/transform difference; compare a
   static candle frame with SW.
 - **Minor inherited issues**: inverted-castle minimap ~1 px outline; rare XA

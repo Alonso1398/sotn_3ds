@@ -230,3 +230,14 @@ geometry phase. Options, cheapest first:
 
 Option 1 or 2 would fix seams *and* keep the current 320-wide look, so they are
 the ones worth trying first when the aspect decision is revisited.
+
+## Resolution (2026-12-20, stable 15e5c9d8e8d7)
+
+Vertex snapping (half-pixel grid) made vertical seams persist and introduced
+horizontal ones; a 0.5-texel UV inset removed seams but also dropped real tile
+detail columns. The working fix is a **tiny 0.01-texel horizontal UV inset on
+`SPRT_16` tilemap sprites only** (`u0 + 0.01 .. u1 - 0.01`, V untouched):
+vertical lines between tiles are gone in both eyes at every 3D slider level and
+player sub-tile position, with tile detail columns intact. The bottom-right
+`1:1/FIT` debug toggle is now in stable. Hell Garden (mod stage) still shows
+some per-tile 3D movement differences, logged separately.
