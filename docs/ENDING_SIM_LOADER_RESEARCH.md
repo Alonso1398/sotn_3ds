@@ -59,3 +59,20 @@ the subsequent scene/credits flow load. Hardware test pending.
 Test artifact: `dist/SOTN3DSGPU-v15-EndingFix.3dsx`, md5
 `01bbeca6eebc2e76d739b14e21173251` (70 SOTN / 20 psyz patches). Stable remains
 `dist/SOTN3DSGPU.3dsx` md5 `40e2bfc644f64db7dec5acf184970480`.
+
+## Follow-up hardware crash (crash_dump_00000009): SEL cutscene primitive count
+
+After patch `0076` got past the dark screen, hardware hit a new data abort
+(write, FAR `0x11`, PC `0x618db8`) inside SEL's `SetCutsceneScript`
+(`src/st/sel/cutscene.c`). The USA function sets up five hidden prims
+(`prim[0..4]`), then a `PRIM_GT4`, a `PRIM_G4`, and a `PRIM_TILE` = **8
+primitives**, but called `AllocPrimitives(PRIM_SPRT, 7)`. The final
+`prim->next` was NULL, so writing the `PRIM_TILE` fields aborted. (The PSP
+variant has only four hidden prims, which is why its `7` was correct.)
+
+Fixed in patch `0077-sel-cutscene-prim-count.patch`: request **8** primitives.
+The temporary `ending=4` Azahar test now runs the ending scene without
+crashing; full hardware ending/credits flow still needs confirmation.
+
+Updated test artifact: `dist/SOTN3DSGPU-v15-EndingFix2.3dsx`, md5
+`c4898cdf18f608ecb440bf1062e8b0a8` (71 SOTN / 20 psyz patches).
