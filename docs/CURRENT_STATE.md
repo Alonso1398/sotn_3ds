@@ -222,10 +222,13 @@ stable.
 ### 2026-12-18 — issue register refresh (read this first for open work)
 
 **Stable (2026-12-21):** `dist/SOTN3DSGPU.3dsx` =
-`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`8f630b3466e2`** (69 sotn patches,
-19 psyz patches; promoted from `SOTN3DSGPU-v15-CthulhuPerf.3dsx`;
-hardware-confirmed further Cthulhu death offscreen optimizations (CLUT cache,
-SWAR black fill, divide-free UV; ~50 -> ~55 fps, no visual regressions) +
+`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`1bdbe5d2d486`** (69 sotn patches,
+20 psyz patches; promoted from `SOTN3DSGPU-v15-FrozenShadeFix.3dsx`;
+hardware-confirmed Frozen Shade ice attack fixed from white by correcting GTE
+`NormalColorCol`/`NormalColorDpq` command constants (psyz patch `0021`; color
+still slightly lighter than expected — logged for later comparison) +
+further Cthulhu death offscreen optimizations (CLUT cache, SWAR black fill,
+divide-free UV; ~50 -> ~55 fps, no visual regressions) +
 blue-flame candle jitter fix (narrow flip-frame pivot correction; restores
 other sprites) + offscreen VRAM render-to-texture rasterization (wolf
 transformation/Wolf Rush, RNO2 big room 60 fps, Cthulhu death flame target) +
@@ -242,7 +245,8 @@ bottom-map teleport amber/opened-secret passages + LIB Lesser Demon projectile
 crash fix + Alucard walking black-square/warg-death/Olrox-NO2 + white-squares
 fix without performance loss + RNO3/GDN/RGDN/PRS/RPRS/RARE and boss overlays
 BO1/RBO0/RBO3/RBO4; includes all previous stable lineage through JP familiars
-and PSP Maria). Supersedes `6320327f55db` (69 patches),
+and PSP Maria). Supersedes `8f630b3466e2` (69 patches/19 psyz),
+`6320327f55db` (69 patches),
 `ff819984a3e8` (69 patches), `57a4fb97415e` (69 patches), `ee372dac7641`
 (68 patches), `7f794943469a` (69 patches), `15e5c9d8e8d7`
 (68 patches), `7a3a3d787dd8` (67 patches), `4ab60bf834c9` (67 patches),
@@ -251,15 +255,15 @@ and PSP Maria). Supersedes `6320327f55db` (69 patches),
 `a17bd55fa7d1` (60 patches), `e7249e1fa2e4` (58 patches), `31325da5eb14`
 (57) and `503a04c35d9e` (56).
 
-**Pending hardware test:** `dist/SOTN3DSGPU-v15-FrozenShadeFix.3dsx`, md5
-`1bdbe5d2d4862cc0b9154aaaaade3453` (69 SOTN patches + new psyz patch `0021`;
-test build has 20 psyz patches). Fixes Frozen Shade's all-white ice/crystal
-attack by correcting the byte-swapped GTE command constants in
-`NormalColorCol`/`NormalColorDpq` (`psyz/src/psyz/libgte.c`). Azahar-confirmed
-ice shards now render blue/icy; awaiting hardware confirmation and regression
-check on other GTE-colored effects. Details: `docs/FROZEN_SHADE_RESEARCH.md`.
-
 **Fixed & hardware-verified in the 2026-12-18/21 arc:**
+- **Frozen Shade ice/crystal attack (white -> blue)** (psyz patch `0021`,
+  `psyz/src/psyz/libgte.c`): `NormalColorCol`/`NormalColorDpq` were passing
+  byte-swapped COP2 words (`0x1B04084B`/`0x1304E84A`) instead of `NCCS
+  0x0108041B`/`NCDS 0x00E80413`; sf/lm decoded as 0 and saturated colors to
+  0/255. Hardware-confirmed no longer white. Color still feels slightly
+  lighter than expected — logged for later comparison, possibly display/GTE
+  color nuance. Promoted to `1bdbe5d2d486`. Details:
+  `docs/FROZEN_SHADE_RESEARCH.md`.
 - **Cthulhu death further offscreen performance** (promoted from
   `CthulhuPerf` to `8f630b3466e2`): SWAR constant black fill for the 128x128
   `PRIM_TILE`, cached shaded CLUT across flame quads, and divide-free 1:1 UV
@@ -505,10 +509,14 @@ semi-transparency work — no longer open.
       RBO6/RBO8** still contain ASM in master (BO0 1, BO2 5, BO4 2, BO6 4,
       BO7 6, RBO1 2, RBO2 5, RBO5 3, RBO6 7, RBO8 2).
   - **TEK**: debug/test stage, ignore.
-- **Frozen Shade ice attack rendered white — fixed in test build, awaiting
-  hardware**: corrected byte-swapped GTE `NormalColorCol`/`NormalColorDpq`
-  command constants in psyz (patch `0021`). Azahar-confirmed blue/icy render;
-  see `docs/FROZEN_SHADE_RESEARCH.md`.
+- **Frozen Shade ice attack color still slightly light (follow-up check)**
+  (hardware report 2026-12-21 on stable `1bdbe5d2d486`): fixed from pure
+  white via psyz patch `0021` (`NormalColorCol`/`NormalColorDpq` GTE command
+  constants); Azahar looked right, but on real hardware it still feels a bit
+  lighter than expected. Low-priority verification: compare against PS1/
+  side-by-side hardware reference and check other `NormalColorCol` users
+  (stage-name 3D, castle-door silhouettes, armor lord) before changing shared
+  GTE color math further. See `docs/FROZEN_SHADE_RESEARCH.md`.
 - **Richter prologue epilogue text image has wrong background colors**
   (hardware report 2026-12-20, not diagnosed): after completing the Richter
   prologue in Alucard story mode, the story-recap image with text has completely

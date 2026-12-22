@@ -53,7 +53,12 @@ silhouettes, etc.), not a C3D renderer-specific workaround.
 Azahar: Frozen Shade ice shards now render in blue/icy tones (no visual
 regressions observed), with traced RGB values in the expected dark-blue range.
 
-Test artifact: `dist/SOTN3DSGPU-v15-FrozenShadeFix.3dsx`, md5
-`1bdbe5d2d4862cc0b9154aaaaade3453` (69 SOTN patches + 20 psyz patches).
-Stable remains `dist/SOTN3DSGPU.3dsx` md5 `8f630b3466e2ae78b86eaeab5bcd8c91`
-(69 SOTN + 19 psyz). Hardware confirmation pending.
+Hardware-confirmed on promoted stable `1bdbe5d2d486`: attack is no longer
+white. **Follow-up nuance**: on hardware the color still feels slightly lighter
+than expected; Azahar looked right. Low-priority check against a PS1/side-by-
+side reference before changing shared GTE color math (also used by stage-name
+3D, castle-door silhouettes, armor lord, etc.).
+
+Promoted from `dist/SOTN3DSGPU-v15-FrozenShadeFix.3dsx`, md5
+`1bdbe5d2d4862cc0b9154aaaaade3453` (69 SOTN patches + 20 psyz patches);
+test artifact removed.
