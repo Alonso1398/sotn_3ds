@@ -1430,10 +1430,6 @@ static void mark_textures_dirty(PS1_RECT* rect, const u64* changed_cols) {
         t->updates++;
         dbg_dirty++;
         if (hit_clut) {
-            // Temporary HUD workaround: page 0x1F is the HUD page, which is
-            // mostly missing in the direct-boot path. Palette-only HUD ticks
-            // must not force full-page redecode until HUD loading is fixed.
-            if (t->tpage == 0x1F) continue;
             int palette_used = 0;
             if (t->initialized && changed_cols) {
                 for (int index = 1; index < 256; index++) {

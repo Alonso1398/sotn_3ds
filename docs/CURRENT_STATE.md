@@ -255,6 +255,15 @@ and PSP Maria). Supersedes `8f630b3466e2` (69 patches/19 psyz),
 `a17bd55fa7d1` (60 patches), `e7249e1fa2e4` (58 patches), `31325da5eb14`
 (57) and `503a04c35d9e` (56).
 
+**Pending hardware test:** `dist/SOTN3DSGPU-v15-RedDoorGlow.3dsx`, md5
+`3c673e1fd8b102314139700082b5ff9a` (69 SOTN / 20 psyz patches,
+renderer-only). Removes the temporary `tpage == 0x1F` palette-skip in
+`mark_textures_dirty()` so color-cycling palette `PAL_CC_RED_EFFECT_B`
+(`0x16D`) updates the red-door glow's `animSet=7` parts. Azahar-confirmed
+red-door glow border cycles colors at 60 fps with decode counters unchanged;
+awaiting hardware confirmation and HUD-palette/MP-shimmer regression check.
+Details: `docs/RED_DOOR_GLOW_RESEARCH.md`.
+
 **Fixed & hardware-verified in the 2026-12-18/21 arc:**
 - **Frozen Shade ice/crystal attack (white -> blue)** (psyz patch `0021`,
   `psyz/src/psyz/libgte.c`): `NormalColorCol`/`NormalColorDpq` were passing
@@ -447,23 +456,25 @@ semi-transparency work — no longer open.
   VH/VB loads + PlaySfx ids in both directions.
 - **PSP Maria JP dub clips** (`JP_SD.BIN` only; PSP Maria JP falls back to
   the Saturn bank).
-- **CD-room / area transition image corruption — likely addressed by
-  framebuffer MoveImage capture**: `Play_LoadStageChr` (`game_handlers.c:664`)
-  calls `MoveImage(&D_800ACD80,0,0x100)` (`{0,0,256,256}`) copying the previous
-  framebuffer into VRAM page `0x110`, then draws 16 transition wedge primitives
-  (`tpage 0x110`, `D_800A01C0`). This is the same framebuffer-source MoveImage
-  path fixed in stable `7f794943469a` for Summon Spirit/death. Verify on
-  hardware on stable/test build; if corruption remains trace page 0x110
-  dirty/decode and source-y mapping separately; see
+- **CD-room / area transition image corruption — FIXED (user reports fixed
+  on current stable `1bdbe5d2d486`)** (2026-12-22): `Play_LoadStageChr`
+  (`game_handlers.c:664`) calls `MoveImage(&D_800ACD80,0,0x100)`
+  (`{0,0,256,256}`) copying the previous framebuffer into VRAM page `0x110`,
+  then draws 16 transition wedge primitives (`tpage 0x110`, `D_800A01C0`).
+  The framebuffer-source `MoveImage` capture path fixed in stable
+  `7f794943469a` for Summon Spirit/death covers it; see
   `docs/WOLF_TRANSFORM_RESEARCH.md`.
 - **Richter arms invisible while standing on stairs** (preexisting hardware
   report 2026-12-18 on stable `e438b6565321`, logged for later, not
   diagnosed): when Richter stands on any stair his arms disappear (rest of
   the sprite visible; "not terrible, just funny"). Not yet tested in the
   inverted castle or with Saturn Richter sprites.
-- **Red door glow animation not rendered** (user report, not diagnosed):
-  doors transition/open correctly but the glow/sparkle animation is absent.
-  Check the red-door primitive/animation draw path and drawMode/blend.
+- **Red door glow animation — FIXED in test build, awaiting hardware**:
+  root cause was the temporary `tpage == 0x1F` palette-skip workaround
+  suppressing the color-cycled `PAL_CC_RED_EFFECT_B` (`0x16D`) update on the
+  closed door's `animSet=7` glow parts. Removed the skip (renderer-only);
+  Azahar-confirmed pulsing color cycle at 60 fps. See
+  `docs/RED_DOOR_GLOW_RESEARCH.md`.
 - **Wolf transformation HUD duplicates — FIXED (hardware-confirmed)**: wolf
   form used the same afterimage `DR_ENV` `isbg=1` offscreen area as the
   Alucard walking black square; confirmed fixed by the OffscreenClip change on
