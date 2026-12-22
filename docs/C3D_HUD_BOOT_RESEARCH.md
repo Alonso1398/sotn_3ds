@@ -73,6 +73,12 @@ be small (only the HUD tiles that use changed palette entries get
 redecoded) — verify FPS stays ~30; if it drops, that is the cue to
 implement per-index tile maps properly for page 0x1F.
 
+**RESOLVED (2026-12-22):** `Play_Init` now loads the HUD gfx banks, and the
+`tpage == 0x1F` palette skip was removed in the red-door glow fix
+(`docs/RED_DOOR_GLOW_RESEARCH.md`). That skip was also freezing the closed
+red door's `PAL_CC_RED_EFFECT_B` (`0x16D`) glow animation; removing it kept
+60 fps with unchanged decode counters.
+
 ## Part B: CD room 30 vs earlier 45–60
 
 Most likely **not a regression**:

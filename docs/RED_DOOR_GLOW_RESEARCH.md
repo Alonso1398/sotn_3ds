@@ -61,7 +61,8 @@ referenced by shared MainGame code) to link after the profiling globals moved
 into `c3d_rasterizer.c`. User confirmed the software render visually correct /
 looks the same as the fixed GPU build.
 
-Test artifact: `dist/SOTN3DSGPU-v15-RedDoorGlow.3dsx`, md5
-`3c673e1fd8b102314139700082b5ff9a` (69 SOTN / 20 psyz patches, renderer-only).
-Stable remains `dist/SOTN3DSGPU.3dsx` md5 `1bdbe5d2d4862cc0b9154aaaaade3453`.
-Hardware confirmation pending.
+Promoted from `dist/SOTN3DSGPU-v15-RedDoorGlow.3dsx`, md5
+`3c673e1fd8b102314139700082b5ff9a` (69 SOTN / 20 psyz patches,
+renderer-only); hardware-confirmed working fine on 2026-12-22 and promoted to
+stable. Supersedes `1bdbe5d2d4862cc0b9154aaaaade3453`. Test artifacts removed.
+See `docs/WORKAROUND_AUDIT_2026-12-22.md` for related old-workaround findings.

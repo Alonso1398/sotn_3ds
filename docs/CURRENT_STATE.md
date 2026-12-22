@@ -41,7 +41,7 @@ bottom-screen map.
 - XA music loop: start point calibrated (-256); after 2–3 loops it can
   restart early at the correct loop start (clock/threshold; see
   `C3D_XA_LOOP_KNOWN_ISSUE.md`).
-- HUD invisible direct boot (postponed); HUD 0x1F palette skip temporary.
+- HUD invisible direct boot fix + HUD 0x1F palette skip removal: DONE (2026-12-22; see `docs/RED_DOOR_GLOW_RESEARCH.md`).
 - MP-recovery outline unimplemented; fractional 1.25 scale seams.
 - `.cia` path broken; `.3dsx` is the dev path.
 
@@ -221,14 +221,18 @@ stable.
 
 ### 2026-12-18 — issue register refresh (read this first for open work)
 
-**Stable (2026-12-21):** `dist/SOTN3DSGPU.3dsx` =
-`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`1bdbe5d2d486`** (69 sotn patches,
-20 psyz patches; promoted from `SOTN3DSGPU-v15-FrozenShadeFix.3dsx`;
-hardware-confirmed Frozen Shade ice attack fixed from white by correcting GTE
-`NormalColorCol`/`NormalColorDpq` command constants (psyz patch `0021`; color
-still slightly lighter than expected — logged for later comparison) +
-further Cthulhu death offscreen optimizations (CLUT cache, SWAR black fill,
-divide-free UV; ~50 -> ~55 fps, no visual regressions) +
+**Stable (2026-12-22):** `dist/SOTN3DSGPU.3dsx` =
+`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`3c673e1fd8b1`** (69 sotn patches,
+20 psyz patches; promoted from `SOTN3DSGPU-v15-RedDoorGlow.3dsx`);
+hardware-confirmed red-door glow animation restored by removing the old
+temporary `tpage == 0x1F` palette-skip in `mark_textures_dirty()` (the color-
+cycling `PAL_CC_RED_EFFECT_B`/`0x16D` palette now updates the closed door's
+`animSet=7` parts; software reference matched visually) + Frozen Shade ice
+attack fixed from white by correcting GTE `NormalColorCol`/`NormalColorDpq`
+command constants (psyz patch `0021`; color still slightly lighter than
+expected — logged for later comparison) + further Cthulhu death offscreen
+optimizations (CLUT cache, SWAR black fill, divide-free UV; ~50 -> ~55 fps, no
+visual regressions) +
 blue-flame candle jitter fix (narrow flip-frame pivot correction; restores
 other sprites) + offscreen VRAM render-to-texture rasterization (wolf
 transformation/Wolf Rush, RNO2 big room 60 fps, Cthulhu death flame target) +
@@ -245,7 +249,8 @@ bottom-map teleport amber/opened-secret passages + LIB Lesser Demon projectile
 crash fix + Alucard walking black-square/warg-death/Olrox-NO2 + white-squares
 fix without performance loss + RNO3/GDN/RGDN/PRS/RPRS/RARE and boss overlays
 BO1/RBO0/RBO3/RBO4; includes all previous stable lineage through JP familiars
-and PSP Maria). Supersedes `8f630b3466e2` (69 patches/19 psyz),
+and PSP Maria). Supersedes `1bdbe5d2d486` (69 patches/20 psyz),
+`8f630b3466e2` (69 patches/19 psyz),
 `6320327f55db` (69 patches),
 `ff819984a3e8` (69 patches), `57a4fb97415e` (69 patches), `ee372dac7641`
 (68 patches), `7f794943469a` (69 patches), `15e5c9d8e8d7`
@@ -255,19 +260,19 @@ and PSP Maria). Supersedes `8f630b3466e2` (69 patches/19 psyz),
 `a17bd55fa7d1` (60 patches), `e7249e1fa2e4` (58 patches), `31325da5eb14`
 (57) and `503a04c35d9e` (56).
 
-**Pending hardware test:** `dist/SOTN3DSGPU-v15-RedDoorGlow.3dsx`, md5
-`3c673e1fd8b102314139700082b5ff9a` (69 SOTN / 20 psyz patches,
-renderer-only). Removes the temporary `tpage == 0x1F` palette-skip in
-`mark_textures_dirty()` so color-cycling palette `PAL_CC_RED_EFFECT_B`
-(`0x16D`) updates the red-door glow's `animSet=7` parts. Azahar-confirmed
-red-door glow border cycles colors at 60 fps with decode counters unchanged;
-software-renderer reference (`dist/SOTN3DS-v15-RedDoorGlow-sw.3dsx`, md5
-`26ee130f5c267655a1c790c8bba1e900`) user-confirmed visually correct / looks
-the same in Marble Gallery. Added `sw_perf_stubs.c` so the SW target links
-again. Awaiting hardware confirmation and HUD-palette/MP-shimmer regression
-check. Details: `docs/RED_DOOR_GLOW_RESEARCH.md`.
-
-**Fixed & hardware-verified in the 2026-12-18/21 arc:**
+**Fixed & hardware-verified in the 2026-12-18/22 arc:**
+- **Red-door glow animation** (renderer-only; no SOTN/psyz patch change):
+  the closed door's `animSet=7` glow parts use `tpage=0x1F`, and the old
+  temporary HUD palette-skip in `mark_textures_dirty()` (`if (t->tpage ==
+  0x1F) continue;`) stopped the `PAL_CC_RED_EFFECT_B` (`0x16D`) color cycle
+  from invalidating the cached texture. Removed the skip now that `Play_Init`
+  loads the HUD gfx banks. Azahar-confirmed pulsing red border at 60 fps with
+  unchanged decode counters; software-renderer reference confirmed visually
+  the same in Marble Gallery; hardware-confirmed on stable `3c673e1fd8b1`.
+  Also added `sw_perf_stubs.c` so GPU-OFF software builds link again (zeroed
+  C3D timing counters referenced by shared MainGame code). Details:
+  `docs/RED_DOOR_GLOW_RESEARCH.md`; old-workaround audit:
+  `docs/WORKAROUND_AUDIT_2026-12-22.md`.
 - **Frozen Shade ice/crystal attack (white -> blue)** (psyz patch `0021`,
   `psyz/src/psyz/libgte.c`): `NormalColorCol`/`NormalColorDpq` were passing
   byte-swapped COP2 words (`0x1B04084B`/`0x1304E84A`) instead of `NCCS
@@ -472,12 +477,22 @@ semi-transparency work — no longer open.
   diagnosed): when Richter stands on any stair his arms disappear (rest of
   the sprite visible; "not terrible, just funny"). Not yet tested in the
   inverted castle or with Saturn Richter sprites.
-- **Red door glow animation — FIXED in test build, awaiting hardware**:
-  root cause was the temporary `tpage == 0x1F` palette-skip workaround
-  suppressing the color-cycled `PAL_CC_RED_EFFECT_B` (`0x16D`) update on the
-  closed door's `animSet=7` glow parts. Removed the skip (renderer-only);
-  Azahar-confirmed pulsing color cycle at 60 fps. See
+- **Red door glow animation — FIXED (hardware-confirmed on stable
+  `3c673e1fd8b1`)**: removed the old temporary `tpage == 0x1F` palette-skip
+  workaround so `PAL_CC_RED_EFFECT_B` (`0x16D`) updates the glow parts. See
   `docs/RED_DOOR_GLOW_RESEARCH.md`.
+- **Old-workaround audit follow-ups** (`docs/WORKAROUND_AUDIT_2026-12-22.md`):
+  - `ModApplyDubText()` early-return still skips live dub string updates
+    (`WORKAROUNDS.md #1`) — needs writable string mirror if Dub menu switching
+    matters;
+  - red-door shaft marker clamp (`0049` params `0x90 -> 0`) draws default
+    door tiles instead of intended shaft door tiles (cosmetic, no crash);
+  - NO1 `UpdateAnim` NULL guard (`0048`) still masks missing sprite-bank slots
+    16..23 (entities render missing/static until banks extracted);
+  - bottom-map custom painter (`WORKAROUNDS.md #8`) still duplicates retail
+    map reveal/palette logic;
+  - stale/unused `cluts_safe.c` and old `cdtrace.c` diagnostic traces remain;
+    consider cleanup/no-op removal later.
 - **Wolf transformation HUD duplicates — FIXED (hardware-confirmed)**: wolf
   form used the same afterimage `DR_ENV` `isbg=1` offscreen area as the
   Alucard walking black square; confirmed fixed by the OffscreenClip change on

@@ -61,4 +61,5 @@ side reference before changing shared GTE color math (also used by stage-name
 
 Promoted from `dist/SOTN3DSGPU-v15-FrozenShadeFix.3dsx`, md5
 `1bdbe5d2d4862cc0b9154aaaaade3453` (69 SOTN patches + 20 psyz patches);
-test artifact removed.
+test artifact removed. This build was later superseded by the red-door glow
+fix (`3c673e1fd8b1`).
