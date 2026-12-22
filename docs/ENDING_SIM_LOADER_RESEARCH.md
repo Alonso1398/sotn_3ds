@@ -108,6 +108,8 @@ Azahar ending=4 test after 0078-0081: ending scene transitions into the
 credits roll and displays real text (`CASTLEVANIA / SYMPHONY OF THE NIGHT`)
 at 60 fps without crashing.
 
-Test artifact: `dist/SOTN3DSGPU-v15-EndingFix3.3dsx`, md5
-`dfbd51f8d4a50706edcd10494bb0b564` (75 SOTN / 20 psyz patches). Stable remains
-`dist/SOTN3DSGPU.3dsx` md5 `40e2bfc644f64db7dec5acf184970480`.
+Promoted from `dist/SOTN3DSGPU-v15-EndingFix3.3dsx`, md5
+`dfbd51f8d4a50706edcd10494bb0b564` (75 SOTN / 20 psyz patches), after user
+hardware confirmation: Maria's post-Shaft ending plays from the cliff scene
+through the credits rolling with real (not `?`) credit text. Test artifact
+removed; stable supersedes `40e2bfc644f64db7dec5acf184970480`.

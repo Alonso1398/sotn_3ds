@@ -1,0 +1,31 @@
+Subject: [PATCH] 0083: load F_PROLO0 SIM_11 from real file buffer (prologue colors)
+
+LoadFileSim System ID 6 (F_PROLO0.BIN) has kind SIM_11, but LoadFilePc
+did not handle SIM_11 and fell through to LoadFileSimToMem, which reads
+SIM_CHR0 (PC stub buffer) and never copies the actual file data. The
+prologue scroll therefore missed its tileset/palette (wrong text/logo colors).
+Handle SIM_11 in LoadFilePc using sim->addr/file->length and perform the
+same StoreImage/LoadImage palette steps as the original SIM_11 path.
+
+--- a/src/pc/sim_pc.c
++++ b/src/pc/sim_pc.c
+@@ -385,6 +385,19 @@
+         LoadStageTileset(sim->addr, file->length, 0);
+         StoreImage(&g_Vram.D_800ACDB8, g_Clut[0]);
+         break;
++    case SIM_11:
++        // F_PROLO0 (HandlePrologueEnd System ID 6): load its tileset from the
++        // actual file buffer, not the hardcoded SIM_CHR0 stub, and capture the
++        // prologue palette into g_Clut[2] -> D_800ACDB0 (used by the prologue
++        // scroll text/logo). The default LoadFileSimToMem path read SIM_CHR0
++        // (zeroed), giving the scroll wrong colors.
++        LoadStageTileset(sim->addr, file->length, 0);
++        DrawSync(0);
++        StoreImage(&g_Vram.D_800ACDB8, (u_long*)g_Clut[0]);
++        StoreImage(&g_Vram.D_800ACDB8, (u_long*)g_Clut[2]);
++        DrawSync(0);
++        LoadImage(&g_Vram.D_800ACDB0, (u_long*)g_Clut[2]);
++        break;
+     case SIM_12:
+         LoadStageTileset(sim->addr, file->length, 0x100);
+     case SIM_13:

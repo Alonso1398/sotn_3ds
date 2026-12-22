@@ -222,17 +222,21 @@ stable.
 ### 2026-12-18 — issue register refresh (read this first for open work)
 
 **Stable (2026-12-22):** `dist/SOTN3DSGPU.3dsx` =
-`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`40e2bfc644f6`** (69 sotn patches,
-20 psyz patches; promoted from `SOTN3DSGPU-v15-MapInvCorner.3dsx`);
-Azahar-confirmed inverted-castle bottom minimap fixed to match the 1:1
-in-game map (patch `0039`: restore `-1,-1` reveal-window overhang for the
-inverted castle, sample blueprint at destination texel `0xFF-vx/vy`, and make
-the 4->5 border-aware scaler check the whole last column/row so isolated
-corner border pixels stay 1px) + hardware-confirmed red-door glow animation
-restored by removing the old temporary `tpage == 0x1F` palette-skip in
-`mark_textures_dirty()` (the color-cycling `PAL_CC_RED_EFFECT_B`/`0x16D`
-palette now updates the closed door's `animSet=7` parts; software reference
-matched visually) + Frozen Shade ice
+`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`dfbd51f8d4a5`** (75 sotn patches,
+20 psyz patches; promoted from `SOTN3DSGPU-v15-EndingFix3.3dsx`);
+hardware-confirmed Maria/non-Alucard post-Shaft ending completes from the
+cliff scene through the credits with real credit text (patches `0076`-`0081`:
+F_END.BIN sim files 14..17, SEL cutscene prim count/crash, local RECT crash
+`crash_dump_00000010`, SEL ending PS1 pointer/portrait mapping, credits ASCII
+glyph mapping; also fixes Alucard endings) + inverted-castle bottom minimap
+fixed to match the 1:1 in-game map (patch `0039`: restore `-1,-1`
+reveal-window overhang for the inverted castle, sample blueprint at
+destination texel `0xFF-vx/vy`, and make the 4->5 border-aware scaler check
+the whole last column/row so isolated corner border pixels stay 1px) +
+hardware-confirmed red-door glow animation restored by removing the old
+temporary `tpage == 0x1F` palette-skip in `mark_textures_dirty()` (the
+color-cycling `PAL_CC_RED_EFFECT_B`/`0x16D` palette now updates the closed
+door's `animSet=7` parts; software reference matched visually) + Frozen Shade ice
 attack fixed from white by correcting GTE `NormalColorCol`/`NormalColorDpq`
 command constants (psyz patch `0021`; color still slightly lighter than
 expected — logged for later comparison) + further Cthulhu death offscreen
@@ -254,7 +258,8 @@ bottom-map teleport amber/opened-secret passages + LIB Lesser Demon projectile
 crash fix + Alucard walking black-square/warg-death/Olrox-NO2 + white-squares
 fix without performance loss + RNO3/GDN/RGDN/PRS/RPRS/RARE and boss overlays
 BO1/RBO0/RBO3/RBO4; includes all previous stable lineage through JP familiars
-and PSP Maria). Supersedes `3c673e1fd8b1` (69 patches/20 psyz),
+and PSP Maria). Supersedes `40e2bfc644f6` (69 patches/20 psyz),
+`3c673e1fd8b1` (69 patches/20 psyz),
 `1bdbe5d2d486` (69 patches/20 psyz),
 `8f630b3466e2` (69 patches/19 psyz),
 `6320327f55db` (69 patches),
@@ -266,18 +271,25 @@ and PSP Maria). Supersedes `3c673e1fd8b1` (69 patches/20 psyz),
 `a17bd55fa7d1` (60 patches), `e7249e1fa2e4` (58 patches), `31325da5eb14`
 (57) and `503a04c35d9e` (56).
 
-**Pending hardware test:** `dist/SOTN3DSGPU-v15-EndingFix3.3dsx`, md5
-`dfbd51f8d4a50706edcd10494bb0b564` (75 SOTN / 20 psyz patches; patches `0076`-`0081`). Fixes
-Maria/non-Alucard ending dark screen after Shaft (F_END sim files 14..17,
-`0076`), SEL `SetCutsceneScript` prim count crash (`0077`), uninitialised
-`RECT*` crash `crash_dump_00000010` (`0078`), SEL ending PS1 pointer
-mapping/portraits (`0079`/`0080`), and credits ASCII glyph mapping (`0081`).
-Azahar ending=4 test displays the ending scene and real credits text at 60
-fps; awaiting hardware test of the full post-Shaft ending/credits flow.
-Details: `docs/ENDING_SIM_LOADER_RESEARCH.md`. Stable remains
-`40e2bfc644f64db7dec5acf184970480`.
+**Pending hardware test:** `dist/SOTN3DSGPU-v15-PrologueFix.3dsx`, md5
+`5893861dcf75c39151721cde479a29cb` (77 SOTN / 20 psyz patches; patches
+`0082`/`0083` on top of stable). Fixes the post-Dracula prologue scroll:
+`???` text via `func_801B11E8` ASCII glyph mapping (`0082`) and wrong
+dark-red colors via F_PROLO0/SIM_11 loading the real file buffer+palette
+(`0083`). Azahar prologue=1 test shows correct white/gray rolling text at
+60 fps; awaiting hardware confirmation. Details:
+`docs/PROLOGUE_SCROLL_RESEARCH.md`. Stable remains
+`dfbd51f8d4a50706edcd10494bb0b564`.
 
 **Fixed & hardware-verified in the 2026-12-18/22 arc:**
+- **Maria/non-Alucard ending flow + credits text** (patches `0076`-`0081`;
+  promoted to `dfbd51f8d4a5`): fixed dark screen after Shaft (missing
+  F_END.BIN sim files 14..17), hardware crash `crash_dump_00000009` (SEL
+  `SetCutsceneScript` allocated 7 prims but needs 8), `crash_dump_00000010`
+  (uninitialised `RECT*` in `SEL_EntityCutscene`), SEL ending script/portrait
+  PS1 address mapping (`CutscenePcAlloc`), and credits `?` glyphs. User
+  hardware-confirmed ending runs from cliff scene through credits with real
+  text. Details: `docs/ENDING_SIM_LOADER_RESEARCH.md`.
 - **Inverted-castle bottom minimap 1-texel offset + corner squares**
   (patch `0039` updated; promoted to `40e2bfc644f6`): user screenshots of the
   1:1 in-game map vs custom map showed the custom reveal page missing top/left
@@ -578,12 +590,12 @@ semi-transparency work — no longer open.
   side-by-side hardware reference and check other `NormalColorCol` users
   (stage-name 3D, castle-door silhouettes, armor lord) before changing shared
   GTE color math further. See `docs/FROZEN_SHADE_RESEARCH.md`.
-- **Richter prologue epilogue text image has wrong background colors**
-  (hardware report 2026-12-20, not diagnosed): after completing the Richter
-  prologue in Alucard story mode, the story-recap image with text has completely
-  wrong colors in the background; rest of game looks clean. Likely a specific
-  CG/background CLUT or palette upload/format path; needs stage/cutscene and
-  primitive/texture trace.
+- **Post-Dracula prologue scroll colors/text — FIXED in test build, awaiting
+  hardware** (patches `0082`/`0083`): glyphs were `?` (`func_801B11E8` PC
+  stub forcing `'A'`), and colors were wrong because `LoadFilePc` missed
+  `SIM_11` for F_PROLO0.BIN, reading the zeroed `SIM_CHR0` instead and losing
+  the prologue palette. Azahar now shows white/gray rolling text; see
+  `docs/PROLOGUE_SCROLL_RESEARCH.md`.
 - **Hell Garden (mod stage) 3D tile movement inconsistency** (hardware
   report 2026-12-20 on `15e5c9d8e8d7`): in the mod-added Hell Garden, some
   background tiles still move at different 3D-slider rates within what looks
