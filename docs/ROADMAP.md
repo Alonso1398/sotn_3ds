@@ -103,9 +103,10 @@ produces a bootable install with one command.
 
 ## M6 — 3DS features
 
-- [ ] Bottom-screen map: explored map, current room, touch pan/zoom, inverted
-      castle toggle.
-- [ ] Stereoscopic 3D: per-layer depth, left/right eye parallax, slider
+- [x] Bottom-screen map: explored map, current room, outlines/marks, player
+      marker, inverted-castle display, opened secret passages (stable
+      `40e2bfc644f6`; touch pan/zoom and manual castle toggle not planned yet).
+- [x] Stereoscopic 3D: per-layer depth, left/right eye parallax, slider
       control, HUD at zero parallax.
 - [ ] Quality of life: suspend/resume, configurable scaling, remapping,
       screenshots, optional fast-forward for cutscenes.

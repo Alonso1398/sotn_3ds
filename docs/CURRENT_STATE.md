@@ -583,10 +583,6 @@ semi-transparency work — no longer open.
   reverted (`51aed03`); test artifact removed. Remaining gap is small during
   a brief death effect and not worth riskier changes; revisit only if it
   becomes a priority.
-- **Inverted-castle minimap 1-texel offset + corner squares — FIXED and
-  promoted (`40e2bfc644f6`)**: reveal window `-1,-1` overhang + destination
-  blueprint sampling + whole-edge border scaler. Azahar-confirmed by user;
-  see `docs/BOTTOM_SCREEN_MAP.md` (2026-12-22 section).
 - **Minor inherited issues**: rare XA music micro-stutters / occasional early
   loop after 2-3 passes (`docs/C3D_XA_LOOP_KNOWN_ISSUE.md`); free memory low
   (~1.5 MB).

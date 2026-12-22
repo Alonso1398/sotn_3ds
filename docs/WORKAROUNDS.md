@@ -184,6 +184,12 @@ therefore yields black.
 **Cost**: a second implementation of the map painter to keep in sync with
 the mod's map data (and the 512×512 texture it lives in).
 
+**Update 2026-12-22**: the painter now matches the pixel-perfect in-game map
+for both castles, including the previously pending inverted-castle 1-texel
+offset and room-corner square fix (stable `40e2bfc644f6`, patch `0039`; see
+`docs/BOTTOM_SCREEN_MAP.md`). The custom painter itself remains technical debt
+for the palette/reveal reasons above.
+
 **Proper fix**: locate/restore the retail map-palette load (it must come
 from the disc-loaded palette bulk) and sample the page instead; or move
 this painter into the mod as the canonical implementation for both

@@ -75,7 +75,8 @@ the **real** loading path. Expectation:
   `dist/SOTN3DSGPU.3dsx` untouched).
 - Performance should be identical after load; verify 60 fps.
 - HUD 0x1F palette skip (temporary) should be removed only after the HUD
-  actually renders.
+  actually renders. **RESOLVED 2026-12-22**: HUD gfx loads are in place and the
+  skip was removed with the red-door glow fix (`docs/RED_DOOR_GLOW_RESEARCH.md`).
 
 ## Recommendation
 

@@ -138,9 +138,11 @@ Agenda agreed with the user:
 
 The inverted-castle minimap now renders the right rooms with the marker on the
 player: retail's own painted page was used as the reference and the builder
-matches it at 2559/2560 texels. One ~1px placement question is documented as
-open (see the summary at the top of `docs/BOTTOM_SCREEN_MAP.md`); all diagnostic
-dumps have been removed from the build.
+matches it at 2559/2560 texels. One ~1px placement question was documented as
+open at the time (see the summary at the top of `docs/BOTTOM_SCREEN_MAP.md`);
+**RESOLVED 2026-12-22** in stable `40e2bfc644f6` (inverted reveal window
+`-1,-1` + destination-relative blueprint sampling + whole-edge border scaler).
+All diagnostic dumps have been removed from the build.
 
 `dist/SOTN3DSGPU-Candidate.3dsx` (md5 `f73ea596c769`) is the build to promote:
 it is the promoted stable plus NO1/NZ1/TOP/RCAT/RNO1/RNZ1/GDN/PRS stage links,
