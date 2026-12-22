@@ -1471,7 +1471,7 @@ near-perfect but isolated room-corner border texels became 2x2 squares. The
 whole last column / last row for border indices 13/14, so isolated corner
 pixels stay 1px.
 
-Test artifact: `dist/SOTN3DSGPU-v15-MapInvCorner.3dsx`, md5
-`40e2bfc644f64db7dec5acf184970480` (69 SOTN / 20 psyz patches). Stable remains
-`dist/SOTN3DSGPU.3dsx` md5 `3c673e1fd8b102314139700082b5ff9a`.
-Hardware confirmation pending.
+Promoted from `dist/SOTN3DSGPU-v15-MapInvCorner.3dsx`, md5
+`40e2bfc644f64db7dec5acf184970480` (69 SOTN / 20 psyz patches), after user
+confirmation in Azahar that the map looks perfect against the in-game map;
+test artifact removed. Supersedes `3c673e1fd8b102314139700082b5ff9a`.
