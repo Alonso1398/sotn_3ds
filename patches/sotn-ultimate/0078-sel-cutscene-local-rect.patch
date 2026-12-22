@@ -1,0 +1,37 @@
+Subject: [PATCH] 0078: SEL EntityCutscene uses a local RECT, not an uninitialised pointer
+
+In src/st/sel/cutscene.c EntityCutscene declared RECT* rect but never
+assigned it, then wrote rect->x/y/w/h and passed rect to MoveImage for every
+text character. LTO materialised the undefined pointer as NULL; hardware
+crash_dump_00000010 died writing [0+4] in SEL_EntityCutscene. Use a local
+RECT rect like the PSP version and pass &rect to MoveImage.
+
+--- a/src/st/sel/cutscene.c
++++ b/src/st/sel/cutscene.c
+@@ -135,7 +135,7 @@
+ 
+ void EntityCutscene(Entity* self) {
+     s16 x, y;
+-    RECT* rect;
++    RECT rect;
+     Primitive* prim;
+     u16 nextChar;
+     s32 i;
+@@ -418,12 +418,12 @@
+             g_Dialogue.nextCharX += 2;
+             break;
+         }
+-        rect->x = ((nextChar & 0x0F) << 1) + 0x380;
+-        rect->y = ((nextChar & 0xF0) >> 1) + 0xF0;
+-        rect->w = 2;
+-        rect->h = 8;
++        rect.x = ((nextChar & 0x0F) << 1) + 0x380;
++        rect.y = ((nextChar & 0xF0) >> 1) + 0xF0;
++        rect.w = 2;
++        rect.h = 8;
+         y = g_Dialogue.nextCharY * 12 + 0x180;
+-        MoveImage(rect, g_Dialogue.nextCharX, y);
++        MoveImage(&rect, g_Dialogue.nextCharX, y);
+         g_Dialogue.nextCharX += 2;
+         break;
+     case 2:

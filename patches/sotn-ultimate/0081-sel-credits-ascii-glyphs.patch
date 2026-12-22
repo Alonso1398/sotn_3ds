@@ -1,0 +1,23 @@
+Subject: [PATCH] 0081: SEL credits glyph mapping for ASCII on 3DS
+
+func_801B78BC() on VERSION_PC set jCh = A for every character, so
+text12 Krom2RawAdd failed to map it and rendered every credits glyph as ?.
+Map the raw ASCII byte to text12 private code 0x8700|ch (space still NULL to
+preserve layout spacing), so the ending credits render their real text.
+
+--- a/src/st/sel/cutscene.c
++++ b/src/st/sel/cutscene.c
+@@ -603,7 +603,12 @@
+         }
+     }
+ #else
+-    jCh = 'A';
++    // VERSION_PC/3DS: text12's Krom2RawAdd uses the private 0x87xx form for
++    // printable ASCII. The old jCh='A' made every credits glyph resolve to '?'.
++    if (ch == ' ') {
++        return NULL;
++    }
++    jCh = 0x8700 | (u8)ch;
+ #endif
+ 
+     return g_api.func_80106A28(jCh, 0);

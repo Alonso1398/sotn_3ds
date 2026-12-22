@@ -76,3 +76,38 @@ crashing; full hardware ending/credits flow still needs confirmation.
 
 Updated test artifact: `dist/SOTN3DSGPU-v15-EndingFix2.3dsx`, md5
 `c4898cdf18f608ecb440bf1062e8b0a8` (71 SOTN / 20 psyz patches).
+
+
+## Follow-up hardware crash 2 (crash_dump_00000010) + full ending/credits flow
+
+After patch `0077`, hardware hit `crash_dump_00000010`: data abort write at
+`FAR 0x4` in `SEL_EntityCutscene` (PC `0x619a94`, `str r12,[r0,#4]` with
+`r0=0`). Source: `EntityCutscene` declared `RECT* rect` but never assigned it,
+then wrote `rect->x/y/w/h` for every dialogue character. LTO materialised the
+undefined pointer as NULL. Fixed in patch `0078` (local `RECT rect`, pass
+`&rect` to `MoveImage`, matching PSP).
+
+Azahar then progressed to the ending scene but showed no dialogue text and
+all credits glyphs as `?`:
+- **Patch `0079`**: SEL `cutscene.c` still used raw PS1 pointer arithmetic
+  (`ptr + 0x100000`) in `CSOP_SCRIPT_SWITCH` / `SCRIPT_UNKNOWN_15` /
+  `LOAD_PORTRAIT` instead of `CS_PTR()`, and `stage_sel.c` never registered
+  SEL ending data with `CutscenePcAlloc`. Now uses `CS_PTR` and maps
+  `cutscene_endings` (0x8018B304, 0x946 bytes), `D_8018BC4A`, `D_8018BC50`,
+  `cutscene_credits` (0x8018BC54, 0x7B0 bytes), and portraits
+  `gfx_portrait_alucard/maria/richter` (0x8018F9A8 / 0x80190728 / 0x801914A8,
+  0xD80 each).
+- **Patch `0080`**: `F9A8.c` excluded SEL ending portrait arrays under
+  `HARD_LINK`; include them so mapping resolves and `LOAD_PORTRAIT` loads the
+  real portraits.
+- **Patch `0081`**: `func_801B78BC(char)` on `VERSION_PC` forced `jCh='A'` for
+  every character, so `text12` rendered every credits glyph as `?`. Map raw
+  ASCII to private `0x8700|ch` form (space still NULL for layout).
+
+Azahar ending=4 test after 0078-0081: ending scene transitions into the
+credits roll and displays real text (`CASTLEVANIA / SYMPHONY OF THE NIGHT`)
+at 60 fps without crashing.
+
+Test artifact: `dist/SOTN3DSGPU-v15-EndingFix3.3dsx`, md5
+`dfbd51f8d4a50706edcd10494bb0b564` (75 SOTN / 20 psyz patches). Stable remains
+`dist/SOTN3DSGPU.3dsx` md5 `40e2bfc644f64db7dec5acf184970480`.

@@ -266,13 +266,14 @@ and PSP Maria). Supersedes `3c673e1fd8b1` (69 patches/20 psyz),
 `a17bd55fa7d1` (60 patches), `e7249e1fa2e4` (58 patches), `31325da5eb14`
 (57) and `503a04c35d9e` (56).
 
-**Pending hardware test:** `dist/SOTN3DSGPU-v15-EndingFix2.3dsx`, md5
-`c4898cdf18f608ecb440bf1062e8b0a8` (71 SOTN / 20 psyz patches; new patches `0076`/`0077`). Fixes the
-dark 60 fps screen after beating Shaft as Maria/non-Alucard (`LoadFileSim`
-System 14..17 from `BIN/F_END.BIN`, patch 0076) and the follow-up hardware
-crash in SEL `SetCutsceneScript` (allocated 7 prims but initializes 8;
-patch 0077). Azahar ending=4 test runs without crashing through the ending
-scene; awaiting hardware test of the full post-Shaft ending/credits flow.
+**Pending hardware test:** `dist/SOTN3DSGPU-v15-EndingFix3.3dsx`, md5
+`dfbd51f8d4a50706edcd10494bb0b564` (75 SOTN / 20 psyz patches; patches `0076`-`0081`). Fixes
+Maria/non-Alucard ending dark screen after Shaft (F_END sim files 14..17,
+`0076`), SEL `SetCutsceneScript` prim count crash (`0077`), uninitialised
+`RECT*` crash `crash_dump_00000010` (`0078`), SEL ending PS1 pointer
+mapping/portraits (`0079`/`0080`), and credits ASCII glyph mapping (`0081`).
+Azahar ending=4 test displays the ending scene and real credits text at 60
+fps; awaiting hardware test of the full post-Shaft ending/credits flow.
 Details: `docs/ENDING_SIM_LOADER_RESEARCH.md`. Stable remains
 `40e2bfc644f64db7dec5acf184970480`.
 
@@ -566,10 +567,9 @@ semi-transparency work — no longer open.
       BO7 6, RBO1 2, RBO2 5, RBO5 3, RBO6 7, RBO8 2).
   - **TEK**: debug/test stage, ignore.
 - **Maria/non-Alucard ending after Shaft — FIXED in test build, awaiting
-  hardware**: patch `0076` loads ending images/palettes 14..17 from
-  `BIN/F_END.BIN`; follow-up hardware crash `crash_dump_00000009` in SEL
-  `SetCutsceneScript` fixed by patch `0077` (8 primitives, not 7). See
-  `docs/ENDING_SIM_LOADER_RESEARCH.md`.
+  hardware**: patches `0076`-`0081` fix ending assets, SEL cutscene crashes,
+  PS1 pointer/portrait mapping and credits glyphs; Azahar displays real
+  credits text. See `docs/ENDING_SIM_LOADER_RESEARCH.md`.
 - **Frozen Shade ice attack color still slightly light (follow-up check)**
   (hardware report 2026-12-21 on stable `1bdbe5d2d486`): fixed from pure
   white via psyz patch `0021` (`NormalColorCol`/`NormalColorDpq` GTE command
