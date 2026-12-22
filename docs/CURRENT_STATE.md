@@ -266,6 +266,16 @@ and PSP Maria). Supersedes `3c673e1fd8b1` (69 patches/20 psyz),
 `a17bd55fa7d1` (60 patches), `e7249e1fa2e4` (58 patches), `31325da5eb14`
 (57) and `503a04c35d9e` (56).
 
+**Pending hardware test:** `dist/SOTN3DSGPU-v15-EndingFix.3dsx`, md5
+`01bbeca6eebc2e76d739b14e21173251` (70 SOTN / 20 psyz patches; new patch `0076`). Fixes the dark
+60 fps screen after beating Shaft as Maria/non-Alucard: `HandleEnding` step 1
+was stuck forever because `LoadFileSim` lacked System files 14..17; they are
+now loaded from the four slices of `BIN/F_END.BIN`. Azahar-confirmed the
+ending scene now loads and displays; also fixes all Alucard endings. Awaiting
+hardware test of the full post-Shaft ending/credits flow. Details:
+`docs/ENDING_SIM_LOADER_RESEARCH.md`. Stable remains
+`40e2bfc644f64db7dec5acf184970480`.
+
 **Fixed & hardware-verified in the 2026-12-18/22 arc:**
 - **Inverted-castle bottom minimap 1-texel offset + corner squares**
   (patch `0039` updated; promoted to `40e2bfc644f6`): user screenshots of the
@@ -555,6 +565,10 @@ semi-transparency work — no longer open.
       RBO6/RBO8** still contain ASM in master (BO0 1, BO2 5, BO4 2, BO6 4,
       BO7 6, RBO1 2, RBO2 5, RBO5 3, RBO6 7, RBO8 2).
   - **TEK**: debug/test stage, ignore.
+- **Maria/non-Alucard ending dark screen after Shaft — FIXED in test build,
+  awaiting hardware**: `LoadFileSim` System files 14..17 (ending images/
+  palettes from `BIN/F_END.BIN`) implemented in patch `0076`; all endings
+  share this path. See `docs/ENDING_SIM_LOADER_RESEARCH.md`.
 - **Frozen Shade ice attack color still slightly light (follow-up check)**
   (hardware report 2026-12-21 on stable `1bdbe5d2d486`): fixed from pure
   white via psyz patch `0021` (`NormalColorCol`/`NormalColorDpq` GTE command
