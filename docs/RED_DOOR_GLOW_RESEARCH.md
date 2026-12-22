@@ -53,6 +53,14 @@ Azahar Marble Gallery (`spawn=marble-soul`):
 - Performance unchanged: 60 fps, `dec=1.6-2.2 ms`, `ldc=525`, same command/
   vertex counts as before.
 
+Software reference (Marble Gallery `spawn=marble-soul`):
+`dist/SOTN3DS-v15-RedDoorGlow-sw.3dsx`, md5
+`26ee130f5c267655a1c790c8bba1e900` (software renderer, GPU OFF). Current SW
+target needed `port/3ds/source/sw_perf_stubs.c` (zeroed C3D timing counters
+referenced by shared MainGame code) to link after the profiling globals moved
+into `c3d_rasterizer.c`. User confirmed the software render visually correct /
+looks the same as the fixed GPU build.
+
 Test artifact: `dist/SOTN3DSGPU-v15-RedDoorGlow.3dsx`, md5
 `3c673e1fd8b102314139700082b5ff9a` (69 SOTN / 20 psyz patches, renderer-only).
 Stable remains `dist/SOTN3DSGPU.3dsx` md5 `1bdbe5d2d4862cc0b9154aaaaade3453`.

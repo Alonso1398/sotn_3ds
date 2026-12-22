@@ -261,8 +261,11 @@ renderer-only). Removes the temporary `tpage == 0x1F` palette-skip in
 `mark_textures_dirty()` so color-cycling palette `PAL_CC_RED_EFFECT_B`
 (`0x16D`) updates the red-door glow's `animSet=7` parts. Azahar-confirmed
 red-door glow border cycles colors at 60 fps with decode counters unchanged;
-awaiting hardware confirmation and HUD-palette/MP-shimmer regression check.
-Details: `docs/RED_DOOR_GLOW_RESEARCH.md`.
+software-renderer reference (`dist/SOTN3DS-v15-RedDoorGlow-sw.3dsx`, md5
+`26ee130f5c267655a1c790c8bba1e900`) user-confirmed visually correct / looks
+the same in Marble Gallery. Added `sw_perf_stubs.c` so the SW target links
+again. Awaiting hardware confirmation and HUD-palette/MP-shimmer regression
+check. Details: `docs/RED_DOOR_GLOW_RESEARCH.md`.
 
 **Fixed & hardware-verified in the 2026-12-18/21 arc:**
 - **Frozen Shade ice/crystal attack (white -> blue)** (psyz patch `0021`,

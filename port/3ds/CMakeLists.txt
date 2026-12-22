@@ -526,6 +526,8 @@ if(SOTN3DS_GPU)
         target_compile_definitions(sotn3ds-game PRIVATE SOTN3DS_GPU_NO_DIRTY)
     endif()
     target_link_libraries(sotn3ds-game PRIVATE citro2d citro3d)
+else()
+    target_sources(sotn3ds-game PRIVATE source/sw_perf_stubs.c)
 endif()
 
 if(EXISTS "${SOTN3DS_ICON}")
