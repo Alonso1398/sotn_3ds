@@ -251,6 +251,14 @@ and PSP Maria). Supersedes `6320327f55db` (69 patches),
 `a17bd55fa7d1` (60 patches), `e7249e1fa2e4` (58 patches), `31325da5eb14`
 (57) and `503a04c35d9e` (56).
 
+**Pending hardware test:** `dist/SOTN3DSGPU-v15-FrozenShadeFix.3dsx`, md5
+`1bdbe5d2d4862cc0b9154aaaaade3453` (69 SOTN patches + new psyz patch `0021`;
+test build has 20 psyz patches). Fixes Frozen Shade's all-white ice/crystal
+attack by correcting the byte-swapped GTE command constants in
+`NormalColorCol`/`NormalColorDpq` (`psyz/src/psyz/libgte.c`). Azahar-confirmed
+ice shards now render blue/icy; awaiting hardware confirmation and regression
+check on other GTE-colored effects. Details: `docs/FROZEN_SHADE_RESEARCH.md`.
+
 **Fixed & hardware-verified in the 2026-12-18/21 arc:**
 - **Cthulhu death further offscreen performance** (promoted from
   `CthulhuPerf` to `8f630b3466e2`): SWAR constant black fill for the 128x128
@@ -497,11 +505,10 @@ semi-transparency work — no longer open.
       RBO6/RBO8** still contain ASM in master (BO0 1, BO2 5, BO4 2, BO6 4,
       BO7 6, RBO1 2, RBO2 5, RBO5 3, RBO6 7, RBO8 2).
   - **TEK**: debug/test stage, ignore.
-- **Frozen Shade ice attack renders completely white** (hardware report
-  2026-12-20, not diagnosed): the attack keeps its correct shape (not a white
-  square), but is all white instead of the intended ice/blue effect. Possibly
-  semi-transparency/STP or palette/color-modulation path; check primitive trace
-  and GPU-vs-SW comparison.
+- **Frozen Shade ice attack rendered white — fixed in test build, awaiting
+  hardware**: corrected byte-swapped GTE `NormalColorCol`/`NormalColorDpq`
+  command constants in psyz (patch `0021`). Azahar-confirmed blue/icy render;
+  see `docs/FROZEN_SHADE_RESEARCH.md`.
 - **Richter prologue epilogue text image has wrong background colors**
   (hardware report 2026-12-20, not diagnosed): after completing the Richter
   prologue in Alucard story mode, the story-recap image with text has completely
