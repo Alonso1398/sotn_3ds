@@ -31,7 +31,7 @@ index b0be435..d56efa6 100644
  #include "menu.h"
  #include "servant.h" // for InitializeMode enum
  
-@@ -965,6 +966,323 @@ void RevealSecretPassageOnMap(s32 playerTileX, s32 playerTileY, s32 flagId) {
+@@ -965,6 +966,330 @@ void RevealSecretPassageOnMap(s32 playerTileX, s32 playerTileY, s32 flagId) {
      }
  }
  
@@ -190,17 +190,17 @@ index b0be435..d56efa6 100644
 +            if (!full && !partial) {
 +                continue;
 +            }
-+            // the 5x5 window at the tile's page origin
-+            int ox = x * 4;
-+            int oy = y * 4;
++            // inverted reveal window overhangs left/top (-1 texel)
++            int ox = x * 4 - (inverted ? 1 : 0);
++            int oy = y * 4 - (inverted ? 1 : 0);
 +
 +            for (py = 0; py < 5; py++) {
 +                int vy = oy + py;
-+                if (vy > 255) break;
++                if ((unsigned)vy > 255) continue;
 +
 +                for (px = 0; px < 5; px++) {
 +                    int vx = ox + px;
-+                    if (vx > 255) break;
++                    if ((unsigned)vx > 255) continue;
 +
 +                    u8 cur = page[vy * 256 + vx];
 +                    // Blueprint texel. The blueprint is the NORMAL castle's
@@ -210,19 +210,13 @@ index b0be435..d56efa6 100644
 +                    // the straight blueprint is EMPTY (0/16 texels) and the
 +                    // rotated one is full (10..16/16), measured against the real
 +                    // F_MAP.BIN.
-+                    int btx = fx * 4 + px;
-+                    int bty = fy * 4 + py;
++                    int btx = inverted ? 0xFF - vx : vx;
++                    int bty = inverted ? 0xFF - vy : vy;
 +                    int b;
-+                    if (inverted) {
-+                        // Whole-bitmap 180-degree sampling. The per-tile variant
-+                        // was tried and produced holes at the tiles the player
-+                        // had walked (the blueprint at a mirrored TILE is a
-+                        // different room's wall): the dumped image showed the
-+                        // corridor's middle row empty. This variant reproduces
-+                        // the in-game map's shapes.
-+                        btx = 0xFF - btx;
-+                        bty = 0xFF - bty;
-+                    }
++                    // Whole-bitmap 180-degree sampling using the *destination*
++                    // page texel: with the -1 reveal window overhang, source
++                    // and destination must share vx/vy or the pattern shifts
++                    // one texel the opposite way and borders split.
 +                    b = g_BmpCastleMap[bty * 128 + btx / 2];
 +                    int bp = (btx & 1) ? (b >> 4) : (b & 15);
 +                    if (full) {
@@ -313,14 +307,27 @@ index b0be435..d56efa6 100644
 +            for (r = 0; r < 4; r++) {
 +                t[r] = &page[(y * 4 + r) * 256 + x * 4];
 +            }
-+            // horizontal px -> texel: borders keep 1px
++            // horizontal px -> texel: borders keep 1px. Check the whole
++            // last column/row, not just one corner: an isolated corner
++            // border elsewhere in the tile must not be duplicated into a
++            // 2x2 square.
 +            int hmap[5] = {0, 1, 2, 3, 3};
 +            int vmap[5] = {0, 1, 2, 3, 3};
-+            if (t[0][3] == 13 || t[0][3] == 14) {
++            int right_border = 0;
++            int bottom_border = 0;
++            for (r = 0; r < 4; r++) {
++                if (t[r][3] == 13 || t[r][3] == 14) {
++                    right_border = 1;
++                }
++                if (t[3][r] == 13 || t[3][r] == 14) {
++                    bottom_border = 1;
++                }
++            }
++            if (right_border) {
 +                hmap[3] = 2;
 +                hmap[4] = 3;
 +            }
-+            if (t[3][0] == 13 || t[3][0] == 14) {
++            if (bottom_border) {
 +                vmap[3] = 2;
 +                vmap[4] = 3;
 +            }

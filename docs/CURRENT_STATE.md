@@ -260,6 +260,21 @@ and PSP Maria). Supersedes `1bdbe5d2d486` (69 patches/20 psyz),
 `a17bd55fa7d1` (60 patches), `e7249e1fa2e4` (58 patches), `31325da5eb14`
 (57) and `503a04c35d9e` (56).
 
+**Pending hardware test:** `dist/SOTN3DSGPU-v15-MapInvCorner.3dsx`, md5
+`40e2bfc644f64db7dec5acf184970480` (69 SOTN / 20 psyz patches, patch `0039` updated). Fixes the
+inverted-castle bottom minimap 1-page-texel right/down offset by applying the
+missing reveal-window `-1` texel overhang for the inverted castle (with
+negative-coordinate bounds guard, with blueprint sampling using the
+destination page texel `0xFF - vx/vy`; the first attempt shifted only the
+destination window and made the split worse). Screenshot diff against
+pixel-perfect in-game map showed the custom page missing top/left borders and
+spilling bottom/right borders; this change makes the page approach retail's
+2559/2560 texel match. Also fixes the 2x2 corner squares: the 4->5 border-aware scaler
+now checks the whole last column/row for border texels instead of only one
+corner, so an isolated border pixel at a room corner stays 1px. Awaiting
+hardware confirmation and marker alignment check. Stable remains
+`3c673e1fd8b102314139700082b5ff9a`.
+
 **Fixed & hardware-verified in the 2026-12-18/22 arc:**
 - **Red-door glow animation** (renderer-only; no SOTN/psyz patch change):
   the closed door's `animSet=7` glow parts use `tpage=0x1F`, and the old
@@ -566,8 +581,14 @@ semi-transparency work — no longer open.
   reverted (`51aed03`); test artifact removed. Remaining gap is small during
   a brief death effect and not worth riskier changes; revisit only if it
   becomes a priority.
-- **Minor inherited issues**: inverted-castle minimap ~1 px outline; rare XA
-  music micro-stutters / occasional early loop after 2-3 passes
-  (`docs/C3D_XA_LOOP_KNOWN_ISSUE.md`); free memory low (~1.5 MB).
+- **Inverted-castle minimap 1-texel offset — FIXED in test build, awaiting
+  hardware**: user screenshots of the 1:1 in-game map vs the custom map
+  showed the custom reveal page missing top/left borders and spilling
+  bottom/right borders (the inverted reveal window must overhang `-1,-1`
+  instead of `0,0`). Patch `0039` updated; see
+  `docs/BOTTOM_SCREEN_MAP.md` (2026-12-22 section).
+- **Minor inherited issues**: rare XA music micro-stutters / occasional early
+  loop after 2-3 passes (`docs/C3D_XA_LOOP_KNOWN_ISSUE.md`); free memory low
+  (~1.5 MB).
 - **Packaging**: `.cia` broken (`.3dsx` is the working dev path); Konami FMV
   stub accepted.

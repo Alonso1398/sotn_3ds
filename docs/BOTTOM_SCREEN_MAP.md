@@ -1425,3 +1425,53 @@ User-reported map polish:
 - Regenerated patch `0039-bottom-screen-map-hook.patch`.
 - Hardware-confirmed on `MapPolish3` and promoted to stable
   `282d7638b5532016fd8362506f205bd7` (66 SOTN patches, 19 psyz patches).
+
+
+## 2026-12-22: inverted-castle 1-texel offset settled from pixel-perfect screenshots
+
+With hardware screenshots of the pixel-perfect in-game map (top) and the
+custom bottom map, the remaining offset was measured instead of guessed:
+
+- top map is the retail 256x256 page at **4 px/tile**; bottom custom map is
+  **5 px/tile**; after 5/4 scaling the room shapes align.
+- Comparing reconstructed 4x4 page texels from the bottom screenshot against
+  the top page at tile-grid origin `(71,-20)` showed the current builder's
+  content is **+1 page texel right and +1 page texel down inside the reveal
+  window**: the custom map is missing the top/left border row/column and
+  spills an extra bottom/right border into the next tile.
+- This matches the earlier offline finding against retail's painted page:
+  inverted-castle reveal window needs the `-1,-1` overhang (`ox = x*4 - 1,
+  oy = y*4 - 1`, blueprint still sampled with whole-bitmap `0xFF` mirror) to
+  match retail at 2559/2560 texels; current `+0` matched only ~2459/2560.
+
+Fix in `Sotn3dsMapBuild()` (`src/dra/5087C.c`, patch `0039`):
+
+```c
+int ox = x * 4 - (inverted ? 1 : 0);
+int oy = y * 4 - (inverted ? 1 : 0);
+...
+int btx = inverted ? 0xFF - vx : vx;
+int bty = inverted ? 0xFF - vy : vy;
+...
+if ((unsigned)vy > 255) continue;
+...
+if ((unsigned)vx > 255) continue;
+```
+
+The bounds checks are required because tile row/column 0 now writes to
+`-1` in the inverted castle. The blueprint sample must use the **destination**
+texel (`vx/vy`) with the 0xFF mirror; shifting only the window origin left the
+source one texel out of step and doubled the split (seen in Azahar).
+The marker stays on the tile grid; this fixes the page content itself, not a
+whole-image nudge.
+
+Follow-up corner fix (2026-12-22): after the window/source fix the map was
+near-perfect but isolated room-corner border texels became 2x2 squares. The
+4->5 border-aware scaler checked only `t[0][3]` / `t[3][0]`; it now checks the
+whole last column / last row for border indices 13/14, so isolated corner
+pixels stay 1px.
+
+Test artifact: `dist/SOTN3DSGPU-v15-MapInvCorner.3dsx`, md5
+`40e2bfc644f64db7dec5acf184970480` (69 SOTN / 20 psyz patches). Stable remains
+`dist/SOTN3DSGPU.3dsx` md5 `3c673e1fd8b102314139700082b5ff9a`.
+Hardware confirmation pending.
