@@ -225,6 +225,15 @@ Hardware confirmation (2026-12-21, stable `ff819984a3e8`):
 - no regression reported to HUD duplicates / warg death / giant warg.
 - CD-room / area transition visual check remains a watch item on stable.
 
+## Related: prologue Dracula stage-dematerialize background tiles
+
+`EntityDematerializeStageBg` (`src/st/st0/3D8F0.c`) uses the same
+offscreen-framebuffer-capture family: it copies the display framebuffer into
+VRAM `(0x300,0)` (page `0x10C`) using an offscreen `DRAWENV` with clip X
+`0x300`, then samples page `0x10C` as 15x15 shattering tiles. The X-disjoint
+offscreen area was missed by the Y-only offscreen check and framebuffer-page
+sampling read stale `vram[]`; see `docs/DEMATERIALIZE_BG_RESEARCH.md`.
+
 ## Related: CD-room / area transition image corruption
 
 Likely the **same framebuffer `MoveImage` family** as Summon Spirit/death:

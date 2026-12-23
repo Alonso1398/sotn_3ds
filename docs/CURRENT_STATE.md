@@ -496,6 +496,19 @@ semi-transparency work — no longer open.
   work (confirmed by user).
 
 **Open issues (next work):**
+- **Prologue Dracula second-form background shatter tiles corrupted —
+  FIXED in test build, awaiting hardware** (renderer-only; no patch change):
+  `EntityDematerializeStageBg` (`st0/3D8F0.c`) copies the framebuffer into
+  offscreen VRAM `(0x300,0)` via `tpage 0x100/0x104`, then draws 15x15 quads
+  from page `0x10C`. C3D only checked Y for offscreen areas (so `(0x300,0)`
+  was not treated as offscreen) and its CPU offscreen rasterizer sampled
+  stale `vram[]` instead of the display framebuffer. Test build
+  `dist/SOTN3DSGPU-v15-DematerializeBgFix.3dsx` md5
+  `04b6a0f75e3b0f59a448e6f20e662bf2` adds X/Y offscreen detection and queues
+  axis-aligned 1:1 framebuffer-source offscreen captures through the
+  previous-presented-frame capture path (same family as wolf/offscreen and
+  transition MoveImage captures). Details:
+  `docs/DEMATERIALIZE_BG_RESEARCH.md`.
 - **Intermittent full-system freeze: inverted Black Marble Gallery (RNO0)
   <-> Reverse Castle Center (RCEN)** (hardware report 2026-12-22 on stable
   `5893861dcf75`, playing Maria): direct transition from a save near the

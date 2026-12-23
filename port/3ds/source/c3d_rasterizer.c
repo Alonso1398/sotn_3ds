@@ -226,7 +226,7 @@ static int area_x0, area_y0 = 0, area_x1 = VRAM_W - 1, area_y1 = VRAM_H - 1;
 // DR_ENVs (afterimage scratch at 512,448, warg/hide at y=256, ...) are wholly
 // outside the visible stage lines and must not become the viewport: that
 // mapped their offscreen clear/sprites onto the top-left of the screen.
-static int base_area_y0, base_area_y1, base_area_valid, base_area_pending = 1;
+static int base_area_x0, base_area_x1, base_area_y0, base_area_y1, base_area_valid, base_area_pending = 1;
 static u16 cur_tpage;
 static unsigned grid_source = 1, grid_target = 1;
 static int mask_set, mask_preserve;
@@ -252,9 +252,10 @@ static PrevFrameMap prev_frame_map;
 // the previous GPU frame may still be in flight) and executed at the next
 // present, after C3D_FrameBegin guarantees the GPU finished writing the last
 // frame and before our clear overwrites it.
-#define MAX_FB_CAPTURES 8
+#define MAX_FB_CAPTURES 16
 typedef struct {
     int sx, sy, w, h, dx, dy;
+    int shade, r, g, b; // shade=1: apply PS1 vertex colour modulation
 } FbCapture;
 static FbCapture fb_captures[MAX_FB_CAPTURES];
 static int fb_capture_count;
@@ -1369,6 +1370,8 @@ static void C3D_SetAreaEnd(int x, int y) {
     area_x1 = x;
     area_y1 = y;
     if (base_area_pending) {
+        base_area_x0 = area_x0;
+        base_area_x1 = area_x1;
         base_area_y0 = area_y0;
         base_area_y1 = area_y1;
         base_area_valid = 1;
@@ -1637,6 +1640,7 @@ static void C3D_MoveImage(PS1_RECT* rect, unsigned int x, unsigned int y) {
         FbCapture* c = &fb_captures[fb_capture_count++];
         c->sx = sx; c->sy = sy; c->w = w; c->h = h;
         c->dx = dx; c->dy = dy;
+        c->shade = 0; c->r = c->g = c->b = 0;
         return;
     }
     for (int row = 0; row < h; row++)
@@ -1714,12 +1718,17 @@ static void C3D_ProcessFbCaptures(void) {
                     int tx = mx >> 3, ty = my >> 3;
                     int px = mx & 7, py = my & 7;
                     int off = fb_morton3(px, py);
-                    u32 v = fb[(ty * tiles_per_row + tx) * 64 + off];
-                    int r = (v >> 24) & 0xff;
-                    int g = (v >> 16) & 0xff;
-                    int b = (v >> 8) & 0xff;
-                    color = (u16)((r >> 3) | ((g >> 3) << 5) |
-                                  ((b >> 3) << 10) | 0x8000);
+                    u32 p = fb[(ty * tiles_per_row + tx) * 64 + off];
+                    int r = (p >> 24) & 0xff;
+                    int g = (p >> 16) & 0xff;
+                    int b = (p >> 8) & 0xff;
+                    int r5 = r >> 3, g5 = g >> 3, b5 = b >> 3;
+                    if (c->shade) {
+                        r5 = CLAMP((r5 * c->r) >> 7, 0, 31);
+                        g5 = CLAMP((g5 * c->g) >> 7, 0, 31);
+                        b5 = CLAMP((b5 * c->b) >> 7, 0, 31);
+                    }
+                    color = (u16)(r5 | (g5 << 5) | (b5 << 10) | 0x8000);
                 }
                 vram[(c->dy + row) * VRAM_W + c->dx + col] = color;
             }
@@ -1760,7 +1769,8 @@ void Sotn3dsRegisterTilemapDepth(int first, int last, int depth_slot) {
 // available as textures. They must NOT be added to the visible GPU scene.
 static int offscreen_area_active(void) {
     return base_area_valid &&
-           (area_y1 < base_area_y0 || area_y0 > base_area_y1);
+           (area_x1 < base_area_x0 || area_x0 > base_area_x1 ||
+            area_y1 < base_area_y0 || area_y0 > base_area_y1);
 }
 
 static int off_dirty_valid;
@@ -2126,6 +2136,81 @@ static int off_raster_axis_quad(const SwVertex* v, int textured, int raw,
     return 1;
 }
 
+// Some game effects copy the PS1 display framebuffer into an offscreen VRAM
+// scratch page by drawing a raw 1:1 quad sampling tpage 0x100/0x104 with a
+// temporary DRAWENV (e.g. prologue Dracula's stage-dematerialize tiles draw
+// the screen into (0x300,0), then 15x15 quads sample page 0x10C). On C3D the
+// framebuffer is not in vram[], so route such captures through the same
+// previous-presented-frame capture queue used by MoveImage.
+static int off_queue_fb_capture(const SwVertex* v, u16 tpage, int raw,
+                                int semi, int gouraud) {
+    if (!prev_frame_map.valid || !top || !top->frameBuf.colorBuf) return 0;
+    if (semi || grid_source != grid_target) return 0;
+    int depth = (tpage >> 7) & 3;
+    int page_x = (tpage & 0xf) * 64;
+    int page_y = ((tpage >> 4) & 1) * 256;
+    if (depth != 2 || page_y != 0 || (page_x != 0 && page_x != 256))
+        return 0;
+    if (!raw) {
+        // Only flat-coloured shading is supported here (gouraud fallback).
+        if (gouraud && (v[0].r != v[1].r || v[0].r != v[2].r ||
+                        v[0].r != v[3].r || v[0].g != v[1].g ||
+                        v[0].g != v[2].g || v[0].g != v[3].g ||
+                        v[0].b != v[1].b || v[0].b != v[2].b ||
+                        v[0].b != v[3].b))
+            return 0;
+    }
+    int min_x = v[0].x, max_x = v[0].x;
+    int min_y = v[0].y, max_y = v[0].y;
+    int min_u = v[0].u, max_u = v[0].u;
+    int min_v = v[0].v, max_v = v[0].v;
+    for (int i = 1; i < 4; i++) {
+        if (v[i].x < min_x) min_x = v[i].x;
+        if (v[i].x > max_x) max_x = v[i].x;
+        if (v[i].y < min_y) min_y = v[i].y;
+        if (v[i].y > max_y) max_y = v[i].y;
+        if (v[i].u < min_u) min_u = v[i].u;
+        if (v[i].u > max_u) max_u = v[i].u;
+        if (v[i].v < min_v) min_v = v[i].v;
+        if (v[i].v > max_v) max_v = v[i].v;
+    }
+    int w = max_x - min_x + 1;
+    int h = max_y - min_y + 1;
+    if (w <= 0 || h <= 0 || w > 256 || h > 256) return 0;
+    if (max_u - min_u + 1 != w || max_v - min_v + 1 != h) return 0;
+    // Require the quad to map corners without rotation/flip.
+    for (int i = 0; i < 4; i++) {
+        if ((v[i].x != min_x && v[i].x != max_x) ||
+            (v[i].y != min_y && v[i].y != max_y))
+            return 0;
+        int eu = v[i].x == min_x ? min_u : max_u;
+        int ev = v[i].y == min_y ? min_v : max_v;
+        if (v[i].u != eu || v[i].v != ev) return 0;
+    }
+    int x0 = min_x < area_x0 ? area_x0 : min_x;
+    int x1 = max_x > area_x1 ? area_x1 : max_x;
+    int y0 = min_y < area_y0 ? area_y0 : min_y;
+    int y1 = max_y > area_y1 ? area_y1 : max_y;
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 >= VRAM_W) x1 = VRAM_W - 1;
+    if (y1 >= VRAM_H) y1 = VRAM_H - 1;
+    if (x0 > x1 || y0 > y1) return 0;
+    if (fb_capture_count >= MAX_FB_CAPTURES) return 0;
+    FbCapture* c = &fb_captures[fb_capture_count++];
+    c->sx = page_x + min_u + (x0 - min_x);
+    c->sy = min_v + (y0 - min_y);
+    c->w = x1 - x0 + 1;
+    c->h = y1 - y0 + 1;
+    c->dx = x0;
+    c->dy = y0;
+    c->shade = raw ? 0 : 1;
+    c->r = v[0].r;
+    c->g = v[0].g;
+    c->b = v[0].b;
+    return 1;
+}
+
 static void off_raster_poly(const SwVertex* v, int count, int textured,
                             int raw, int semi, int gouraud, u16 tpage,
                             u16 clut) {
@@ -2240,7 +2325,9 @@ static void off_raster_sprite(SwVertex origin, int w, int src_w, int h, int u,
 
 static int bounds_intersects_area(int min_x, int min_y, int max_x,
                                   int max_y) {
-    if (base_area_valid && (area_y1 < base_area_y0 ||
+    if (base_area_valid && (area_x1 < base_area_x0 ||
+                            area_x0 > base_area_x1 ||
+                            area_y1 < base_area_y0 ||
                             area_y0 > base_area_y1)) {
         return 0; // temporary offscreen draw area (scratch/hidden)
     }
@@ -2310,6 +2397,10 @@ static int C3D_PushPrimImpl(u_long* words, int max_len) {
             if (v[i].y > max_y) max_y = v[i].y;
         }
         if (offscreen_area_active()) {
+            if (count == 4 && textured &&
+                off_queue_fb_capture(v, tpage, raw, semi, gouraud)) {
+                return at;
+            }
             off_raster_poly(v, count, textured, raw, semi, gouraud, tpage,
                             clut);
             off_mark_dirty();
