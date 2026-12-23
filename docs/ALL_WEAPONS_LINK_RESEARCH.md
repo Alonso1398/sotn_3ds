@@ -63,9 +63,10 @@ stale-module-table class as the old unlinked JP-familiar bug.
 
 ## Test build
 
-`dist/SOTN3DSGPU-v15-AllWeapons2.3dsx`
-md5 `d9ad2bb88bf61be0e67e9b218daa517e`
-(supersedes `AllWeapons` md5 `e3be0af0d50c6f50480ae1a8a86514c2`).
+`dist/SOTN3DSGPU-v15-AllWeapons3.3dsx`
+md5 `5bc11e06e5d464ef1ecf58d4d06adb69`
+(supersedes `AllWeapons2` md5 `d9ad2bb88bf61be0e67e9b218daa517e`, `AllWeapons`
+md5 `e3be0af0d50c6f50480ae1a8a86514c2`).
 
 Hardware checks:
 1. Equip Pot Roast after using Monster Vial 1/2: should eat/heal as food, not
@@ -121,3 +122,26 @@ should work with the modded disc; verify in the new test build.
 
 Patch series is now **79** SOTN patches (+ 20 psyz); stable remains
 `04b6a0f75e3b` on the prior 77-patch build.
+
+
+## Update 2026-12-23: Saturn third hand (Holder, L2) crash
+
+`crash_dump_00000012` is a data abort at `MOD_HOLDER_CALLS()` reading
+`MOD_HOLDER_TBL` at PS1 address `0x8016FFF0` (`FAR 0x8016fff0`,
+`r2 = 0x484F4C44` "HOLD"). On PS1 the Saturn third-hand ("Holder") code is
+compiled into `ARC_F2.BIN` after Alucard's sprites and called through that
+fixed RAM table; on the static 3DS build the address is unmapped, so pressing
+L2 with a holder item crashed.
+
+Fix (patch `0086` + port CMake):
+- compile `mods/sotn-ultimate/src/items/holder_code.c` directly into the 3DS
+  target (it is already self-contained DRA code);
+- under `SOTN3DS`, `mod_holder.h` calls `ModHolderUseCode()` /
+  `EntityModHolderFoodCode()` directly instead of reading the PS1 table.
+No behavior change on PS1/PC; the Saturn Holder use/food path is unchanged.
+
+The Toadstool "delay before hurting" was checked: `w_021.c` step 1 catches
+the food, sets `timer = 12`, `step = 4`, and step 4 applies
+`hitParams = 0x81` only after those 12 frames (also `padSim = PAD_DOWN`,
+`demo_timer = 20` stun). The Saturn `holder_code.c` uses the same 12-frame
+timer. This is the retail food-eaten/stun timing, not a port regression.

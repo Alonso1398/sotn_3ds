@@ -132,6 +132,10 @@ add_executable(sotn3ds-game
     # The Richter/Maria pause menu's drawing (see charmenu_native.c): compiled
     # in because the mod ships it as a PS1 overlay only to save PS1 RAM.
     "${UPSTREAM_DIR}/mods/sotn-ultimate/src/menu/charmenu.c"
+    # Saturn third-hand ("Holder") use/food code: on PS1 it rides in
+    # ARC_F2.BIN and is reached through MOD_HOLDER_TBL; 3DS links it directly
+    # (patch 0086 avoids dereferencing the PS1 RAM table address).
+    "${UPSTREAM_DIR}/mods/sotn-ultimate/src/items/holder_code.c"
     source/cdtrace.c
     source/text12.c
     ${GAME_SOURCE_FILES_WEAPONS}
