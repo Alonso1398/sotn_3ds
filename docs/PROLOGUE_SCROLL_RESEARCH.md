@@ -51,9 +51,9 @@ Azahar with temporary `prologue=1` hook (removed before test artifact):
 - text/palette is now white/gray (correct prologue palette), not dark red;
   runs at 60 fps.
 
-Test artifact: `dist/SOTN3DSGPU-v15-PrologueFix.3dsx`, md5
+Promoted from `dist/SOTN3DSGPU-v15-PrologueFix.3dsx`, md5
 `5893861dcf75c39151721cde479a29cb` (77 SOTN / 20 psyz patches; includes
 ending fixes `0076`-`0081` already promoted to stable `dfbd51f8d4a5` plus
-prologue `0082`/`0083`). Stable remains
-`dist/SOTN3DSGPU.3dsx` md5 `dfbd51f8d4a50706edcd10494bb0b564`.
-Hardware confirmation pending.
+prologue `0082`/`0083`). User hardware-confirmed: the prologue scroll looks
+perfect. Test artifact removed; stable now
+`dist/SOTN3DSGPU.3dsx` md5 `5893861dcf75c39151721cde479a29cb`.

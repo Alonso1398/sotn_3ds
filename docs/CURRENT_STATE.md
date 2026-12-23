@@ -222,10 +222,14 @@ stable.
 ### 2026-12-18 — issue register refresh (read this first for open work)
 
 **Stable (2026-12-22):** `dist/SOTN3DSGPU.3dsx` =
-`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`dfbd51f8d4a5`** (75 sotn patches,
-20 psyz patches; promoted from `SOTN3DSGPU-v15-EndingFix3.3dsx`);
-hardware-confirmed Maria/non-Alucard post-Shaft ending completes from the
-cliff scene through the credits with real credit text (patches `0076`-`0081`:
+`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`5893861dcf75`** (77 sotn patches,
+20 psyz patches; promoted from `SOTN3DSGPU-v15-PrologueFix.3dsx`);
+hardware-confirmed post-Dracula prologue scroll now shows correct white/gray
+rolling text (patches `0082`/`0083`: ASCII glyph mapping in `func_801B11E8`,
+and F_PROLO0/SIM_11 loading the real file buffer+palette instead of the
+zeroed SIM_CHR0 stub) + hardware-confirmed Maria/non-Alucard post-Shaft
+ending completes from the cliff scene through the credits with real credit
+text (patches `0076`-`0081`:
 F_END.BIN sim files 14..17, SEL cutscene prim count/crash, local RECT crash
 `crash_dump_00000010`, SEL ending PS1 pointer/portrait mapping, credits ASCII
 glyph mapping; also fixes Alucard endings) + inverted-castle bottom minimap
@@ -258,7 +262,8 @@ bottom-map teleport amber/opened-secret passages + LIB Lesser Demon projectile
 crash fix + Alucard walking black-square/warg-death/Olrox-NO2 + white-squares
 fix without performance loss + RNO3/GDN/RGDN/PRS/RPRS/RARE and boss overlays
 BO1/RBO0/RBO3/RBO4; includes all previous stable lineage through JP familiars
-and PSP Maria). Supersedes `40e2bfc644f6` (69 patches/20 psyz),
+and PSP Maria). Supersedes `dfbd51f8d4a5` (75 patches/20 psyz),
+`40e2bfc644f6` (69 patches/20 psyz),
 `3c673e1fd8b1` (69 patches/20 psyz),
 `1bdbe5d2d486` (69 patches/20 psyz),
 `8f630b3466e2` (69 patches/19 psyz),
@@ -271,17 +276,14 @@ and PSP Maria). Supersedes `40e2bfc644f6` (69 patches/20 psyz),
 `a17bd55fa7d1` (60 patches), `e7249e1fa2e4` (58 patches), `31325da5eb14`
 (57) and `503a04c35d9e` (56).
 
-**Pending hardware test:** `dist/SOTN3DSGPU-v15-PrologueFix.3dsx`, md5
-`5893861dcf75c39151721cde479a29cb` (77 SOTN / 20 psyz patches; patches
-`0082`/`0083` on top of stable). Fixes the post-Dracula prologue scroll:
-`???` text via `func_801B11E8` ASCII glyph mapping (`0082`) and wrong
-dark-red colors via F_PROLO0/SIM_11 loading the real file buffer+palette
-(`0083`). Azahar prologue=1 test shows correct white/gray rolling text at
-60 fps; awaiting hardware confirmation. Details:
-`docs/PROLOGUE_SCROLL_RESEARCH.md`. Stable remains
-`dfbd51f8d4a50706edcd10494bb0b564`.
-
 **Fixed & hardware-verified in the 2026-12-18/22 arc:**
+- **Post-Dracula prologue scroll text/colors** (patches `0082`/`0083`,
+  promoted to `5893861dcf75`): `func_801B11E8`'s PC stub forced every glyph
+  to `'A'` (`?` via text12); now maps raw ASCII to `0x8700|ch`. And
+  `LoadFilePc` had no `SIM_11` case, so F_PROLO0.BIN read the zeroed SIM_CHR0
+  buffer and lost the prologue palette (dark-red wrong colors); SIM_11 now
+  loads the actual file tileset/palette. User hardware-confirmed the scroll
+  looks perfect. Details: `docs/PROLOGUE_SCROLL_RESEARCH.md`.
 - **Maria/non-Alucard ending flow + credits text** (patches `0076`-`0081`;
   promoted to `dfbd51f8d4a5`): fixed dark screen after Shaft (missing
   F_END.BIN sim files 14..17), hardware crash `crash_dump_00000009` (SEL
@@ -590,12 +592,6 @@ semi-transparency work — no longer open.
   side-by-side hardware reference and check other `NormalColorCol` users
   (stage-name 3D, castle-door silhouettes, armor lord) before changing shared
   GTE color math further. See `docs/FROZEN_SHADE_RESEARCH.md`.
-- **Post-Dracula prologue scroll colors/text — FIXED in test build, awaiting
-  hardware** (patches `0082`/`0083`): glyphs were `?` (`func_801B11E8` PC
-  stub forcing `'A'`), and colors were wrong because `LoadFilePc` missed
-  `SIM_11` for F_PROLO0.BIN, reading the zeroed `SIM_CHR0` instead and losing
-  the prologue palette. Azahar now shows white/gray rolling text; see
-  `docs/PROLOGUE_SCROLL_RESEARCH.md`.
 - **Hell Garden (mod stage) 3D tile movement inconsistency** (hardware
   report 2026-12-20 on `15e5c9d8e8d7`): in the mod-added Hell Garden, some
   background tiles still move at different 3D-slider rates within what looks
