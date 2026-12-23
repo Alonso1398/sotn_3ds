@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Generated static hand-0 build of weapon overlay w_031.
+#define WEAPON0
+#define D_DD000_8017A704 W_031_D_DD000_8017A704
+#define D_DD000_8017A7A4 W_031_D_DD000_8017A7A4
+#define D_DD000_8017A7B8 W_031_D_DD000_8017A7B8
+#define D_DD000_8017A7C8 W_031_D_DD000_8017A7C8
+#define D_DD000_8017A7D4 W_031_D_DD000_8017A7D4
+#define D_DD000_8017A7DC W_031_D_DD000_8017A7DC
+#define D_DD000_8017A7F0 W_031_D_DD000_8017A7F0
+#define D_DD000_8017A804 W_031_D_DD000_8017A804
+#define D_DD000_8017A818 W_031_D_DD000_8017A818
+#define D_DD000_8017A828 W_031_D_DD000_8017A828
+#define D_DD000_8017A838 W_031_D_DD000_8017A838
+#define D_DD000_8017A848 W_031_D_DD000_8017A848
+#define D_DD000_8017A8B4 W_031_D_DD000_8017A8B4
+#define D_DD000_8017A8D0 W_031_D_DD000_8017A8D0
+#define D_DD000_8017A8EC W_031_D_DD000_8017A8EC
+#define g_WeaponCluts W0_031_g_WeaponCluts
+#define g_HandId W0_031_g_HandId
+#define Psyz_ModuleStart W0_031_Psyz_ModuleStart
+#define Psyz_ModuleStop W0_031_Psyz_ModuleStop
+#include "../../../../build/upstream/src/weapon/w_031.c"

@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Generated static hand-0 build of weapon overlay w_039.
+#define WEAPON0
+#define D_115000_8017AC08 W_039_D_115000_8017AC08
+#define D_115000_8017ACA8 W_039_D_115000_8017ACA8
+#define D_115000_8017ACC8 W_039_D_115000_8017ACC8
+#define D_115000_8017ACE8 W_039_D_115000_8017ACE8
+#define D_115000_8017AD08 W_039_D_115000_8017AD08
+#define D_115000_8017AD24 W_039_D_115000_8017AD24
+#define D_115000_8017AD40 W_039_D_115000_8017AD40
+#define D_115000_8017AD5C W_039_D_115000_8017AD5C
+#define D_115000_8017ADA4 W_039_D_115000_8017ADA4
+#define D_115000_8017ADC0 W_039_D_115000_8017ADC0
+#define g_WeaponCluts W0_039_g_WeaponCluts
+#define g_HandId W0_039_g_HandId
+#define D_115000_8017BA28 W0_039_D_115000_8017BA28
+#define D_115000_8017BA2C W0_039_D_115000_8017BA2C
+#define D_115000_8017BA6C W0_039_D_115000_8017BA6C
+#define Psyz_ModuleStart W0_039_Psyz_ModuleStart
+#define Psyz_ModuleStop W0_039_Psyz_ModuleStop
+#include "../../../../build/upstream/src/weapon/w_039.c"

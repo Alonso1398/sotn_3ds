@@ -511,6 +511,17 @@ semi-transparency work — no longer open.
   work (confirmed by user).
 
 **Open issues (next work):**
+- **Most Alucard throwable/food items broken or behaving as previous weapon —
+  FIXED in test build, awaiting hardware** (e.g. Pot Roast after Monster Vial
+  acts as a glitched summon vial; only Monster Vial 1/2 worked): the 3DS
+  static target only linked 17 of 59 weapon overlays, so opening a missing
+  `w<hand>_<id>` module left the previous weapon's function table in
+  `D_8017A000/D_8017D000` (same stale-module class as the old JP-familiar
+  bug). Test build `dist/SOTN3DSGPU-v15-AllWeapons.3dsx` md5
+  `e3be0af0d50c6f50480ae1a8a86514c2` links all 59 IDs for both hands and
+  converts the missing weapon data from `asm/us/weapon/data/w_XXX.data.s`
+  into C (`port/3ds/source/weapons/data/`), plus hand-specific BSS/globals.
+  Details: `docs/ALL_WEAPONS_LINK_RESEARCH.md`.
 - **Intermittent full-system freeze: inverted Black Marble Gallery (RNO0)
   <-> Reverse Castle Center (RCEN)** (hardware report 2026-12-22 on stable
   `5893861dcf75`, playing Maria): direct transition from a save near the

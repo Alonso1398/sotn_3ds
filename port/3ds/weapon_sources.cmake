@@ -2,37 +2,162 @@
 
 set(GAME_SOURCE_FILES_WEAPONS
     ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_000.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_002.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_007.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_008.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_010.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_012.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_034.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_035.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_037.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_040.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_041.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_043.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_045.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_046.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_050.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_051.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_052.c
     ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_000.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_001.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_001.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_002.c
     ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_002.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_003.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_003.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_004.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_004.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_005.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_005.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_006.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_006.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_007.c
     ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_007.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_008.c
     ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_008.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_009.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_009.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_010.c
     ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_010.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_011.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_011.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_012.c
     ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_012.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_013.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_013.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_014.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_014.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_015.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_015.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_016.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_016.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_017.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_017.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_018.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_018.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_019.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_019.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_020.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_020.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_021.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_021.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_022.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_022.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_023.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_023.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_024.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_024.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_025.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_025.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_026.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_026.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_027.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_027.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_028.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_028.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_029.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_029.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_030.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_030.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_031.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_031.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_032.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_032.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_033.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_033.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_034.c
     ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_034.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_035.c
     ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_035.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_036.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_036.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_037.c
     ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_037.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_038.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_038.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_039.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_039.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_040.c
     ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_040.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_041.c
     ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_041.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_042.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_042.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_043.c
     ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_043.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_044.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_044.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_045.c
     ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_045.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_046.c
     ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_046.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_047.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_047.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_048.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_048.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_049.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_049.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_050.c
     ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_050.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_051.c
     ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_051.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_052.c
     ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_052.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_053.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_053.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_054.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_054.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_055.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_055.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_056.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_056.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_057.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_057.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_058.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_058.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_001_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_003_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_004_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_005_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_006_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_009_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_011_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_013_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_014_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_015_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_016_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_017_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_018_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_019_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_020_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_021_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_022_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_023_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_024_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_025_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_026_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_027_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_028_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_029_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_030_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_031_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_032_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_033_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_036_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_038_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_039_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_042_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_047_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_048_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_049_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_053_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_054_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_055_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_056_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_057_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_058_data.c
 )

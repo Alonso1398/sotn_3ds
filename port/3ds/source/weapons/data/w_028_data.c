@@ -1,0 +1,88 @@
+// Generated from asm/us/weapon/data/w_028.data.s; do not edit.
+#include <common.h>
+
+unsigned int W_028_D_C8000_8017A804[] __attribute__((aligned(4))) = {
+    0x57170000, 0x35EE4272, 0x18C81D4B, 0x08420C85, 0x254610E2, 0x0CA95AD6, 0x19B61953, 0x739C2659,
+    0x57170000, 0x35EE4272, 0x19071D69, 0x08420C85, 0x3DEF18C3, 0x00005AD6, 0x1A3D1973, 0x6F9B271F,
+    0x6B5A0000, 0x421056B5, 0x2108318C, 0x80001084, 0x3DEF18C3, 0x00005AD6, 0x1A3D1973, 0x6F9B271F,
+    0x7C000000, 0x7C007C00, 0x7C007C00, 0x7C007C00, 0x7C007C00, 0x045F7C00, 0x7C007C00, 0x7C007C00,
+    0x94000000, 0xC440AC20, 0x9800CC60, 0x9400A820, 0xBC40A820, 0xE880D460, 0xFD60FCA0, 0xFF98FF20,
+    0x80200000, 0x94A19081, 0x802098C1, 0x90818020, 0x98C194A1, 0xA1019CE1, 0xB9A0A941, 0xB5A0CE60,
+    0x14C80000, 0x25AE1D4B, 0x10CC35F1, 0x1A3D1553, 0x0444271F, 0x490C34A9, 0x6211558E, 0x7FBB76F6,
+};
+unsigned int W_028_D_C8000_8017A8E4[] __attribute__((aligned(4))) = {
+    0x02010002, 0x00000000,
+};
+unsigned int W_028_D_C8000_8017A8EC[] __attribute__((aligned(4))) = {
+    0x04020002, 0x00000000,
+};
+unsigned int W_028_D_C8000_8017A8F4[] __attribute__((aligned(4))) = {
+    0x06030002, 0x06040002, 0x06050002, 0x06060002, 0x06070002, 0x06080002, 0x08090002, 0x020A0002,
+    0x020B0002, 0x020C0002, 0x00000000,
+};
+unsigned int W_028_D_C8000_8017A920[] __attribute__((aligned(4))) = {
+    0x020D0003, 0x0E0E0003, 0x100F0003, 0x12100003, 0x14110003, 0x16120003, 0x18130003, 0x1A140003,
+    0x1C150003, 0x1A160003, 0x18170003, 0x16180003, 0x14190003, 0x121A0003, 0x101B0003, 0x0E1C0003,
+    0x00000000,
+};
+unsigned int W_028_D_C8000_8017A964[] __attribute__((aligned(4))) = {
+    0x02240001, 0x02250001, 0x02260001, 0x02270001, 0x02280001, 0x02290001, 0x022A0001, 0x022B0001,
+    0x022C0001, 0x022D0001, 0x022E0001, 0x022F0001, 0x02300001, 0x00000000,
+};
+unsigned int W_028_D_C8000_8017A99C[] __attribute__((aligned(4))) = {
+    0x022A0001, 0x022B0001, 0x022C0001, 0x022D0001, 0x022E0001, 0x022F0001, 0x02300001, 0x00000000,
+};
+unsigned int W_028_D_C8000_8017A9BC[] __attribute__((aligned(4))) = {
+    0x02210002, 0x02220002, 0x02230002, 0x02240002, 0x02250002, 0x02260002, 0x02270002, 0x02280002,
+    0x02290002, 0x022A0002, 0x022B0002, 0x022C0002, 0x022D0002, 0x022E0002, 0x022F0002, 0x02300002,
+    0x00000000,
+};
+unsigned int W_028_D_C8000_8017AA00[] __attribute__((aligned(4))) = {
+    0x02310002, 0x02320002, 0x02330002, 0x0000FFFF,
+};
+unsigned int W_028_D_C8000_8017AA10[] __attribute__((aligned(4))) = {
+    0x04340002, 0x04350002, 0x04360002, 0x0000FFFF,
+};
+unsigned int W_028_D_C8000_8017AA20[] __attribute__((aligned(4))) = {
+    0x02330002, 0x02320002, 0x02310002, 0x0000FFFF,
+};
+unsigned int W_028_D_C8000_8017AA30[] __attribute__((aligned(4))) = {
+    0x04360002, 0x04350002, 0x04340002, 0x0000FFFF,
+};
+unsigned int W_028_D_C8000_8017AA40[] __attribute__((aligned(4))) = {
+    0x021D0004, 0x021E0004, 0x00000000,
+};
+unsigned int W_028_D_C8000_8017AA4C[] __attribute__((aligned(4))) = {
+    0x0C1F0002, 0x0C200002, 0x00000000,
+};
+unsigned int W_028_D_C8000_8017AA58[] __attribute__((aligned(4))) = {
+    0x22370003, 0x22380003, 0x22380003, 0x20380003, 0x1E380003, 0x02390003, 0x023A0003, 0x023B0003,
+    0x023C0003, 0x023D0003, 0x02010003, 0x02010003, 0x02010003, 0x02010003, 0x02010003, 0x00000000,
+};
+unsigned int W_028_D_C8000_8017AA98[] __attribute__((aligned(4))) = {
+    0x00000000, 0x0C04F90E, 0x0C040D0E, 0x0C04F9F5, 0x0C04FB01, 0x0000E1E0, 0x0C04FA16, 0x0C04FA0F,
+    0x0C04FB10, 0x0C04FC11, 0x0C04FD12, 0x0C04FE13, 0x0C04FF14, 0x0C040015, 0x0C040116, 0x0C04FB0C,
+    0x0C04FD0A, 0x0C04FF08,
+};
+unsigned int W_028_D_C8000_8017AAE0[] __attribute__((aligned(4))) = {
+    (unsigned int)&W_028_D_C8000_8017A8E4, (unsigned int)&W_028_D_C8000_8017A8EC, (unsigned int)&W_028_D_C8000_8017AA4C, (unsigned int)&W_028_D_C8000_8017AA58, (unsigned int)&W_028_D_C8000_8017AA40, (unsigned int)&W_028_D_C8000_8017A9BC, (unsigned int)&W_028_D_C8000_8017A99C, (unsigned int)&W_028_D_C8000_8017A964,
+    (unsigned int)&W_028_D_C8000_8017A920, (unsigned int)&W_028_D_C8000_8017A8F4, (unsigned int)&W_028_D_C8000_8017AA00, (unsigned int)&W_028_D_C8000_8017AA10, (unsigned int)&W_028_D_C8000_8017AA20, (unsigned int)&W_028_D_C8000_8017AA30,
+};
+unsigned short W_028_D_C8000_8017AB18[] __attribute__((aligned(4))) = {
+    0x0000,
+};
+unsigned short W_028_D_C8000_8017AB1A[] __attribute__((aligned(4))) = {
+    0x0000,
+};
+unsigned int W_028_D_C8000_8017AB1C[] __attribute__((aligned(4))) = {
+    0x00000000, 0x00000200, 0x00000400, 0x00000600, 0x00000800, 0x00000A00, 0x00000C00, 0x00000E00,
+    0x00001000, 0x00001200, 0x00001400, 0x00001600, 0x00001800, 0x00001A00, 0x00001C00, 0x00001E00,
+};
+unsigned short* W0_028_g_WeaponCluts[] __attribute__((aligned(4))) = {
+    (unsigned short*)&W_028_D_C8000_8017A804, (unsigned short*)&W_028_D_C8000_8017A804
+};
+unsigned short* W1_028_g_WeaponCluts[] __attribute__((aligned(4))) = {
+    (unsigned short*)&W_028_D_C8000_8017A804, (unsigned short*)&W_028_D_C8000_8017A804
+};
+int W0_028_g_HandId = 0;
+int W1_028_g_HandId = 1;
