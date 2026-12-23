@@ -124,3 +124,42 @@ Next: reproduce with `RNO0RCENTrace3`, pull `sdmc:/3ds/sotn/trace.log`, and
 note whether HOME responds, whether audio keeps playing, and whether the
 freeze is tied to Maria/save/room. The last marker will identify the exact
 phase (overlay start, engine init sub-step, render/VSync, audio, or SD).
+
+
+## 2026-12-23 Trace3 reproduction log
+
+`dumps/trace.log` from `RNO0RCENTrace3` (`e8bd23f4365e`) shows the full
+transition completing cleanly both ways until the final RCEN entry:
+
+- `RNO0` boot/load (`stage=20`, `tele=16`, Maria `p=2`) initializes fully.
+- `RNO0 -> RCEN` (`stage=28`, `tele=5`): all `Play_*` steps, stage PRG/overlay
+  (`rno0` closed, `rcen` opened/started), `Play_Init`, and every
+  `ENGINE_INIT` checkpoint through `ENGINE_INIT done stage=28` complete.
+- The next frame logs `PLAY gs=3 stage=28 eng=1 tele=5 d98=0 p=2`
+  (`Play_Default` / `Engine_Normal` entry), then the log stops: no `HB`, no
+  `PRESENT`, no crash dump. So the freeze is on the first `Engine_Normal`
+  frame (or in the render/present/update phases of that frame), after RCEN
+  engine init has finished.
+- Note: `ENGINE_INIT stage_now=20 room=ffffffff` on RNO0 shows
+  `D_801375BC.def` is not yet valid right after `func_800F16D0()` there; the
+  trace now only reports it through a null guard.
+
+### Trace build 4
+
+`dist/SOTN3DSGPU-v15-RNO0RCENTrace4.3dsx` (md5
+`fb06c3adfaad5b54a259b4c7e111d028`) adds per-frame phase markers while in
+RCEN (`STAGE_RCEN`) and around `Engine_Normal`:
+- `DEF pre DemoUpdate / pre RunMainEngine / post RunMainEngine`
+- `EN enter`, `EN post_2014`, `EN pre/post_hit`, `EN pre/post_player`,
+  `EN pre/post_update`, `EN pre/post_2860`, `EN pre/post_mapcheck`,
+  `EN pre/post_entloop`, `EN pre/post_camshake`, `EN post_fade2`,
+  `EN post_hud`, `EN post_414c`, `EN pre/post_musicresume`, `EN end`
+- `MAIN pre/post UpdateCd`, `MAIN pre/post DrawSync`,
+  `MAIN pre/post LoadPendingGfx`, plus the existing UpdateGame/render/VSync/
+  DrawOTag phase markers extended to all RCEN gameplay frames.
+
+Instrumentation was reverted after build; source tree is clean and
+`verify_patches.sh` PARITY OK (80/20), stable artifact untouched.
+
+Next: reproduce with Trace4 and pull `sdmc:/3ds/sotn/trace.log`. The last
+marker should isolate the exact call inside the first RCEN gameplay frame.
