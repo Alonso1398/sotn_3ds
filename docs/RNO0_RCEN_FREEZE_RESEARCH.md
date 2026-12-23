@@ -163,3 +163,38 @@ Instrumentation was reverted after build; source tree is clean and
 
 Next: reproduce with Trace4 and pull `sdmc:/3ds/sotn/trace.log`. The last
 marker should isolate the exact call inside the first RCEN gameplay frame.
+
+
+## 2026-12-23 Trace4 reproduction log
+
+`dumps/trace.log` from `RNO0RCENTrace4` (`fb06c3adfaad`) shows the first
+several RCEN gameplay frames completing entirely:
+
+- `ENGINE_INIT done stage=28` followed by full `Engine_Normal` phases
+  (`EN enter` through `EN end`, `DEF post RunMainEngine`).
+- Full `MainGame` phase sequence each frame: render, `UpdateCd`, `VSync` /
+  `DrawSync`, `LoadPendingGfx`, `DrawOTag`.
+- Three complete post-init frames are logged; the last line is
+  `MAIN post DrawOTag` (stage 28, gs=3, eng=1). No next
+  `MAIN pre UpdateGame` / `HB` / `PRESENT` follows, and no crash dump.
+- So the hang happens after `DrawOTag` returns, before the next loop
+  iteration: likely inside `func_800EA7CC()` (palette updates),
+  `func_801361F8()` (sound/CD command update), the `CdInit/MuteSound` check,
+  or the MainGame tail. It is not in engine/entity/render/DrawOTag.
+
+### Trace build 5
+
+`dist/SOTN3DSGPU-v15-RNO0RCENTrace5.3dsx` (md5
+`c040c14f8bda53b074e51c6ff758ae91`) adds:
+- `MAIN pre/post EA7CC`, `MAIN pre/post 1361F8`, `MAIN pre/post CdCheck`
+  (with `func_80131F28()` value), `MAIN CdInit[/done]`, `MAIN loop_end`.
+- Inside `func_801361F8`: `SND pre_010`, `pre_ExecSfx`, `pre_35D8C`,
+  `pre_ExecSoundCommands`, `pre_33FCC`, `pre_ExecCdSoundCommands`,
+  `pre_SpuSetKey`, `post_SpuSetKey`, `pre_31FCC`, `pre_SetCdVolume`,
+  `SND done`.
+
+Instrumentation reverted after build; source clean, `verify_patches.sh`
+PARITY OK (80/20), stable artifact untouched.
+
+Next: reproduce with Trace5; the last marker will be one of those calls (or
+the exact audio subcall inside `func_801361F8`).
