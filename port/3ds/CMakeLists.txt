@@ -27,9 +27,9 @@ target_include_directories(sotn3ds-test PRIVATE
 target_link_libraries(sotn3ds-test PRIVATE psyz)
 target_compile_options(sotn3ds-test PRIVATE -O2 -g -std=gnu17)
 
-set(SOTN3DS_TITLE "SOTN 3DS")
-set(SOTN3DS_DESCRIPTION "Castlevania: Symphony of the Night - native Ultimate port")
-set(SOTN3DS_AUTHOR "SOTN3DS")
+set(SOTN3DS_TITLE "Castlevania: SotN 3DS")
+set(SOTN3DS_DESCRIPTION "Symphony of the Night on New 3DS")
+set(SOTN3DS_AUTHOR "Lualcala")
 set(SOTN3DS_ICON "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.png")
 if(EXISTS "${SOTN3DS_ICON}")
     ctr_generate_smdh(

@@ -4,7 +4,7 @@
 # memory/speed settings are left conservative for the bring-up build and will
 # be raised when the game is linked.
 BasicInfo:
-  Title                   : "SOTN3DS"
+  Title                   : "Castlevania: SotN 3DS"
   ProductCode             : "CTR-H-SOTN3"
   Logo                    : Homebrew
 

@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Generate the 3DS Home Menu icon, banner and banner sound.
+"""Generate the 3DS Home Menu banner sound.
 
-The outputs are original artwork (no game assets). They are intentionally
-simple and generated from code so they can be regenerated reproducibly:
+The Home Menu icon and banner are original authored assets checked into
+port/3ds/assets (icon.svg is the source for icon.png; banner.png is the
+text-only title banner). This script only regenerates banner.wav so running it
+does not overwrite that artwork:
 
     build/upstream/.venv/bin/python tools/gen_3ds_assets.py
 """
@@ -16,63 +18,9 @@ import struct
 import wave
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUT = ROOT / "port" / "3ds" / "assets"
-
-FONT_BOLD = "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf"
-FONT_REG = "/usr/share/fonts/TTF/DejaVuSans.ttf"
-
-
-def font(path: str, size: int):
-    try:
-        return ImageFont.truetype(path, size)
-    except OSError:
-        return ImageFont.load_default()
-
-
-def make_icon(path: Path) -> None:
-    size = 48
-    img = Image.new("RGBA", (size, size), (12, 5, 10, 255))
-    draw = ImageDraw.Draw(img)
-    # dark red glow
-    for i in range(18, 0, -1):
-        a = int(120 * (i / 18) ** 2)
-        draw.ellipse(
-            (24 - i, 24 - i, 24 + i, 24 + i),
-            fill=(80 + i * 4, 8, 20, a),
-        )
-    # gold crescent
-    draw.ellipse((10, 8, 38, 40), fill=(233, 196, 91, 255))
-    draw.ellipse((18, 11, 42, 37), fill=(12, 5, 10, 255))
-    # small cross / castle spire
-    draw.rectangle((22, 6, 26, 18), fill=(233, 196, 91, 255))
-    draw.rectangle((18, 10, 30, 12), fill=(233, 196, 91, 255))
-    img.save(path)
-
-
-def make_banner(path: Path) -> None:
-    w, h = 256, 128
-    img = Image.new("RGB", (w, h), (8, 3, 10))
-    draw = ImageDraw.Draw(img)
-    for y in range(h):
-        t = y / (h - 1)
-        r = int(8 + 38 * t)
-        g = int(3 + 6 * t)
-        b = int(10 + 28 * t)
-        draw.line((0, y, w, y), fill=(r, g, b))
-    draw.rectangle((3, 3, w - 4, h - 4), outline=(156, 122, 38), width=2)
-    draw.rectangle((7, 7, w - 8, h - 8), outline=(60, 30, 18), width=1)
-    title = font(FONT_BOLD, 34)
-    sub = font(FONT_BOLD, 15)
-    small = font(FONT_REG, 11)
-    draw.text((18, 18), "SOTN", font=title, fill=(233, 196, 91))
-    draw.text((18, 54), "3DS", font=title, fill=(240, 236, 224))
-    draw.text((20, 92), "Ultimate · New 3DS", font=sub, fill=(210, 90, 96))
-    draw.text((20, 110), "native homebrew", font=small, fill=(145, 150, 189))
-    img.save(path)
-
 
 def make_banner_wav(path: Path) -> None:
     rate = 22050
@@ -100,11 +48,12 @@ def main() -> None:
     args = ap.parse_args()
     out = args.out.expanduser().resolve()
     out.mkdir(parents=True, exist_ok=True)
-    make_icon(out / "icon.png")
-    make_banner(out / "banner.png")
     make_banner_wav(out / "banner.wav")
-    for name in ("icon.png", "banner.png", "banner.wav"):
-        print(f"{out / name} ({(out / name).stat().st_size} bytes)")
+    print(f"{out / 'banner.wav'} ({(out / 'banner.wav').stat().st_size} bytes)")
+    for name in ("icon.png", "icon.svg", "banner.png"):
+        path = out / name
+        if path.exists():
+            print(f"{path} (kept; authored asset)")
 
 
 if __name__ == "__main__":
