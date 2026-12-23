@@ -222,11 +222,14 @@ stable.
 ### 2026-12-18 — issue register refresh (read this first for open work)
 
 **Stable (2026-12-23):** `dist/SOTN3DSGPU.3dsx` =
-`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`5bc11e06e5d4`** (80 sotn patches,
-20 psyz patches; promoted from `SOTN3DSGPU-v15-AllWeapons3.3dsx`);
-hardware-confirmed all 59 retail weapon overlays plus Saturn weapons 60-63
-(food/throwables/potions, Monster Vial 3, Karma Coin, Toadstool, Saturn
-items & Holder L2) now work; see the 2026-12-23 weapon/Holder fixes below.
+`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`88b7deb3fa48`** (80 sotn patches,
+20 psyz patches; promoted from `SOTN3DSGPU-v15-BetaPresentation.3dsx`);
+Homebrew Launcher presentation hardware-confirmed (flipped original
+castle/moon/lightning pixel icon, original text-only purple title banner,
+name `Castlevania: SotN 3DS`, description `Symphony of the Night on New 3DS`,
+author `Lualcala`); includes hardware-confirmed all 59 retail weapon overlays
+plus Saturn weapons 60-63 (food/throwables/potions, Monster Vial 3, Karma Coin,
+Toadstool, Saturn items & Holder L2); see the 2026-12-23 fixes below.
 Includes hardware-confirmed prologue Dracula second-form stage
 dematerialize/shatter tiles now show the clean arena snapshot (offscreen
 `(0x300,0)` X-disjoint detection + framebuffer-source offscreen capture
