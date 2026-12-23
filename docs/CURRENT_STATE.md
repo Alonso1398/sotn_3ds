@@ -222,8 +222,12 @@ stable.
 ### 2026-12-18 — issue register refresh (read this first for open work)
 
 **Stable (2026-12-23):** `dist/SOTN3DSGPU.3dsx` =
-`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`88b7deb3fa48`** (80 sotn patches,
-20 psyz patches; promoted from `SOTN3DSGPU-v15-BetaPresentation.3dsx`);
+`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`a095d493cbff`** (81 sotn patches,
+21 psyz patches; promoted from `SOTN3DSGPU-v15-RNO0RCENFix.3dsx`);
+hardware-confirmed inverted Black Marble Gallery (`RNO0`) <-> Reverse Castle
+Center (`RCEN`) direct transition freeze fixed (XA loop livelock holding the
+audio lock; psyz patch `0022`, plus boot spawn hook `D_8003C730` clear patch
+`0087`); includes all earlier presentation/weapon/ending/map fixes below;
 Homebrew Launcher presentation hardware-confirmed (flipped original
 castle/moon/lightning pixel icon, original text-only purple title banner,
 name `Castlevania: SotN 3DS`, description `Symphony of the Night on New 3DS`,
@@ -287,6 +291,16 @@ and PSP Maria). Supersedes `dfbd51f8d4a5` (75 patches/20 psyz),
 (57) and `503a04c35d9e` (56).
 
 **Fixed & hardware-verified in the 2026-12-18/23 arc:**
+- **Inverted Black Marble Gallery (RNO0) <-> Reverse Castle Center (RCEN)
+  freeze** (psyz patch `0022`, boot spawn fix `0087`; promoted to
+  `a095d493cbff`): direct center transition without the usual CD loading-room
+  mute left the old RNO0 XA stream active in PsyZ libcd; changing to RCEN's
+  XA filter made the audio thread scan/rewind the old stream forever while
+  holding the audio lock, deadlocking `Psyz_CdSetXaLoop()` on the main thread.
+  The fix stops XA after one failed loop rewind instead of spinning; hardware
+  retested repeatedly with no freeze. Also fixed the boot spawn hook leaving
+  `D_8003C730=1`, which made forced-spawn transitions keep the current stage.
+  Details: `docs/RNO0_RCEN_FREEZE_RESEARCH.md`.
 - **All weapon overlays + Saturn weapons + Toadstool + Saturn third-hand
   Holder** (patches `0084`-`0086`; promoted from `AllWeapons3` to
   `5bc11e06e5d4`): all 59 retail weapon IDs and the 4 Saturn mod weapons
@@ -528,20 +542,6 @@ semi-transparency work — no longer open.
   work (confirmed by user).
 
 **Open issues (next work):**
-- **Intermittent full-system freeze: inverted Black Marble Gallery (RNO0)
-  <-> Reverse Castle Center (RCEN)** (hardware report 2026-12-22 on stable
-  `5893861dcf75`, playing Maria): direct transition from a save near the
-  clock room froze the whole 3DS; detouring through the clock room then back
-  loaded RCEN, but returning RCEN -> RNO0 also froze; normal-castle
-  counterpart works and no crash dump was produced. Retry/reproduction with
-  diagnostic trace build failed, so no fix yet — likely timing-sensitive
-  (audio/VAB/SPU lock, SD contention, transition race) rather than a
-  deterministic link bug. Trace build kept at
-  `dist/SOTN3DSGPU-v15-RNO0RCENTrace.3dsx` (md5
-  `47764500b8e494e7d7cc95258b2bf34a`, source clean, logs `PLAY/WARP/OVERLAY/
-  SIM_LOAD/VH_WAIT/VB_WAIT/ENGINE_INIT`). Next: capture `trace.log` if it
-  recurs, note HOME response and save/room specificity. Details:
-  `docs/RNO0_RCEN_FREEZE_RESEARCH.md`.
 - **PSP Maria <-> Saturn Maria voice/sound corruption** (user reports
   2026-12-18, not diagnosed): after playing PSP Maria then switching to
   Saturn Maria, some voices sound weird; the **opposite direction also

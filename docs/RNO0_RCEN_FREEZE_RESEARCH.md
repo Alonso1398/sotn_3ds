@@ -1,5 +1,12 @@
 # Intermittent full-system freeze between Black Marble Gallery and Reverse Castle Center (2026-12-22/23)
 
+Status: **FIXED and hardware-confirmed (2026-12-23)**, promoted to stable
+`a095d493cbff` (81 SOTN / 21 psyz patches). Hardware retested the RNO0 -> RCEN
+center transition multiple times with no freeze. Fix is psyz patch `0022`
+(one loop rewind attempt before stopping XA instead of livelocking under the
+audio lock); boot spawn hook fix is patch `0087`. Test/diagnostic artifacts
+removed.
+
 ## Report (hardware, stable `5893861dcf75`)
 
 Playing as **Maria** in the inverted castle:
@@ -327,3 +334,11 @@ new stream.
 Test artifact: `dist/SOTN3DSGPU-v15-RNO0RCENFix.3dsx` (md5
 `a095d493cbff09e7bcb726ade80aaaa7`), stable untouched. If the freeze still
 recurs, run the clean Trace6 (`cbd9d984...`) to confirm the new stopping point.
+
+
+## Confirmation
+
+User hardware-tested `dist/SOTN3DSGPU-v15-RNO0RCENFix.3dsx`
+(`a095d493cbff09e7bcb726ade80aaaa7`) and could not reproduce the freeze over
+multiple attempts. Promoted to stable (`dist/SOTN3DSGPU.3dsx` =
+`dist/sd/3ds/sotn/SOTN3DS.3dsx`); test/trace artifacts removed.
