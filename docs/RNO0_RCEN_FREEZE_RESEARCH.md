@@ -16,8 +16,9 @@ Playing as **Maria** in the inverted castle:
 
 Later attempts to reproduce the freeze were unsuccessful. A diagnostic trace
 build (`dist/SOTN3DSGPU-v15-RNO0RCENTrace.3dsx`, md5
-`47764500b8e494e7d7cc95258b2bf34a`) was provided but no freeze recurred, so no
-trace log of the hang exists yet.
+`47764500b8e494e7d7cc95258b2bf34a`) was provided; the first log captured
+later turned out to be from the normal build (only the permanent
+`MODULE open`/`GPU ot` lines, no detailed trace markers).
 
 ## Current assessment
 
@@ -63,3 +64,53 @@ stable artifact untouched.
 4. If it stops between play steps or at `ENGINE_INIT`, add fine-grained
    `Play_PrepareNextStage` substep tracing (LoadStageChr/Gfx/audio) and check
    SD access retry loops.
+
+
+## 2026-12-23 reproduction log (normal build)
+
+User reproduced the freeze again going toward the center of the inverted
+castle and supplied `dumps/trace.log`:
+
+```text
+boot: SOTN 3DS native port (New 3DS speedup enabled)
+boot: data sdmc:/3ds/sotn/game.bin (ISO9660)
+boot: START + SELECT quits when the game returns
+GPU ot last_slot=0
+MODULE open=sel
+MODULE open=rno0
+MODULE open=rcen
+MODULE open=rno0
+MODULE open=rcen
+```
+
+This matches the normal build's permanent logs (it does not contain the
+temporary `PLAY`/`STG`/`ENGINE_INIT` trace markers), so it only narrows the
+hang to: after `Psyz_ModuleOpen("rcen")` is entered, before the next module
+open; the module's `Psyz_ModuleStart` runs immediately after that trace line.
+Sequence suggests the first `RNO0 -> RCEN` transition completed, then
+`RCEN -> RNO0`, then the second `RNO0 -> RCEN` hung. No crash dump was
+produced (hard freeze, not a CPU exception).
+
+### Trace build 2
+
+`dist/SOTN3DSGPU-v15-RNO0RCENTrace2.3dsx` (md5
+`49bcd5454787abef81ec0ceb3f66d9e6`) is stable plus fine-grained event-only
+logging:
+- `MODULE start/started/close`, `OVERLAY ... before open -> n/Failed`
+- `SIM_LOAD`, `STG_PRG before/after`, `VH_WAIT/DONE`, `VB_WAIT/DONE`
+- `PLAY gs=...`, `PREP_NEXT`, `STG_WAIT ...`, `PLAY_INIT ...`
+- `ENGINE_INIT` checkpoints around room layer, music, GFX, entities, servant,
+  primitives
+- `MAIN pre/post` markers around UpdateGame/render/VSync/LoadPendingGfx/
+  DrawOTag during the transition (`gs <= Play_Init`)
+- `HB` heartbeat every 120 frames with state/stage/engine/tele/CD step
+- `PRESENT begin/end` every 120 frames
+
+Temporary instrumentation was built and reverted; source tree is clean and
+`verify_patches.sh` is PARITY OK (80 SOTN / 20 psyz). Stable artifact
+untouched.
+
+Next: reproduce with `RNO0RCENTrace2`, pull `sdmc:/3ds/sotn/trace.log`, and
+note whether HOME responds, whether audio keeps playing, and whether the
+freeze is tied to Maria/save/room. The last marker will identify the exact
+phase (overlay start, engine init sub-step, render/VSync, audio, or SD).
