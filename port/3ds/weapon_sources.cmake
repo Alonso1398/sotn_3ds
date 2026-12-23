@@ -160,4 +160,12 @@ set(GAME_SOURCE_FILES_WEAPONS
     ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_056_data.c
     ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_057_data.c
     ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/data/w_058_data.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_060.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_060.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_061.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_061.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_062.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_062.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w0_063.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/source/weapons/w1_063.c
 )

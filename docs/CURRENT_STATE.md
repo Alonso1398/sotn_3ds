@@ -518,10 +518,13 @@ semi-transparency work — no longer open.
   `w<hand>_<id>` module left the previous weapon's function table in
   `D_8017A000/D_8017D000` (same stale-module class as the old JP-familiar
   bug). Test build `dist/SOTN3DSGPU-v15-AllWeapons.3dsx` md5
-  `e3be0af0d50c6f50480ae1a8a86514c2` links all 59 IDs for both hands and
-  converts the missing weapon data from `asm/us/weapon/data/w_XXX.data.s`
-  into C (`port/3ds/source/weapons/data/`), plus hand-specific BSS/globals.
-  Details: `docs/ALL_WEAPONS_LINK_RESEARCH.md`.
+  `d9ad2bb88bf61be0e67e9b218daa517e` links all 59 retail IDs plus the 4
+  Saturn mod weapons (60-63) for both hands, converts the missing weapon data
+  from `asm/us/weapon/data/w_XXX.data.s` into C
+  (`port/3ds/source/weapons/data/`), and handles Saturn item art in
+  `WEAPON2.BIN` (patch `0085`); also fixes the Toadstool null-attacker crash
+  in `func_80113F7C` (patch `0084`; hardware report confirmed Monster Vial 3
+  and Karma Coin work). Details: `docs/ALL_WEAPONS_LINK_RESEARCH.md`.
 - **Intermittent full-system freeze: inverted Black Marble Gallery (RNO0)
   <-> Reverse Castle Center (RCEN)** (hardware report 2026-12-22 on stable
   `5893861dcf75`, playing Maria): direct transition from a save near the

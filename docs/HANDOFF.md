@@ -18,9 +18,11 @@ stage boot for dev is only `sdmc:/3ds/sotn/boot.txt` (`stage=`/`player=`/
 memory; the presenter transposes it into 400x240. Raw `gfxInitDefault()`
 uses BGR8, which was the source of the long-standing scrambled image.
 
-**Static weapon overlays:** all 59 weapon IDs are linked for both hands
-(118 modules), generated into `port/3ds/source/weapons/` and registered
-through `static_weapon_entries.inc`. Missing weapon data from
+**Static weapon overlays:** all 59 retail weapon IDs + Saturn mod weapons
+60-63 are linked for both hands (126 modules), generated into
+`port/3ds/source/weapons/` and registered through
+`static_weapon_entries.inc`. Saturn item art is loaded from
+`BIN/WEAPON2.BIN` (patch `0085`). Missing weapon data from
 `asm/us/weapon/data/w_XXX.data.s` is converted into C under
 `port/3ds/source/weapons/data/` (see `docs/ALL_WEAPONS_LINK_RESEARCH.md`).
 Each wrapper prefixes the overlay's global/data symbols; per-hand

@@ -1,0 +1,37 @@
+Subject: [PATCH] 0085: load Saturn weapon 60-63 CHR from WEAPON2.BIN
+
+The Ultimate mod stores Saturn weapons 60-63 in BIN/WEAPON2.BIN, with two
+0x7000-byte slots per weapon (hand 0 then hand 1). HandleWeaponChr() still
+read WEAPON0/1.BIN at weaponId*EntryLen, so the new items would get the
+wrong/blank art on PC/3DS. Select WEAPON2.BIN with slot
+(weaponId-60)*2+hand for ids 60..63.
+
+--- a/src/pc/weapon_pc.c
++++ b/src/pc/weapon_pc.c
+@@ -66,15 +66,23 @@
+     const int PixLen = Width * Height / 2;
+     const int EntryLen = 0x3000 + PixLen;
+     char path[32];
++    unsigned slot = weaponId;
+ 
+-    snprintf(path, sizeof(path), "disks/us/BIN/WEAPON%d.BIN", handId);
++    // Saturn weapons 60-63 live in BIN/WEAPON2.BIN, two slots per weapon
++    // (hand 0 then hand 1), as on the modded PS1 disc (MOD_FIRST_WEAPON2).
++    if (weaponId >= 60 && weaponId <= 63) {
++        snprintf(path, sizeof(path), "disks/us/BIN/WEAPON2.BIN");
++        slot = (weaponId - 60) * 2 + handId;
++    } else {
++        snprintf(path, sizeof(path), "disks/us/BIN/WEAPON%d.BIN", handId);
++    }
+     switch (handId) {
+     case 0:
+-        FileReadToBuf(path, g_Pix[0], weaponId * EntryLen, PixLen);
++        FileReadToBuf(path, g_Pix[0], slot * EntryLen, PixLen);
+         LoadTPage(g_Pix[0], 0, 0, 0x240, 0x100, Width, Height);
+         break;
+     case 1:
+-        FileReadToBuf(path, g_Pix[2], weaponId * EntryLen, PixLen);
++        FileReadToBuf(path, g_Pix[2], slot * EntryLen, PixLen);
+         LoadTPage(g_Pix[2], 0, 0, 0x240, 0x180, Width, Height);
+         break;
+     default:

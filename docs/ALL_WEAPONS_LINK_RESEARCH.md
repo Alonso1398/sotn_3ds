@@ -63,8 +63,9 @@ stale-module-table class as the old unlinked JP-familiar bug.
 
 ## Test build
 
-`dist/SOTN3DSGPU-v15-AllWeapons.3dsx`
-md5 `e3be0af0d50c6f50480ae1a8a86514c2`
+`dist/SOTN3DSGPU-v15-AllWeapons2.3dsx`
+md5 `d9ad2bb88bf61be0e67e9b218daa517e`
+(supersedes `AllWeapons` md5 `e3be0af0d50c6f50480ae1a8a86514c2`).
 
 Hardware checks:
 1. Equip Pot Roast after using Monster Vial 1/2: should eat/heal as food, not
@@ -82,3 +83,41 @@ Hardware checks:
 - Optional hardening: on `LoadWeaponOverlay()` failure, reset the target
   `Weapon` table to a safe dummy instead of leaving the previous weapon's
   function pointers; all IDs are now linked so this should not trigger.
+
+
+## Update 2026-12-23: toadstool crash + Saturn weapons
+
+Hardware feedback on `AllWeapons`: Monster Vial 3 and Karma Coin now work;
+eating a poisonous **Toadstool** crashed (`crash_dump_00000011`).
+
+### Toadstool crash root cause/fix (patch `0084`)
+
+`crash_dump_00000011` is a data abort at `func_80113F7C` (`src/dra/71830.c`):
+`Entity* other = PLAYER.unkB8;` was NULL and `other->hitboxOffX` read address
+0x10. Toadstool's weapon code (`w_021.c` step 4) sets
+`PLAYER.hitParams = 0x81; PLAYER.hitPoints = 0;` for self-damage with no
+attacker, so `PLAYER.unkB8` is NULL. The PSP branch already had
+`if (other == NULL) return;`; PC/3DS lacked it (PS1 happened to read low
+memory harmlessly). Patch `0084-dra-toadstool-null-other.patch` applies the
+null guard for all targets.
+
+### Saturn exclusive items (Astral Dagger, Woodland Shield, Alucard Spear,
+Double Blade Axe)
+
+The Ultimate mod has 4 Saturn-only weapons (`weaponId` 60-63) in
+`mods/sotn-ultimate/src/items/weapon/w_06[0-3].c`, stored on the modded disc
+in `BIN/WEAPON2.BIN` (2 slots per weapon: hand 0 then hand 1). The previous
+3DS build linked only retail weapon IDs 0-58, so equipping one would hit the
+same stale-function-table bug. The new test build adds wrappers/registry
+entries for 60-63 for both hands, and patch
+`0085-pc-weapon2-chr.patch` makes `HandleWeaponChr()` load their art from
+`disks/us/BIN/WEAPON2.BIN` using slot `(weaponId - 60) * 2 + handId`.
+
+Woodland Shield's `w_061.c` includes the Saturn Shield Rod spell
+(`EntityWeaponShieldSpell`: growing shield, homing vine, thorn burst;
+special record 226). Astral Dagger's QCF special, Alucard Spear's specials
+and Double Blade Axe are the mod's own C code/data. They are now linked and
+should work with the modded disc; verify in the new test build.
+
+Patch series is now **79** SOTN patches (+ 20 psyz); stable remains
+`04b6a0f75e3b` on the prior 77-patch build.
