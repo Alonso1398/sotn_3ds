@@ -11,7 +11,7 @@ guide. Do not re-derive from scratch.
 - The auto-rewind loop target = game's configured loop address,
   **minus 256 sectors** (baked default in `libcd.c`
   `xa_loop_shift = -256`).
-- `sdmc:/3ds/sotn/loopshift` (text file, one integer, sectors) overrides
+- `sdmc:/3ds/SOTN3DS/loopshift` (text file, one integer, sectors) overrides
   the default per install; read once at the first loop; the console
   prints `loopshift=N` when loaded.
 - Stable build: `dist/SOTN3DSGPU.3dsx` (from the LoopFinal lineage).

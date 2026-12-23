@@ -205,7 +205,7 @@ fights the citro3d target (its own transfer leaves the stripe pattern).
 
 Fix for the GPU build: no console. Boot messages (including the
 `cannot chdir` / `InitGame failed` errors) are written to
-`sdmc:/3ds/sotn/trace.log` through `Sotn3dsTrace()` instead, so nothing is
+`sdmc:/3ds/SOTN3DS/trace.log` through `Sotn3dsTrace()` instead, so nothing is
 lost. The software build keeps the console.
 
 Build: `dist/SOTN3DSGPUBottomDiag3.3dsx` (still the magenta + white square
@@ -941,7 +941,7 @@ Conclusion: every link in the chain that can be verified without hardware
 checks out, yet hardware shows black. Therefore the remaining fault is in
 runtime state that no static audit can see (what `Sotn3dsMapBuild` actually
 produced, or what the texture actually holds). `Link40-MapDump` settles it:
-it writes `sdmc:/3ds/sotn/mapdump.bin` on the first map build after entering
+it writes `sdmc:/3ds/SOTN3DS/mapdump.bin` on the first map build after entering
 play - a header (magic 'MAP1', stage id, cursor tile, image size, game state),
 the 0x400 flag bytes, and the full 320x320 RGBA8 image. Inspecting that file
 on the host will show whether the image is empty (build bug: we see the flags
@@ -953,7 +953,7 @@ six rounds of churn came from exactly that.
 
 ## SOLVED with the console dump: two bugs, and a correction to my earlier claim
 
-`sdmc:/3ds/sotn/mapdump.bin` (stage 0x2b, cursor at tile (24,54), image 320x320)
+`sdmc:/3ds/SOTN3DS/mapdump.bin` (stage 0x2b, cursor at tile (24,54), image 320x320)
 settled everything with pixels instead of photos.
 
 ### Bug 1: the blueprint was never loaded on 3DS
@@ -1107,7 +1107,7 @@ its 5px cell), so there is no *structural* bias left to fix - what remains is a
 sub-pixel/1px present-path detail with no measurable reference to correct it
 against. It is therefore left as is, with the diagnostics removed:
 
-- the one-shot `sdmc:/3ds/sotn/mapdump.bin` writer,
+- the one-shot `sdmc:/3ds/SOTN3DS/mapdump.bin` writer,
 - the `MAP stage=… lo/hi …` trace line,
 - the nudge code.
 
@@ -1194,7 +1194,7 @@ outline* comes from. Photos cannot answer it any more.
 The authoritative reference is the retail painter itself, which this port runs:
 `func_800F2120` paints the map page into VRAM at `(0x340, 0x100)` using
 `func_800F1B08`. So `SOTN3DSGPUMapPageDump` writes that page - the exact bytes
-retail produced - to `sdmc:/3ds/sotn/mappage.bin` (magic 'PAG1', stage id, then
+retail produced - to `sdmc:/3ds/SOTN3DS/mappage.bin` (magic 'PAG1', stage id, then
 256x256 4bpp indices), once per boot after entering play.
 
 Comparing that page with our own image (`mapdump.bin`, re-enabled for the same
@@ -1338,7 +1338,7 @@ marker). Rather than a rebuild per direction and another round of photos, the
 present path reads it from the SD card:
 
 ```
-sdmc:/3ds/sotn/mapnudge.txt     ->   "<dx> <dy>"   e.g.  "-1 1"
+sdmc:/3ds/SOTN3DS/mapnudge.txt     ->   "<dx> <dy>"   e.g.  "-1 1"
 ```
 
 values clamped to -4..+4, applied to the map quad and the marker together, so

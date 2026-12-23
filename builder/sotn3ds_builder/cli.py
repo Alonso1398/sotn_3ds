@@ -32,13 +32,13 @@ def _parser() -> argparse.ArgumentParser:
     target.add_argument(
         "--out",
         type=Path,
-        help="staging directory used as the SD root (writes <out>/3ds/sotn/)",
+        help="staging directory used as the SD root (writes <out>/3ds/SOTN3DS/)",
     )
     p.add_argument(
         "--app",
         type=Path,
         default=DEFAULT_APP_DIR,
-        help=f"directory containing SOTN3DS.cia/.3dsx (default: {DEFAULT_APP_DIR})",
+        help=f"directory containing SOTN3DS.3dsx/.smdh (default: {DEFAULT_APP_DIR})",
     )
     p.add_argument(
         "--extract",
@@ -142,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.dry_run:
             print("dry run: nothing was written")
         elif staged.app_files:
-            print("install SOTN3DS.cia with FBI, or launch SOTN3DS.3dsx from the Homebrew Launcher.")
+            print("launch SOTN3DS.3dsx from the Homebrew Launcher (folder /3ds/SOTN3DS/).")
         else:
             print(
                 "application binaries are not staged yet; build them and re-run "

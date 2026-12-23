@@ -1,63 +1,44 @@
 # 3DS backend
 
-This is the libctru side of the port. `tools/bootstrap.py` copies it into
-`build/upstream/port/3ds`; `tools/build_3ds_test.sh` builds the first target.
+This is the libctru/citro3d side of the port. `tools/bootstrap.py` copies it
+into `build/upstream/port/3ds`; `./build_3ds.sh` builds the release GPU
+3DSX/SMDH by default.
 
-## Current status (M2)
+## Current status (0.0.1 beta prep)
 
 - [x] PsyZ `SOTN3DS` platform branch (`patches/psyz/0001-3ds-platform.patch`).
-- [x] libctru init, top-screen presentation, bottom-screen console.
-- [x] PS1 software rasterizer vendored from PsyZ (MIT) and compiled for ARM11.
-- [x] Input: D-Pad + Circle Pad, face buttons, L/R, **ZL/ZR → L2/R2**.
-- [x] Audio: NDSP 44.1 kHz stereo pulled from PsyZ's SPU mixer. Requires
-      `sdmc:/3ds/dspfirm.cdc`; audio is skipped (not crashed) when it is missing.
-- [x] File I/O shims and an ISO9660 PVD sanity check of
-      `sdmc:/3ds/sotn/game.bin`.
-- [x] First `.3dsx` builds (`sotn3ds-test.3dsx`).
-- [ ] Game code linked (static overlays, DRA/SEL/NZ0).
-- [ ] ISO9660-on-SD reader hooked into the game loader.
-- [ ] `.cia` packaging and New 3DS 124 MB memory mode.
-- [ ] Bottom-screen map and stereoscopic 3D.
+- [x] C3D/citro3d GPU renderer as the default (`SOTN3DS_GPU=ON`).
+- [x] Static stage/weapon/servant overlay registry; full game link.
+- [x] Input: D-Pad + Circle Pad, face buttons, L/R, ZL/ZR → L2/R2.
+- [x] Audio: NDSP 44.1 kHz stereo from PsyZ's SPU mixer + XA streaming;
+      requires `/3ds/dspfirm.cdc` (runs silently if missing).
+- [x] ISO9660 + raw CD/XA reader directly over
+      `/3ds/SOTN3DS/game.bin`; optional `game.cue` fallback.
+- [x] Saves via PsyZ libcard `/3ds/SOTN3DS/bu00/` + `bu10/`.
+- [x] Bottom-screen map and stereoscopic 3D.
+- [ ] `.cia` packaging (deferred for the first beta).
+- [ ] Full retail US disc conversion, remaining unlinked stages/bosses.
 
 ## Build
 
 ```sh
 export DEVKITPRO=/opt/devkitpro
-./build_3ds.sh                 # dist/SOTN3DS.3dsx, .smdh, .cia
+./build_3ds.sh                 # GPU game 3DSX + SMDH in dist/, no CIA
+./build_3ds.sh --cia           # optional CIA (needs makerom/bannertool)
 ```
 
-`./build_3ds.sh --no-cia` skips the CIA and only produces the 3DSX + SMDH. The
-Home Menu icon/banner and makerom RSF live in `assets/` and `cia/`.
-`tools/build_3ds_test.sh` is the lower-level build-only script.
-
-The test target initializes libctru, draws a moving band through PsyZ's GPU
-commands, presents the PS1 VRAM on the top screen, plays the SPU mixer through
-NDSP, maps input, and checks the ISO9660 PVD of
-`sdmc:/3ds/sotn/game.bin`. START exits.
+Home Menu assets live in `port/3ds/assets/` (`icon.png`, `icon.svg`,
+`banner.png`, `banner.wav`). `tools/build_3ds_test.sh` builds the lower-level
+test harness target.
 
 ## Source modules
 
 | File | Responsibility |
 |---|---|
-| `source/main.c` | test harness: libctru init, frame loop, disc check |
-| `3ds_compat.h` | renames libctru's `s32`/`u32` while including `<3ds.h>` so PsyZ's PSY-Q types stay `int` |
-| `3ds_gpu.c` | `Draw_*` wrappers, display state, VRAM → top screen present |
-| `software_rasterizer.c` | vendored PsyZ software rasterizer (MIT) |
-| `rasterizer.h` | `DrawBackend` interface for the software rasterizer |
-| `3ds_input.c` | hid keys + Circle Pad → PS1 pad frame |
-| `3ds_audio.c` | NDSP ring buffers, `Psyz_SpuPullSamples` consumer |
-| `3ds_file.c` | `psyz_open/read/write/...`, directory enumeration |
-| `3ds_misc.c` | title, debug server, quit flag |
-| `3ds_module.c` | static overlay registry placeholder |
-| `3ds_log.c` | PsyZ log to the bottom console |
-
-## Notes
-
-- The software rasterizer writes into the 1024×512 PS1 VRAM; `3ds_gpu.c`
-  scales the active display area to 320×240 centered on the 400×240 top
-  screen. A citro3d/PICA path is a later optimization.
-- Static overlays require duplicate-symbol renaming. The ESP32 port documents
-  the failure mode: without renaming, the linker silently keeps one definition.
-- Save files and logs live under `sdmc:/3ds/sotn/`; do not assume the working
-  directory is writable.
-- Suspend/resume must stop and restart NDSP and flush save files.
+| `source/game_main.c` | game entry point, boot hook, ISO/CD setup |
+| `source/c3d_rasterizer.c` | direct citro3d/PICA200 renderer, textures, map |
+| `source/iso_3ds.c` | ISO9660 reader over `game.bin` |
+| `source/cdtrace.c` | SD trace logging (`/3ds/SOTN3DS/trace.log`) |
+| `source/maria_psp_glue.c` | PSP Maria glue/HUD/subweapon mapping |
+| `source/weapons/` | statically linked weapon overlays and data |
+| `3ds_compat.h` | libctru type/header compatibility for PsyZ code |

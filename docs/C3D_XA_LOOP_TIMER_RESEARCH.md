@@ -292,7 +292,7 @@ correct auto-rewind target is the configured loop address **minus 256
 sectors** (~3.4 s). The value is suspiciously round (0x100) — likely how
 the mod's XA loop regions were authored relative to the game's loop
 address formula. `-256` is now the built-in default; the
-`sdmc:/3ds/sotn/loopshift` file remains as a per-install override.
+`sdmc:/3ds/SOTN3DS/loopshift` file remains as a per-install override.
 
 TODO: verify the shift is universal by listening to a second looping
 track (e.g., another stage or a boss room). If per-track shifts are ever

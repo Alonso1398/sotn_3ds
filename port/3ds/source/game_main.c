@@ -24,7 +24,7 @@ void Sotn3dsQuit(void) {
     exit(0);
 }
 
-// Dev boot hook: sdmc:/3ds/sotn/boot.txt skips the SEL menus and starts
+// Dev boot hook: sdmc:/3ds/SOTN3DS/boot.txt skips the SEL menus and starts
 // directly in a stage. It exists so the emulator can reach gameplay at all -
 // there is no synthetic input for SEL's file select (docs/EMULATOR_TESTING.md)
 // - which is what reproducing a gameplay-only bug needs (docs/PAUSE_MENU_-
@@ -41,7 +41,7 @@ void Sotn3dsQuit(void) {
 // "#" starts a comment; unknown keys are ignored.
 static void ReadBootHook(struct InitGameParams* params) {
     static char spawn[64];
-    FILE* f = fopen("sdmc:/3ds/sotn/boot.txt", "r");
+    FILE* f = fopen("sdmc:/3ds/SOTN3DS/boot.txt", "r");
     char line[128];
 
     if (!f) {
@@ -115,33 +115,33 @@ int main(int argc, char** argv) {
     {
         extern void Sotn3dsTrace(const char* fmt, ...);
         Sotn3dsTrace("boot: SOTN 3DS native port (New 3DS speedup enabled)");
-        Sotn3dsTrace("boot: data sdmc:/3ds/sotn/game.bin (ISO9660)");
+        Sotn3dsTrace("boot: data sdmc:/3ds/SOTN3DS/game.bin (ISO9660)");
         Sotn3dsTrace("boot: START + SELECT quits when the game returns");
     }
 #else
     consoleInit(GFX_BOTTOM, NULL);
     consoleClear();
     printf("SOTN 3DS native port (New 3DS speedup enabled)\n");
-    printf("data: sdmc:/3ds/sotn/game.bin (ISO9660)\n");
+    printf("data: sdmc:/3ds/SOTN3DS/game.bin (ISO9660)\n");
     printf("START + SELECT: quit when the game returns\n\n");
 #endif
 
-    if (chdir("sdmc:/3ds/sotn") != 0) {
+    if (chdir("sdmc:/3ds/SOTN3DS") != 0) {
 #if defined(SOTN3DS_GPU)
         {
             extern void Sotn3dsTrace(const char* fmt, ...);
-            Sotn3dsTrace("boot: ERROR cannot chdir to sdmc:/3ds/sotn");
+            Sotn3dsTrace("boot: ERROR cannot chdir to sdmc:/3ds/SOTN3DS");
         }
 #else
-        printf("error: cannot chdir to sdmc:/3ds/sotn\n");
+        printf("error: cannot chdir to sdmc:/3ds/SOTN3DS\n");
         printf("stage the data with the builder first.\n");
 #endif
         gfxExit();
         return 1;
     }
 
-    if (!Sotn3dsIsoInit("sdmc:/3ds/sotn/game.bin")) {
-        printf("error: cannot mount sdmc:/3ds/sotn/game.bin\n");
+    if (!Sotn3dsIsoInit("sdmc:/3ds/SOTN3DS/game.bin")) {
+        printf("error: cannot mount sdmc:/3ds/SOTN3DS/game.bin\n");
         gfxExit();
         return 1;
     }
@@ -156,7 +156,15 @@ int main(int argc, char** argv) {
 
 
     struct InitGameParams params = {0};
-    params.diskPath = "sdmc:/3ds/sotn/game.cue";
+    params.diskPath = "sdmc:/3ds/SOTN3DS/game.cue";
+    // game.cue is optional: if it is missing, fall back to the raw single-track
+    // Ultimate Track 1 image (PsyZ's CD layer accepts a .bin directly).
+    if (Psyz_CdSetDiskPath(params.diskPath) < 0) {
+        params.diskPath = "sdmc:/3ds/SOTN3DS/game.bin";
+        if (Psyz_CdSetDiskPath(params.diskPath) < 0) {
+            printf("warning: could not load game.cue or game.bin; audio disabled\n");
+        }
+    }
     params.stage = -1;
     params.player = -1;
     params.demo = -1;

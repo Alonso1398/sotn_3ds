@@ -2,7 +2,7 @@
 
 Status: **fixed, hardware-confirmed, and promoted to stable
 `04b6a0f75e3b`**. Renderer-only; no SOTN/psyz patch changes. Test artifact
-removed; stable `dist/SOTN3DSGPU.3dsx` = `dist/sd/3ds/sotn/SOTN3DS.3dsx`.
+removed; stable `dist/SOTN3DSGPU.3dsx` = `dist/sd/3ds/SOTN3DS/SOTN3DS.3dsx`.
 
 ## Symptom
 

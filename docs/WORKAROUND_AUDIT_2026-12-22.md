@@ -97,7 +97,7 @@ Priority reflects user-visible impact/risk, not effort.
 - `port/3ds/source/cluts_safe.c` is compiled but has **no callers** since
   real stage palettes landed (its own comment says unused).
 - `port/3ds/source/cdtrace.c` is still called by `Sotn3dsTrace()`; boot lines
-  and rare clamp/FG/module traces write `sdmc:/3ds/sotn/trace.log`
+  and rare clamp/FG/module traces write `sdmc:/3ds/SOTN3DS/trace.log`
   unconditionally (one line per boot/event; not the old per-frame spam).
   Keep or gate behind `perf.txt` if zero SD writes are desired.
 - `build/upstream/port/3ds/source/gpu_prim_guard.c` and `krom2.c` exist in

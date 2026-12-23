@@ -1,5 +1,14 @@
 # Current state — 2026-11-19 (night)
 
+> **Release prep snapshot (2026-12-23):** 0.0.1 beta candidate is
+> `dist/SOTN3DS.3dsx` (md5 `581c6715de31e499db1411d6e6082d22`), with
+> `dist/sd/3ds/SOTN3DS/SOTN3DS.3dsx` staged alongside. It moves the install to
+> `/3ds/SOTN3DS/SOTN3DS.3dsx`, makes `game.cue` optional (raw single-track
+> `.bin` fallback), defaults to the C3D GPU renderer, rejects Ultimate v1.4 in
+> the builder, and removes stale `saves/`/`logs/` placeholders (real saves are
+> `bu00`/`bu10`). 81 SOTN / 22 psyz patches. CIA remains deferred. Hardware
+> confirmation of the path/cue migration is pending.
+
 ## Stable builds
 
 - `dist/SOTN3DSGPU.3dsx` — **60 fps stable GPU build**.
@@ -59,7 +68,7 @@ bottom-screen map.
 ## 2026-12-15 — v1.5 stable promoted
 
 **Stable:** `dist/SOTN3DSGPU.3dsx` md5 `21d6a5ec3619` (also
-`dist/SOTN3DSGPU-v15-Audio-PauseFix2.3dsx`, `dist/sd/3ds/sotn/SOTN3DS.3dsx`).
+`dist/SOTN3DSGPU-v15-Audio-PauseFix2.3dsx`, `dist/sd/3ds/SOTN3DS/SOTN3DS.3dsx`).
 Built from Ultimate tag **v1.5** (`5c5173b`) + 53 patches, parity green
 (`tools/verify_patches.sh`), disc `output/SOTN Ultimate (PS1 Version) v1.5.bin`
 (md5 `bff57a70f92e…`, builder knows it).
@@ -107,7 +116,7 @@ v1.5). Normal boot now goes `InitSel` fade-in -> `Game_Title` -> title screen;
 still boots ARE at 60 fps. Parity: 51 patches reproduce `build/upstream`.
 
 **Promoted to stable (2026-12-17):** `dist/SOTN3DSGPU.3dsx` =
-`dist/SOTN3DSGPU-v15-TitleFix.3dsx` = `dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5
+`dist/SOTN3DSGPU-v15-TitleFix.3dsx` = `dist/sd/3ds/SOTN3DS/SOTN3DS.3dsx`, md5
 `ad11f8625972` (verified on hardware). Supersedes `21d6a5ec3619`. Old test
 artifacts (BossGuard/Charmenu/PauseMenu/...-Trace2) removed from `dist/`.
 The Konami FMV is still a no-op stub (`func_801B9C80` in
@@ -117,7 +126,7 @@ no logo movie/sound — accepted.
 ### 2026-12-17 (later) — 8x8 text encoding fixed, promoted
 
 **Stable now `dist/SOTN3DSGPU.3dsx` = `dist/SOTN3DSGPU-v15-TextEnc.3dsx` =
-`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 `994fa3365455`** (hardware-verified;
+`dist/sd/3ds/SOTN3DS/SOTN3DS.3dsx`, md5 `994fa3365455`** (hardware-verified;
 supersedes `ad11f8625972`).
 
 `port/3ds/CMakeLists.txt` now runs upstream's `tools/sotn_str` compiler
@@ -131,7 +140,7 @@ everywhere 8x8 is drawn. Full details in `docs/TEXT_RENDERING_RESEARCH.md`.
 ### 2026-12-17 (later still) — 12x16 text fixed, promoted
 
 **Stable now `dist/SOTN3DSGPU.3dsx` = `dist/SOTN3DSGPU-v15-Text12.3dsx` =
-`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 `d7071c8e79c1`** (hardware-verified;
+`dist/sd/3ds/SOTN3DS/SOTN3DS.3dsx`, md5 `d7071c8e79c1`** (hardware-verified;
 supersedes `994fa3365455`).
 
 The 12x16 renderers (item/equip descriptions, save/load & file-select
@@ -145,7 +154,7 @@ on hardware (8x8 pause/HUD/shop, 12x16 descriptions, SEL messages).
 ### 2026-12-17 (final) — popup text fix, promoted
 
 **Stable now `dist/SOTN3DSGPU.3dsx` = `dist/SOTN3DSGPU-v15-PopupFix.3dsx` =
-`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 `c9d70c2b638e`** (hardware-verified;
+`dist/sd/3ds/SOTN3DS/SOTN3DS.3dsx`, md5 `c9d70c2b638e`** (hardware-verified;
 supersedes `d7071c8e79c1`).
 
 `BottomCornerText` (enemy name / item & gold pickup popups) no longer stops at
@@ -177,7 +186,7 @@ Test artifact `dist/SOTN3DSGPU-v15-PaletteFix.3dsx` md5 `de124e6de56c`.
 ### 2026-12-17 (final final) — palette fix promoted
 
 **Stable now `dist/SOTN3DSGPU.3dsx` = `dist/SOTN3DSGPU-v15-PaletteFix.3dsx` =
-`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 `de124e6de56c`** (hardware-verified;
+`dist/sd/3ds/SOTN3DS/SOTN3DS.3dsx`, md5 `de124e6de56c`** (hardware-verified;
 supersedes `c9d70c2b638e`).
 
 Hardware confirm: Outer Wall (NO1), Clock Tower (TOP) and Inverted Clock Tower
@@ -206,7 +215,7 @@ https://github.com/LumaTeam/luma3ds_exception_dump_parser under
 ### 2026-12-17 (final?) — Clock Tower palette-animation perf fix promoted
 
 **Stable now `dist/SOTN3DSGPU.3dsx` = `dist/SOTN3DSGPU-v15-PalettePerf2.3dsx` =
-`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 `a6b355b38cf8`** (hardware-verified;
+`dist/sd/3ds/SOTN3DS/SOTN3DS.3dsx`, md5 `a6b355b38cf8`** (hardware-verified;
 supersedes `de124e6de56c`).
 
 Inverted Clock Tower big room (RNZ1 room 10) was 27-30 fps on hardware: palette
@@ -222,7 +231,7 @@ stable.
 ### 2026-12-18 — issue register refresh (read this first for open work)
 
 **Stable (2026-12-23):** `dist/SOTN3DSGPU.3dsx` =
-`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`a095d493cbff`** (81 sotn patches,
+`dist/sd/3ds/SOTN3DS/SOTN3DS.3dsx`, md5 **`a095d493cbff`** (81 sotn patches,
 21 psyz patches; promoted from `SOTN3DSGPU-v15-RNO0RCENFix.3dsx`);
 hardware-confirmed inverted Black Marble Gallery (`RNO0`) <-> Reverse Castle
 Center (`RCEN`) direct transition freeze fixed (XA loop livelock holding the

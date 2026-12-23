@@ -3,128 +3,126 @@
 A native, homebrew port of *Castlevania: Symphony of the Night* for the
 **New Nintendo 3DS family**, built from the decompilation and the **SOTN
 Ultimate** mod. No emulator runs on the console; the game's C is compiled for
-the ARM11.
+the ARM11 and uses a direct citro3d/PICA200 GPU renderer.
 
-> **Status: 3DS game target builds.** The full Ultimate disc rebuilds
-> bit-identically to v1.4, the modded PC target boots NZ0, and the 3DS target
-> now links DRA + RIC + SEL + NZ0 with a static overlay registry. Next: verify
-> the title screen on hardware. See [`docs/STATUS.md`](docs/STATUS.md) and
-> [`docs/ROADMAP.md`](docs/ROADMAP.md).
+> **Status: 0.0.1 beta preparation.** The GPU renderer (C3D), audio/XA, save
+> support, the bottom-screen map, stereoscopic 3D, the Ultimate content and the
+> full 59-weapon set + Saturn weapons 60-63 are working on hardware. The
+> `.cia` path is deferred for now; the beta is distributed as a Homebrew
+> Launcher `.3dsx`.
 
 The repository contains **no game data**. You need your own legally obtained
-disc images. The builder reads your `.bin`, compares its MD5 and installs the
-data to your SD card; nothing is uploaded.
+**SOTN Ultimate v1.5** PS1 Track 1 `.bin` image. No game data is uploaded,
+committed or bundled in releases.
 
-## Why New 3DS
+## Requirements
 
-The port targets the **New 3DS / New 2DS XL**. The extra ZL/ZR buttons map to
-the PlayStation's L2/R2, which removes the need for a touch-screen substitute
-for those triggers. Old 3DS support may be investigated later, but it is not a
-v1 goal.
+- **New 3DS / New 2DS XL** with Luma3DS + Homebrew Launcher (Old 3DS is not
+  supported by this beta).
+- Your own **SOTN Ultimate v1.5** PS1 Track 1 `.bin` (single-track, raw
+  MODE2/2352). Ultimate v1.4 is recognised but rejected: v1.5 changed the
+  disc's LBA layout.
+- `dspfirm.cdc` on the SD card for audio:
+  `/3ds/dspfirm.cdc` (dump it with GodMode9's "DSP firmware" extraction; the
+  game runs silently if it is missing).
 
-## What it will do
+## Install (beta)
 
-**Iteration 1 — the builder and a playable port**
+The release ZIP extracts to the SD root. Expected layout:
 
-- Input: a SOTN Ultimate PS1 Track 1 `.bin` (v1.4), or a retail US Track 1 in a
-  later phase.
-- Output: a ready-to-run SD card layout with `SOTN3DS.cia` / `SOTN3DS.3dsx`
-  and a single `game.bin`, or a standalone `.cia` built from the repository.
-- Game on the top screen, full 3DS controls, audio, memory-card saves.
-- The builder copies the user's `.bin` as `sdmc:/3ds/sotn/game.bin` plus
-  `game.cue`. The runtime reads ISO9660 files **and** CD/XA/FMV sectors from
-  that single image; there is no second extracted copy.
-
-## Input compatibility
-
-The port is not an emulator: the game code is native, and the `.bin` supplies
-data. **Ultimate v1.4 is validated.** Data-only randomizers/mods based on a
-supported base may work; code-changing randomizers need a matching native
-build. See [`docs/INPUTS.md`](docs/INPUTS.md).
-
-**Iteration 2 — 3DS-specific features**
-
-- Always-visible castle map on the bottom screen.
-- Stereoscopic 3D: the game's 2D layers get depth and are rendered for both
-  eyes.
-- Quality-of-life work: suspend/resume, configurable scaling, and a forwarder.
-
-## Foundation
-
-| Piece | Role |
-|---|---|
-| [`renanbianchi/sotn-ultimate`](https://github.com/renanbianchi/sotn-ultimate) | Game source: the Ultimate mod on top of sotn-decomp |
-| [`Xeeynamo/psyz`](https://github.com/Xeeynamo/psyz) | Native replacement for the PS1 runtime library |
-| devkitPro / libctru / citro3d / citro2d | New 3DS platform layer |
-| This repository | 3DS backend, ISO9660-on-SD reader, builder, packaging, mod features |
-
-The upstream trees are **not vendored**. [`upstream.lock`](upstream.lock) pins
-the exact revisions and `tools/bootstrap.py` recreates the build tree under
-`build/` (ignored by git).
-
-### Prior art
-
-There are existing SOTN ports worth studying:
-
-- **SymphonyRecomp-3DS** — a working New/Old 3DS port based on static
-  recompilation. It is **unlicensed**, so it is reference-only; we do not copy
-  its code.
-- **sotn-decomp `make pc`** — the upstream PsyZ target; our first baseline.
-- **sotn-esp32** — a PsyZ-based port with a software renderer and useful
-  hardware-abstraction notes.
-
-See [`docs/PROVENANCE.md`](docs/PROVENANCE.md) for licences and attribution.
-
-## Repository layout
-
-```
-docs/                 Architecture, roadmap, build instructions, status, HANDOFF
-tools/bootstrap.py    Fetch the pinned upstream tree and apply our patches
-tools/extract_disc.py Dependency-free ISO9660 extractor for Track 1 images
-tools/pc_baseline.py  Reproduce the vanilla PC PsyZ baseline
-tools/ultimate_pipeline.sh  Full Ultimate disc + modded PC target (Docker)
-build_3ds.sh                Build dist/SOTN3DS.3dsx, .smdh, .cia
-tools/build_3ds_test.sh     Build only the PsyZ 3DS test .3dsx
-patches/              Changes applied to sotn-ultimate and psyz
-port/                 3DS host, PsyZ 3DS backend, renderer, audio, map, stereo
-builder/              Python installer: validate .bin, stage SD card, package
-upstream.lock         Pinned upstream commits and known disc hashes
+```text
+/3ds/SOTN3DS/
+  SOTN3DS.3dsx          ← launch from Homebrew Launcher
+  game.bin              ← your own SOTN Ultimate v1.5 Track 1 .bin
+  game.cue              ← optional; generated by the builder
+  sotn3ds.cfg           ← optional metadata; generated by the builder
+  bu00/                 ← saves (PS1 memory card, port 1)
+  bu10/                 ← saves (PS1 memory card, port 2)
+/3ds/dspfirm.cdc        ← console DSP firmware (for audio)
 ```
 
-## Quick start
+The `SOTN3DS` folder matches the `.3dsx` name, so Homebrew Launcher shows it as
+one application bundle.
+
+You can either:
+
+1. copy your Ultimate v1.5 `.bin` to `/3ds/SOTN3DS/game.bin` manually
+   (`game.cue` is optional — the game falls back to reading `game.bin` as a
+   single-track disc), or
+2. use the builder (recommended; it validates the disc, writes `game.cue` +
+   `sotn3ds.cfg`, and stages the app):
 
 ```sh
-./build_3ds.sh                     # dist/SOTN3DS.3dsx, .smdh, .cia
-python tools/bootstrap.py          # only needed if build/ is missing
 python -m builder.sotn3ds_builder \
-    --bin "SOTN Ultimate (PS1 Version) v1.4.bin" --sd /media/SDCARD
+    --bin "SOTN Ultimate (PS1 Version) v1.5.bin" \
+    --sd /media/$USER/3DS
 ```
 
-`./build_3ds.sh` builds the game target, generates the Home Menu metadata, and
-(if `makerom`/`bannertool` are available) the `.cia`. The builder then stages
-the app and the single `game.bin` on the SD card. `--test` builds the M2
-bring-up harness instead.
+The builder copies your `.bin` as `game.bin` inside
+`/3ds/SOTN3DS/`, preserves existing `bu00/`/`bu10/` saves, and does not upload,
+modify or redistribute game data.
 
-**Audio setup:** copy your console's DSP firmware to `sdmc:/3ds/dspfirm.cdc`.
-Without it the port runs silently (the bring-up target now detects this and
-disables NDSP instead of crashing).
+### Saves
 
-## Controls (planned, New 3DS)
+Saves are PS1 memory-card block files under `/3ds/SOTN3DS/bu00/` and
+`/3ds/SOTN3DS/bu10/` (files named `BASLUS-00067DRAX..`). Back up that folder
+before reinstalling or deleting the app folder.
+
+## Controls
 
 | 3DS | PlayStation |
 |---|---|
 | Circle Pad / D-Pad | D-Pad |
 | B | Cross (jump) |
-| A | Circle |
+| A | Circle (confirm) |
 | Y | Square |
 | X | Triangle |
 | L / R | L1 / R1 |
-| ZL / ZR | L2 / R2 |
+| ZL / ZR | L2 / R2 (Holder / third hand is L2 by default) |
 | START / SELECT | START / SELECT |
-| Bottom screen | Map (iteration 2) |
+| Bottom screen | Castle map |
 
-## Licence
+## Features in the beta
 
-The port is **AGPL-3.0-or-later**, matching sotn-ultimate. PsyZ is MIT. See
-[`LICENSE`](LICENSE), [`NOTICE.md`](NOTICE.md) and
-[`docs/PROVENANCE.md`](docs/PROVENANCE.md).
+- Native New 3DS C3D GPU renderer (default), 60 Hz target.
+- ISO9660 + CD/XA streaming directly from the single `game.bin`.
+- SOTN Ultimate v1.5 content: Ultimate stages, Saturn weapons 60-63, items,
+  music, Saturn/PSP Maria, Ultimate settings.
+- All 59 retail Alucard weapon overlays linked for both hands.
+- Bottom-screen castle map, stereoscopic 3D, minimap secret passage reveals.
+- Endings/credits, prologue scroll, Japanese/PSP dub support.
+
+## Known limitations in 0.0.1
+
+- **`.cia` is deferred**; use the `.3dsx` from Homebrew Launcher.
+- **Ultimate v1.5 Track 1 only**; retail US Track 1 is recognised but not
+  installable yet.
+- Old 3DS is not supported.
+- Some stages/boss scenes are still unlinked (e.g. RDAI, MAR, RNO4, RLIB and
+  remaining ASM bosses); work continues after the beta.
+- Switching between PSP Maria and Saturn Maria can carry over some voice/SFX
+  state (known issue).
+- Some minor visual/perf issues remain (e.g. Frozen Shade ice slightly light;
+  Cthulhu death around ~55 fps on hardware).
+
+## Building from source
+
+```sh
+python tools/bootstrap.py        # fetch pinned upstreams + apply patches
+./build_3ds.sh                   # GPU 3DSX + SMDH -> dist/SOTN3DS.3dsx/.smdh
+./build_3ds.sh --cia             # optional CIA (not part of 0.0.1 beta)
+python -m unittest discover -s builder/tests -v
+```
+
+`build_3ds.sh` defaults to the C3D GPU renderer and does not build a CIA
+unless `--cia` is passed. See [`docs/BUILDING.md`](docs/BUILDING.md) for the
+full prerequisite list (generated mod headers from your discs, devkitPro,
+Docker pipeline, etc.) and [`docs/HANDOFF.md`](docs/HANDOFF.md) for the current
+development state.
+
+## Licence and credits
+
+The port is **AGPL-3.0-or-later**, matching SOTN Ultimate. PsyZ is MIT. SOTN
+Ultimate and sotn-decomp are by their respective authors; see
+[`NOTICE.md`](NOTICE.md) and [`docs/PROVENANCE.md`](docs/PROVENANCE.md).
+Homebrew packaging and tooling by **Lualcala**.

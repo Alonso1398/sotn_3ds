@@ -109,12 +109,13 @@ class InstallTests(unittest.TestCase):
             disc = validate(image, known)
             app = root / "dist"
             app.mkdir()
-            (app / "SOTN3DS.cia").write_bytes(b"cia")
+            (app / "SOTN3DS.3dsx").write_bytes(b"3dsx")
             staged = stage(disc, root / "sd", app, extract_data=False, copy_bin=True)
             self.assertTrue(staged.game_bin.is_file())
             self.assertTrue(staged.game_cue.is_file())
             self.assertTrue(staged.config.is_file())
-            self.assertTrue((staged.root / "SOTN3DS.cia").is_file())
+            self.assertTrue((staged.root / "SOTN3DS.3dsx").is_file())
+            self.assertEqual(staged.root, root / "sd" / "3ds" / "SOTN3DS")
             self.assertIn("synthetic", staged.config.read_text())
 
 

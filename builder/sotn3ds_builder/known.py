@@ -28,8 +28,11 @@ KNOWN_DISCS: dict[str, DiscInfo] = {
         md5="901d74656aedbd8da3050d6a3716f32f",
         size=704762688,
         kind="ps1-track1",
-        installable=True,
-        note="Self-contained single-track Ultimate disc (XA music in Track 1).",
+        installable=False,
+        note=(
+            "Superseded: this 0.0.1 build targets Ultimate v1.5. "
+            "v1.4 has different LBAs and is rejected."
+        ),
     ),
     "bff57a70f92e84b0812b57a85450c35c": DiscInfo(
         key="ultimate-v1.5",

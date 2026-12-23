@@ -2,7 +2,7 @@
 
 Status: **fixed, hardware-confirmed, and promoted to stable
 `5bc11e06e5d4`** (80 SOTN / 20 psyz patches). Stable
-`dist/SOTN3DSGPU.3dsx` = `dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5
+`dist/SOTN3DSGPU.3dsx` = `dist/sd/3ds/SOTN3DS/SOTN3DS.3dsx`, md5
 `5bc11e06e5d464ef1ecf58d4d06adb69`; test artifact removed.
 
 ## Symptom

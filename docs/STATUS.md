@@ -1,5 +1,12 @@
 # Status and validation log
 
+
+> **Current release status (2026-12-23):** see
+> [`CURRENT_STATE.md`](CURRENT_STATE.md) and [`README.md`](../README.md).
+> The project is preparing the **0.0.1 beta**: C3D GPU renderer default,
+> Ultimate v1.5, `/3ds/SOTN3DS/SOTN3DS.3dsx` bundle layout, saves in
+> `bu00`/`bu10`, no CIA yet. The sections below are historical bring-up notes.
+
 > **C3D milestone 1 validated:** full dynamic PICA tiling (8x8 row-major
 > blocks + forward Morton inside each tile), RGBA byte order, and the
 > 240x400 portrait screen mapping now match `tex3ds`/C2D. See
@@ -26,7 +33,7 @@ the next session does not have to rediscover the same build issues.
 - [x] `tools/bootstrap.py` fetches the tree and PsyZ submodule into
       `build/upstream` (ignored).
 - [x] Builder validates the user's Ultimate v1.4 image and stages
-      `<sd>/3ds/sotn/`.
+      `<sd>/3ds/SOTN3DS/`.
 - [x] Builder unit tests pass (`python -m unittest discover -s builder/tests`).
 
 ## Disc extraction
@@ -127,7 +134,7 @@ PC-specific patches added on top of the mod (all in
       checks `sdmc:/3ds/dspfirm.cdc` first and skips audio when missing
       (the first hardware test crashed inside libctru `ndspInit` because of
       this).
-- [x] File I/O shims and ISO9660 PVD check of `sdmc:/3ds/sotn/game.bin`.
+- [x] File I/O shims and ISO9660 PVD check of `sdmc:/3ds/SOTN3DS/game.bin`.
 - [x] First `.3dsx` builds: `build/upstream/build/3ds-test/sotn3ds-test.3dsx`.
 - [x] Reproducible one-command build: `./build_3ds.sh` → `dist/SOTN3DS.{3dsx,smdh,cia}`.
 - [x] Home Menu icon, banner, banner sound, and makerom RSF.
@@ -146,7 +153,7 @@ PC-specific patches added on top of the mod (all in
 - [x] Per-stage duplicate-symbol renaming (`port/3ds/stage_dup_syms.cmake`).
 - [x] Single-copy ISO9660 reader (`port/3ds/source/iso_3ds.c`) wired into
       `src/pc/io.c`; the SD holds only `game.bin` + `game.cue`.
-- [x] CD/XA/FMV path: `game_main` passes `sdmc:/3ds/sotn/game.cue`; the CD
+- [x] CD/XA/FMV path: `game_main` passes `sdmc:/3ds/SOTN3DS/game.cue`; the CD
       layer reads raw sectors from the same `game.bin`.
 - [x] `build_3ds.sh` defaults to the game target; `--test` builds the harness.
 - [x] `dist/SOTN3DS.3dsx` and `.cia` build.

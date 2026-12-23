@@ -365,7 +365,7 @@ REDDOOR fg=%p h=%d v=%d idx=%d max=%d pos=%d,%d scr=%d,%d
 
 Requested from the next test: **which stage/room** (the door is in NZ0 =
 Alchemy Laboratory, but the report said "this room" - we need the room), plus
-`sdmc:/3ds/sotn/trace.log` right after the crash. With `fg`, `h`, `v`, `idx` and
+`sdmc:/3ds/SOTN3DS/trace.log` right after the crash. With `fg`, `h`, `v`, `idx` and
 `max` from the last line before it dies we can tell a stale pointer (fg from the
 previous room) from an undersized buffer (idx < max but still past the data).
 

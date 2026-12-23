@@ -86,7 +86,7 @@ reject against the draw area *first*, then call `get_texture`.
 ## Measurement upgrade
 
 Relying on photos for counters is error-prone. Proposal: make the stats line
-also append to `sdmc:/3ds/sotn/stats.log` once per second
+also append to `sdmc:/3ds/SOTN3DS/stats.log` once per second
 (`fps, full, part, misses, texels_decoded`), so results can be read exactly
 from the SD card after a session.
 

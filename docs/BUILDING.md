@@ -6,9 +6,8 @@ distributes game data.
 
 ## A. Player: build an SD card from your own disc
 
-> The application binaries (`SOTN3DS.cia` / `SOTN3DS.3dsx`) are produced by the
-> developer build below. Until the first release, this section is the target
-> workflow.
+> The application binary (`SOTN3DS.3dsx`) is produced by the developer build
+> below. For the 0.0.1 beta, `.cia` is deferred.
 
 Requirements: Python 3.11+, your own SOTN Ultimate v1.5 Track 1 `.bin`, a
 mounted SD card.
@@ -23,13 +22,13 @@ The builder:
 
 1. checks the file size and computes its MD5,
 2. matches it against `upstream.lock` / `builder/sotn3ds_builder/known.py`
-   (v1.5 is the layout this port targets; a v1.4 image is still recognised by
-   hash, but v1.5 code reads its LBAs wrongly, so do not mix them. Retail US is
+   (v1.5 is the layout this port targets; a v1.4 image is recognised by hash
+   but rejected because v1.5 code reads its LBAs wrongly. Retail US is
    recognised but not yet installable),
-3. creates `sdmc:/3ds/sotn/`, copies the `.bin` as `game.bin`, writes
-   `game.cue` and `sotn3ds.cfg`,
-4. copies `dist/SOTN3DS.cia` (and `.3dsx` if present) to the card,
-5. prints whether to install the CIA with FBI or launch the 3DSX.
+3. creates `/3ds/SOTN3DS/`, copies the `.bin` as `game.bin`, writes optional
+   `game.cue` and `sotn3ds.cfg`, preserving `bu00/`/`bu10/` saves,
+4. copies `dist/SOTN3DS.3dsx` (and `.smdh` if present) into `/3ds/SOTN3DS/`,
+5. prints how to launch `SOTN3DS.3dsx` from the Homebrew Launcher.
 
 **The `.bin` is the only game-data copy.** The runtime reads ISO9660 files and
 CD/XA/FMV sectors from it; `disks/us` is no longer used. If you have an old
@@ -84,7 +83,7 @@ reproduce `build/upstream` byte for byte. After editing the tree or a patch:
 
 ```sh
 tools/verify_patches.sh
-# PARITY OK: 49 patches reproduce .../build/upstream from v1.5, 5c5173b03005 (4788 source paths)
+# PARITY OK: 81 SOTN / 22 psyz patches reproduce .../build/upstream from v1.5, 5c5173b03005 (4788 source paths)
 ```
 
 The reference is the commit pinned in `upstream.lock`, not a tag hardcoded in
@@ -253,10 +252,9 @@ generating, `us-ultimate` for the PC runtime. The 3DS build uses the same
 3DS ports):
 
 ```sh
-./build_3ds.sh                 # game 3DSX + SMDH, and CIA if tools exist
+./build_3ds.sh                 # GPU game 3DSX + SMDH (no CIA)
 ./build_3ds.sh --test          # bring-up test harness instead
-./build_3ds.sh --no-cia        # skip the CIA
-./build_3ds.sh --cia           # require the CIA step
+./build_3ds.sh --cia           # also build optional CIA (needs tools)
 ./build_3ds.sh clean           # remove build/upstream/build/3ds-test and dist/
 ./build_3ds.sh -j8             # parallel jobs
 ```
@@ -266,14 +264,14 @@ Outputs are collected in `dist/`:
 ```
 dist/SOTN3DS.3dsx
 dist/SOTN3DS.smdh
-dist/SOTN3DS.cia        (when makerom + bannertool are available)
+dist/SOTN3DS.cia        (only with --cia; not part of the 0.0.1 beta)
 ```
 
 ### Requirements
 
 - **devkitPro** with `devkitARM`, `libctru`, `citro2d`, `citro3d` and
   `3dstools` (`3dsxtool`, `smdhtool`).
-- Optional, for the `.cia`: `makerom` and `bannertool`. Put them in `PATH`,
+- Optional, only for `--cia`: `makerom` and `bannertool`. Put them in `PATH`,
   `build/tools/`, or set `MAKEROM=` / `BANNERTOOL=`. `build_3ds.sh` searches
   the common Linux/macOS/Windows subdirectories of `build/tools/`.
 - A bootstrapped tree (`python tools/bootstrap.py`) and the PsyZ 3DS patch;
@@ -339,8 +337,10 @@ resulting `dspfirm.cdc` to `sdmc:/3ds/`.
 
 ### What the current target does
 
-`build_3ds.sh` now defaults to the **game target** (`sotn3ds-game`): DRA +
-RIC + SEL + NZ0 statically linked, with the static overlay registry. The SD
+`build_3ds.sh` defaults to the **GPU game target** (`SOTN3DS_GPU=ON`,
+`sotn3ds-game`): DRA + RIC + SEL + all linked stages statically linked, with
+the static overlay registry. It builds in `build/upstream/build/3ds-release`
+and does not build a CIA unless `--cia` is passed. The SD
 holds one `game.bin`; the runtime reads ISO9660 files and CD/XA/FMV sectors
 from it. Use `--test` for the M2 bring-up harness.
 
@@ -359,9 +359,9 @@ from it. Use `--test` for the M2 bring-up harness.
 |---|---|
 | Builder says "unknown disc" | Wrong file, a `.cue` instead of `.bin`, or a different Ultimate version |
 | Game starts but music is silent | `game.bin` missing/renamed; XA reader or audio FIFO underrun |
-| Save menu fails | `sdmc:/3ds/sotn/saves/` not writable or full |
+| Save menu fails | `bu00/`/`bu10/` in `/3ds/SOTN3DS/` not writable or SD full |
 | Crash when entering a stage | Overlay not linked/registered, or duplicate-symbol renaming missed |
-| 3DSX out of memory | Use the CIA; the 3DSX must run in title mode and has a smaller budget |
+| 3DSX out of memory | Close background apps; 0.0.1 beta is 3DSX-only (CIA deferred) |
 
 ### Disc/version verification that is not just a hash
 
@@ -384,7 +384,7 @@ build wants v1.5" before anything is installed.
 
 ### The boot hook (development aid)
 
-`port/3ds/source/game_main.c` reads an optional `sdmc:/3ds/sotn/boot.txt`
+`port/3ds/source/game_main.c` reads an optional `sdmc:/3ds/SOTN3DS/boot.txt`
 before starting the game. Each line is one `key=value`:
 
 ```
@@ -419,7 +419,7 @@ the v1.5 result in the tree.
 
 Normal boot goes through `Game_Title` (SEL title screen, `HandleTitleScreen`)
 and from there (START) to the main menu/file select — no magic files needed.
-The old `InitSel` "direct NZ0 unless `sdmc:/3ds/sotn/title`" dev hook was
+The old `InitSel` "direct NZ0 unless `sdmc:/3ds/SOTN3DS/title`" dev hook was
 removed (it landed on the debug stage-select black screen instead); its doc
 above is obsolete. The `boot.txt` `stage=`/`player=`/`demo=` hook in
 `game_main.c` is the only dev boot override. The Konami logo FMV is still the

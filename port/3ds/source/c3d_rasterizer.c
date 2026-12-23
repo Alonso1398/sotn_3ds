@@ -632,7 +632,7 @@ static void decode_tile_fast(TexCache* t, int tex_x, int tex_y, u16 p[64]) {
 // behaves exactly like an opaque one), 2 = every non-cutout entry has STP
 // (whole-primitive blending is correct), 3 = mixed (needs the two-pass split).
 // Practical bisect switch for the slow-room investigation, read once at boot
-// from sdmc:/3ds/sotn/primskip.txt:
+// from sdmc:/3ds/SOTN3DS/primskip.txt:
 //   0 = normal
 //   1 = skip texture lookups (no cache scan, no decode)
 //   2 = skip geometry building (no vertex writes)
@@ -641,7 +641,7 @@ static void decode_tile_fast(TexCache* t, int tex_x, int tex_y, u16 p[64]) {
 static int g_prim_skip;
 
 // Per-second performance lines (PERF..PERF6) are emitted only when
-// sdmc:/3ds/sotn/perf.txt exists. Stable builds therefore write nothing during
+// sdmc:/3ds/SOTN3DS/perf.txt exists. Stable builds therefore write nothing during
 // play, while the same build becomes a measurement build by dropping a file on
 // the card - no separate artifact, no SD writes unless asked for.
 static int g_perf_trace;
@@ -2660,7 +2660,7 @@ static void C3D_FrameReset(void) {
 }
 
 static void LoadPerfTrace(void) {
-    FILE* f = fopen("sdmc:/3ds/sotn/perf.txt", "r");
+    FILE* f = fopen("sdmc:/3ds/SOTN3DS/perf.txt", "r");
 
     if (!f) {
         return;
@@ -2676,7 +2676,7 @@ static void LoadPerfTrace(void) {
 }
 
 static void LoadPrimSkip(void) {
-    FILE* f = fopen("sdmc:/3ds/sotn/primskip.txt", "r");
+    FILE* f = fopen("sdmc:/3ds/SOTN3DS/primskip.txt", "r");
     int v = 0;
 
     if (!f) {

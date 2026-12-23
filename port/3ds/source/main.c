@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // First 3DS bring-up target: libctru + PsyZ software rasterizer + NDSP +
-// input + a sanity check of sdmc:/3ds/sotn/game.bin.
+// input + a sanity check of sdmc:/3ds/SOTN3DS/game.bin.
 #include "3ds_compat.h"
 #include <stdio.h>
 #include <string.h>
@@ -16,7 +16,7 @@ extern void Psyz_PadsPoll(void);
 #define USER_OFFSET 24
 
 static void check_disc(void) {
-    const char* path = "sdmc:/3ds/sotn/game.bin";
+    const char* path = "sdmc:/3ds/SOTN3DS/game.bin";
     FILE* f = fopen(path, "rb");
     if (!f) {
         printf("game.bin: not found at %s\n", path);

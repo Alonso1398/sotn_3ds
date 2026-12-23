@@ -10,8 +10,8 @@ flatpak install -y flathub org.azahar_emu.Azahar
 
 - **Runs this port.** Our own `trace.log` appears in the emulated SD, so the
   harness works end to end:
-  `~/.var/app/org.azahar_emu.Azahar/data/azahar-emu/sdmc/3ds/sotn/trace.log`
-  (boot -> `data sdmc:/3ds/sotn/game.bin` -> `MODULE open=sel`).
+  `~/.var/app/org.azahar_emu.Azahar/data/azahar-emu/sdmc/3ds/SOTN3DS/trace.log`
+  (boot -> `data sdmc:/3ds/SOTN3DS/game.bin` -> `MODULE open=sel`).
 - **No SD copying and no phone photos** for logic/crash checks: boot a build,
   read the trace, see whether a stage module opened, whether a transition
   happened, whether it crashed.
@@ -23,7 +23,7 @@ flatpak install -y flathub org.azahar_emu.Azahar
 
 ```
 ~/.var/app/org.azahar_emu.Azahar/data/azahar-emu/sdmc/
-    3ds/sotn/game.bin      <- the user's US Track 1 image (514 MB)
+    3ds/SOTN3DS/game.bin      <- the user's US Track 1 image (514 MB)
     sotn.3dsx              <- the build under test
 ```
 
@@ -61,7 +61,7 @@ rooms used in performance investigations:
 | `top-big` / `rtop-big` | TOP / RTOP (Castle Keep, 0x0B / 0x2B) | room 2 (8x8 tiles) |
 | `nz1-big` / `rnz1-big` | NZ1 / RNZ1 (Clock Tower, 0x0D / 0x2D) | room 10 (6x5 tiles) |
 
-Example `sdmc:/3ds/sotn/boot.txt` for the inverted Clock Tower big room:
+Example `sdmc:/3ds/SOTN3DS/boot.txt` for the inverted Clock Tower big room:
 
 ```
 stage=0x2D
@@ -69,8 +69,8 @@ player=0
 spawn=rnz1-big
 ```
 
-With `sdmc:/3ds/sotn/perf.txt` present the game writes the `PERF*` lines to
-`sdmc:/3ds/sotn/trace.log` (remove `perf.txt` to disable all tracing).
+With `sdmc:/3ds/SOTN3DS/perf.txt` present the game writes the `PERF*` lines to
+`sdmc:/3ds/SOTN3DS/trace.log` (remove `perf.txt` to disable all tracing).
 
 ## RNO0 crash repro/verify (2026-12-18)
 
@@ -96,3 +96,11 @@ room. Before patch `0087`, that flag was never cleared after placing the
 player, so later stage transitions stayed in the current stage and the player
 was re-placed at the special spawn position. The hook now clears it after
 placement.
+
+
+## Bundle layout note (2026-12-23)
+
+The 0.0.1 beta uses the name-matched Homebrew Launcher folder
+`/3ds/SOTN3DS/` with `SOTN3DS.3dsx` inside; `game.bin` and saves
+(`bu00`/`bu10`) live in the same folder. `game.cue` is optional because PsyZ
+falls back to a single-track `game.bin` layout.

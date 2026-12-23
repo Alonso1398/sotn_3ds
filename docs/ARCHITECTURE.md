@@ -6,8 +6,8 @@
 
 - Run SOTN Ultimate's game code natively on a **New 3DS** (ARM11), without an
   emulator and without a PS1 BIOS.
-- Take the user's own PS1 Track 1 `.bin` (Ultimate v1.4 first, retail US
-  later) and produce a ready-to-run SD card layout and/or `.cia`.
+- Take the user's own SOTN Ultimate v1.5 PS1 Track 1 `.bin` and produce a
+  ready-to-run `.3dsx` + SD card layout (retail US and `.cia` are deferred).
 - Read the game image directly from the SD card; no separate asset extraction
   step for the user.
 - Add 3DS-specific features: bottom-screen map and stereoscopic layer depth.
@@ -38,7 +38,7 @@
 │   input_3ds.c      hid keys + circle pad → PS1 pad                   │
 │   disc_3ds.c       ISO9660 + CD-XA streaming from game.bin           │
 │   module_3ds.c     static overlay registry (no dlopen)               │
-│   save_3ds.c       PS1 memory-card files under sdmc:/3ds/sotn/       │
+│   libcard (PsyZ)   PS1 memory-card bu00/bu10 files in SOTN3DS/          │
 │   features/        bottom-screen map, depth assignment, 3D           │
 ├──────────────────────────────────────────────────────────────────────┤
 │ libctru · citro2d · citro3d · ndsp · sdmc · hid · apt · os           │
@@ -55,8 +55,8 @@ shows the software path is the bottleneck.
 
 1. `main()` initialises libctru, `osSetSpeedupEnable(true)` for New 3DS
    (804 MHz + L2 cache), and requests the application CPU time limit.
-2. Read `sdmc:/3ds/sotn/sotn3ds.cfg` (JSON) and open
-   `sdmc:/3ds/sotn/game.bin` through the ISO9660 reader.
+2. Read `sdmc:/3ds/SOTN3DS/sotn3ds.cfg` (JSON) and open
+   `sdmc:/3ds/SOTN3DS/game.bin` through the ISO9660 reader.
 3. Initialise PsyZ with the 3DS backend, the static overlay registry and the
    PS1 memory-card path.
 4. Start the game at the title screen (`ST/SEL`) exactly as the PC PsyZ build
@@ -75,20 +75,22 @@ builder copies it as `game.bin`; the runtime reads both the ISO9660 files and
 the raw CD/XA/FMV sectors from that same image.
 
 ```
-sdmc:/3ds/sotn/
-  SOTN3DS.cia          (or .3dsx)
-  game.bin             the user's Track 1 image (single copy)
-  game.cue             single-track cue for the CD layer
-  saves/card1.sav      created at runtime
-  sotn3ds.cfg          version, MD5, data mode
+sdmc:/3ds/SOTN3DS/
+  SOTN3DS.3dsx         Homebrew Launcher app (same name as folder)
+  SOTN3DS.smdh         optional external metadata copy
+  game.bin             the user's Ultimate v1.5 Track 1 image (single copy)
+  game.cue             optional single-track cue (built automatically)
+  sotn3ds.cfg          optional metadata (version, MD5, data mode)
+  bu00/ bu10/          PS1 memory-card saves (BASLUS-00067DRAX.. blocks)
 ```
 
 - `port/3ds/source/iso_3ds.c` walks the ISO9660 tree once at startup and builds
   a small path → (LBA, size) table. `src/pc/io.c` maps the game's
   `disks/us/...` paths to that reader for `FileReadToBuf`, `FileAsString`,
   `FileUseContent` and `FileOpenRead` (via `fmemopen`).
-- The CD layer gets `sdmc:/3ds/sotn/game.cue` and reads raw 2352-byte sectors
-  from the same `game.bin` for XA music, voices and FMV/MDEC streams.
+- The CD layer tries `sdmc:/3ds/SOTN3DS/game.cue`; if absent it reads
+  `game.bin` directly as a single-track MODE2/2352 disc and reads raw
+  2352-byte sectors for XA music, voices and FMV/MDEC streams.
 - `--extract` (`tools/extract_disc.py`) is a developer/debug option that also
   writes a `disks/us` tree; the current runtime does **not** use it. Players do
   not need it and should not keep it on the SD (it duplicates ~586 MB).
@@ -196,11 +198,11 @@ the Circle Pad to the D-Pad or leave it inactive.
 
 ## 10. Saves
 
-- PS1 memory-card images are plain 128 KiB files. `save_3ds.c` maps
-  `bu00:`/`bu10:` paths to `sdmc:/3ds/sotn/saves/card1.sav` and
-  `card2.sav`.
-- Writes are flushed after the game's save operation and on suspend/exit.
-- A future option can mirror a `.sav` to a user-chosen backup folder.
+- PS1 memory-card saves are written by PsyZ's `libcard.c` as block files under
+  `sdmc:/3ds/SOTN3DS/bu00/BASLUS-00067DRAX..` and
+  `sdmc:/3ds/SOTN3DS/bu10/BASLUS-00067DRAX..` (one 8 KiB file per card block).
+- Saves live beside the game in the name-matched Homebrew Launcher bundle
+  folder; back up `bu00/` and `bu10/` before removing/reinstalling the app.
 
 ## 11. Build and packaging
 
@@ -211,19 +213,18 @@ Two build products:
 | Development `.3dsx` | devkitARM Makefile/CMake, launched from the Homebrew Launcher in title mode |
 | Release `.cia` | makerom + bannertool, New 3DS memory mode (124 MB), 804 MHz |
 
-The `.cia` is the primary artifact: it gets the full application memory and
-does not depend on the Homebrew Launcher. The `.3dsx` remains useful for
-development.
+For 0.0.1 beta the `.3dsx` is the release artifact (New 3DS/Luma/HBL); the
+`.cia` is deferred. The C3D GPU renderer is the default build.
 
 The **builder** is a Python CLI (`builder/sotn3ds_builder`) that:
 
 1. validates the input `.bin` (size, sector alignment, MD5 against
    `upstream.lock`),
 2. optionally checks the ISO9660 root and the expected file list,
-3. creates `sdmc:/3ds/sotn/`, copies `game.bin`, writes `game.cue` and
-   `sotn3ds.cfg`,
-4. copies the matching prebuilt `SOTN3DS.cia` / `.3dsx` from `dist/`,
-5. prints the next step (install the CIA with FBI, or launch the 3DSX).
+3. creates `sdmc:/3ds/SOTN3DS/`, copies `game.bin`, writes optional
+   `game.cue` + `sotn3ds.cfg`, preserving `bu00/`/`bu10/` saves,
+4. copies prebuilt `SOTN3DS.3dsx` (and `.smdh`) from `dist/` into that folder,
+5. prints how to launch `SOTN3DS.3dsx` from the Homebrew Launcher.
 
 No compilation is required on the user's machine. Developers build the
 binaries once and the builder only stages user-owned data.

@@ -36,7 +36,7 @@ Two builds:
   beyond the ~34 fps decode ceiling.
 
 Both keep the audio thread and full SPU mixer running but, when
-`sdmc:/3ds/sotn/nostream` exists, make `Psyz_CdPullSamples` return silence
+`sdmc:/3ds/SOTN3DS/nostream` exists, make `Psyz_CdPullSamples` return silence
 without reading the track file. Music is silent, but all other audio/mixer
 work continues.
 

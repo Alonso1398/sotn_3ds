@@ -67,7 +67,7 @@ evict prologue entries:
   `texfail=0`, `novictim=0`, 60 fps.
 
 **Hardware-confirmed (2026-12-18) without performance loss and promoted to
-stable:** `dist/SOTN3DSGPU.3dsx` = `dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5
+stable:** `dist/SOTN3DSGPU.3dsx` = `dist/sd/3ds/SOTN3DS/SOTN3DS.3dsx`, md5
 `8746345661c8eabf8fa2c72e3947f67a` (renderer-only, 65 SOTN patches / 19 psyz
 patches; supersedes `f537b224f9fc`). Test build
 `SOTN3DSGPU-v15-WhiteSquareFix.3dsx` removed after promotion.

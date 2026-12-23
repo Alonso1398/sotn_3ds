@@ -79,6 +79,6 @@ Wolf transformation is still open and has a separate shared-page lead (its
 quads sample page 0x118/V0xC0, which Summon Spirit's MoveImage also writes);
 see `docs/WOLF_TRANSFORM_RESEARCH.md`.
 
-Stable: `dist/SOTN3DSGPU.3dsx` = `dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5
+Stable: `dist/SOTN3DSGPU.3dsx` = `dist/sd/3ds/SOTN3DS/SOTN3DS.3dsx`, md5
 `7f794943469aca30b3f9fa6827e8b8d5` (69 patches; renderer-only change, patch
 series unchanged). Supersedes `57a4fb97415e73ed8db85dd7ef75f134`.

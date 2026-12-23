@@ -419,7 +419,7 @@ g_GameStep / g_StageId change, so the step chain used by the working
 transition will be visible).
 
 `port/3ds/source/cdtrace.c` (new, committed): `Sotn3dsTrace()` appends
-deduplicated lines to `sdmc:/3ds/sotn/trace.log` (truncated once per
+deduplicated lines to `sdmc:/3ds/SOTN3DS/trace.log` (truncated once per
 boot). Trace call sites in `src/dra/game_handlers.c` and
 `src/dra/5087C.c` (build tree, uncommitted):
 - `CD step=.. stage=.. chr=.. unk2=.. flags=..` on every game-step or
@@ -496,7 +496,7 @@ objLayoutId == 0`) in `SetNextRoomToLoad` and in `func_800F0CD8`'s
 commit. No other behaviour changes.
 
 Test build: `dist/SOTN3DSGPUWarp.3dsx` (trace to
-`sdmc:/3ds/sotn/trace.log`, nothing on screen).
+`sdmc:/3ds/SOTN3DS/trace.log`, nothing on screen).
 
 ## The log proved the mechanism; missing stage overlays are the rest (2026-11-19)
 
@@ -734,7 +734,7 @@ attack from `statsBase` + equipment - a zeroed `statsBase` gives zero
 defence, i.e. one-hit deaths, and a low/zero `hpMax` an empty bar.
 
 Instrumented build `dist/SOTN3DSGPUStatus.3dsx` (trace to
-`sdmc:/3ds/sotn/trace.log`, deduplicated):
+`sdmc:/3ds/SOTN3DS/trace.log`, deduplicated):
 - `ST init-richter hp=.../... hearts=.../... mp=.../... stat=...`
   right before InitStatsAndGear's Richter return
 - `ST play hp=.../... hearts=.../... stat=... step=...` whenever any of
@@ -815,11 +815,11 @@ removed again. `Play_Reset` now:
   the actual fix, so new saves are written correctly from now on;
 - save load with a zeroed status (`hpMax == 0` and `statsBase[CON] == 0`):
   only a `ST BAD-SAVE hp=.../... hearts=.../... stat=... stage=.. chr=..`
-  line in `sdmc:/3ds/sotn/trace.log`. No repair - a future regression must
+  line in `sdmc:/3ds/SOTN3DS/trace.log`. No repair - a future regression must
   be visible, not masked.
 
 Saves written by the broken builds stay broken (and stay obviously broken:
-empty life bar, no hearts). Delete them from `sdmc:/3ds/sotn/saves`, or
+empty life bar, no hearts). Delete them from `sdmc:/3ds/SOTN3DS/saves`, or
 just start a new game.
 
 Build: `dist/SOTN3DSGPUStats4.3dsx`.
@@ -849,7 +849,7 @@ That distinguishes: (a) the file itself holds the wrong values (store side
 writes a different layout than the loader expects), or (b) the file is
 correct and the SATx conversion mangles it (magic missing/wrong).
 
-Also asked for the save file itself (`sdmc:/3ds/sotn/saves/*`) to inspect
+Also asked for the save file itself (`sdmc:/3ds/SOTN3DS/saves/*`) to inspect
 the bytes if needed.
 
 ## Save read through the wrong layout (analysis of trace.log)
@@ -955,7 +955,7 @@ transitions, with one menu screen as the test case.
 ## STABLE PROMOTION (2026-11-20)
 
 `dist/SOTN3DSGPU.3dsx` (and the SD-staged copy
-`dist/sd/3ds/sotn/SOTN3DS.3dsx`) now carries everything below with **no
+`dist/sd/3ds/SOTN3DS/SOTN3DS.3dsx`) now carries everything below with **no
 diagnostic instrumentation** (all Sotn3dsTrace/CdTrace call sites removed;
 `port/3ds/source/cdtrace.c` stays for future investigations):
 

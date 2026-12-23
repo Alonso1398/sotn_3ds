@@ -1,19 +1,19 @@
 # SOTN 3DS builder
 
-A small, dependency-free Python tool that validates a Track 1 `.bin` and
-stages the SD card layout for the native 3DS port. It never uploads, patches
-or redistributes game data.
+A small, dependency-free Python tool that validates a **SOTN Ultimate v1.5**
+PS1 Track 1 `.bin` and stages the SD card layout for the native 3DS port. It
+never uploads, patches or redistributes game data.
 
 ## Usage
 
 ```sh
 # Validate only
 python -m builder.sotn3ds_builder \
-    --bin "output/SOTN Ultimate (PS1 Version) v1.4.bin" --verify
+    --bin "output/SOTN Ultimate (PS1 Version) v1.5.bin" --verify
 
 # Stage a mounted SD card
 python -m builder.sotn3ds_builder \
-    --bin "output/SOTN Ultimate (PS1 Version) v1.4.bin" \
+    --bin "output/SOTN Ultimate (PS1 Version) v1.5.bin" \
     --sd /media/$USER/3DS
 
 # Stage a directory instead of a card
@@ -25,26 +25,25 @@ python -m builder.sotn3ds_builder \
     --bin game.bin --sd /media/$USER/3DS --no-copy-bin
 ```
 
-`--app` points at the directory containing `SOTN3DS.cia` / `SOTN3DS.3dsx`
-(default: `<repo>/dist`). If it is empty, the builder still stages the game
-data and tells you to add the application later.
+`--app` points at the directory containing `SOTN3DS.3dsx` / `.smdh` (default:
+`<repo>/dist`). If it is empty, the builder still stages the game data and
+tells you to add the app later.
 
-The `.bin` is copied to `game.bin` by default. It is the **only** game-data
-copy: the runtime reads the ISO9660 files and the CD/XA/FMV sectors from it.
-`--extract` is a developer/debug option that also writes a `disks/us` tree;
-the current runtime does not use it.
+The `.bin` is copied to `game.bin` by default. It is the only game-data copy:
+the runtime reads ISO9660 files and CD/XA/FMV sectors directly from it; the
+optional `game.cue` is just a track description (the game can read a raw
+single-track `.bin` without it). `--extract` is a developer/debug option only.
 
 ## What it writes
 
-```
-<sd>/3ds/sotn/
-  game.bin          the input .bin; the runtime reads files from it
-  game.cue          generated single-track cue
+```text
+<sd>/3ds/SOTN3DS/
+  SOTN3DS.3dsx      Homebrew Launcher application (same name as folder)
+  SOTN3DS.smdh      optional external metadata copy
+  game.bin          your Ultimate v1.5 Track 1 .bin
+  game.cue          generated single-track cue (optional for the runtime)
   sotn3ds.cfg       JSON: version, MD5, size, feature flags
-  saves/            PS1 memory-card files (created by the runtime)
-  logs/             diagnostics
-  SOTN3DS.cia       if present in --app
-  SOTN3DS.3dsx      if present in --app
+  bu00/ bu10/       existing PS1 memory-card saves are preserved
 ```
 
 ## Checks
@@ -55,9 +54,10 @@ the current runtime does not use it.
 - MD5 matches a known disc in `builder/sotn3ds_builder/known.py`;
 - known images are rejected if their size does not match.
 
-Retail US Track 1 is recognised but deliberately rejected until the retail
-path lands. Saturn and PSP images are recognised and rejected with a message
-that explains they are inputs to the Ultimate builder, not 3DS game images.
+**SOTN Ultimate v1.5** (`bff57a70f92e84b0812b57a85450c35c`) is the supported
+input. Ultimate v1.4 is recognised but rejected because v1.5 changed the
+disc's LBA layout. Retail US Track 1 is recognised but not installable yet;
+Saturn and PSP discs are only inputs to the Ultimate builder.
 
 ## Tests
 

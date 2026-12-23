@@ -595,7 +595,7 @@ parts under SOTN3DS), point `MARIA_player` (`src/maria/pl_header.c`) at
 This fixes voices, subweapon HUD/item-drop variants and Circle toggle
 together. The JP dub edge case (`JP_SD.BIN` clips) remains separate.
 
-### FIX PROMOTED TO STABLE (2026-12-18): `dist/SOTN3DSGPU.3dsx` = `dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 `503a04c35d9e`
+### FIX PROMOTED TO STABLE (2026-12-18): `dist/SOTN3DSGPU.3dsx` = `dist/sd/3ds/SOTN3DS/SOTN3DS.3dsx`, md5 `503a04c35d9e`
 
 Hardware-verified end to end: PSP Maria voices are back, HUD subweapon icons
 and item drops use her PSP art, Circle toggles her two subweapons, and owl /

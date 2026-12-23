@@ -4,7 +4,7 @@ project(sotn3ds C)
 
 include(${DEVKITPRO}/cmake/3DS.cmake)
 
-option(SOTN3DS_GPU "Build the C3D game renderer" OFF)
+option(SOTN3DS_GPU "Build the C3D game renderer" ON)
 option(SOTN3DS_GPU_PERF "C3D performance spike: one placeholder texture" OFF)
 option(SOTN3DS_GPU_NO_DIRTY "C3D diagnostic: decode each page once" OFF)
 option(SOTN3DS_TRACE_PRIMS "Debug trace of the first primitives to SD" OFF)

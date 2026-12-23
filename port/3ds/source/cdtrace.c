@@ -27,7 +27,7 @@ void Sotn3dsTrace(const char* fmt, ...) {
     strcpy(s_trace_last, buf);
 
     if (!s_trace_file) {
-        s_trace_file = fopen("sdmc:/3ds/sotn/trace.log", "w");
+        s_trace_file = fopen("sdmc:/3ds/SOTN3DS/trace.log", "w");
         if (!s_trace_file) {
             return;
         }

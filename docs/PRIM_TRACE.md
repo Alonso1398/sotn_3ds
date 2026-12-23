@@ -12,8 +12,8 @@ Both boot the same game normally. Run the **same room** with each build, then
 copy:
 
 ```
-sdmc:/3ds/sotn/prim_soft.log
-sdmc:/3ds/sotn/prim_c3d.log
+sdmc:/3ds/SOTN3DS/prim_soft.log
+sdmc:/3ds/SOTN3DS/prim_c3d.log
 ```
 
 Format:

@@ -124,7 +124,7 @@ Fixes in 3D2:
 3. the shader keeps the original `mov outpos, inpos` and adds the parallax
    afterwards, so a zero uniform is bit-identical to the pre-3D shader;
 4. corrected the portrait sign (screen x maps to -y);
-5. `GPU stereo uniform idx=` is written to `sdmc:/3ds/sotn/trace.log` at init,
+5. `GPU stereo uniform idx=` is written to `sdmc:/3ds/SOTN3DS/trace.log` at init,
    so the next report shows whether the name lookup works (-1 = it does not,
    and the fallback index is in use).
 
@@ -210,7 +210,7 @@ reads inverted (backgrounds feel in front). Both with 3D on *and* off.
    out a wild depth.
 3. **Sign flipped**: far prims (low slots) now land *behind* the screen, per
    the hardware report.
-4. `GPU ot last_slot=` traced once to `sdmc:/3ds/sotn/trace.log`.
+4. `GPU ot last_slot=` traced once to `sdmc:/3ds/SOTN3DS/trace.log`.
 
 Note that the report says the bugs appear with 3D **off** too, in which case
 the shader is a pure pass-through (zero uniform) and the remaining differences

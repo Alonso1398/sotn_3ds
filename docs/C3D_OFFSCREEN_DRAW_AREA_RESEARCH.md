@@ -64,7 +64,7 @@ the screen viewport:
   fix showed a clean scene/HUD at the matching frame.
 - **Hardware-confirmed (2026-12-18)**: Alucard walking black square gone; warg
   death no longer leaves a giant warg in the background. Promoted to stable
-  `dist/SOTN3DSGPU.3dsx` = `dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5
+  `dist/SOTN3DSGPU.3dsx` = `dist/sd/3ds/SOTN3DS/SOTN3DS.3dsx`, md5
   `e438b6565321655780ea2782a3045901`. Test build
   `SOTN3DSGPU-v15-OffscreenClip.3dsx` removed after promotion.
 

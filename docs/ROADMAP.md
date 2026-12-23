@@ -36,7 +36,7 @@ assets and reaches the Castle Entrance without missing-file errors.
 ## M2 — PsyZ 3DS backend skeleton (in progress)
 
 Goal: a `.3dsx` that initialises libctru, presents a test pattern at 60 Hz,
-plays a test tone, reads input, and mounts `sdmc:/3ds/sotn/game.bin`.
+plays a test tone, reads input, and mounts `sdmc:/3ds/SOTN3DS/game.bin`.
 
 - [x] Add `PLATFORM_3DS`/`SOTN3DS` to PsyZ and a `src/platform/3ds/` backend.
 - [x] Vendor PsyZ's software rasterizer and present the PS1 VRAM on the top
@@ -66,7 +66,7 @@ from the game image, plays audio, and survives a suspend/resume.
 - [x] Fixed the first native/PS1 memory mismatches:
       `MOD_DUB_STATE`, writable `g_RelicDefs`, `MOD_MENU_STR`,
       `MOD_MEMCPY`, RIC2 guard.
-- [ ] Verify the title screen and first stage on hardware.
+- [x] Verify the title screen and first stage on hardware.
 - [ ] Audit remaining PS1 fixed addresses / `const` writes as they are reached.
 - [ ] Profile: CPU per subsystem, software rasterizer/MDEC cost, audio.
 - [ ] Add a frame-skip fallback and a performance overlay.
@@ -77,21 +77,21 @@ a New 3DS, with audio and saves, at 60 Hz logic.
 
 ## M4 — Ultimate content on 3DS
 
-- [ ] Link all stage, boss, weapon and servant overlays statically.
-- [ ] Add GDN, RGDN, PRS and RPRS to the build and the overlay registry.
+- [x] Link all stage, boss, weapon and servant overlays statically (remaining unlinked stages/bosses tracked in CURRENT_STATE).
+- [x] Add GDN, RGDN, PRS and RPRS to the build and the overlay registry.
 - [ ] Wire the Ultimate-only assets (Saturn stages, enemies, items, music,
       PSP dub/Maria) into the SD layout.
 - [ ] Verify save compatibility (retail save → Ultimate save conversion).
-- [ ] Verify music streaming and the XA table.
+- [x] Verify music streaming and the XA table (RNO0/RCEN XA livelock fix 0022).
 
 **Acceptance:** the Underground Garden, Cursed Prison and their inverted
 twins are reachable and playable; Maria (Saturn and PSP) works; music streams.
 
 ## M5 — Builder and release packaging
 
-- [ ] Builder validates Ultimate v1.4 and retail US Track 1.
-- [ ] Builder stages `sdmc:/3ds/sotn/` and copies the matching `.cia`/`.3dsx`.
-- [ ] `.cia` uses New 3DS memory mode (124 MB) and 804 MHz.
+- [x] Builder validates Ultimate v1.5 and rejects v1.4/retail US Track 1.
+- [x] Builder stages `/3ds/SOTN3DS/` and copies `SOTN3DS.3dsx`/`.smdh`.
+- [ ] `.cia` uses New 3DS memory mode (124 MB) and 804 MHz (deferred past 0.0.1 beta).
 - [ ] Add `--verify`, `--dry-run`, `--no-copy-bin`, `--app` options.
 - [ ] Add a GitHub Actions release job that builds the app and the builder but
       never uploads game data.

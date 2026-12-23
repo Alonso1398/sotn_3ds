@@ -3,14 +3,13 @@
 
 The layout is intentionally small and stable:
 
-    <sd>/3ds/sotn/
-        game.bin          the user's Track 1 image (the only data copy)
-        game.cue          generated single-track cue
+    <sd>/3ds/SOTN3DS/
+        SOTN3DS.3dsx      Homebrew Launcher application (matching folder name)
+        SOTN3DS.smdh      optional external metadata copy
+        game.bin          the user's Ultimate v1.5 Track 1 image
+        game.cue          generated single-track cue (optional at runtime)
         sotn3ds.cfg       JSON metadata for the runtime
-        saves/            PS1 memory-card images
-        logs/             optional diagnostics
-        SOTN3DS.cia       the application (if present in dist/)
-        SOTN3DS.3dsx      development build (if present in dist/)
+        bu00/ bu10/       PS1 memory-card save files (preserved)
 """
 
 from __future__ import annotations
@@ -24,7 +23,7 @@ from pathlib import Path
 from .disc import DiscImage
 from . import iso
 
-APP_FILES = ("SOTN3DS.cia", "SOTN3DS.3dsx", "SOTN3DS.smdh")
+APP_FILES = ("SOTN3DS.3dsx", "SOTN3DS.smdh")
 CONFIG_SCHEMA = 1
 
 
@@ -39,8 +38,6 @@ class StagedPaths:
     game_bin: Path
     game_cue: Path
     config: Path
-    saves: Path
-    logs: Path
     app_files: tuple[Path, ...]
 
 
@@ -116,19 +113,15 @@ def stage(
     force: bool = False,
 ) -> StagedPaths:
     sd_root = sd_root.expanduser().resolve()
-    root = sd_root / "3ds" / "sotn"
+    root = sd_root / "3ds" / "SOTN3DS"
     data_dir = root / "disks" / "us"
     game_bin = root / "game.bin"
     game_cue = root / "game.cue"
     config = root / "sotn3ds.cfg"
-    saves = root / "saves"
-    logs = root / "logs"
 
     print(f"target: {root}")
     if not dry_run:
         root.mkdir(parents=True, exist_ok=True)
-        saves.mkdir(parents=True, exist_ok=True)
-        logs.mkdir(parents=True, exist_ok=True)
 
     if extract_data:
         if dry_run:
@@ -195,7 +188,5 @@ def stage(
         game_bin=game_bin,
         game_cue=game_cue,
         config=config,
-        saves=saves,
-        logs=logs,
         app_files=tuple(copied_apps),
     )

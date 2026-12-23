@@ -14,7 +14,7 @@ static int g_prim_trace_vram_last = -1;
 static void PrimTraceOpen(const char* backend) {
     if (g_prim_trace_fp) return;
     char path[96];
-    snprintf(path, sizeof(path), "sdmc:/3ds/sotn/prim_%s.log", backend);
+    snprintf(path, sizeof(path), "sdmc:/3ds/SOTN3DS/prim_%s.log", backend);
     g_prim_trace_fp = fopen(path, "w");
     if (g_prim_trace_fp) {
         fprintf(g_prim_trace_fp,

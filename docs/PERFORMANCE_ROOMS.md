@@ -25,7 +25,7 @@ Reported by the user (2026-12):
 
 ## Instrumentation in `SOTN3DSGPU-Perf1`
 
-One line per second, written to `sdmc:/3ds/sotn/trace.log`:
+One line per second, written to `sdmc:/3ds/SOTN3DS/trace.log`:
 
 ```
 PERF fps=… cmds=… verts=… tex=… hit=… miss=… dec=… up=… dirty=… ovf=…
@@ -526,7 +526,7 @@ the next step is **isolation, not instrumentation**.
 `SOTN3DSGPU-Perf15` reads a switch once at boot from
 
 ```
-sdmc:/3ds/sotn/primskip.txt        (a single digit)
+sdmc:/3ds/SOTN3DS/primskip.txt        (a single digit)
 ```
 
 | value | behaviour inside `C3D_PushPrimImpl` |
@@ -931,7 +931,7 @@ entries" - and it showed the memory was there, just wasted on vertex buffers.
 
 `dist/SOTN3DSGPU.3dsx` (md5 `edea779b64d5`) is the water-room fix. The
 per-second `PERF*` instrumentation is **opt-in**: it only runs when
-`sdmc:/3ds/sotn/perf.txt` exists, so the stable build writes nothing to the SD
+`sdmc:/3ds/SOTN3DS/perf.txt` exists, so the stable build writes nothing to the SD
 during play while the same binary is still a measurement build when needed
 (verified both ways in Azahar: 0 PERF lines without the file, 192 with it).
 

@@ -46,7 +46,7 @@ The transition itself uses the standard warp-room path:
 
 `dist/SOTN3DSGPU-v15-RNO0RCENTrace.3dsx` (md5
 `47764500b8e494e7d7cc95258b2bf34a`) is stable plus event-only `Sotn3dsTrace`
-logging to `sdmc:/3ds/sotn/trace.log` (no `perf.txt` needed; truncates on
+logging to `sdmc:/3ds/SOTN3DS/trace.log` (no `perf.txt` needed; truncates on
 boot):
 - `PLAY gs=... step=... stage=... eng=... tele=...` on any HandlePlay state
   change;
@@ -62,7 +62,7 @@ stable artifact untouched.
 
 ## Next steps if it recurs
 
-1. Reproduce with the trace build and copy `sdmc:/3ds/sotn/trace.log` (last
+1. Reproduce with the trace build and copy `sdmc:/3ds/SOTN3DS/trace.log` (last
    lines show the last transition/load step reached).
 2. Note whether HOME responds (app hang vs system/GPU lock) and whether it is
    tied to Maria / a specific save / a specific room.
@@ -80,7 +80,7 @@ castle and supplied `dumps/trace.log`:
 
 ```text
 boot: SOTN 3DS native port (New 3DS speedup enabled)
-boot: data sdmc:/3ds/sotn/game.bin (ISO9660)
+boot: data sdmc:/3ds/SOTN3DS/game.bin (ISO9660)
 boot: START + SELECT quits when the game returns
 GPU ot last_slot=0
 MODULE open=sel
@@ -127,7 +127,7 @@ Temporary instrumentation was built and reverted; source tree is clean and
 `verify_patches.sh` is PARITY OK (80 SOTN / 20 psyz). Stable artifact
 untouched.
 
-Next: reproduce with `RNO0RCENTrace3`, pull `sdmc:/3ds/sotn/trace.log`, and
+Next: reproduce with `RNO0RCENTrace3`, pull `sdmc:/3ds/SOTN3DS/trace.log`, and
 note whether HOME responds, whether audio keeps playing, and whether the
 freeze is tied to Maria/save/room. The last marker will identify the exact
 phase (overlay start, engine init sub-step, render/VSync, audio, or SD).
@@ -168,7 +168,7 @@ RCEN (`STAGE_RCEN`) and around `Engine_Normal`:
 Instrumentation was reverted after build; source tree is clean and
 `verify_patches.sh` PARITY OK (80/20), stable artifact untouched.
 
-Next: reproduce with Trace4 and pull `sdmc:/3ds/sotn/trace.log`. The last
+Next: reproduce with Trace4 and pull `sdmc:/3ds/SOTN3DS/trace.log`. The last
 marker should isolate the exact call inside the first RCEN gameplay frame.
 
 
@@ -252,7 +252,7 @@ Source tree restored clean; `verify_patches.sh` PARITY OK (80/20), stable
 untouched.
 
 Next: reproduce with lightweight Trace6 (normal speed) and pull
-`sdmc:/3ds/sotn/trace.log`; the last marker will name the exact CD command
+`sdmc:/3ds/SOTN3DS/trace.log`; the last marker will name the exact CD command
 and subcall/lock.
 
 
@@ -341,4 +341,4 @@ recurs, run the clean Trace6 (`cbd9d984...`) to confirm the new stopping point.
 User hardware-tested `dist/SOTN3DSGPU-v15-RNO0RCENFix.3dsx`
 (`a095d493cbff09e7bcb726ade80aaaa7`) and could not reproduce the freeze over
 multiple attempts. Promoted to stable (`dist/SOTN3DSGPU.3dsx` =
-`dist/sd/3ds/sotn/SOTN3DS.3dsx`); test/trace artifacts removed.
+`dist/sd/3ds/SOTN3DS/SOTN3DS.3dsx`); test/trace artifacts removed.

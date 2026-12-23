@@ -1,0 +1,95 @@
+diff --git a/psyz/src/platform/3ds/3ds_audio.c b/psyz/src/platform/3ds/3ds_audio.c
+--- a/psyz/src/platform/3ds/3ds_audio.c
++++ b/psyz/src/platform/3ds/3ds_audio.c
+@@ -83,10 +83,10 @@
+         return 0;
+     }
+     {
+-        FILE* f = fopen("sdmc:/3ds/sotn/noaudio", "rb");
++        FILE* f = fopen("sdmc:/3ds/SOTN3DS/noaudio", "rb");
+         if (f) {
+             fclose(f);
+-            printf("audio disabled by sdmc:/3ds/sotn/noaudio\n");
++            printf("audio disabled by sdmc:/3ds/SOTN3DS/noaudio\n");
+             inited = true;
+             return -1;
+         }
+diff --git a/psyz/src/psyz/libcd.c b/psyz/src/psyz/libcd.c
+--- a/psyz/src/psyz/libcd.c
++++ b/psyz/src/psyz/libcd.c
+@@ -317,6 +317,37 @@
+     return 0;
+ }
+ 
++// Treat a raw single-track MODE2/2352 .bin as one valid track. The Ultimate
++// v1.5 disc is self-contained in Track 1; game.cue is only a convenience.
++static int set_single_track_bin(const char* bin_path) {
++    FILE* fp = fopen(bin_path, "rb");
++    if (!fp) {
++        ERRORF("error opening disc image %s", bin_path);
++        return -1;
++    }
++    if (fseek(fp, 0, SEEK_END) != 0) {
++        fclose(fp);
++        return -1;
++    }
++    long size = ftell(fp);
++    fclose(fp);
++    if (size <= 0 || (size % SECTOR_SIZE) != 0) {
++        ERRORF("invalid raw disc image size for %s", bin_path);
++        return -1;
++    }
++    g_track_count = 1;
++    TrackEntry* track = &g_tracks[0];
++    memset(track, 0, sizeof(*track));
++    track->is_valid = 1;
++    track->track_num = 1;
++    track->type = TRACK_MODE2_2352;
++    track->start_sector = 0;
++    track->abs_sector = 0;
++    strncpy(track->file_path, bin_path, MAX_PATH_LEN - 1);
++    DEBUGF("Single-track disc image: %s", bin_path);
++    return 0;
++}
++
+ // Number of bytes CD_cw writes for the short status-style responses.
+ #define CD_STATUS_RESULT_LEN 4
+ 
+@@ -378,8 +409,18 @@
+         DEBUGF("Disk path unset");
+         return 0;
+     }
+-    if (parse_cue_file(diskPath) < 0) {
+-        return -1;
++    {
++        const char* ext = strrchr(diskPath, '.');
++        int is_bin = ext && tolower((unsigned char)ext[1]) == 'b' &&
++                     tolower((unsigned char)ext[2]) == 'i' &&
++                     tolower((unsigned char)ext[3]) == 'n' && ext[4] == '\0';
++        if (is_bin) {
++            if (set_single_track_bin(diskPath) < 0) {
++                return -1;
++            }
++        } else if (parse_cue_file(diskPath) < 0) {
++            return -1;
++        }
+     }
+     is_disk_loaded = 1;
+     DEBUGF("Disk path set: %s", diskPath);
+@@ -412,14 +453,14 @@
+ static int xa_loop_valid;
+ static unsigned int xa_loop_sector;
+ // Loop calibration in sectors (negative = earlier). Hardware listening
+-// against the retail loop point calibrated -256; sdmc:/3ds/sotn/loopshift
++// against the retail loop point calibrated -256; sdmc:/3ds/SOTN3DS/loopshift
+ // (decimal integer) overrides it per install, read once at first loop.
+ static int xa_loop_shift = -256;
+ static int xa_loop_shift_loaded;
+ static int xa_load_loop_shift(void) {
+     if (!xa_loop_shift_loaded) {
+         xa_loop_shift_loaded = 1;
+-        FILE* f = fopen("sdmc:/3ds/sotn/loopshift", "r");
++        FILE* f = fopen("sdmc:/3ds/SOTN3DS/loopshift", "r");
+         if (f) {
+             fscanf(f, "%d", &xa_loop_shift);
+             fclose(f);

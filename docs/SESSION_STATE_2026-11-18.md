@@ -8,7 +8,7 @@
 
 ## Stable build (2026-11-22)
 
-`dist/SOTN3DSGPU.3dsx` (and the SD copy `dist/sd/3ds/sotn/SOTN3DS.3dsx`,
+`dist/SOTN3DSGPU.3dsx` (and the SD copy `dist/sd/3ds/SOTN3DS/SOTN3DS.3dsx`,
 same md5 `03dd7ee7c8d3`, promoted 2026-12) contains, verified on hardware:
 
 - **60 fps** GPU renderer (C3D, NONBLOCK, flush coalescing/range), audio
@@ -83,9 +83,9 @@ Maria/Alucard "shake", and deferring marked tiles caused black geometry.
 ### Diagnostics are now opt-in
 
 Per-second performance lines (`PERF`, `PERF2`, `PERF3`, `PERF4`, `PERF5`,
-`PERF6`) are only emitted when **`sdmc:/3ds/sotn/perf.txt` exists**. The stable
+`PERF6`) are only emitted when **`sdmc:/3ds/SOTN3DS/perf.txt` exists**. The stable
 build writes nothing during play; the same build becomes a measurement build by
-touching that file (and `sdmc:/3ds/sotn/primskip.txt` still selects the
+touching that file (and `sdmc:/3ds/SOTN3DS/primskip.txt` still selects the
 0-3 primitive bisect modes). Boot/crash/transition traces (`MODULE open=…`,
 `GPU ot last_slot=…`) remain unconditional because they are event-driven and
 cheap.
@@ -328,7 +328,7 @@ GPU renderer pipeline, all hardware-verified:
   for palette path (index 0 used by every tile → whole page dirty).
 - `MAX_TEX 160` × 256 KiB = 40 MiB linear (heap is ~24–32 MiB) — LRU
   eviction exists but has never triggered (`ovf=0`).
-- Diagnostic techniques: `sdmc:/3ds/sotn/noaudio` file disables audio;
+- Diagnostic techniques: `sdmc:/3ds/SOTN3DS/noaudio` file disables audio;
   stats builds print `gpu_fps/full/part/dec/sync/draw/frame`; the user
   photographs the bottom screen (model can't reliably read photos — ask for
   transcriptions of counter lines, or SD-log them).
@@ -350,7 +350,7 @@ GPU renderer pipeline, all hardware-verified:
   (patched tree); permanent changes there must be captured as
   `patches/psyz/*.patch`** (see 0002 trace, 0003 quiet-logs patterns).
   Same for game source: `patches/sotn-ultimate/*.patch` (0027 pattern).
-- User copies a `.3dsx` to `sdmc:/3ds/sotn/`, plays, reports FPS/photos of
+- User copies a `.3dsx` to `sdmc:/3ds/SOTN3DS/`, plays, reports FPS/photos of
   the `gpu_fps=...` console line.
 
 

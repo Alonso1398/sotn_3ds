@@ -2,15 +2,15 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Build the 3DS output files (3DSX, SMDH, optional CIA) in one command.
 #
-#   ./build_3ds.sh                 # game 3DSX + SMDH, CIA if tools exist
+#   ./build_3ds.sh                 # GPU game 3DSX + SMDH (no CIA by default)
 #   ./build_3ds.sh --test          # build the bring-up test harness instead
-#   ./build_3ds.sh --no-cia        # 3DSX + SMDH only
-#   ./build_3ds.sh --cia           # require the CIA step
+#   ./build_3ds.sh --cia           # also build the optional CIA (needs tools)
+#   ./build_3ds.sh --no-cia        # explicit 3DSX + SMDH only (default)
 #   ./build_3ds.sh clean           # remove build outputs and dist/
 #   ./build_3ds.sh -j8             # parallel jobs
 #
-# Requires devkitPro (devkitARM + libctru + 3ds-tools). makerom and bannertool
-# are only needed for the optional .cia; put them in PATH or build/tools.
+# Requires devkitPro (devkitARM + libctru + 3ds-tools). The C3D GPU renderer is
+# the default. makerom and bannertool are only needed for the optional .cia.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")" && pwd)
@@ -19,11 +19,11 @@ DEVKITPRO=${DEVKITPRO:-/opt/devkitpro}
 DEVKITARM=${DEVKITARM:-"$DEVKITPRO/devkitARM"}
 JOBS=${JOBS:-$(nproc 2>/dev/null || echo 4)}
 DIST="$ROOT/dist"
-BUILD="$UP/build/3ds-test"
+BUILD="$UP/build/3ds-release"
 TARGET=${TARGET:-sotn3ds-game}
-VERSION=${VERSION:-0.1.0}
+VERSION=${VERSION:-0.0.1}
 APP_NAME=${APP_NAME:-SOTN3DS}
-CIA_MODE=auto
+CIA_MODE=no
 DO_CLEAN=0
 
 usage() {
@@ -75,7 +75,8 @@ cp -a "$ROOT/port/3ds/." "$UP/port/3ds/"
 echo "== configuring $TARGET"
 cmake -B "$BUILD" -S "$UP/port/3ds" \
     -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/cmake/3DS.cmake" \
-    -DCMAKE_BUILD_TYPE=Release
+    -DCMAKE_BUILD_TYPE=Release \
+    -DSOTN3DS_GPU=ON
 
 echo "== building"
 cmake --build "$BUILD" --parallel "$JOBS"
@@ -126,7 +127,7 @@ MAKEROM=$(find_tool makerom MAKEROM)
 BANNERTOOL=$(find_tool bannertool BANNERTOOL)
 
 if [ "$CIA_MODE" = no ]; then
-    echo "CIA: skipped (--no-cia)"
+    echo "CIA: skipped (default; pass --cia to build the optional CIA)"
     exit 0
 fi
 if [ -z "$MAKEROM" ] || [ -z "$BANNERTOOL" ]; then
