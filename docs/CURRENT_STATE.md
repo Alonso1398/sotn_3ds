@@ -221,10 +221,14 @@ stable.
 
 ### 2026-12-18 — issue register refresh (read this first for open work)
 
-**Stable (2026-12-22):** `dist/SOTN3DSGPU.3dsx` =
-`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`5893861dcf75`** (77 sotn patches,
-20 psyz patches; promoted from `SOTN3DSGPU-v15-PrologueFix.3dsx`);
-hardware-confirmed post-Dracula prologue scroll now shows correct white/gray
+**Stable (2026-12-23):** `dist/SOTN3DSGPU.3dsx` =
+`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`04b6a0f75e3b`** (77 sotn patches,
+20 psyz patches; promoted from `SOTN3DSGPU-v15-DematerializeBgFix.3dsx`;
+renderer-only); hardware-confirmed prologue Dracula second-form stage
+dematerialize/shatter tiles now show the clean arena snapshot (offscreen
+`(0x300,0)` X-disjoint detection + framebuffer-source offscreen capture
+queue); includes hardware-confirmed post-Dracula prologue scroll showing
+correct white/gray
 rolling text (patches `0082`/`0083`: ASCII glyph mapping in `func_801B11E8`,
 and F_PROLO0/SIM_11 loading the real file buffer+palette instead of the
 zeroed SIM_CHR0 stub) + hardware-confirmed Maria/non-Alucard post-Shaft
@@ -276,7 +280,18 @@ and PSP Maria). Supersedes `dfbd51f8d4a5` (75 patches/20 psyz),
 `a17bd55fa7d1` (60 patches), `e7249e1fa2e4` (58 patches), `31325da5eb14`
 (57) and `503a04c35d9e` (56).
 
-**Fixed & hardware-verified in the 2026-12-18/22 arc:**
+**Fixed & hardware-verified in the 2026-12-18/23 arc:**
+- **Prologue Dracula second-form background shatter tiles**
+  (renderer-only; promoted from `DematerializeBgFix` to
+  `04b6a0f75e3b`): `EntityDematerializeStageBg` (`st0/3D8F0.c`) captured the
+  PS1 framebuffer into offscreen VRAM `(0x300,0)` through a temporary draw
+  area whose X range was outside the stage but whose Y overlapped; C3D's
+  offscreen check was Y-only and its CPU offscreen rasterizer sampled stale
+  `vram[]` for framebuffer pages `0x100/0x104`. Added base-frame X/Y
+  offscreen detection and routed axis-aligned 1:1 framebuffer-source
+  offscreen captures through the previous-presented-frame capture queue.
+  User hardware-confirmed the prologue fight now looks fully correct; test
+  artifact removed. Details: `docs/DEMATERIALIZE_BG_RESEARCH.md`.
 - **Post-Dracula prologue scroll text/colors** (patches `0082`/`0083`,
   promoted to `5893861dcf75`): `func_801B11E8`'s PC stub forced every glyph
   to `'A'` (`?` via text12); now maps raw ASCII to `0x8700|ch`. And
@@ -496,19 +511,6 @@ semi-transparency work — no longer open.
   work (confirmed by user).
 
 **Open issues (next work):**
-- **Prologue Dracula second-form background shatter tiles corrupted —
-  FIXED in test build, awaiting hardware** (renderer-only; no patch change):
-  `EntityDematerializeStageBg` (`st0/3D8F0.c`) copies the framebuffer into
-  offscreen VRAM `(0x300,0)` via `tpage 0x100/0x104`, then draws 15x15 quads
-  from page `0x10C`. C3D only checked Y for offscreen areas (so `(0x300,0)`
-  was not treated as offscreen) and its CPU offscreen rasterizer sampled
-  stale `vram[]` instead of the display framebuffer. Test build
-  `dist/SOTN3DSGPU-v15-DematerializeBgFix.3dsx` md5
-  `04b6a0f75e3b0f59a448e6f20e662bf2` adds X/Y offscreen detection and queues
-  axis-aligned 1:1 framebuffer-source offscreen captures through the
-  previous-presented-frame capture path (same family as wolf/offscreen and
-  transition MoveImage captures). Details:
-  `docs/DEMATERIALIZE_BG_RESEARCH.md`.
 - **Intermittent full-system freeze: inverted Black Marble Gallery (RNO0)
   <-> Reverse Castle Center (RCEN)** (hardware report 2026-12-22 on stable
   `5893861dcf75`, playing Maria): direct transition from a save near the

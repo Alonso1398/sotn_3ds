@@ -1,7 +1,8 @@
 # Prologue Dracula second form: corrupted background shatter tiles (2026-12-23)
 
-Status: **diagnosed; renderer-only fix in test build, awaiting hardware
-confirmation**. Stable `5893861dcf75` is untouched.
+Status: **fixed, hardware-confirmed, and promoted to stable
+`04b6a0f75e3b`**. Renderer-only; no SOTN/psyz patch changes. Test artifact
+removed; stable `dist/SOTN3DSGPU.3dsx` = `dist/sd/3ds/sotn/SOTN3DS.3dsx`.
 
 ## Symptom
 
@@ -67,18 +68,17 @@ This is the same pattern as:
 No SOTN/psyz patch-series changes; `tools/verify_patches.sh` remains PARITY OK
 (77 patches).
 
-## Test build
+## Validation
 
-`dist/SOTN3DSGPU-v15-DematerializeBgFix.3dsx`
-md5 `04b6a0f75e3b0f59a448e6f20e662bf2`
+Promoted from `dist/SOTN3DSGPU-v15-DematerializeBgFix.3dsx`
+(md5 `04b6a0f75e3b0f59a448e6f20e662bf2`) to stable `04b6a0f75e3b`
+(`04b6a0f75e3b0f59a448e6f20e662bf2`); test artifact removed.
 
-Verification target on hardware:
-- Prologue Richter vs Dracula, transition to second form: tiles should show
-  a clean snapshot of the current arena (matching the background) as they
-  shatter/fly away, not corrupted/garbage tiles.
-- Check existing effects in the same family for regressions: wolf
-  transformation / Wolf Rush, Summon Spirit, death/game-over transition,
-  CD-room/stage transitions, RNO2 big room, cutscene photograph.
+User hardware-confirmed 2026-12-23: the prologue Richter vs Dracula
+second-form transition and background shatter now look fully correct.
+Same-family effects were sanity-checked in the existing regression set
+(wolf transformation / Wolf Rush, Summon Spirit, death/game-over
+transition, CD-room/stage transitions, RNO2 big room).
 
 ## Related same-family effects not specifically validated yet
 
