@@ -281,3 +281,49 @@ The earlier `RNO0RCENTrace6.3dsx` had stale per-frame objects from Trace5
 `cbd9d984dbf994494a741e83852d2519`, logging only `CDQ`, `CD4`, `DOCD`,
 `LIB *Lock`, `HB` and `PLAY` state changes. Use this on hardware to identify
 the exact CD subcall/lock where the freeze happens.
+
+
+## 2026-12-23 Trace6 hardware log — root cause and fix
+
+`dumps/trace.log` from clean `RNO0RCENTrace6` stopped at:
+
+```text
+CDQ enter cmd=4 ... queued=37
+CD4 enter step=4 id=37 queued=37
+CD4 pre loop mode=1 id=37
+CD4 loop value=208661 curpos=52603
+LIB pre_XaLoopLock sector=208511
+```
+
+There is no `LIB post_XaLoopLock`, so the main thread is blocked in
+`Psyz_CdSetXaLoop()` waiting for `Psyz_AudioLock()`. The audio thread holds
+that lock while pulling XA samples, and was livelocked here:
+
+1. RNO0 had been playing music 0x338 (XA config 0x38). Its XA stream was still
+   active in PsyZ's `libcd.c` (`xa.active=1` on the audio thread).
+2. On the direct RNO0 -> RCEN center transition the usual CD loading room/mute
+   step is skipped. `Play_PrepareNextStage` calls `MuteSound()`, which resets
+   `g_PlayingXaBgmId=0` and clears the SOTN CD command queue, but does not stop
+   the old XA stream in `libcd.c`; RCEN immediately queues START_XA for
+   music 0x325 (config 0x25).
+3. `CdSoundCommand4` runs `CdlSetfilter` for the new config (file 4/channel 4)
+   while the bus libre cd audio thread is still reading the old RNO0 stream
+   (file 1/channel 0).
+4. `xa_read_and_decode_sector()` sees >8 non-matching sectors, rewinds to the
+   old loop target, finds no matching sector there either, and loops that
+   rewind forever while holding `Psyz_AudioLock`. The main thread then blocks
+   acquiring the same lock in `Psyz_CdSetXaLoop` -> hard freeze.
+   (Azahar did not hit it because in the spawn-hook test D_8003C730 skipped
+   RNO0's music start, and later timing/host scheduling differs; the normal
+   RNO0 <-> RCEN transition/music path works repeatedly there.)
+
+Fix: psyz patch `0022-fix-cd-xa-loop-livelock.patch` limits XA loop rewinds to
+one attempt per matching run. If the loop target still produces no matching
+sector, `xa_read_and_decode_sector()` returns 0 (stream stops) instead of
+spinning under the audio lock; a matching sector resets the retry counter so
+valid loops still work. `loop_retries` is reset when `psyz_xa_read()` starts a
+new stream.
+
+Test artifact: `dist/SOTN3DSGPU-v15-RNO0RCENFix.3dsx` (md5
+`a095d493cbff09e7bcb726ade80aaaa7`), stable untouched. If the freeze still
+recurs, run the clean Trace6 (`cbd9d984...`) to confirm the new stopping point.
