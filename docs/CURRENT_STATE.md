@@ -222,9 +222,12 @@ stable.
 ### 2026-12-18 — issue register refresh (read this first for open work)
 
 **Stable (2026-12-23):** `dist/SOTN3DSGPU.3dsx` =
-`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`04b6a0f75e3b`** (77 sotn patches,
-20 psyz patches; promoted from `SOTN3DSGPU-v15-DematerializeBgFix.3dsx`;
-renderer-only); hardware-confirmed prologue Dracula second-form stage
+`dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5 **`5bc11e06e5d4`** (80 sotn patches,
+20 psyz patches; promoted from `SOTN3DSGPU-v15-AllWeapons3.3dsx`);
+hardware-confirmed all 59 retail weapon overlays plus Saturn weapons 60-63
+(food/throwables/potions, Monster Vial 3, Karma Coin, Toadstool, Saturn
+items & Holder L2) now work; see the 2026-12-23 weapon/Holder fixes below.
+Includes hardware-confirmed prologue Dracula second-form stage
 dematerialize/shatter tiles now show the clean arena snapshot (offscreen
 `(0x300,0)` X-disjoint detection + framebuffer-source offscreen capture
 queue); includes hardware-confirmed post-Dracula prologue scroll showing
@@ -281,6 +284,17 @@ and PSP Maria). Supersedes `dfbd51f8d4a5` (75 patches/20 psyz),
 (57) and `503a04c35d9e` (56).
 
 **Fixed & hardware-verified in the 2026-12-18/23 arc:**
+- **All weapon overlays + Saturn weapons + Toadstool + Saturn third-hand
+  Holder** (patches `0084`-`0086`; promoted from `AllWeapons3` to
+  `5bc11e06e5d4`): all 59 retail weapon IDs and the 4 Saturn mod weapons
+  (60-63) are linked for both hands, with missing retail data converted from
+  `asm/us/weapon/data/w_XXX.data.s`, BSS/global shims, and Saturn art loaded
+  from `WEAPON2.BIN`; Toadstool's null-attacker crash in `func_80113F7C` is
+  guarded; the Holder (L2) calls the linked `holder_code.c` directly instead
+  of reading the PS1 `MOD_HOLDER_TBL` at `0x8016FFF0`. User hardware-confirmed
+  all tested weapons/objects, Toadstool (12-frame retail timing is expected),
+  Saturn weapons, and the Holder L2 work; test artifact removed. Details:
+  `docs/ALL_WEAPONS_LINK_RESEARCH.md`.
 - **Prologue Dracula second-form background shatter tiles**
   (renderer-only; promoted from `DematerializeBgFix` to
   `04b6a0f75e3b`): `EntityDematerializeStageBg` (`st0/3D8F0.c`) captured the
@@ -511,23 +525,6 @@ semi-transparency work — no longer open.
   work (confirmed by user).
 
 **Open issues (next work):**
-- **Most Alucard throwable/food items broken or behaving as previous weapon —
-  FIXED in test build, awaiting hardware** (e.g. Pot Roast after Monster Vial
-  acts as a glitched summon vial; only Monster Vial 1/2 worked): the 3DS
-  static target only linked 17 of 59 weapon overlays, so opening a missing
-  `w<hand>_<id>` module left the previous weapon's function table in
-  `D_8017A000/D_8017D000` (same stale-module class as the old JP-familiar
-  bug). Test build `dist/SOTN3DSGPU-v15-AllWeapons.3dsx` md5
-  `5bc11e06e5d464ef1ecf58d4d06adb69` links all 59 retail IDs plus the 4
-  Saturn mod weapons (60-63) for both hands, converts the missing weapon data
-  from `asm/us/weapon/data/w_XXX.data.s` into C
-  (`port/3ds/source/weapons/data/`), and handles Saturn item art in
-  `WEAPON2.BIN` (patch `0085`); also fixes the Toadstool null-attacker crash
-  in `func_80113F7C` (patch `0084`; hardware report confirmed Monster Vial 3
-  and Karma Coin work) and the Saturn third-hand/"Holder" L2 crash (patch
-  `0086`: call `holder_code.c` directly instead of reading the PS1
-  `MOD_HOLDER_TBL` address `0x8016FFF0`). Details:
-  `docs/ALL_WEAPONS_LINK_RESEARCH.md`.
 - **Intermittent full-system freeze: inverted Black Marble Gallery (RNO0)
   <-> Reverse Castle Center (RCEN)** (hardware report 2026-12-22 on stable
   `5893861dcf75`, playing Maria): direct transition from a save near the

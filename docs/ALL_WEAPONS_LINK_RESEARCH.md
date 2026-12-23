@@ -1,7 +1,9 @@
 # Alucard throwable items / food behaving as glitched last weapon (2026-12-23)
 
-Status: **diagnosed and fixed in test build, awaiting hardware confirmation**.
-Stable `04b6a0f75e3b` is untouched.
+Status: **fixed, hardware-confirmed, and promoted to stable
+`5bc11e06e5d4`** (80 SOTN / 20 psyz patches). Stable
+`dist/SOTN3DSGPU.3dsx` = `dist/sd/3ds/sotn/SOTN3DS.3dsx`, md5
+`5bc11e06e5d464ef1ecf58d4d06adb69`; test artifact removed.
 
 ## Symptom
 
@@ -63,10 +65,10 @@ stale-module-table class as the old unlinked JP-familiar bug.
 
 ## Test build
 
-`dist/SOTN3DSGPU-v15-AllWeapons3.3dsx`
-md5 `5bc11e06e5d464ef1ecf58d4d06adb69`
-(supersedes `AllWeapons2` md5 `d9ad2bb88bf61be0e67e9b218daa517e`, `AllWeapons`
-md5 `e3be0af0d50c6f50480ae1a8a86514c2`).
+Promoted from `dist/SOTN3DSGPU-v15-AllWeapons3.3dsx`
+(md5 `5bc11e06e5d464ef1ecf58d4d06adb69`); supersedes `AllWeapons2`
+(`d9ad2bb88bf61be0e67e9b218daa517e`) and `AllWeapons`
+(`e3be0af0d50c6f50480ae1a8a86514c2`). Test artifact removed.
 
 Hardware checks:
 1. Equip Pot Roast after using Monster Vial 1/2: should eat/heal as food, not
@@ -120,8 +122,8 @@ special record 226). Astral Dagger's QCF special, Alucard Spear's specials
 and Double Blade Axe are the mod's own C code/data. They are now linked and
 should work with the modded disc; verify in the new test build.
 
-Patch series is now **79** SOTN patches (+ 20 psyz); stable remains
-`04b6a0f75e3b` on the prior 77-patch build.
+Patch series is now **80** SOTN patches (+ 20 psyz), all promoted to stable
+`5bc11e06e5d4` after hardware confirmation.
 
 
 ## Update 2026-12-23: Saturn third hand (Holder, L2) crash
