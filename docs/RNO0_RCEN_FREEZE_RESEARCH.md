@@ -91,16 +91,26 @@ Sequence suggests the first `RNO0 -> RCEN` transition completed, then
 `RCEN -> RNO0`, then the second `RNO0 -> RCEN` hung. No crash dump was
 produced (hard freeze, not a CPU exception).
 
-### Trace build 2
+### Trace build 2 instrumentation crash (crash_dump_00000013)
 
-`dist/SOTN3DSGPU-v15-RNO0RCENTrace2.3dsx` (md5
-`49bcd5454787abef81ec0ceb3f66d9e6`) is stable plus fine-grained event-only
-logging:
+The first fine-grained trace build (`RNO0RCENTrace2`, md5
+`49bcd5454787abef81ec0ceb3f66d9e6`) crashed while loading a stage with
+`crash_dump_00000013`: data abort, `FAR=0x3`, `pc=0x1b08f4`
+(`ldrb r3, [r3, #3]`). That was a bug in the trace itself, not the game: the
+new `ENGINE_INIT start` marker read `D_801375BC.def->objLayoutId` (offset 3 in
+`RoomDef`) before `func_800F16D0()` had set `D_801375BC.def`. Removed/deferred
+that dereference.
+
+### Trace build 3 (fixed)
+
+`dist/SOTN3DSGPU-v15-RNO0RCENTrace3.3dsx` (md5
+`e8bd23f4365e2c3511d557813b6101ac`) is stable plus the fine-grained
+event-only logging:
 - `MODULE start/started/close`, `OVERLAY ... before open -> n/Failed`
 - `SIM_LOAD`, `STG_PRG before/after`, `VH_WAIT/DONE`, `VB_WAIT/DONE`
 - `PLAY gs=...`, `PREP_NEXT`, `STG_WAIT ...`, `PLAY_INIT ...`
-- `ENGINE_INIT` checkpoints around room layer, music, GFX, entities, servant,
-  primitives
+- `ENGINE_INIT start` / `stage_now room` (guarded null check) / checkpoints
+  around room layer, music, GFX, entities, servant, primitives
 - `MAIN pre/post` markers around UpdateGame/render/VSync/LoadPendingGfx/
   DrawOTag during the transition (`gs <= Play_Init`)
 - `HB` heartbeat every 120 frames with state/stage/engine/tele/CD step
@@ -110,7 +120,7 @@ Temporary instrumentation was built and reverted; source tree is clean and
 `verify_patches.sh` is PARITY OK (80 SOTN / 20 psyz). Stable artifact
 untouched.
 
-Next: reproduce with `RNO0RCENTrace2`, pull `sdmc:/3ds/sotn/trace.log`, and
+Next: reproduce with `RNO0RCENTrace3`, pull `sdmc:/3ds/sotn/trace.log`, and
 note whether HOME responds, whether audio keeps playing, and whether the
 freeze is tied to Maria/save/room. The last marker will identify the exact
 phase (overlay start, engine init sub-step, render/VSync, audio, or SD).
