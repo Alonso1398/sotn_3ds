@@ -496,6 +496,20 @@ semi-transparency work — no longer open.
   work (confirmed by user).
 
 **Open issues (next work):**
+- **Intermittent full-system freeze: inverted Black Marble Gallery (RNO0)
+  <-> Reverse Castle Center (RCEN)** (hardware report 2026-12-22 on stable
+  `5893861dcf75`, playing Maria): direct transition from a save near the
+  clock room froze the whole 3DS; detouring through the clock room then back
+  loaded RCEN, but returning RCEN -> RNO0 also froze; normal-castle
+  counterpart works and no crash dump was produced. Retry/reproduction with
+  diagnostic trace build failed, so no fix yet — likely timing-sensitive
+  (audio/VAB/SPU lock, SD contention, transition race) rather than a
+  deterministic link bug. Trace build kept at
+  `dist/SOTN3DSGPU-v15-RNO0RCENTrace.3dsx` (md5
+  `47764500b8e494e7d7cc95258b2bf34a`, source clean, logs `PLAY/WARP/OVERLAY/
+  SIM_LOAD/VH_WAIT/VB_WAIT/ENGINE_INIT`). Next: capture `trace.log` if it
+  recurs, note HOME response and save/room specificity. Details:
+  `docs/RNO0_RCEN_FREEZE_RESEARCH.md`.
 - **PSP Maria <-> Saturn Maria voice/sound corruption** (user reports
   2026-12-18, not diagnosed): after playing PSP Maria then switching to
   Saturn Maria, some voices sound weird; the **opposite direction also
@@ -580,10 +594,6 @@ semi-transparency work — no longer open.
       RBO6/RBO8** still contain ASM in master (BO0 1, BO2 5, BO4 2, BO6 4,
       BO7 6, RBO1 2, RBO2 5, RBO5 3, RBO6 7, RBO8 2).
   - **TEK**: debug/test stage, ignore.
-- **Maria/non-Alucard ending after Shaft — FIXED in test build, awaiting
-  hardware**: patches `0076`-`0081` fix ending assets, SEL cutscene crashes,
-  PS1 pointer/portrait mapping and credits glyphs; Azahar displays real
-  credits text. See `docs/ENDING_SIM_LOADER_RESEARCH.md`.
 - **Frozen Shade ice attack color still slightly light (follow-up check)**
   (hardware report 2026-12-21 on stable `1bdbe5d2d486`): fixed from pure
   white via psyz patch `0021` (`NormalColorCol`/`NormalColorDpq` GTE command
