@@ -198,3 +198,52 @@ PARITY OK (80/20), stable artifact untouched.
 
 Next: reproduce with Trace5; the last marker will be one of those calls (or
 the exact audio subcall inside `func_801361F8`).
+
+
+## 2026-12-23 Trace5 log — freeze is inside ExecCdSoundCommands
+
+`dumps/trace.log` from `RNO0RCENTrace5` (`c040c14f8bda`, very slow because it
+traced every frame) completes all RCEN engine/render/VSync/DrawOTag phases,
+runs `func_800EA7CC()` and enters `func_801361F8()`, then stops at:
+
+```text
+MAIN pre 1361F8
+SND pre_010
+SND pre_ExecSfx
+SND pre_35D8C
+SND pre_ExecSoundCommands
+SND pre_33FCC
+SND pre_ExecCdSoundCommands
+```
+
+It never reaches `SND pre_SpuSetKey` / `SND done` on that frame. So the hang
+is inside `ExecCdSoundCommands()`, not in `func_800EA7CC`, `SpuSetKey`,
+`SetCdVolume`, render/VSync/DrawOTag, or Entity/engine updates.
+
+Context from the same log:
+- RCEN engine init queues music `currentMusicId = 0x325` (XA config 0x25:
+  looping `unk230=1`, `cd_addr=0x22330`, file 4/channel 4; loop entry config
+  0x26, `cd_addr=0x26100`).
+- `ExecSoundCommands` adds `CD_SOUND_COMMAND_START_XA`; the next three
+  `ExecCdSoundCommands` calls run steps of `CdSoundCommand4` and the third
+  hangs (step 4/5: loop setup / `CdlSetloc`, or the audio lock inside it).
+- No crash dump: hard freeze.
+
+### Trace build 6 (lightweight)
+
+`dist/SOTN3DSGPU-v15-RNO0RCENTrace6.3dsx` (md5
+`2f61ee4e838518e478dfee02adca4824`) drops the per-frame spam from Trace5 and
+keeps only low-volume markers:
+- `CDQ enter/done cmd=... pos=... step=... playing/cur/queued`
+- `CD4 enter/pre/post Setmode, Setfilter, loop, MakeCdLoc, Setloc, ReadN, Nop`
+- `DOCD enter/sync/control com=...`
+- `LIB pre/post XaLoopLock`, `SetmodeLock`, `XaReadLock`, `PauseLock`
+- `PLAY` gs/stage/eng/tele changes, `HB` every 120 frames, `SIM_LOAD` /
+  `STG_PRG before/after`.
+
+Source tree restored clean; `verify_patches.sh` PARITY OK (80/20), stable
+untouched.
+
+Next: reproduce with lightweight Trace6 (normal speed) and pull
+`sdmc:/3ds/sotn/trace.log`; the last marker will name the exact CD command
+and subcall/lock.
