@@ -87,3 +87,12 @@ spawn=reverse-marble-soul
 `dist/SOTN3DSGPU-v15-RNO0Fix.3dsx` (md5 `31325da5eb14`) ran 15 s in Azahar at
 60 emulated fps with continuous `PERF*` lines and no crash; the old
 `a6b355b38cf8`/`503a04c35d9e` builds hit the crash.
+
+
+## Spawn hook caveat (fixed by patch 0087)
+
+Boot spawn points set `D_8003C730` so `func_800F14CC` selects the requested
+room. Before patch `0087`, that flag was never cleared after placing the
+player, so later stage transitions stayed in the current stage and the player
+was re-placed at the special spawn position. The hook now clears it after
+placement.

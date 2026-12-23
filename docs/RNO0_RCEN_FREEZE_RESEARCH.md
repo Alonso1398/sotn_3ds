@@ -247,3 +247,37 @@ untouched.
 Next: reproduce with lightweight Trace6 (normal speed) and pull
 `sdmc:/3ds/sotn/trace.log`; the last marker will name the exact CD command
 and subcall/lock.
+
+
+## 2026-12-23 Azahar reproduction attempt
+
+Azahar did not reproduce the freeze, but confirmed the RNO0 <-> RCEN
+transition/music path works normally in the emulator:
+
+- Direct RCEN boot (`boot.txt stage=0x28 player=2`): `CDQ`/`CD4` processed the
+  RCEN music (XA config 0x25) through Setmode, Setfilter, XaLoop, Setloc,
+  ReadN and Nop; ran 721+ frames with no hang.
+- Automated elevator loop in Azahar: spawned in RNO0 room 0x15 on the elevator
+  (`spawn=rno0-elevator`, temporary test only) with `RCEN_OPEN` forced and
+  alternating 4s UP / 4s DOWN input; it completed three full RNO0 -> RCEN ->
+  RNO0 round trips (6 transitions) in 50s, with all CD4 steps completing each
+  time, no freeze and no crash.
+- Found and fixed a test-harness issue while doing this: the boot spawn hook
+  set `D_8003C730 = 1` and never cleared it after placing the player. That
+  made `func_800F16D0()` return the current stage for every later warp (so
+  the elevator transition reloaded RNO0 instead of RCEN and looked like the
+  character being pushed down). Patch `0087` clears `D_8003C730` after
+  `SpawnPoint_PlacePlayerNow()`.
+
+Conclusion: the hang is hardware/timing-specific (likely the audio/CD lock
+around `ExecCdSoundCommands` when RCEN XA music starts), not a missing
+RNO0/RCEN stage link. Azahar is not a reliable reproducer for it.
+
+### Clean Trace6 artifact
+
+The earlier `RNO0RCENTrace6.3dsx` had stale per-frame objects from Trace5
+(hence still slow). Rebuilt cleanly as lightweight:
+`dist/SOTN3DSGPU-v15-RNO0RCENTrace6.3dsx`, md5
+`cbd9d984dbf994494a741e83852d2519`, logging only `CDQ`, `CD4`, `DOCD`,
+`LIB *Lock`, `HB` and `PLAY` state changes. Use this on hardware to identify
+the exact CD subcall/lock where the freeze happens.

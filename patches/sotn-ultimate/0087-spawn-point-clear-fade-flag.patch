@@ -1,0 +1,24 @@
+Subject: [PATCH] 0087: clear D_8003C730 after boot spawn placement
+
+The PC/3DS boot spawn-point dev hook (boot.txt spawn=) set D_8003C730=1 so
+func_800F14CC would pick the requested room. It never cleared the flag after
+placing the player, so on any later room/stage transition func_800F16D0 saw
+D_8003C730 != 0 and returned the current stage again (e.g. RNO0 -> RCEN
+reloaded RNO0), while func_800F14CC reset the player to the special spawn
+position (pushing them down). Clear D_8003C730 once SpawnPoint_PlacePlayerNow
+has positioned the player.
+
+--- a/src/pc/spawn_point.c
++++ b/src/pc/spawn_point.c
+@@ -113,6 +113,11 @@
+     g_Tilemap.scrollY.i.hi = (D_8009791C.y - g_Tilemap.top) << 8;
+     g_PrevScrollX = g_Tilemap.scrollX.i.hi;
+     g_PrevScrollY = g_Tilemap.scrollY.i.hi;
++    // The spawn hook sets D_8003C730=1 so func_800F14CC picks this room;
++    // leaving it set makes func_800F16D0 keep the current stage on every
++    // later warp and makes func_800F14CC reset the player to its special
++    // spawn position on every transition. Clear it once placement is done.
++    D_8003C730 = 0;
+ }
+ 
+ static void SpawnPoint_InitRoomEntities(s32 layoutId) {
