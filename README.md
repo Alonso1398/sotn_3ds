@@ -103,7 +103,7 @@ before reinstalling or deleting the app folder.
 - SOTN Ultimate v1.5 content: Ultimate stages, Saturn weapons 60-63, items,
   music, Saturn/PSP Maria, Ultimate settings.
 - All 59 retail Alucard weapon overlays linked for both hands.
-- Bottom-screen castle map, stereoscopic 3D, minimap secret passage reveals.
+- Bottom-screen castle map, stereoscopic 3D.
 - Endings/credits, prologue scroll, Japanese/PSP dub support.
 
 ## Known limitations in 0.0.1
@@ -111,12 +111,12 @@ before reinstalling or deleting the app folder.
 - **`.cia` is deferred**; use the `.3dsx` from Homebrew Launcher.
 - **Ultimate v1.5 Track 1 only**; v1.6 is not supported yet, and retail US
   Track 1 is recognised but not installable.
-- Old 3DS is not supported.
+- Old 3DS is not tested/supported.
 - Some stages/boss scenes are still unlinked (e.g. RDAI, MAR, RNO4, RLIB and
   remaining ASM bosses); work continues after the beta.
 - Switching between PSP Maria and Saturn Maria can carry over some voice/SFX
   state (known issue).
-- Some minor visual/perf issues remain (e.g. Frozen Shade ice slightly light;
+- Some minor visual/perf issues remain (e.g. Frozen Shade ice slightly light; some enemies like
   Cthulhu death around ~55 fps on hardware).
 
 ## Building from source
