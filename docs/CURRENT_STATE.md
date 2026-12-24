@@ -3,7 +3,7 @@
 > **0.0.1 beta release (2026-12-23):** `dist/SOTN3DS.3dsx` (md5
 > `7d2d86c949925aae6bc1a558dae477e4`) = `dist/sd/3ds/SOTN3DS/SOTN3DS.3dsx`;
 > release archive `dist/SOTN3DS-v0.0.1-beta.zip` (md5
-> `6d1c5882ccb8154cb6deb749c14c8283`, size 6,427,496; extracts to SD root:
+> `42e64b6e22f7bd3cb5dc964d342a0947`, size 6,427,717; extracts to SD root:
 > `3ds/SOTN3DS/SOTN3DS.3dsx` + `.smdh` + README/LICENSE/NOTICE; no game
 > data). It moves the install to `/3ds/SOTN3DS/SOTN3DS.3dsx`, makes
 > `game.cue` optional (raw single-track `.bin` fallback), defaults to the C3D

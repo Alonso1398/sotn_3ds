@@ -16,13 +16,24 @@ The repository contains **no game data**. You need your own legally obtained
 **SOTN Ultimate v1.5** PS1 Track 1 `.bin` image. No game data is uploaded,
 committed or bundled in releases.
 
+### Getting the v1.5 `.bin`
+
+Generate it with the official **SOTN Ultimate v1.5** browser builder:
+
+<https://github.com/renanbianchi/sotn-ultimate/releases/download/v1.5/builder.html>
+
+Use the **v1.5** link specifically. SOTN Ultimate v1.6 has been released
+upstream, but this port targets the v1.5 disc/LBA layout and does not support
+v1.6 yet.
+
 ## Requirements
 
 - **New 3DS / New 2DS XL** with Luma3DS + Homebrew Launcher (Old 3DS is not
   supported by this beta).
 - Your own **SOTN Ultimate v1.5** PS1 Track 1 `.bin` (single-track, raw
-  MODE2/2352). Ultimate v1.4 is recognised but rejected: v1.5 changed the
-  disc's LBA layout.
+  MODE2/2352), generated with the official v1.5 builder linked above.
+  Ultimate v1.4 is rejected and v1.6 is not supported yet: this port targets
+  the v1.5 disc's LBA layout.
 - `dspfirm.cdc` on the SD card for audio:
   `/3ds/dspfirm.cdc` (dump it with GodMode9's "DSP firmware" extraction; the
   game runs silently if it is missing).
@@ -50,8 +61,10 @@ You can either:
 1. copy your Ultimate v1.5 `.bin` to `/3ds/SOTN3DS/game.bin` manually
    (`game.cue` is optional — the game falls back to reading `game.bin` as a
    single-track disc), or
-2. use the builder (recommended; it validates the disc, writes `game.cue` +
-   `sotn3ds.cfg`, and stages the app):
+2. use the optional Python staging helper `builder/sotn3ds_builder`
+   (recommended; it validates the disc, writes `game.cue` + `sotn3ds.cfg`, and
+   stages the app). This is separate from the official HTML builder and does
+   **not** compile the `.3dsx` — that is `./build_3ds.sh`:
 
 ```sh
 python -m builder.sotn3ds_builder \
@@ -96,8 +109,8 @@ before reinstalling or deleting the app folder.
 ## Known limitations in 0.0.1
 
 - **`.cia` is deferred**; use the `.3dsx` from Homebrew Launcher.
-- **Ultimate v1.5 Track 1 only**; retail US Track 1 is recognised but not
-  installable yet.
+- **Ultimate v1.5 Track 1 only**; v1.6 is not supported yet, and retail US
+  Track 1 is recognised but not installable.
 - Old 3DS is not supported.
 - Some stages/boss scenes are still unlinked (e.g. RDAI, MAR, RNO4, RLIB and
   remaining ASM bosses); work continues after the beta.

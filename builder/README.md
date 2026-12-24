@@ -1,8 +1,17 @@
 # SOTN 3DS builder
 
-A small, dependency-free Python tool that validates a **SOTN Ultimate v1.5**
-PS1 Track 1 `.bin` and stages the SD card layout for the native 3DS port. It
-never uploads, patches or redistributes game data.
+A small, dependency-free Python staging/validation helper that validates a
+**SOTN Ultimate v1.5** PS1 Track 1 `.bin` and stages the SD card layout for
+the native 3DS port. It never uploads, patches or redistributes game data.
+
+This is not the `.3dsx` compiler (that is the repository's `./build_3ds.sh`)
+and it is not the SOTN Ultimate disc builder. Generate your v1.5 Track 1
+`.bin` with the official **v1.5** HTML builder:
+
+<https://github.com/renanbianchi/sotn-ultimate/releases/download/v1.5/builder.html>
+
+Use v1.5 specifically: upstream has since released v1.6, but this port targets
+the v1.5 LBA layout and v1.6 is not supported yet.
 
 ## Usage
 
@@ -56,8 +65,9 @@ single-track `.bin` without it). `--extract` is a developer/debug option only.
 
 **SOTN Ultimate v1.5** (`bff57a70f92e84b0812b57a85450c35c`) is the supported
 input. Ultimate v1.4 is recognised but rejected because v1.5 changed the
-disc's LBA layout. Retail US Track 1 is recognised but not installable yet;
-Saturn and PSP discs are only inputs to the Ultimate builder.
+disc's LBA layout, and v1.6 is not supported yet. Retail US Track 1 is
+recognised but not installable yet; Saturn and PSP discs are only inputs to
+the official Ultimate builder.
 
 ## Tests
 

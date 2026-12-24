@@ -11,7 +11,12 @@ Requirements
 - New Nintendo 3DS / New 2DS XL with Luma3DS and Homebrew Launcher.
   (Old 3DS is not supported by this beta.)
 - Your own legally obtained SOTN Ultimate v1.5 PS1 Track 1 .bin image
-  (single-track, raw MODE2/2352). Ultimate v1.4 is not supported.
+  (single-track, raw MODE2/2352). Generate it with the official v1.5
+  browser builder:
+    https://github.com/renanbianchi/sotn-ultimate/releases/download/v1.5/builder.html
+  Use the v1.5 link specifically: v1.6 has been released upstream, but this
+  port targets the v1.5 disc layout and does not support v1.6 yet.
+  Ultimate v1.4 is not supported.
 - DSP firmware at /3ds/dspfirm.cdc for audio. Without it the game runs
   silently. Extract it with GodMode9's "DSP firmware" option if needed.
 
@@ -22,7 +27,8 @@ Install
      /3ds/SOTN3DS/SOTN3DS.3dsx
      /3ds/SOTN3DS/SOTN3DS.smdh
 
-2. Copy your SOTN Ultimate v1.5 Track 1 .bin to:
+2. Generate your SOTN Ultimate v1.5 Track 1 .bin with the official builder
+   above and copy it to:
 
      /3ds/SOTN3DS/game.bin
 
@@ -41,15 +47,17 @@ All game data and saves live in /3ds/SOTN3DS/ beside the .3dsx:
 
 Back up bu00/ and bu10/ before deleting or reinstalling the folder.
 
-Optional: the Python builder in the project repository validates your disc
-and stages the app, game.bin, game.cue, sotn3ds.cfg and existing saves in one
-step. It is not included in this archive; see the repository README.
+Optional: the project repository also has a Python staging helper
+(builder/sotn3ds_builder). It validates game.bin and stages the app, game.bin,
+game.cue, sotn3ds.cfg and existing saves in one step. It is not the .3dsx
+compiler (developer build uses build_3ds.sh) and is separate from the official
+HTML builder. It is not included in this archive; see the repository README.
 
 Known limitations in 0.0.1
 --------------------------
 - .cia install is deferred for this beta; use the .3dsx in Homebrew Launcher.
-- SOTN Ultimate v1.5 Track 1 only; retail US Track 1 is recognised but not
-  installable yet.
+- SOTN Ultimate v1.5 Track 1 only; v1.6 is not supported yet, and retail US
+  Track 1 is recognised but not installable.
 - Some stages/boss scenes remain unlinked (e.g. RDAI, MAR, RNO4, RLIB and
   remaining ASM bosses).
 - Switching between PSP Maria and Saturn Maria can carry over some voice/SFX

@@ -1,16 +1,27 @@
 # Building
 
-There are two audiences: **players** who only need the builder, and
-**developers** who build the application. Neither path ever uploads or
-distributes game data.
+There are two audiences: **players** who only need to stage an SD card
+(official SOTN Ultimate HTML builder for the v1.5 disc, then the optional
+Python staging helper), and **developers** who build the application. Neither
+path ever uploads or distributes game data.
 
-## A. Player: build an SD card from your own disc
+## A. Player: stage an SD card from your own disc
 
 > The application binary (`SOTN3DS.3dsx`) is produced by the developer build
 > below. For the 0.0.1 beta, `.cia` is deferred.
 
-Requirements: Python 3.11+, your own SOTN Ultimate v1.5 Track 1 `.bin`, a
-mounted SD card.
+First generate your own SOTN Ultimate v1.5 Track 1 `.bin` with the official
+**SOTN Ultimate v1.5** browser builder:
+
+<https://github.com/renanbianchi/sotn-ultimate/releases/download/v1.5/builder.html>
+
+Use the **v1.5** link specifically: v1.6 has been released upstream, but this
+port targets the v1.5 disc/LBA layout and does not support v1.6 yet.
+
+Requirements: Python 3.11+, that Ultimate v1.5 Track 1 `.bin`, a mounted SD
+card. `builder/sotn3ds_builder` is an optional staging/validation helper; it
+does not compile `SOTN3DS.3dsx` (use `./build_3ds.sh` below) and is separate
+from the official HTML builder.
 
 ```sh
 python -m builder.sotn3ds_builder \
