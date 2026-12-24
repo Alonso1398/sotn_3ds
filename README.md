@@ -5,11 +5,12 @@ A native, homebrew port of *Castlevania: Symphony of the Night* for the
 Ultimate** mod. No emulator runs on the console; the game's C is compiled for
 the ARM11 and uses a direct citro3d/PICA200 GPU renderer.
 
-> **Status: 0.0.1 beta preparation.** The GPU renderer (C3D), audio/XA, save
-> support, the bottom-screen map, stereoscopic 3D, the Ultimate content and the
-> full 59-weapon set + Saturn weapons 60-63 are working on hardware. The
-> `.cia` path is deferred for now; the beta is distributed as a Homebrew
-> Launcher `.3dsx`.
+> **Status: 0.0.1 beta.** The GPU renderer (C3D), audio/XA, save support, the
+> bottom-screen map, stereoscopic 3D, the Ultimate content and the full
+> 59-weapon set + Saturn weapons 60-63 are working on hardware. The `.cia`
+> path is deferred for now; the beta is distributed as a Homebrew Launcher
+> `.3dsx`. See [`docs/RELEASE_NOTES_0.0.1.md`](docs/RELEASE_NOTES_0.0.1.md)
+> for the release notes and checksums.
 
 The repository contains **no game data**. You need your own legally obtained
 **SOTN Ultimate v1.5** PS1 Track 1 `.bin` image. No game data is uploaded,

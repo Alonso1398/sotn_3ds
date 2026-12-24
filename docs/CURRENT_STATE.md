@@ -1,16 +1,22 @@
 # Current state — 2026-11-19 (night)
 
-> **Release prep snapshot (2026-12-23):** 0.0.1 beta candidate is
-> `dist/SOTN3DS.3dsx` (md5 `7d2d86c949925aae6bc1a558dae477e4`), with
-> `dist/sd/3ds/SOTN3DS/SOTN3DS.3dsx` staged alongside. It moves the install to
-> `/3ds/SOTN3DS/SOTN3DS.3dsx`, makes `game.cue` optional (raw single-track
-> `.bin` fallback), defaults to the C3D GPU renderer, rejects Ultimate v1.4 in
-> the builder, removes stale `saves/`/`logs/` placeholders (real saves are
-> `bu00`/`bu10`), and fixes Saturn Maria's Seiryuu dragon loop persisting after
-> the dragon disappears. 82 SOTN / 22 psyz patches. CIA remains deferred.
-> Hardware confirmed (previous candidate `3af75145`): `/3ds/SOTN3DS/` bundle
-> layout, optional `game.cue`/raw `game.bin` fallback, and Saturn Maria loaded
-> correctly from an existing save. Seiryuu sound fix pending hardware test.
+> **0.0.1 beta release (2026-12-23):** `dist/SOTN3DS.3dsx` (md5
+> `7d2d86c949925aae6bc1a558dae477e4`) = `dist/sd/3ds/SOTN3DS/SOTN3DS.3dsx`;
+> release archive `dist/SOTN3DS-v0.0.1-beta.zip` (md5
+> `6d1c5882ccb8154cb6deb749c14c8283`, size 6,427,496; extracts to SD root:
+> `3ds/SOTN3DS/SOTN3DS.3dsx` + `.smdh` + README/LICENSE/NOTICE; no game
+> data). It moves the install to `/3ds/SOTN3DS/SOTN3DS.3dsx`, makes
+> `game.cue` optional (raw single-track `.bin` fallback), defaults to the C3D
+> GPU renderer, rejects Ultimate v1.4 in the builder, removes stale
+> `saves/`/`logs/` placeholders (real saves are `bu00`/`bu10`), and fixes
+> Saturn Maria's Seiryuu dragon loop persisting after the dragon disappears.
+> 82 SOTN / 22 psyz patches. CIA remains deferred. Hardware confirmed:
+> `/3ds/SOTN3DS/` bundle layout, optional `game.cue`/raw `game.bin` fallback,
+> Saturn Maria loaded correctly from an existing save, and the Seiryuu dragon
+> sound now stops with the dragon. Release notes:
+> `docs/RELEASE_NOTES_0.0.1.md`; packaging:
+> `python3 tools/make_release_zip.py 0.0.1-beta`. Tag `v0.0.1-beta` / push
+> pending repository transfer to `Alonso1398`.
 
 ### Seiryuu dragon sound fix (2026-12-23)
 
