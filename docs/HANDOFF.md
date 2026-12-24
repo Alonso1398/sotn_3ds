@@ -6,7 +6,7 @@ exact commit).
 ## Current state
 
 - **Release candidate:** `dist/SOTN3DS.3dsx` = `dist/sd/3ds/SOTN3DS/SOTN3DS.3dsx`
-  (md5 `581c6715de31e499db1411d6e6082d22`), built with the 0.0.1 bundle-folder
+  (md5 `3af751455893a6c9fa0b4455d30588e2`), built with the 0.0.1 bundle-folder
   layout, GPU renderer default, optional `game.cue`, RNO0/RCEN fix, and
   psyz patches through `0023`. Old `SOTN3DSGPU.3dsx`/stale `dist` outputs
   removed. Hardware confirmation of the path/cue migration is pending.

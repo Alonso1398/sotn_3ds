@@ -191,7 +191,7 @@ set_target_properties(sotn3ds-game PROPERTIES
 # generated menu-text arrays (mod_dub_text.h) when that header is pulled
 # into the second ric compilation. Off by default; see
 # docs/MARIA_RESEARCH.md.
-option(SOTN3DS_MARIA_SAT "Build the Saturn Maria (second src/ric compile)" OFF)
+option(SOTN3DS_MARIA_SAT "Build the Saturn Maria (second src/ric compile)" ON)
 
 if(SOTN3DS_MARIA_SAT)
 # The Saturn Maria is src/ric compiled a second time with MOD_MARIA_SAT

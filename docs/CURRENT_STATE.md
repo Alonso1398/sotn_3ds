@@ -1,7 +1,7 @@
 # Current state — 2026-11-19 (night)
 
 > **Release prep snapshot (2026-12-23):** 0.0.1 beta candidate is
-> `dist/SOTN3DS.3dsx` (md5 `581c6715de31e499db1411d6e6082d22`), with
+> `dist/SOTN3DS.3dsx` (md5 `3af751455893a6c9fa0b4455d30588e2`), with
 > `dist/sd/3ds/SOTN3DS/SOTN3DS.3dsx` staged alongside. It moves the install to
 > `/3ds/SOTN3DS/SOTN3DS.3dsx`, makes `game.cue` optional (raw single-track
 > `.bin` fallback), defaults to the C3D GPU renderer, rejects Ultimate v1.4 in

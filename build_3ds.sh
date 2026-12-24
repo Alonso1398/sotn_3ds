@@ -76,7 +76,8 @@ echo "== configuring $TARGET"
 cmake -B "$BUILD" -S "$UP/port/3ds" \
     -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/cmake/3DS.cmake" \
     -DCMAKE_BUILD_TYPE=Release \
-    -DSOTN3DS_GPU=ON
+    -DSOTN3DS_GPU=ON \
+    -DSOTN3DS_MARIA_SAT=ON
 
 echo "== building"
 cmake --build "$BUILD" --parallel "$JOBS"

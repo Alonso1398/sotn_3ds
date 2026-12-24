@@ -46,7 +46,7 @@
 
 ## Saturn Maria: second compilation of src/ric (WIP, gated)
 
-Machinery in place, behind `-DSOTN3DS_MARIA_SAT=ON` (default OFF):
+Machinery in place, behind `-DSOTN3DS_MARIA_SAT=ON` (default ON in the 0.0.1 beta/release build):
 
 - `GAME_SOURCE_FILES_RIC_MARIA` = the RIC file list, compiled with
   `-DMOD_MARIA_SAT`, include dir `build/us/mod/mar`, and a per-source
