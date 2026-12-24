@@ -87,8 +87,8 @@ before reinstalling or deleting the app folder.
 | 3DS | PlayStation |
 |---|---|
 | Circle Pad / D-Pad | D-Pad |
-| B | Cross (jump) |
-| A | Circle (confirm) |
+| B | Cross (jump) (confirm) |
+| A | Circle |
 | Y | Square |
 | X | Triangle |
 | L / R | L1 / R1 |
