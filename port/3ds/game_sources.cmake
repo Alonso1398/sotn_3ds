@@ -15,7 +15,36 @@ set(GAME_SOURCE_FILES_PC
     ${REPO}/src/pc/servant_pc.c
     ${REPO}/src/pc/stages/overlay.c
     ${REPO}/src/pc/weapon_pc.c
+    ${REPO}/mods/sotn-ultimate/src/resident/resident.c
+    ${REPO}/mods/sotn-ultimate/src/characters/shared/dracula_intro.c
+    ${REPO}/mods/sotn-ultimate/src/screen/screen_default.c
+    ${REPO}/mods/sotn-ultimate/src/demo/demo.c
     ${REPO}/mods/sotn-ultimate/src/items/hand_order.c
+    ${REPO}/mods/sotn-ultimate/src/balance/balance.c
+    ${REPO}/mods/sotn-ultimate/src/minimap/minimap.c
+    ${REPO}/mods/sotn-ultimate/src/balance/jewel.c
+    ${REPO}/mods/sotn-ultimate/src/input/pad.c
+    ${REPO}/mods/sotn-ultimate/src/input/rumble.c
+    ${REPO}/mods/sotn-ultimate/src/characters/richter/ric_moves.c
+    ${REPO}/mods/sotn-ultimate/src/audio/sound_tracks.c
+    ${REPO}/mods/sotn-ultimate/src/audio/xa_loop.c
+    ${REPO}/mods/sotn-ultimate/src/audio/inv_music.c
+    ${REPO}/mods/sotn-ultimate/src/audio/cd_borrow.c
+    ${REPO}/mods/sotn-ultimate/src/progression/vessel.c
+    ${REPO}/mods/sotn-ultimate/src/credits/credits.c
+    ${REPO}/mods/sotn-ultimate/src/audio/jp_sfx.c
+    ${REPO}/mods/sotn-ultimate/src/hud/hud_hearts.c
+    ${REPO}/mods/sotn-ultimate/src/screen/fullscreen.c
+    ${REPO}/mods/sotn-ultimate/src/pause_menu/exit.c
+    ${REPO}/mods/sotn-ultimate/src/main_menu/filecentre.c
+    ${REPO}/mods/sotn-ultimate/src/pause_menu/options.c
+    ${REPO}/mods/sotn-ultimate/src/pause_menu/dub_text.c
+    ${REPO}/mods/sotn-ultimate/src/subtitles/subtitles_scan.c
+    ${REPO}/mods/sotn-ultimate/src/subtitles/subtitles.c
+    ${REPO}/mods/sotn-ultimate/src/banners/jp_banner_load.c
+    ${REPO}/mods/sotn-ultimate/src/enemies/enemy_names.c
+    ${REPO}/mods/sotn-ultimate/src/characters/shared/char_banks.c
+    ${REPO}/mods/sotn-ultimate/src/input/movie_pad.c
 )
 
 set(GAME_SOURCE_FILES_DRA

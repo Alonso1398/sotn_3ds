@@ -21,7 +21,41 @@ OUT = ROOT / "port" / "3ds" / "game_sources.cmake"
 # Keep the same intent with the v1.6 source names: all upstream PC files except
 # main.c, plus the playable Maria glue.
 PC_EXCLUDE = {"src/pc/main.c"}
-PC_EXTRA = ["mods/sotn-ultimate/src/items/hand_order.c"]
+# v1.6 resident systems: upstream builds them into BIN/ULTIMATE.BIN and loads
+# it at boot; the 3DS links the same feature files statically.
+RESIDENT_SOURCES = [
+    "mods/sotn-ultimate/src/resident/resident.c",
+    "mods/sotn-ultimate/src/characters/shared/dracula_intro.c",
+    "mods/sotn-ultimate/src/screen/screen_default.c",
+    "mods/sotn-ultimate/src/demo/demo.c",
+    "mods/sotn-ultimate/src/items/hand_order.c",
+    "mods/sotn-ultimate/src/balance/balance.c",
+    "mods/sotn-ultimate/src/minimap/minimap.c",
+    "mods/sotn-ultimate/src/balance/jewel.c",
+    "mods/sotn-ultimate/src/input/pad.c",
+    "mods/sotn-ultimate/src/input/rumble.c",
+    "mods/sotn-ultimate/src/characters/richter/ric_moves.c",
+    "mods/sotn-ultimate/src/audio/sound_tracks.c",
+    "mods/sotn-ultimate/src/audio/xa_loop.c",
+    "mods/sotn-ultimate/src/audio/inv_music.c",
+    "mods/sotn-ultimate/src/audio/cd_borrow.c",
+    "mods/sotn-ultimate/src/progression/vessel.c",
+    "mods/sotn-ultimate/src/credits/credits.c",
+    "mods/sotn-ultimate/src/audio/jp_sfx.c",
+    "mods/sotn-ultimate/src/hud/hud_hearts.c",
+    "mods/sotn-ultimate/src/screen/fullscreen.c",
+    "mods/sotn-ultimate/src/pause_menu/exit.c",
+    "mods/sotn-ultimate/src/main_menu/filecentre.c",
+    "mods/sotn-ultimate/src/pause_menu/options.c",
+    "mods/sotn-ultimate/src/pause_menu/dub_text.c",
+    "mods/sotn-ultimate/src/subtitles/subtitles_scan.c",
+    "mods/sotn-ultimate/src/subtitles/subtitles.c",
+    "mods/sotn-ultimate/src/banners/jp_banner_load.c",
+    "mods/sotn-ultimate/src/enemies/enemy_names.c",
+    "mods/sotn-ultimate/src/characters/shared/char_banks.c",
+    "mods/sotn-ultimate/src/input/movie_pad.c",
+]
+PC_EXTRA = RESIDENT_SOURCES
 
 # Mod-only stages live outside src/ and are not in the vanilla CMakeLists.
 MOD_STAGES = {

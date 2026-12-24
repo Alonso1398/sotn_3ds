@@ -6,3 +6,11 @@
 #define SOTN3DS_GLOBAL_HELPERS
 #include "../../../src/decelerate.h"
 #include "../../../src/set_speed_x.h"
+
+// PS1 kernel helpers used by v1.6 mod/resident code. PsyZ implements the
+// critical section; cache flush is a no-op on the 3DS CPU.
+void PS1_EnterCriticalSection(void);
+void PS1_ExitCriticalSection(void);
+void EnterCriticalSection(void) { PS1_EnterCriticalSection(); }
+void ExitCriticalSection(void) { PS1_ExitCriticalSection(); }
+void FlushCache(void) {}

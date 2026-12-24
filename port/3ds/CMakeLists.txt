@@ -140,6 +140,7 @@ set(SOTN3DS_LINKED_BOSSES
 add_executable(sotn3ds-game
     source/game_main.c
     source/game_helpers.c
+    source/mod_resident.c
     source/iso_3ds.c
     source/fg_layer_ram.c
     source/cluts_safe.c
@@ -421,6 +422,10 @@ target_include_directories(sotn3ds-game PRIVATE
     # the mod's CD glue headers: cd_mod_char_sd.h (ModCharSdLocs, see
     # source/lba_char_sd.c) and cd_mod_files.h (the disc layout it needs)
     "${UPSTREAM_DIR}/mods/sotn-ultimate/src/disc"
+    "${UPSTREAM_DIR}/mods/sotn-ultimate/include"
+    "${UPSTREAM_DIR}/mods/sotn-ultimate/include/mod"
+    "${UPSTREAM_DIR}/mods/sotn-ultimate/src"
+    "${UPSTREAM_DIR}/build/us/mod/resident"
     "${UPSTREAM_DIR}/tools/psyz/psyz/include"
     "${UPSTREAM_DIR}/tools/psyz/psyz/src"
     "${UPSTREAM_DIR}/tools/psyz/psyz/src/platform/3ds"

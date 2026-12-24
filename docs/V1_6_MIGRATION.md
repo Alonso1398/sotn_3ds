@@ -1,9 +1,11 @@
 # SOTN Ultimate v1.6 migration spike
 
 Status: **in progress on branch `v1.6`** (branched from the `spike/v1.6`
-investigation). `main` and tag `v0.0.1-beta` remain on the v1.5 pin. The PsyZ
-3DS backend has been forward-ported to the v1.6 PsyZ pin and compiles/links as
-a static library; the SOTN patch series and full 3DS build are still pending.
+investigation). `main` and tag `v0.0.1-beta` remain on the v1.5 pin.
+Azahar runtime validation has started: the 3DS build boots to the title
+screen, reaches New Game/Player Select with correct text, starts ST0, and
+direct-boots NO3 (`MODULE open=no3`, weapon `w0_043`); hardware validation is
+still pending.
 
 This document records the compatibility findings from the initial spike and
 the ordered checklist for a future `0.0.2-beta` (or later) migration.
@@ -184,11 +186,33 @@ must be forward-ported onto PsyZ `35c673ec...`, preserving:
       consolidated into `patches/sotn-ultimate/0001-v16-static-port.patch`
       (88 source files vs v1.6) so bootstrap/parity can be iterated quickly;
       it should be split back into isolated patches before stable promotion.
-- [ ] Still to do: verify runtime boot on Azahar/hardware, clean-tree asset
-      generation from the v1.6 disc/tools, review stale 3DS feature patches
-      (save/dialog/menu/font hooks not yet semantically retested), restore the
-      `sotn_str` build launcher checks, split the consolidated patch series,
-      and hardware-test.
+- [x] Runtime boot / menu smoke test in Azahar (2026-12-24):
+      - boot/title at 60 fps; title -> main menu -> New Game -> name entry ->
+        Player Select (Richter/Alucard/Maria) -> Alucard version panel ->
+        starts `ST0` (`MODULE open=st0`) at 60 fps;
+      - `sotn_str` compiler launcher restored for `sotn3ds-game`. The earlier
+        Player Select panel regression (garbled `_S("...")` strings and ~10 fps)
+        was the temporary debug build with the launcher disabled: without the
+        launcher, raw ASCII has no `0xFF` terminator and the 8x8 renderer walks
+        far past the string. With the launcher restored, the panel text is
+        correct and the panel runs at 60 fps;
+      - direct boot `boot.txt stage=0x41 player=0` loads NO3 and weapon
+        `w0_043` (`MODULE open=no3`, `MODULE open=w0_043`);
+      - v1.6 resident feature files are linked statically; `ModResHeader` is
+        supplied by `port/3ds/source/mod_resident.c`; v1.6 DRA globals read by
+        resident code are exported; PS1 SIO pad polling is bypassed on 3DS so
+        PsyZ's 3DS pad value is used. `gen_saturn_music.py` emits its config
+        table with external linkage so `xa_loop.c` can reference it;
+      - temporary test-only injected input (`autopad`) and debug launcher toggle
+        were removed from the tree; they are not part of the patch or port.
+      - Full-screen PS1 patch tables, JP banner area table and DualShock rumble
+        tables are currently compile-time stubs/empty for the 3DS build; these
+        features still need proper 3DS handling or pipeline-generated tables.
+- [ ] Still to do: hardware runtime boot/tests, clean-tree asset generation
+      from the v1.6 disc/tools for the remaining generated headers, review stale
+      3DS feature patches (save/dialog/menu/font hooks not yet semantically
+      retested), split the consolidated patch series, and verify v1.6
+      stages/bosses/saves/audio on hardware.
 
 ## Migration checklist
 
