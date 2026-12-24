@@ -1,0 +1,5379 @@
+diff --git a/include/game.h b/include/game.h
+index 0f10bf3..abf1881 100644
+--- a/include/game.h
++++ b/include/game.h
+@@ -1870,7 +1870,12 @@ typedef struct {
+ } PlayerOvl;
+ extern PlayerOvl g_PlOvl;
+ extern u8** g_PlOvlAluBatSpritesheet[1];
+-extern u8* g_PlOvlSpritesheet[];
++// Points at the active player overlay's sprite table: Ric/Alucard's
++// file-parsed one, or (Saturn Maria) her overlay's 346-entry table.
++// On PS1 SPRITESHEET_PTR is the overlay address 0x8013C020, i.e. the
++// same thing; the PC port used a fixed 256-entry array, which is too
++// small for her and invisible to her repointing writes.
++extern u8** g_PlOvlSpritesheet;
+ 
+ /**** Helper signatures - used for M2C, not in main repo ****/
+ extern void (*g_api_FreePrimitives)(s32);
+diff --git a/include/gte_macros.inc b/include/gte_macros.inc
+new file mode 100644
+index 0000000..9d72414
+--- /dev/null
++++ b/include/gte_macros.inc
+@@ -0,0 +1,415 @@
++.ifndef .L_GTE_MACRO_INC
++.L_GTE_MACRO_INC:
++
++## GTE instruction macros
++## These are meant for use with GAS and replace DMPSX
++
++.macro cop2op fake_op, op, gbg = 0, sf = 1, mx = 0, v = 0, cv = 0, lm = 0
++    cop2 \fake_op << 20 | \gbg << 20 | \sf << 19 | \mx << 17 | \v << 15 | \cv << 13 | \lm << 10 | \op
++.endm
++
++/*  RTPS    15      0x4A180001  Perspective transform */
++.macro rtps
++    cop2op 0x01, 0x01
++.endm
++
++/*  RTPT    23      0x4A280030  Perspective transform on 3 points */
++.macro rtpt
++    cop2op 0x02, 0x30
++.endm
++
++/*  DPCL    8       0x4A680029  Depth Cue Color light */
++.macro dpcl
++    cop2op 0x06, 0x29
++.endm
++
++/*  DPCS    8       0x4A780010  Depth Cueing */
++.macro dpcs
++    cop2op 0x07, 0x10
++.endm
++
++/*  DPCT    17      0x4AF8002A  Depth cue color RGB0,RGB1,RGB2 */
++.macro dpct
++    cop2op 0x0F, 0x2A
++.endm
++
++/*  INTPL   8       0x4A980011  Interpolation of vector and far color */
++.macro intpl
++    cop2op 0x09, 0x11
++.endm
++
++/*  NCS     14      0x4AC8041E  Normal color v0 */
++.macro ncs
++    cop2op 0x0C, 0x1E, lm = 1
++.endm
++
++/*  NCT     30      0x4AD80420  Normal color v0, v1, v2 */
++.macro nct
++    cop2op 0x0D, 0x20, lm = 1
++.endm
++
++/*  NCDS    19      0x4AE80413  Normal color depth cuev0 */
++.macro ncds
++    cop2op 0x0E, 0x13, lm = 1
++.endm
++
++/*  NCDT    44      0x4AF80416  Normal color depth cue v0, v1, v2 */
++.macro ncdt
++    cop2op 0x0F, 0x16, lm = 1
++.endm
++
++/*  NCCS    17      0x4B08041B  Normal color col. v0 */
++.macro nccs
++    cop2op 0x10, 0x1B, lm = 1
++.endm
++
++/*  NCCT    39      0x4B18043F  Normal color col.v0, v1, v2 */
++.macro ncct
++    cop2op 0x11, 0x3F, lm = 1
++.endm
++
++/*  CDP     13      0x4B280414  Color Depth Queue */
++.macro cdp
++    cop2op 0x12, 0x14, lm = 1
++.endm
++
++/*  CC      11      0x4B38041C  Color Col. */
++.macro cc
++    cop2op 0x13, 0x1C, lm = 1
++.endm
++
++/*  NCLIP   8       0x4B400006  Normal clipping */
++.macro nclip
++    cop2op 0x14, 0x06, sf = 0
++.endm
++
++/*  AVSZ3   5       0x4B58002D  Average of three Z values */
++.macro avsz3
++    cop2op 0x15, 0x2D
++.endm
++
++/*  AVSZ4   6       0x4B68002E  Average of four Z values */
++.macro avsz4
++    cop2op 0x16, 0x2E
++.endm
++
++
++## Instructions which take an argument
++# gbg: arg is 5 bit wide
++# sf : arg is 1 bit wide
++# mx : arg is 2 bit wide
++# v  : arg is 2 bit wide
++# cv : arg is 2 bit wide
++# lm : arg is 1 bit wide
++
++/*  mvmva   8       0x4A4nnn12  Multiply vector by matrix and vector addition. */
++.macro mvmva sf, mx, v, cv, lm
++    cop2op 0x04, 0x12, sf = \sf, mx = \mx, v = \v, cv = \cv, lm = \lm
++.endm
++
++/*  SQR     5       0x4AAn0428  Square of vector */
++.macro sqr sf
++    cop2op 0x0A, 0x28, sf = \sf, lm = 1
++.endm
++
++/*  OP      6       0x4B7n000C  Outer Product */
++.macro op sf
++    cop2op 0x17, 0x0C, sf = \sf
++.endm
++
++/*  GPF     6       0x4B9n003D  General purpose interpolation */
++.macro gpf sf
++    cop2op 0x19, 0x3D, sf = \sf
++.endm
++
++/*  GPL     5       0x4BAn003E  general purpose interpolation */
++.macro gpl sf
++    cop2op 0x1A, 0x3E, sf = \sf
++.endm
++
++
++## Convenience macros
++
++/*  rtv0    -       0x4A486012  v0 * rotmatrix */
++.macro rtv0
++    # .word 0x4A486012
++    mvmva       1, 0, 0, 3, 0
++.endm
++
++/*  rtv1    -       0x4A48E012  v1 * rotmatrix */
++.macro rtv1
++    # .word 0x4A48E012
++    mvmva       1, 0, 1, 3, 0
++.endm
++
++/*  rtv2    -       0x4A496012  v2 * rotmatrix */
++.macro rtv2
++    # .word 0x4A496012
++    mvmva       1, 0, 2, 3, 0
++.endm
++
++/*  rtir12  -       0x4A49E012  ir * rotmatrix */
++.macro rtir12
++    # .word 0x4A49E012
++    mvmva       1, 0, 3, 3, 0
++.endm
++
++/*  rtir0   -       0x4A41E012  ir * rotmatrix */
++.macro rtir0
++    # .word 0x4A41E012
++    mvmva       0, 0, 3, 3, 0
++.endm
++
++/*  rtv0tr  -       0x4A480012  v0 * rotmatrix + tr vector */
++.macro rtv0tr
++    # .word 0x4A480012
++    mvmva       1, 0, 0, 0, 0
++.endm
++
++/*  rtv1tr  -       0x4A488012  v1 * rotmatrix + tr vector */
++.macro rtv1tr
++    # .word 0x4A488012
++    mvmva       1, 0, 1, 0, 0
++.endm
++
++/*  rtv2tr  -       0x4A490012  v2 * rotmatrix + tr vector */
++.macro rtv2tr
++    # .word 0x4A490012
++    mvmva       1, 0, 2, 0, 0
++.endm
++
++/*  rtirtr  -       0x4A498012  ir * rotmatrix + tr vector */
++.macro rtirtr
++    # .word 0x4A498012
++    mvmva       1, 0, 3, 0, 0
++.endm
++
++/*  rtv0bk  -       0x4A482012  v0 * rotmatrix + bk vector */
++.macro rtv0bk
++    # .word 0x4A482012
++    mvmva       1, 0, 0, 1, 0
++.endm
++
++/*  rtv1bk  -       0x4A48A012  v1 * rotmatrix + bk vector */
++.macro rtv1bk
++    # .word 0x4A48A012
++    mvmva       1, 0, 1, 1, 0
++.endm
++
++/*  rtv2bk  -       0x4A492012  v2 * rotmatrix + bk vector */
++.macro rtv2bk
++    # .word 0x4A492012
++    mvmva       1, 0, 2, 1, 0
++.endm
++
++/*  rtirbk  -       0x4A49A012  ir * rotmatrix + bk vector */
++.macro rtirbk
++    # .word 0x4A49A012
++    mvmva       1, 0, 3, 1, 0
++.endm
++
++/*  ll      -       0x4A4A6412  v0 * light matrix. Lower limit result to 0 */
++.macro ll
++    # .word 0x4A4A6412
++    mvmva       1, 1, 0, 3, 1
++.endm
++
++/*  llv0    -       0x4A4A6012  v0 * light matrix */
++.macro llv0
++    # .word 0x4A4A6012
++    mvmva       1, 1, 0, 3, 0
++.endm
++
++/*  llv1    -       0x4A4AE012  v1 * light matrix */
++.macro llv1
++    # .word 0x4A4AE012
++    mvmva       1, 1, 1, 3, 0
++.endm
++
++/*  llv2    -       0x4A4B6012  v2 * light matrix */
++.macro llv2
++    # .word 0x4A4B6012
++    mvmva       1, 1, 2, 3, 0
++.endm
++
++/*  llvir   -       0x4A4BE012  ir * light matrix */
++.macro llvir
++    # .word 0x4A4BE012
++    mvmva       1, 1, 3, 3, 0
++.endm
++
++/*  llv0tr  -       0x4A4A0012  v0 * light matrix + tr vector */
++.macro llv0tr
++    # .word 0x4A4A0012
++    mvmva       1, 1, 0, 0, 0
++.endm
++
++/*  llv1tr  -       0x4A4A8012  v1 * light matrix + tr vector */
++.macro llv1tr
++    # .word 0x4A4A8012
++    mvmva       1, 1, 1, 0, 0
++.endm
++
++/*  llv2tr  -       0x4A4B0012  v2 * light matrix + tr vector */
++.macro llv2tr
++    # .word 0x4A4B0012
++    mvmva       1, 1, 2, 0, 0
++.endm
++
++/*  llirtr  -       0x4A4B8012  ir * light matrix + tr vector */
++.macro llirtr
++    # .word 0x4A4B8012
++    mvmva       1, 1, 3, 0, 0
++.endm
++
++/*  llv0bk  -       0x4A4A2012  v0 * light matrix + bk vector */
++.macro llv0bk
++    # .word 0x4A4A2012
++    mvmva       1, 1, 0, 1, 0
++.endm
++
++/*  llv1bk  -       0x4A4AA012  v1 * light matrix + bk vector */
++.macro llv1bk
++    # .word 0x4A4AA012
++    mvmva       1, 1, 1, 1, 0
++.endm
++
++/*  llv2bk  -       0x4A4B2012  v2 * light matrix + bk vector */
++.macro llv2bk
++    # .word 0x4A4B2012
++    mvmva       1, 1, 2, 1, 0
++.endm
++
++/*  llirbk  -       0x4A4BA012  ir * light matrix + bk vector */
++.macro llirbk
++    # .word 0x4A4BA012
++    mvmva       1, 1, 3, 1, 0
++.endm
++
++/*  lc      -       0x4A4DA412  v0 * color matrix, Lower limit clamped to 0 */
++.macro lc
++    # .word 0x4A4DA412
++    mvmva       1, 2, 3, 1, 1
++.endm
++
++/*  lcv0    -       0x4A4C6012  v0 * color matrix */
++.macro lcv0
++    # .word 0x4A4C6012
++    mvmva       1, 2, 0, 3, 0
++.endm
++
++/*  lcv1    -       0x4A4CE012  v1 * color matrix */
++.macro lcv1
++    # .word 0x4A4CE012
++    mvmva       1, 2, 1, 3, 0
++.endm
++
++/*  lcv2    -       0x4A4D6012  v2 * color matrix */
++.macro lcv2
++    # .word 0x4A4D6012
++    mvmva       1, 2, 2, 3, 0
++.endm
++
++/*  lcvir   -       0x4A4DE012  ir * color matrix */
++.macro lcvir
++    # .word 0x4A4DE012
++    mvmva       1, 2, 3, 3, 0
++.endm
++
++/*  lcv0tr  -       0x4A4C0012  v0 * color matrix + tr vector */
++.macro lcv0tr
++    # .word 0x4A4C0012
++    mvmva       1, 2, 0, 0, 0
++.endm
++
++/*  lcv1tr  -       0x4A4C8012  v1 * color matrix + tr vector */
++.macro lcv1tr
++    # .word 0x4A4C8012
++    mvmva       1, 2, 1, 0, 0
++.endm
++
++/*  lcv2tr  -       0x4A4D0012  v2 * color matrix + tr vector */
++.macro lcv2tr
++    # .word 0x4A4D0012
++    mvmva       1, 2, 2, 0, 0
++.endm
++
++/*  lcirtr  -       0x4A4D8012  ir * color matrix + tr vector */
++.macro lcirtr
++    # .word 0x4A4D8012
++    mvmva       1, 2, 3, 0, 0
++.endm
++
++/*  lev0bk  -       0x4A4C2012  v0 * color matrix + bk vector */
++.macro lev0bk
++    # .word 0x4A4C2012
++    mvmva       1, 2, 0, 1, 0
++.endm
++
++/*  lev1bk  -       0x4A4CA012  v1 * color matrix + bk vector */
++.macro lev1bk
++    # .word 0x4A4CA012
++    mvmva       1, 2, 1, 1, 0
++.endm
++
++/*  lev2bk  -       0x4A4D2012  v2 * color matrix + bk vector */
++.macro lev2bk
++    # .word 0x4A4D2012
++    mvmva       1, 2, 2, 1, 0
++.endm
++
++/*  leirbk  -       0x4A4DA012  ir * color matrix + bk vector */
++.macro leirbk
++    # .word 0x4A4DA012
++    mvmva       1, 2, 3, 1, 0
++.endm
++
++/*  sqr12   -       0x4AA80428  square of ir    1,19,12 */
++# .macro sqr12
++#     # .word 0x4AA80428
++#     sqr         1
++# .endm
++
++/*  sqr0    -       0x4AA00428  square of ir    1,31, 0 */
++# .macro sqr0
++#     # .word 0x4AA00428
++#     sqr         0
++# .endm
++
++/*  op12    -       0x4B78000C  outer product   1,19,12 */
++.macro op12
++    # .word 0x4B78000C
++    op          1
++.endm
++
++/*  op0     -       0x4B70000C  outer product   1,31, 0 */
++.macro op0
++    # .word 0x4B70000C
++    op          0
++.endm
++
++/*  gpf12   -       0x4B98003D  general purpose interpolation   1,19,12 */
++.macro gpf12
++    # .word 0x4B98003D
++    gpf         1
++.endm
++
++/*  gpf0    -       0x4B90003D  general purpose interpolation   1,31, 0 */
++.macro gpf0
++    # .word 0x4B90003D
++    gpf         0
++.endm
++
++/*  gpl12   -       0x4BA8003E  general purpose interpolation   1,19,12 */
++.macro gpl12
++    # .word 0x4BA8003E
++    gpl         1
++.endm
++
++/*  gpl0    -       0x4BA0003E  general purpose interpolation   1,31, 0 */
++.macro gpl0
++    # .word 0x4BA0003E
++    gpl         0
++.endm
++
++.endif
+diff --git a/include/labels.inc b/include/labels.inc
+new file mode 100644
+index 0000000..03f1d4f
+--- /dev/null
++++ b/include/labels.inc
+@@ -0,0 +1,61 @@
++# This file is used by the original compiler/assembler.
++# Defines the expected assembly macros.
++
++.include "gte_macros.inc"
++
++# A function symbol.
++.macro glabel label, visibility=global
++    .\visibility \label
++    .type \label, @function
++    \label:
++        .ent \label
++.endm
++
++# The end of a function symbol.
++.macro endlabel label
++    .size \label, . - \label
++    .end \label
++.endm
++
++# An alternative entry to a function.
++.macro alabel label, visibility=global
++    .\visibility \label
++    .type \label, @function
++    \label:
++        .aent \label
++.endm
++
++# A label referenced by an error handler table.
++.macro ehlabel label, visibility=global
++    .\visibility \label
++    \label:
++.endm
++
++
++# A label referenced by a jumptable.
++.macro jlabel label, visibility=local
++    .\visibility \label
++    \label:
++.endm
++
++
++# A data symbol.
++.macro dlabel label, visibility=global
++    .\visibility \label
++    .type \label, @object
++    \label:
++.endm
++
++# End of a data symbol.
++.macro enddlabel label
++    .size \label, . - \label
++.endm
++
++
++# Label to signal the symbol haven't been matched yet.
++.macro nonmatching label, size=1
++    .global \label\().NON_MATCHING
++    .type \label\().NON_MATCHING, @object
++    .size \label\().NON_MATCHING, \size
++    \label\().NON_MATCHING:
++.endm
+diff --git a/include/lba_us.h b/include/lba_us.h
+index 832e1f4..f2386fe 100644
+--- a/include/lba_us.h
++++ b/include/lba_us.h
+@@ -1,14 +1,39 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+-// Auto-generated by: go run ./tools/sotn-assets disk --lba-dry-run
++// Auto-generated by: tools/gen_lba_us.py (same table as
++// tools/sotn-assets/mods/lba.go's GenerateLbaHeader, queried from the
++// disc image)
+ // Do not edit manually.
+ #ifndef LBA_GEN_H
+ #define LBA_GEN_H
+ 
+ #define OFF_WARNING_TIM 0x5FE1
+ #define LEN_WARNING_TIM 0x50014
+-#define OFF_BIN_FGAME2 0x6252
+-#define OFF_BIN_FGAME 0x61CE
+-#define OFF_SD_XA_STR1 0xB9B6
++#define OFF_BIN_FGAME2 0x6253
++#define OFF_BIN_FGAME 0x61CF
++#define OFF_SD_XA_STR1 0xEBAC
++#define OFF_BIN_WEAPON2 0xD2B5
++#define OFF_BIN_RIC2 0xD325
++#define OFF_BIN_BO6RIC2 0xD39E
++#define OFF_BIN_SELRIC2 0xD443
++#define OFF_BIN_MARIA 0xD503
++#define LEN_BIN_MARIA 0x43CB0
++#define OFF_BIN_MARIA_SD 0xD58B
++#define OFF_BIN_MARIA_SD_PSP 0xD5CD
++#define OFF_BIN_MARIA_SD_PS1 0xD60F
++#define OFF_BIN_MARIA2 0xD693
++#define LEN_BIN_MARIA2 0x35220
++#define OFF_BIN_MARIA2_SD 0xD6FE
++#define OFF_BIN_CENP 0xD740
++#define LEN_BIN_CENP 0xBF800
++#define OFF_BIN_ALK_PSP 0xD8BF
++#define OFF_BIN_RIH_PSP 0xD8DF
++#define OFF_BIN_SFX_PSP 0xD91B
++#define OFF_BIN_MONSTER2 0xE06C
++#define OFF_BIN_JP_SD 0xE148
++#define OFF_BIN_ARC_F2 0xE62E
++#define OFF_BIN_NO3RIDE 0xE776
++#define OFF_BIN_ULTIMATE 0xE98E
++#define OFF_BIN_FS 0xE9B6
+ #define vab0Len 0x41CB0
+ #define SD_ALK_VH_LEN 0x1020
+ #define SD_RIH_VH_LEN 0x1020
+@@ -28,466 +53,418 @@
+ #define SD_KOA2_VB_LEN 0xEE40
+ #define SD_MAK_VB_LEN 0xFBF0
+ 
+-#define OFF_BIN_FTITLE 0x63D6
+-#define OFF_BIN_FPROLO 0x62D6
+-#define OFF_SD_ALK_VH 0x610D
+-#define OFF_SD_ALK_VB 0x6110
+-#define OFF_SD_RIH_VH 0x612D
+-#define OFF_SD_RIH_VB 0x6130
+-#define OFF_SD_MAR_VH 0x614D
+-#define OFF_SD_MAR_VB 0x614F
+-#define OFF_SD_J010_VH 0x6082
+-#define OFF_SD_J010_VB 0x6088
+-#define OFF_BIN_WEAPON0 0x6582
+-#define OFF_BIN_WEAPON1 0x68BC
+-#define OFF_BIN_MONSTER 0x6BF6
+-#define OFF_BIN_DEMOKEY 0x7415
+-#define OFF_BIN_RIC 0x64D6
+-#define LEN_BIN_RIC 0x39A58
+-#define OFF_BIN_ARC_F 0x616A
+-#define OFF_OPN_WS_STR 0x3631
+-#define OFF_END_WS_STR 0x36F
+-#define OFF_TYK_WS_STR 0x207D
+-#define OFF_LOGO15XA_STR 0x5A49
+-#define OFF_BIN_FGO 0x654A
+-#define OFF_BIN_FEND 0x7489
+-#define OFF_FT_000_BIN 0x7248
+-#define OFF_FT_001_BIN 0x728B
+-#define OFF_FT_002_BIN 0x72CE
+-#define OFF_FT_003_BIN 0x7311
+-#define OFF_FT_004_BIN 0x7350
+-#define OFF_FT_005_BIN 0x7392
+-#define OFF_FT_006_BIN 0x73D5
+-#define OFF_SD_BAT_VH 0x7268
+-#define OFF_SD_BAT_VB 0x726B
+-#define OFF_SD_DEVI2_VH 0x73F5
+-#define OFF_SD_DEVI2_VB 0x73F7
+-#define OFF_SD_DEVIL_VH 0x7331
+-#define OFF_SD_DEVIL_VB 0x7333
+-#define OFF_SD_FAIR2_VH 0x73B2
+-#define OFF_SD_FAIR2_VB 0x73B5
+-#define SD_FAIR2_VH_LEN 0x1020
+-#define SD_FAIR2_VB_LEN 0xF9A0
+-#define OFF_SD_FAIRY_VH 0x72EE
+-#define OFF_SD_FAIRY_VB 0x72F1
+-#define OFF_SD_GHOST_VH 0x72AB
+-#define OFF_SD_GHOST_VB 0x72AE
+-#define SD_GHOST_VB_LEN 0xF9A0
+-#define OFF_SD_SWORD_VH 0x7370
+-#define OFF_SD_SWORD_VB 0x7372
+-
+ #define vab1Len SD_RIH_VB_LEN
+ #define vab2Len SD_MAK_VB_LEN
+ #define vab3Len 108048
+ 
+-#define OFF_SEQ_LIB_SEQ 0x7D6A
++#define OFF_SEQ_LIB_SEQ 0x8125
+ #define SEQ_LIB_SEQ_LEN 0x1EB3
+-#define OFF_SEQ_DAI_SEQ 0x7C0C
++#define OFF_SEQ_DAI_SEQ 0x7F12
+ #define SEQ_DAI_SEQ_LEN 0x178
+ 
+-#define ST_NO0_F_BIN_OFF 0x7E5D
+-#define ST_NO0_BIN_OFF 0x7F16
+-#define ST_NO0_BIN_LEN 0x5F58C
+-#define ST_NO0_VH_OFF 0x7EDD
++#define ST_NO0_F_BIN_OFF 0x8218
++#define ST_NO0_BIN_OFF 0x82D1
++#define ST_NO0_BIN_LEN 0x5FDF8
++#define ST_NO0_VH_OFF 0x8298
+ #define ST_NO0_VH_LEN 0x1A20
+ #define ST_NO0_VB_LEN 0x1A3A0
+ 
+-#define ST_NO1_F_BIN_OFF 0x7FD6
+-#define ST_NO1_BIN_OFF 0x808E
+-#define ST_NO1_BIN_LEN 0x57064
+-#define ST_NO1_VH_OFF 0x8056
++#define ST_NO1_F_BIN_OFF 0x8452
++#define ST_NO1_BIN_OFF 0x858A
++#define ST_NO1_BIN_LEN 0x57BE8
++#define ST_NO1_VH_OFF 0x8552
+ #define ST_NO1_VH_LEN 0x1A20
+ #define ST_NO1_VB_LEN 0x19CA0
+ 
+-#define ST_LIB_F_BIN_OFF 0x7C0E
+-#define ST_LIB_BIN_OFF 0x7CBF
+-#define ST_LIB_BIN_LEN 0x552CC
+-#define ST_LIB_VH_OFF 0x7C8E
++#define ST_LIB_F_BIN_OFF 0x7F14
++#define ST_LIB_BIN_OFF 0x7FC5
++#define ST_LIB_BIN_LEN 0x57994
++#define ST_LIB_VH_OFF 0x7F94
+ #define ST_LIB_VH_LEN 0x1A20
+ #define ST_LIB_VB_LEN 0x16250
+ 
+-#define ST_CAT_F_BIN_OFF 0x7849
+-#define ST_CAT_BIN_OFF 0x7766
+-#define ST_CAT_BIN_LEN 0x585C0
+-#define ST_CAT_VH_OFF 0x7817
++#define ST_CAT_F_BIN_OFF 0x79BF
++#define ST_CAT_BIN_OFF 0x782B
++#define ST_CAT_BIN_LEN 0x58788
++#define ST_CAT_VH_OFF 0x798D
+ #define ST_CAT_VH_LEN 0x1A20
+ #define ST_CAT_VB_LEN 0x16960
+ 
+-#define ST_NO2_F_BIN_OFF 0x813E
+-#define ST_NO2_BIN_OFF 0x81F6
+-#define ST_NO2_BIN_LEN 0x4FDBC
+-#define ST_NO2_VH_OFF 0x81BE
++#define ST_NO2_F_BIN_OFF 0x86EB
++#define ST_NO2_BIN_OFF 0x87A3
++#define ST_NO2_BIN_LEN 0x4FFEC
++#define ST_NO2_VH_OFF 0x876B
+ #define ST_NO2_VH_LEN 0x1C20
+ #define ST_NO2_VB_LEN 0x19D00
+ 
+-#define ST_CHI_F_BIN_OFF 0x7A34
+-#define ST_CHI_BIN_OFF 0x79BF
+-#define ST_CHI_BIN_LEN 0x2F428
+-#define ST_CHI_VH_OFF 0x7A1E
++#define ST_CHI_F_BIN_OFF 0x7C81
++#define ST_CHI_BIN_OFF 0x7C0C
++#define ST_CHI_BIN_LEN 0x2F530
++#define ST_CHI_VH_OFF 0x7C6B
+ #define ST_CHI_VH_LEN 0x1420
+ #define ST_CHI_VB_LEN 0x9420
+ 
+-#define ST_DAI_F_BIN_OFF 0x7B8C
+-#define ST_DAI_BIN_OFF 0x7AB5
+-#define ST_DAI_BIN_LEN 0x5B404
+-#define ST_DAI_VH_OFF 0x7B6C
++#define ST_DAI_F_BIN_OFF 0x7E92
++#define ST_DAI_BIN_OFF 0x7D02
++#define ST_DAI_BIN_LEN 0x5BA8C
++#define ST_DAI_VH_OFF 0x7E72
+ #define ST_DAI_VH_LEN 0x1A20
+ #define ST_DAI_VB_LEN 0xDF10
+ 
+-#define ST_NP3_F_BIN_OFF 0x917F
+-#define ST_NP3_BIN_OFF 0x9235
+-#define ST_NP3_BIN_LEN 0x53434
+-#define ST_NP3_VH_OFF 0x91FF
+-#define ST_NP3_VH_LEN 0x1C20
+-#define ST_NP3_VB_LEN 0x18D10
+-
+-#define ST_CEN_F_BIN_OFF 0x793E
+-#define ST_CEN_BIN_OFF 0x78CA
+-#define ST_CEN_BIN_LEN 0x1D46C
+-#define ST_CEN_VH_OFF 0x7905
+-#define ST_CEN_VH_LEN 0x1A20
+-#define ST_CEN_VB_LEN 0x1A3A0
+-
+-#define ST_NO4_F_BIN_OFF 0x8400
+-#define ST_NO4_BIN_OFF 0x84AF
+-#define ST_NO4_BIN_LEN 0x5F85C
+-#define ST_NO4_VH_OFF 0x8480
++#define ST_NP3_F_BIN_OFF 0x9F23
++#define ST_NP3_BIN_OFF 0xA066
++#define ST_NP3_BIN_LEN 0x5A574
++#define ST_NP3_VH_OFF 0xA023
++#define ST_NP3_VH_LEN 0x1E20
++#define ST_NP3_VB_LEN 0x1F5B0
++
++#define ST_CEN_F_BIN_OFF 0x7B8B
++#define ST_CEN_BIN_OFF 0x7A40
++#define ST_CEN_BIN_LEN 0x41EE0
++#define ST_CEN_VH_OFF 0x7B48
++#define ST_CEN_VH_LEN 0x1C20
++#define ST_CEN_VB_LEN 0x1F5B0
++
++#define ST_NO4_F_BIN_OFF 0x8BA8
++#define ST_NO4_BIN_OFF 0x8C57
++#define ST_NO4_BIN_LEN 0x5FFDC
++#define ST_NO4_VH_OFF 0x8C28
+ #define ST_NO4_VH_LEN 0x1A20
+ #define ST_NO4_VB_LEN 0x151C0
+ 
+-#define ST_ARE_F_BIN_OFF 0x76E5
+-#define ST_ARE_BIN_OFF 0x7600
+-#define ST_ARE_BIN_LEN 0x5617C
+-#define ST_ARE_VH_OFF 0x76AD
++#define ST_ARE_F_BIN_OFF 0x77AA
++#define ST_ARE_BIN_OFF 0x7618
++#define ST_ARE_BIN_LEN 0x562C8
++#define ST_ARE_VH_OFF 0x7772
+ #define ST_ARE_VH_LEN 0x1C20
+ #define ST_ARE_VB_LEN 0x19FD0
+ 
+-#define ST_TOP_F_BIN_OFF 0x9554
+-#define ST_TOP_BIN_OFF 0x95DE
+-#define ST_TOP_BIN_LEN 0x3C55C
+-#define ST_TOP_VH_OFF 0x95D4
++#define ST_TOP_F_BIN_OFF 0xA449
++#define ST_TOP_BIN_OFF 0xA4D3
++#define ST_TOP_BIN_LEN 0x3E208
++#define ST_TOP_VH_OFF 0xA4C9
+ #define ST_TOP_VH_LEN 0x1A20
+ #define ST_TOP_VB_LEN 0x28C0
+ 
+-#define ST_NZ0_F_BIN_OFF 0x92DD
+-#define ST_NZ0_BIN_OFF 0x937D
+-#define ST_NZ0_BIN_LEN 0x4B780
+-#define ST_NZ0_VH_OFF 0x935D
++#define ST_NZ0_F_BIN_OFF 0xA1D1
++#define ST_NZ0_BIN_OFF 0xA271
++#define ST_NZ0_BIN_LEN 0x4BED4
++#define ST_NZ0_VH_OFF 0xA251
+ #define ST_NZ0_VH_LEN 0x1820
+ #define ST_NZ0_VB_LEN 0xDE90
+ 
+-#define ST_NZ1_F_BIN_OFF 0x9415
+-#define ST_NZ1_BIN_OFF 0x94CE
+-#define ST_NZ1_BIN_LEN 0x42340
+-#define ST_NZ1_VH_OFF 0x9495
++#define ST_NZ1_F_BIN_OFF 0xA30A
++#define ST_NZ1_BIN_OFF 0xA3C3
++#define ST_NZ1_BIN_LEN 0x42690
++#define ST_NZ1_VH_OFF 0xA38A
+ #define ST_NZ1_VH_LEN 0x1C20
+ #define ST_NZ1_VB_LEN 0x1A060
+ 
+-#define ST_WRP_F_BIN_OFF 0x996C
+-#define ST_WRP_BIN_OFF 0x9A25
+-#define ST_WRP_BIN_LEN 0x14768
+-#define ST_WRP_VH_OFF 0x99EC
++#define ST_WRP_F_BIN_OFF 0xAA19
++#define ST_WRP_BIN_OFF 0xAAD2
++#define ST_WRP_BIN_LEN 0x18E64
++#define ST_WRP_VH_OFF 0xAA99
+ #define ST_WRP_VH_LEN 0x1C20
+ #define ST_WRP_VB_LEN 0x1A060
+ 
+-#define ST_DRE_F_BIN_OFF 0x9DAA
+-#define ST_DRE_BIN_OFF 0x9E62
+-#define ST_DRE_BIN_LEN 0x23FCC
+-#define ST_DRE_VH_OFF 0x9E2A
++#define ST_DRE_F_BIN_OFF 0xAED3
++#define ST_DRE_BIN_OFF 0xAF8B
++#define ST_DRE_BIN_LEN 0x24FC8
++#define ST_DRE_VH_OFF 0xAF53
+ #define ST_DRE_VH_LEN 0x1620
+ #define ST_DRE_VB_LEN 0x1A610
+ 
+-#define ST_ST0_F_BIN_OFF 0x9044
+-#define ST_ST0_BIN_OFF 0x90F9
+-#define ST_ST0_BIN_LEN 0x425C4
+-#define ST_ST0_VH_OFF 0x90C4
++#define ST_ST0_F_BIN_OFF 0x9D5F
++#define ST_ST0_BIN_OFF 0x9E14
++#define ST_ST0_BIN_LEN 0x4378C
++#define ST_ST0_VH_OFF 0x9DDF
+ #define ST_ST0_VH_LEN 0x1220
+ #define ST_ST0_VB_LEN 0x18BC0
+ 
+-#define ST_RNO0_F_BIN_OFF 0x89C4
+-#define ST_RNO0_BIN_OFF 0x8A7B
+-#define ST_RNO0_BIN_LEN 0x54B8C
+-#define ST_RNO0_VH_OFF 0x8A44
++#define ST_RNO0_F_BIN_OFF 0x93AF
++#define ST_RNO0_BIN_OFF 0x9466
++#define ST_RNO0_BIN_LEN 0x55E98
++#define ST_RNO0_VH_OFF 0x942F
+ #define ST_RNO0_VH_LEN 0x1C20
+ #define ST_RNO0_VB_LEN 0x19170
+ 
+-#define ST_RNO1_F_BIN_OFF 0x8B26
+-#define ST_RNO1_BIN_OFF 0x8BDC
+-#define ST_RNO1_BIN_LEN 0x380E0
+-#define ST_RNO1_VH_OFF 0x8BA6
++#define ST_RNO1_F_BIN_OFF 0x95BF
++#define ST_RNO1_BIN_OFF 0x9675
++#define ST_RNO1_BIN_LEN 0x388B4
++#define ST_RNO1_VH_OFF 0x963F
+ #define ST_RNO1_VH_LEN 0x1A20
+ #define ST_RNO1_VB_LEN 0x18E40
+ 
+-#define ST_RLIB_F_BIN_OFF 0x88BE
+-#define ST_RLIB_BIN_OFF 0x8960
+-#define ST_RLIB_BIN_LEN 0x31430
+-#define ST_RLIB_VH_OFF 0x893E
++#define ST_RLIB_F_BIN_OFF 0x9244
++#define ST_RLIB_BIN_OFF 0x92E6
++#define ST_RLIB_BIN_LEN 0x31BFC
++#define ST_RLIB_VH_OFF 0x92C4
+ #define ST_RLIB_VH_LEN 0x1A20
+ #define ST_RLIB_VB_LEN 0xEE70
+ 
+-#define ST_RCAT_F_BIN_OFF 0x8570
+-#define ST_RCAT_BIN_OFF 0x860E
+-#define ST_RCAT_BIN_LEN 0x43EAC
+-#define ST_RCAT_VH_OFF 0x85F0
++#define ST_RCAT_F_BIN_OFF 0x8DD8
++#define ST_RCAT_BIN_OFF 0x8E76
++#define ST_RCAT_BIN_LEN 0x44608
++#define ST_RCAT_VH_OFF 0x8E58
+ #define ST_RCAT_VH_LEN 0x1A20
+ #define ST_RCAT_VB_LEN 0xCA30
+ 
+-#define ST_RNO2_F_BIN_OFF 0x8C4E
+-#define ST_RNO2_BIN_OFF 0x8D01
+-#define ST_RNO2_BIN_LEN 0x4C9D8
+-#define ST_RNO2_VH_OFF 0x8CCE
++#define ST_RNO2_F_BIN_OFF 0x975A
++#define ST_RNO2_BIN_OFF 0x980D
++#define ST_RNO2_BIN_LEN 0x4D104
++#define ST_RNO2_VH_OFF 0x97DA
+ #define ST_RNO2_VH_LEN 0x1C20
+ #define ST_RNO2_VB_LEN 0x170E0
+ 
+-#define ST_RCHI_F_BIN_OFF 0x8697
+-#define ST_RCHI_BIN_OFF 0x8737
+-#define ST_RCHI_BIN_LEN 0x2AB20
+-#define ST_RCHI_VH_OFF 0x8717
++#define ST_RCHI_F_BIN_OFF 0x8F89
++#define ST_RCHI_BIN_OFF 0x9029
++#define ST_RCHI_BIN_LEN 0x2B128
++#define ST_RCHI_VH_OFF 0x9009
+ #define ST_RCHI_VH_LEN 0x1620
+ #define ST_RCHI_VB_LEN 0xE020
+ 
+-#define ST_RDAI_F_BIN_OFF 0x878E
+-#define ST_RDAI_BIN_OFF 0x882C
+-#define ST_RDAI_BIN_LEN 0x48338
+-#define ST_RDAI_VH_OFF 0x880E
++#define ST_RDAI_F_BIN_OFF 0x9081
++#define ST_RDAI_BIN_OFF 0x911F
++#define ST_RDAI_BIN_LEN 0x4889C
++#define ST_RDAI_VH_OFF 0x9101
+ #define ST_RDAI_VH_LEN 0x1820
+ #define ST_RDAI_VB_LEN 0xC820
+ 
+-#define ST_RNO3_F_BIN_OFF 0x8D9C
+-#define ST_RNO3_BIN_OFF 0x8E3C
+-#define ST_RNO3_BIN_LEN 0x4A52C
+-#define ST_RNO3_VH_OFF 0x8E1C
++#define ST_RNO3_F_BIN_OFF 0x9944
++#define ST_RNO3_BIN_OFF 0x99E4
++#define ST_RNO3_BIN_LEN 0x521EC
++#define ST_RNO3_VH_OFF 0x99C4
+ #define ST_RNO3_VH_LEN 0x1A20
+ #define ST_RNO3_VB_LEN 0xDF40
+ 
+-#define ST_RCEN_F_BIN_OFF 0x9658
+-#define ST_RCEN_BIN_OFF 0x970F
+-#define ST_RCEN_BIN_LEN 0x2D3D4
+-#define ST_RCEN_VH_OFF 0x96D8
++#define ST_RCEN_F_BIN_OFF 0xA5CE
++#define ST_RCEN_BIN_OFF 0xA685
++#define ST_RCEN_BIN_LEN 0x2E0F8
++#define ST_RCEN_VH_OFF 0xA64E
+ #define ST_RCEN_VH_LEN 0x1420
+ #define ST_RCEN_VB_LEN 0x19E50
+ 
+-#define ST_RNO4_F_BIN_OFF 0x8ED2
+-#define ST_RNO4_BIN_OFF 0x8F87
+-#define ST_RNO4_BIN_LEN 0x5DC14
+-#define ST_RNO4_VH_OFF 0x8F52
++#define ST_RNO4_F_BIN_OFF 0x9B2F
++#define ST_RNO4_BIN_OFF 0x9BE4
++#define ST_RNO4_BIN_LEN 0x5E65C
++#define ST_RNO4_VH_OFF 0x9BAF
+ #define ST_RNO4_VH_LEN 0x1A20
+ #define ST_RNO4_VB_LEN 0x185D0
+ 
+-#define ST_RARE_F_BIN_OFF 0x976B
+-#define ST_RARE_BIN_OFF 0x980F
+-#define ST_RARE_BIN_LEN 0x39390
+-#define ST_RARE_VH_OFF 0x97EB
++#define ST_RARE_F_BIN_OFF 0xA740
++#define ST_RARE_BIN_OFF 0xA7E4
++#define ST_RARE_BIN_LEN 0x39AE4
++#define ST_RARE_VH_OFF 0xA7C0
+ #define ST_RARE_VH_LEN 0x1A20
+ #define ST_RARE_VB_LEN 0xF9C0
+ 
+-#define ST_RTOP_F_BIN_OFF 0x9883
+-#define ST_RTOP_BIN_OFF 0x9908
+-#define ST_RTOP_BIN_LEN 0x3111C
+-#define ST_RTOP_VH_OFF 0x9903
++#define ST_RTOP_F_BIN_OFF 0xA8CD
++#define ST_RTOP_BIN_OFF 0xA952
++#define ST_RTOP_BIN_LEN 0x3166C
++#define ST_RTOP_VH_OFF 0xA94D
+ #define ST_RTOP_VH_LEN 0x1A20
+ #define ST_RTOP_VB_LEN 0x6F0
+ 
+-#define ST_RNZ0_F_BIN_OFF 0x9A4F
+-#define ST_RNZ0_BIN_OFF 0x9B02
+-#define ST_RNZ0_BIN_LEN 0x44BA8
+-#define ST_RNZ0_VH_OFF 0x9ACF
++#define ST_RNZ0_F_BIN_OFF 0xAB37
++#define ST_RNZ0_BIN_OFF 0xABEA
++#define ST_RNZ0_BIN_LEN 0x454A8
++#define ST_RNZ0_VH_OFF 0xABB7
+ #define ST_RNZ0_VH_LEN 0x1C20
+ #define ST_RNZ0_VB_LEN 0x17430
+ 
+-#define ST_RNZ1_F_BIN_OFF 0x9B8D
+-#define ST_RNZ1_BIN_OFF 0x9C44
+-#define ST_RNZ1_BIN_LEN 0x3FB60
+-#define ST_RNZ1_VH_OFF 0x9C0D
++#define ST_RNZ1_F_BIN_OFF 0xAC76
++#define ST_RNZ1_BIN_OFF 0xAD2D
++#define ST_RNZ1_BIN_LEN 0x403B0
++#define ST_RNZ1_VH_OFF 0xACF6
+ #define ST_RNZ1_VH_LEN 0x1C20
+ #define ST_RNZ1_VB_LEN 0x19350
+ 
+-#define ST_RWRP_F_BIN_OFF 0x9CC5
+-#define ST_RWRP_BIN_OFF 0x9D7C
+-#define ST_RWRP_BIN_LEN 0x166E8
+-#define ST_RWRP_VH_OFF 0x9D45
++#define ST_RWRP_F_BIN_OFF 0xADAF
++#define ST_RWRP_BIN_OFF 0xAE66
++#define ST_RWRP_BIN_LEN 0x1ADE4
++#define ST_RWRP_VH_OFF 0xAE2F
+ #define ST_RWRP_VH_LEN 0x1C20
+ #define ST_RWRP_VB_LEN 0x19350
+ 
+-#define ST_MAD_F_BIN_OFF 0x7D6F
+-#define ST_MAD_BIN_OFF 0x7E28
++#define ST_MAD_F_BIN_OFF 0x812A
++#define ST_MAD_BIN_OFF 0x81E3
+ #define ST_MAD_BIN_LEN 0x19E94
+-#define ST_MAD_VH_OFF 0x7DEF
++#define ST_MAD_VH_OFF 0x81AA
+ #define ST_MAD_VH_LEN 0x1820
+ #define ST_MAD_VB_LEN 0x1A700
+ 
+-#define ST_NO3_F_BIN_OFF 0x8297
+-#define ST_NO3_BIN_OFF 0x834F
+-#define ST_NO3_BIN_LEN 0x57E18
+-#define ST_NO3_VH_OFF 0x8317
+-#define ST_NO3_VH_LEN 0x1C20
+-#define ST_NO3_VB_LEN 0x19AD0
+-
+-#define ST_SEL_F_BIN_OFF 0x74B6
+-#define ST_SEL_BIN_OFF 0x754F
+-#define ST_SEL_BIN_LEN 0x56B28
+-#define ST_SEL_VH_OFF 0x7516
++#define ST_NO3_F_BIN_OFF 0x88E4
++#define ST_NO3_BIN_OFF 0x8A27
++#define ST_NO3_BIN_LEN 0x5FFFC
++#define ST_NO3_VH_OFF 0x89E4
++#define ST_NO3_VH_LEN 0x1E20
++#define ST_NO3_VB_LEN 0x1F5B0
++
++#define ST_SEL_F_BIN_OFF 0x74BC
++#define ST_SEL_BIN_OFF 0x7555
++#define ST_SEL_BIN_LEN 0x5FED0
++#define ST_SEL_VH_OFF 0x751C
+ #define ST_SEL_VH_LEN 0x1A20
+ #define ST_SEL_VB_LEN 0x1A3A0
+ 
+-#define ST_TE1_F_BIN_OFF 0x9EAB
+-#define ST_TE1_BIN_OFF 0x9F64
+-#define ST_TE1_BIN_LEN 0x5D520
+-#define ST_TE1_VH_OFF 0x9F2B
+-#define ST_TE1_VH_LEN 0x1820
+-#define ST_TE1_VB_LEN 0x1A700
+-
+-#define ST_TE2_F_BIN_OFF 0xA020
+-#define ST_TE2_BIN_OFF 0xA0D9
+-#define ST_TE2_BIN_LEN 0x5F004
+-#define ST_TE2_VH_OFF 0xA0A0
+-#define ST_TE2_VH_LEN 0x1820
+-#define ST_TE2_VB_LEN 0x1A700
+-
+-#define ST_TE3_F_BIN_OFF 0xA199
+-#define ST_TE3_BIN_OFF 0xA252
+-#define ST_TE3_BIN_LEN 0x55440
+-#define ST_TE3_VH_OFF 0xA219
+-#define ST_TE3_VH_LEN 0x1820
+-#define ST_TE3_VB_LEN 0x1A700
+-
+-#define ST_TE4_F_BIN_OFF 0xA2FE
+-#define ST_TE4_BIN_OFF 0xA3B7
+-#define ST_TE4_BIN_LEN 0x595A0
+-#define ST_TE4_VH_OFF 0xA37E
+-#define ST_TE4_VH_LEN 0x1820
+-#define ST_TE4_VB_LEN 0x1A700
+-
+-#define ST_TE5_F_BIN_OFF 0xA46B
+-#define ST_TE5_BIN_OFF 0xA524
+-#define ST_TE5_BIN_LEN 0x5DDAC
+-#define ST_TE5_VH_OFF 0xA4EB
+-#define ST_TE5_VH_LEN 0x1820
+-#define ST_TE5_VB_LEN 0x1A700
+-
+-#define BOSS_BO7_F_BIN_OFF 0xB23A
+-#define BOSS_BO7_BIN_OFF 0xB2DA
+-#define BOSS_BO7_BIN_LEN 0x23460
+-#define BOSS_BO7_VH_OFF 0xB2BA
++#define ST_TE1_F_BIN_OFF 0xB020
++#define ST_TE1_BIN_OFF 0xB15D
++#define ST_TE1_BIN_LEN 0x55438
++#define ST_TE1_VH_OFF 0xB120
++#define ST_TE1_VH_LEN 0x1C20
++#define ST_TE1_VB_LEN 0x1C400
++
++#define ST_TE2_F_BIN_OFF 0xB2B4
++#define ST_TE2_BIN_OFF 0xB35F
++#define ST_TE2_BIN_LEN 0x2AA78
++#define ST_TE2_VH_OFF 0xB334
++#define ST_TE2_VH_LEN 0x1C20
++#define ST_TE2_VB_LEN 0x136A0
++
++#define ST_TE3_F_BIN_OFF 0xB40C
++#define ST_TE3_BIN_OFF 0xB54C
++#define ST_TE3_BIN_LEN 0x4EDA4
++#define ST_TE3_VH_OFF 0xB50C
++#define ST_TE3_VH_LEN 0x1C20
++#define ST_TE3_VB_LEN 0x1D840
++
++#define ST_TE4_F_BIN_OFF 0xB689
++#define ST_TE4_BIN_OFF 0xB74B
++#define ST_TE4_BIN_LEN 0x32484
++#define ST_TE4_VH_OFF 0xB709
++#define ST_TE4_VH_LEN 0x1C20
++#define ST_TE4_VB_LEN 0x1EB50
++
++#define ST_TE5_F_BIN_OFF 0xB816
++#define ST_TE5_BIN_OFF 0xB8B3
++#define ST_TE5_BIN_LEN 0x32A8C
++#define ST_TE5_VH_OFF 0xB896
++#define ST_TE5_VH_LEN 0x1C20
++#define ST_TE5_VB_LEN 0xC350
++
++#define BOSS_BO7_F_BIN_OFF 0xC96B
++#define BOSS_BO7_BIN_OFF 0xCA0B
++#define BOSS_BO7_BIN_LEN 0x2364C
++#define BOSS_BO7_VH_OFF 0xC9EB
+ #define BOSS_BO7_VH_LEN 0x1A20
+ #define BOSS_BO7_VB_LEN 0xDCE0
+ 
+-#define BOSS_MAR_F_BIN_OFF 0xAF3A
+-#define BOSS_MAR_BIN_OFF 0xAFF3
+-#define BOSS_MAR_BIN_LEN 0x1AF70
+-#define BOSS_MAR_VH_OFF 0xAFBA
++#define BOSS_MAR_F_BIN_OFF 0xC5ED
++#define BOSS_MAR_BIN_OFF 0xC6A6
++#define BOSS_MAR_BIN_LEN 0x1B5CC
++#define BOSS_MAR_VH_OFF 0xC66D
+ #define BOSS_MAR_VH_LEN 0x1A20
+ #define BOSS_MAR_VB_LEN 0x1A3A0
+ 
+-#define BOSS_BO6_F_BIN_OFF 0xACDD
+-#define BOSS_BO6_BIN_OFF 0xAD91
+-#define BOSS_BO6_BIN_LEN 0x516E8
+-#define BOSS_BO6_VH_OFF 0xAD5D
++#define BOSS_BO6_F_BIN_OFF 0xC29A
++#define BOSS_BO6_BIN_OFF 0xC34E
++#define BOSS_BO6_BIN_LEN 0x5224C
++#define BOSS_BO6_VH_OFF 0xC31A
+ #define BOSS_BO6_VH_LEN 0x1820
+ #define BOSS_BO6_VB_LEN 0x17AB0
+ 
+-#define BOSS_BO5_F_BIN_OFF 0xABD1
+-#define BOSS_BO5_BIN_OFF 0xAC71
+-#define BOSS_BO5_BIN_LEN 0x35630
+-#define BOSS_BO5_VH_OFF 0xAC51
++#define BOSS_BO5_F_BIN_OFF 0xC18D
++#define BOSS_BO5_BIN_OFF 0xC22D
++#define BOSS_BO5_BIN_LEN 0x35D3C
++#define BOSS_BO5_VH_OFF 0xC20D
+ #define BOSS_BO5_VH_LEN 0x1A20
+ #define BOSS_BO5_VB_LEN 0xDF10
+ 
+-#define BOSS_BO4_F_BIN_OFF 0xAA76
+-#define BOSS_BO4_BIN_OFF 0xAB26
+-#define BOSS_BO4_BIN_LEN 0x54E38
+-#define BOSS_BO4_VH_OFF 0xAAF6
++#define BOSS_BO4_F_BIN_OFF 0xBF86
++#define BOSS_BO4_BIN_OFF 0xC036
++#define BOSS_BO4_BIN_LEN 0x55024
++#define BOSS_BO4_VH_OFF 0xC006
+ #define BOSS_BO4_VH_LEN 0x1420
+ #define BOSS_BO4_VB_LEN 0x162F0
+ 
+-#define BOSS_BO3_F_BIN_OFF 0xA956
+-#define BOSS_BO3_BIN_OFF 0xAA0E
+-#define BOSS_BO3_BIN_LEN 0x33530
+-#define BOSS_BO3_VH_OFF 0xA9D6
++#define BOSS_BO3_F_BIN_OFF 0xBDFF
++#define BOSS_BO3_BIN_OFF 0xBEB7
++#define BOSS_BO3_BIN_LEN 0x337B8
++#define BOSS_BO3_VH_OFF 0xBE7F
+ #define BOSS_BO3_VH_LEN 0x1A20
+ #define BOSS_BO3_VB_LEN 0x19850
+ 
+-#define BOSS_BO2_F_BIN_OFF 0xA854
+-#define BOSS_BO2_BIN_OFF 0xA8E7
+-#define BOSS_BO2_BIN_LEN 0x36934
+-#define BOSS_BO2_VH_OFF 0xA8D4
++#define BOSS_BO2_F_BIN_OFF 0xBC8F
++#define BOSS_BO2_BIN_OFF 0xBD22
++#define BOSS_BO2_BIN_LEN 0x36F44
++#define BOSS_BO2_VH_OFF 0xBD0F
+ #define BOSS_BO2_VH_LEN 0x1A20
+ #define BOSS_BO2_VB_LEN 0x70F0
+ 
+-#define BOSS_BO1_F_BIN_OFF 0xA737
+-#define BOSS_BO1_BIN_OFF 0xA7EE
+-#define BOSS_BO1_BIN_LEN 0x323BC
+-#define BOSS_BO1_VH_OFF 0xA7B7
++#define BOSS_BO1_F_BIN_OFF 0xBB0D
++#define BOSS_BO1_BIN_OFF 0xBBC4
++#define BOSS_BO1_BIN_LEN 0x325E8
++#define BOSS_BO1_VH_OFF 0xBB8D
+ #define BOSS_BO1_VH_LEN 0x1020
+ #define BOSS_BO1_VB_LEN 0x19E70
+ 
+-#define BOSS_BO0_F_BIN_OFF 0xA5E2
+-#define BOSS_BO0_BIN_OFF 0xA699
+-#define BOSS_BO0_BIN_LEN 0x4E5B4
+-#define BOSS_BO0_VH_OFF 0xA662
++#define BOSS_BO0_F_BIN_OFF 0xB91B
++#define BOSS_BO0_BIN_OFF 0xB9D2
++#define BOSS_BO0_BIN_LEN 0x4E7C8
++#define BOSS_BO0_VH_OFF 0xB99B
+ #define BOSS_BO0_VH_LEN 0x1420
+ #define BOSS_BO0_VB_LEN 0x19D50
+ 
+-#define BOSS_RBO8_F_BIN_OFF 0xB88F
+-#define BOSS_RBO8_BIN_OFF 0xB93F
+-#define BOSS_RBO8_BIN_LEN 0x275BC
+-#define BOSS_RBO8_VH_OFF 0xB90F
++#define BOSS_RBO8_F_BIN_OFF 0xD167
++#define BOSS_RBO8_BIN_OFF 0xD217
++#define BOSS_RBO8_BIN_LEN 0x277A8
++#define BOSS_RBO8_VH_OFF 0xD1E7
+ #define BOSS_RBO8_VH_LEN 0x1420
+ #define BOSS_RBO8_VB_LEN 0x16750
+ 
+-#define BOSS_RBO7_F_BIN_OFF 0xB791
+-#define BOSS_RBO7_BIN_OFF 0xB848
+-#define BOSS_RBO7_BIN_LEN 0x22CEC
+-#define BOSS_RBO7_VH_OFF 0xB811
++#define BOSS_RBO7_F_BIN_OFF 0xD023
++#define BOSS_RBO7_BIN_OFF 0xD0DA
++#define BOSS_RBO7_BIN_LEN 0x22EE0
++#define BOSS_RBO7_VH_OFF 0xD0A3
+ #define BOSS_RBO7_VH_LEN 0x1020
+ #define BOSS_RBO7_VB_LEN 0x19F60
+ 
+-#define BOSS_RBO6_F_BIN_OFF 0xB671
+-#define BOSS_RBO6_BIN_OFF 0xB727
+-#define BOSS_RBO6_BIN_LEN 0x34044
+-#define BOSS_RBO6_VH_OFF 0xB6F1
++#define BOSS_RBO6_F_BIN_OFF 0xCE98
++#define BOSS_RBO6_BIN_OFF 0xCF4E
++#define BOSS_RBO6_BIN_LEN 0x34F0C
++#define BOSS_RBO6_VH_OFF 0xCF18
+ #define BOSS_RBO6_VH_LEN 0x1820
+ #define BOSS_RBO6_VB_LEN 0x18910
+ 
+-#define BOSS_RBO5_F_BIN_OFF 0xB517
+-#define BOSS_RBO5_BIN_OFF 0xB5C7
+-#define BOSS_RBO5_BIN_LEN 0x54408
+-#define BOSS_RBO5_VH_OFF 0xB597
++#define BOSS_RBO5_F_BIN_OFF 0xCC95
++#define BOSS_RBO5_BIN_OFF 0xCD45
++#define BOSS_RBO5_BIN_LEN 0x545F4
++#define BOSS_RBO5_VH_OFF 0xCD15
+ #define BOSS_RBO5_VH_LEN 0x1420
+ #define BOSS_RBO5_VB_LEN 0x162F0
+ 
+-#define BOSS_RBO4_F_BIN_OFF 0xB415
+-#define BOSS_RBO4_BIN_OFF 0xB4CA
+-#define BOSS_RBO4_BIN_LEN 0x25C24
+-#define BOSS_RBO4_VH_OFF 0xB495
++#define BOSS_RBO4_F_BIN_OFF 0xCB47
++#define BOSS_RBO4_BIN_OFF 0xCBFC
++#define BOSS_RBO4_BIN_LEN 0x25E18
++#define BOSS_RBO4_VH_OFF 0xCBC7
+ #define BOSS_RBO4_VH_LEN 0x1420
+ #define BOSS_RBO4_VB_LEN 0x18C30
+ 
+-#define BOSS_RBO3_F_BIN_OFF 0xB322
+-#define BOSS_RBO3_BIN_OFF 0xB3D3
+-#define BOSS_RBO3_BIN_LEN 0x20630
+-#define BOSS_RBO3_VH_OFF 0xB3A2
++#define BOSS_RBO3_F_BIN_OFF 0xCA53
++#define BOSS_RBO3_BIN_OFF 0xCB04
++#define BOSS_RBO3_BIN_LEN 0x2081C
++#define BOSS_RBO3_VH_OFF 0xCAD3
+ #define BOSS_RBO3_VH_LEN 0x1220
+ #define BOSS_RBO3_VB_LEN 0x16E90
+ 
+-#define BOSS_RBO2_F_BIN_OFF 0xB125
+-#define BOSS_RBO2_BIN_OFF 0xB1DB
+-#define BOSS_RBO2_BIN_LEN 0x2E948
+-#define BOSS_RBO2_VH_OFF 0xB1A5
++#define BOSS_RBO2_F_BIN_OFF 0xC856
++#define BOSS_RBO2_BIN_OFF 0xC90C
++#define BOSS_RBO2_BIN_LEN 0x2EE5C
++#define BOSS_RBO2_VH_OFF 0xC8D6
+ #define BOSS_RBO2_VH_LEN 0x1420
+ #define BOSS_RBO2_VB_LEN 0x191E0
+ 
+-#define BOSS_RBO1_F_BIN_OFF 0xB02A
+-#define BOSS_RBO1_BIN_OFF 0xB0E0
+-#define BOSS_RBO1_BIN_LEN 0x21F60
+-#define BOSS_RBO1_VH_OFF 0xB0AA
++#define BOSS_RBO1_F_BIN_OFF 0xC715
++#define BOSS_RBO1_BIN_OFF 0xC7CB
++#define BOSS_RBO1_BIN_LEN 0x22154
++#define BOSS_RBO1_VH_OFF 0xC795
+ #define BOSS_RBO1_VH_LEN 0x1020
+ #define BOSS_RBO1_VB_LEN 0x193E0
+ 
+-#define BOSS_RBO0_F_BIN_OFF 0xAE35
+-#define BOSS_RBO0_BIN_OFF 0xAEEA
+-#define BOSS_RBO0_BIN_LEN 0x274DC
+-#define BOSS_RBO0_VH_OFF 0xAEB5
++#define BOSS_RBO0_F_BIN_OFF 0xC499
++#define BOSS_RBO0_BIN_OFF 0xC54E
++#define BOSS_RBO0_BIN_LEN 0x276C8
++#define BOSS_RBO0_VH_OFF 0xC519
+ #define BOSS_RBO0_VH_LEN 0x1420
+ #define BOSS_RBO0_VB_LEN 0x18D60
+ 
+diff --git a/include/macro.inc b/include/macro.inc
+index 3078253..6cbd876 100644
+--- a/include/macro.inc
++++ b/include/macro.inc
+@@ -1,19 +1,68 @@
+-.ifndef .L_MACRO_INC
+-.L_MACRO_INC:
++# This file is used by modern gas.
++# Defines the expected assembly macros
+ 
+-.macro jlabel label
+-    glabel \label
++# Evaluate this file only once in case it's included more than once
++.ifndef _MACRO_INC_GUARD
++.internal _MACRO_INC_GUARD
++.set _MACRO_INC_GUARD, 1
++
++# A function symbol.
++.macro glabel label, visibility=global
++    .\visibility \label
++    .type \label, @function
++    \label:
++        .ent \label
+ .endm
+ 
+-.macro glabel label
+-    .global \label
++# The end of a function symbol.
++.macro endlabel label
++    .size \label, . - \label
++    .end \label
++.endm
++
++# An alternative entry to a function.
++.macro alabel label, visibility=global
++    .\visibility \label
++    .type \label, @function
+     \label:
++        .aent \label
+ .endm
+ 
+-.macro .def #
++# A label referenced by an error handler table.
++.macro ehlabel label, visibility=global
++    .\visibility \label
++    \label:
++.endm
++
++
++# A label referenced by a jumptable.
++.macro jlabel label, visibility=global
++    .\visibility \label
++    \label:
+ .endm
+ 
+ 
+-.include "gte.inc"
++# A data symbol.
++.macro dlabel label, visibility=global
++    .\visibility \label
++    .type \label, @object
++    \label:
++.endm
++
++# End of a data symbol.
++.macro enddlabel label
++    .size \label, . - \label
++.endm
++
++
++# Label to signal the symbol haven't been matched yet.
++.macro nonmatching label, size=1
++    .global \label\().NON_MATCHING
++    .type \label\().NON_MATCHING, @object
++    .size \label\().NON_MATCHING, \size
++    \label\().NON_MATCHING:
++.endm
++
++.include "gte_macros.inc"
+ 
+ .endif
+diff --git a/mods/sotn-ultimate/include/mod/char_menu.h b/mods/sotn-ultimate/include/mod/char_menu.h
+index b03b0bb..db00a04 100644
+--- a/mods/sotn-ultimate/include/mod/char_menu.h
++++ b/mods/sotn-ultimate/include/mod/char_menu.h
+@@ -96,5 +96,14 @@ typedef struct {
+ #define MOD_PAD_CHAR()                                                         \
+     (g_PlayableCharacter == PLAYER_RICHTER ? 0 : MOD_MARIA_PSP() ? 1 : 2)
+ #define MOD_PAD_WORD(c) (g_Settings.timeAttackRecords[28 + (c)])
++#if defined(SOTN3DS)
++// The 3DS compiles the menu in (port/3ds/source/charmenu_native.c) instead of
++// reading the PS1 overlay into g_Pix[1..3]: the blob is MIPS code and the
++// demo-key load path is not built here. The reason the mod ships it as an
++// overlay is PS1 RAM, which the 3DS does not lack.
++extern ModCharMenuBlob g_Sotn3dsCharMenuBlob;
++#define MOD_CHARMENU_BLOB (&g_Sotn3dsCharMenuBlob)
++#else
+ #define MOD_CHARMENU_BLOB ((ModCharMenuBlob*)g_Pix[1])
++#endif
+ #define MOD_CHARMENU_OK() (MOD_CHARMENU_BLOB->magic == MOD_CHARMENU_MAGIC)
+diff --git a/mods/sotn-ultimate/src/castle/no3/header_mod_shaft.h b/mods/sotn-ultimate/src/castle/no3/header_mod_shaft.h
+index a8d6fcf..81ba7fc 100644
+--- a/mods/sotn-ultimate/src/castle/no3/header_mod_shaft.h
++++ b/mods/sotn-ultimate/src/castle/no3/header_mod_shaft.h
+@@ -16,5 +16,26 @@ void ModInitRoomEntities(s32 objLayoutId);
+ #define MOD_ROOMS_LAYERS g_ModRoomsLayers
+ #define MOD_SPRITE_BANKS g_ModSpriteBanks
+ #define MOD_CLUTS g_ModCluts
++#if defined(SOTN3DS)
++// Native targets (3DS) do not map the PS1 overlay at 0x8018xxxx, so the
++// mod's g_ModGfxBanks (raw retail PS1 pointers) cannot be dereferenced.
++// The retail native gfxBanks[] (gen/graphics_banks.h) has the same 20
++// entries in the same order; only slot 8 differs (the shaft sconce).
++// The mod's sprite/clut tables are native but MOD_RO (read-only .rodata):
++// player inits WRITE into them at runtime (RicInit stores its sprite banks
++// at spriteBanks[0x10..0x13]). Filled at module start
++// (ModGfxBanksNativeInit) before the overlay copy; keep writable copies.
++extern u_long* g_ModSconceBank[];
++extern SpriteParts* g_ModSpriteBanks[];
++extern u_long* g_ModCluts[];
++u_long** g_ModGfxBanksNative[20];
++SpriteParts* g_ModSpriteBanksNative[24];
++u_long** g_ModClutsNative[1];
++void ModGfxBanksNativeInit(void);
++#define MOD_GFX_BANKS g_ModGfxBanksNative
++#define MOD_SPRITE_BANKS g_ModSpriteBanksNative
++#define MOD_CLUTS g_ModClutsNative
++#else
+ #define MOD_GFX_BANKS g_ModGfxBanks
++#endif
+ #define MOD_INIT_ROOM_ENTITIES ModInitRoomEntities
+diff --git a/mods/sotn-ultimate/src/castle/rno3/header_mod_shaft.h b/mods/sotn-ultimate/src/castle/rno3/header_mod_shaft.h
+index 78b1bb9..89c1b10 100644
+--- a/mods/sotn-ultimate/src/castle/rno3/header_mod_shaft.h
++++ b/mods/sotn-ultimate/src/castle/rno3/header_mod_shaft.h
+@@ -13,4 +13,23 @@ extern GfxBank* g_ModGfxBanks[];
+ #define MOD_ROOMS_LAYERS g_ModRoomsLayers
+ #define MOD_SPRITE_BANKS g_ModSpriteBanks
+ #define MOD_CLUTS g_ModCluts
++#if defined(SOTN3DS)
++// Native targets (3DS) do not map the PS1 overlay at 0x8018xxxx, so the
++// mod's g_ModGfxBanks (raw retail PS1 pointers) cannot be dereferenced.
++// The retail native gfxBanks[] (gen/graphics_banks.h) has the same 20
++// entries in the same order; only slot 8 differs (the shaft sconce).
++// The mod's sprite/clut tables are native but MOD_RO (read-only .rodata):
++// filled at module start before the overlay copy; keep writable copies.
++extern u_long* g_ModSconceBank[];
++extern SpriteParts* g_ModSpriteBanks[];
++extern u_long* g_ModCluts[];
++u_long** g_ModGfxBanksNative[20];
++SpriteParts* g_ModSpriteBanksNative[24];
++u_long** g_ModClutsNative[1];
++void ModGfxBanksNativeInit(void);
++#define MOD_GFX_BANKS g_ModGfxBanksNative
++#define MOD_SPRITE_BANKS g_ModSpriteBanksNative
++#define MOD_CLUTS g_ModClutsNative
++#else
+ #define MOD_GFX_BANKS g_ModGfxBanks
++#endif
+diff --git a/mods/sotn-ultimate/src/disc/cd_mod_files.h b/mods/sotn-ultimate/src/disc/cd_mod_files.h
+index a948add..33f3139 100644
+--- a/mods/sotn-ultimate/src/disc/cd_mod_files.h
++++ b/mods/sotn-ultimate/src/disc/cd_mod_files.h
+@@ -155,6 +155,12 @@ static const u16 g_ModPspServantSfx[] = MOD_PSP_SFX_SERVANTS;
+ // so the magic never matches for the normal costume. Runs after every load of
+ // the overlay, which always follows F_GAME2's (CdFile_GameChr chains it), so
+ // nothing reloads the retail colours or arms afterwards.
++#if defined(VERSION_PC) || defined(SOTN3DS)
++// The RIC2 costume data is copied to the PS1 RIC overlay address. The native
++// targets use the PC loader and do not run this CD overlay path; keep it inert
++// rather than reading an unmapped 0x8013C000.
++static void ModRicCostumeApply(void) {}
++#else
+ #define MOD_RIC2_HDR ((u32*)(0x8013C000 + 0x170AC - 8))
+ static void ModRicCostumeApply(void) {
+     u32* p;
+@@ -189,3 +195,4 @@ static void ModRicCostumeApply(void) {
+         p += (rect.w * rect.h + 1) / 2;
+     }
+ }
++#endif
+diff --git a/mods/sotn-ultimate/src/enemies/e_cave_troll.h b/mods/sotn-ultimate/src/enemies/e_cave_troll.h
+index 60d630d..f989b34 100644
+--- a/mods/sotn-ultimate/src/enemies/e_cave_troll.h
++++ b/mods/sotn-ultimate/src/enemies/e_cave_troll.h
+@@ -226,7 +226,7 @@ void EntityCaveTroll(Entity* self) {
+             }
+ 
+         case 1:
+-            if (!AnimateEntity(anim_turn, self, explosion)) {
++            if (!AnimateEntity(anim_turn, self)) {
+                 self->facingLeft ^= 0x1;
+                 self->animCurFrame = 1;
+                 SetSubStep(2);
+@@ -348,7 +348,7 @@ void EntityCaveTroll(Entity* self) {
+             }
+ 
+         case 1:
+-            if (!AnimateEntity(anim_turn, self, explosion)) {
++            if (!AnimateEntity(anim_turn, self)) {
+                 self->facingLeft ^= 0x1;
+                 self->animCurFrame = 1;
+                 SetSubStep(2);
+diff --git a/mods/sotn-ultimate/src/items/mod_holder.h b/mods/sotn-ultimate/src/items/mod_holder.h
+index de59c56..71a60b9 100644
+--- a/mods/sotn-ultimate/src/items/mod_holder.h
++++ b/mods/sotn-ultimate/src/items/mod_holder.h
+@@ -56,7 +56,15 @@ s32 ModHolderItem(void) {
+ // The use and the food entity: src/items/holder_code.c, in the Alucard-only
+ // code after his sprites (tools/build_sysopt.sh); these call it through the
+ // table there (include/game.h MOD_HOLDER_TBL), whose magic is only there in
+-// Alucard games (it is never called otherwise: the third hand is his only)
++// Alucard games (it is never called otherwise: the third hand is his only).
++#if defined(SOTN3DS)
++// 3DS statically links holder_code.c: call it directly instead of reading the
++// PS1 ARC_F2 RAM table at 0x8016FFF0 (unmapped on 3DS -> data abort on L2).
++s32 ModHolderUseCode(void);
++void EntityModHolderFoodCode(Entity* self);
++s32 ModHolderUse(void) { return ModHolderUseCode(); }
++void EntityModHolderFood(Entity* self) { EntityModHolderFoodCode(self); }
++#else
+ #define MOD_HOLDER_CALLS() (MOD_HOLDER_TBL[0] == MOD_HOLDER_MAGIC)
+ s32 ModHolderUse(void) {
+     if (!MOD_HOLDER_CALLS()) {
+@@ -71,3 +79,4 @@ void EntityModHolderFood(Entity* self) {
+     }
+     ((void (*)(Entity*))MOD_HOLDER_TBL[2])(self);
+ }
++#endif
+diff --git a/mods/sotn-ultimate/src/main_menu/2C048_mod_player_select.h b/mods/sotn-ultimate/src/main_menu/2C048_mod_player_select.h
+index ce56696..b8c1a21 100644
+--- a/mods/sotn-ultimate/src/main_menu/2C048_mod_player_select.h
++++ b/mods/sotn-ultimate/src/main_menu/2C048_mod_player_select.h
+@@ -163,6 +163,14 @@ static const char* const g_ModCharselMarDubOpts[2] MOD_RO = {
+ // the character sound banks, set every frame SEL's menu runs too
+ // (src/st/sel/select.c, by ModJpDubCopy)
+ #include "../characters/shared/char_banks.h"
++#if defined(VERSION_PC) || defined(SOTN3DS)
++// Native targets keep the state in DRA's g_ModDub, not at the PS1 BSS
++// address the disc build reserves for it (src/dra/47BB8.c defines it; the
++// disc build's address check is for the PS1 layout).
++extern ModDubState g_ModDub;
++#undef MOD_DUB_STATE
++#define MOD_DUB_STATE (&g_ModDub)
++#endif
+ static const ModJpDubTable g_ModJpDubTable MOD_RO = {
+     MOD_JP_XA_COUNT ? MOD_JP_MAGIC : 0, MOD_JP_XA_BASE, MOD_JP_SFX_PAIRS,
+     MOD_JP_XA_BITS, MOD_JP_XA_WORDS};
+@@ -173,7 +181,12 @@ static const ModJpDubTable g_ModJpDubTable MOD_RO = {
+ // mods/sotn-ultimate/tools/check_menu_text.py) and both versions, for src/dra/
+ // pause_menu/dub_text.c ModDubTextApply (the resident).
+ #include "../../../../src/st/sel/mod_dub_text.h"
+-#if defined(MOD_ULTIMATE_STAGE_TEST)
++#if defined(VERSION_PC) || defined(SOTN3DS)
++// Native targets keep g_MenuStr as a normal array; the PS1 address is not
++// mapped and ModTextSlot must index the native pointer array.
++extern const char* g_MenuStr[110];
++#define MOD_MENU_STR ((u8*)g_MenuStr)
++#elif defined(MOD_ULTIMATE_STAGE_TEST)
+ // test builds (dialogue warp chain): its teleports and stop table add 0x2C
+ // bytes of DRA data before g_MenuStr
+ #define MOD_MENU_STR ((u8*)0x800A83B8)
+@@ -375,6 +388,9 @@ static s32 ModCharselInit(void) {
+ // One textured quad, w x h on screen from a tw x th texture rectangle.
+ static void ModCharselQuad(s32 x, s32 y, s32 w, s32 h, s32 u, s32 v, s32 tw,
+                            s32 th, u16 tpage, u16 clut, s32 c, s32 otIdx) {
++    if (g_GpuUsage.gt4 >= MAX_POLY_GT4_COUNT) {
++        return; // never overflow the per-buffer primitive arrays
++    }
+     POLY_GT4* poly = &g_CurrentBuffer->polyGT4[g_GpuUsage.gt4];
+ 
+     setPolyGT4(poly);
+@@ -395,6 +411,9 @@ static void ModCharselQuad(s32 x, s32 y, s32 w, s32 h, s32 u, s32 v, s32 tw,
+ // a flat quad (degenerate into a triangle when x1 == x3, y1 == y3)
+ static void ModCharselFlat(s32 x0, s32 y0, s32 x1, s32 y1, s32 x2, s32 y2,
+                            s32 x3, s32 y3, s32 c, s32 otIdx) {
++    if (g_GpuUsage.g4 >= MAX_POLY_G4_COUNT) {
++        return;
++    }
+     POLY_G4* poly = &g_CurrentBuffer->polyG4[g_GpuUsage.g4];
+ 
+     setPolyG4(poly);
+@@ -419,6 +438,9 @@ void func_801B2700(s32 tpage, s32 otIdx);
+ // a draw mode with abr 0 before it in its OT slot, see ModCharselDrawPanel)
+ static void ModCharselBox(
+     s32 x, s32 y, s32 w, s32 h, u32 top, u32 bot, s32 semi, s32 otIdx) {
++    if (g_GpuUsage.g4 >= MAX_POLY_G4_COUNT) {
++        return;
++    }
+     POLY_G4* poly = &g_CurrentBuffer->polyG4[g_GpuUsage.g4];
+ 
+     setPolyG4(poly);
+@@ -435,6 +457,9 @@ static void ModCharselBox(
+ // DrawGlyph with a vertex colour and a VRAM CLUT id (OT slot 0x20)
+ static void ModCharselSprt(
+     s32 x, s32 y, s32 w, s32 h, s32 u, s32 v, u16 clut, s32 tpage, u32 c) {
++    if (g_GpuUsage.sp >= MAX_SPRT_COUNT) {
++        return;
++    }
+     SPRT* sp = &g_CurrentBuffer->sprite[g_GpuUsage.sp];
+ 
+     setSprt(sp);
+@@ -497,6 +522,9 @@ static void ModCharselDrawChar(s32 id, s32 x, s32 sel) {
+     s32 wx = x + MOD_CHARSEL_SX(MOD_CHARSEL_WIN_X);
+     s32 wy = MOD_CHARSEL_FRAME_Y + MOD_CHARSEL_WIN_Y;
+     s32 ww = MOD_CHARSEL_SX(MOD_CHARSEL_WIN_W);
++    if (g_GpuUsage.g4 >= MAX_POLY_G4_COUNT) {
++        return;
++    }
+     POLY_G4* poly = &g_CurrentBuffer->polyG4[g_GpuUsage.g4];
+ 
+     setPolyG4(poly);
+diff --git a/mods/sotn-ultimate/src/pause_menu/menu_mod_charmenu.h b/mods/sotn-ultimate/src/pause_menu/menu_mod_charmenu.h
+index 0edd054..10e0662 100644
+--- a/mods/sotn-ultimate/src/pause_menu/menu_mod_charmenu.h
++++ b/mods/sotn-ultimate/src/pause_menu/menu_mod_charmenu.h
+@@ -19,7 +19,15 @@ static void ModCharMenuInit(void) {
+ 
+     g_ModDub.charMenu = MOD_CHAR_MENU();
+     g_ModDub.charMenuLoad = 0;
++#if defined(SOTN3DS)
++    // The table is compiled in (charmenu_native.c), so there is no loader to
++    // set the magic - and MENU_STEP_EXIT_5 clears it when the menu closes, so
++    // it must be restored here every time the menu opens, or MOD_CHARMENU_OK()
++    // stays false for the rest of the session (the menu then draws nothing).
++    MOD_CHARMENU_BLOB->magic = MOD_CHARMENU_MAGIC;
++#else
+     MOD_CHARMENU_BLOB->magic = 0;
++#endif
+     if (!g_ModDub.charMenu) {
+         return;
+     }
+@@ -36,6 +44,10 @@ static void ModCharMenuInit(void) {
+ extern CdFile g_LbaBinDemokey; // src/dra/cd.c (the load borrowed)
+ 
+ static s32 ModCharMenuLoaded(void) {
++#if defined(SOTN3DS)
++    // Compiled in (see MOD_CHARMENU_BLOB): there is nothing to read.
++    return 1;
++#else
+     if (!g_ModDub.charMenu || g_ModDub.charMenuLoad == 2) {
+         return 1;
+     }
+@@ -53,6 +65,7 @@ static s32 ModCharMenuLoaded(void) {
+     g_CdStep = CdStep_LoadInit;
+     g_ModDub.charMenuLoad = 1;
+     return 0;
++#endif
+ }
+ 
+ // MENU_STEP_EXIT_5, after their Extra settings changed the costume /
+diff --git a/mods/sotn-ultimate/tools/inv_names.py b/mods/sotn-ultimate/tools/inv_names.py
+index 1051562..4ad929c 100755
+--- a/mods/sotn-ultimate/tools/inv_names.py
++++ b/mods/sotn-ultimate/tools/inv_names.py
+@@ -53,17 +53,21 @@ def header(path):
+         # banner), GFX_TERMINATE(); in .text (as the PT banners: .data must
+         # keep its retail layout), an asm block (cc1-psx drops section
+         # attributes)
+-        out.append("extern u_long* g_ModInvNameBank[];")
+-        out.append("extern u8 g_ModInvStageName[];")
+-        out.append('__asm__(".pushsection .text\n.align 2\ng_ModInvNameBank:\n"')
++        bank_sym = "g_ModInvNameBank_%s" % st
++        name_sym = "g_ModInvStageName_%s" % st
++        out.append("extern u_long* %s[];" % bank_sym)
++        out.append("extern u8 %s[];" % name_sym)
++        out.append("#define g_ModInvNameBank %s" % bank_sym)
++        out.append("#define g_ModInvStageName %s" % name_sym)
++        out.append(r'__asm__(".pushsection .text\n.align 2\n.globl %s\n.globl %s\n%s:\n"' % (bank_sym, name_sym, bank_sym))
+         # (VRAM x 64, y 256; RNZ0's at x 384: include/mod/banner_page.h)
+         x = 384 if st == "RNZ0" else 64
+-        out.append('        ".word 4, 0x%08X, 0x00800080, g_ModInvStageName, -1\n"'
+-                   % (x << 16 | 0x100))
+-        out.append('        "g_ModInvStageName:\n"')
++        out.append(r'        ".word 4, 0x%08X, 0x00800080, %s, -1\n"'
++                   % (x << 16 | 0x100, name_sym))
++        out.append(r'        "%s:\n"' % name_sym)
+         for k in range(0, len(z), 16):
+-            out.append('        ".byte %s\n"' % ",".join("0x%02X" % b for b in z[k:k + 16]))
+-        out.append('        ".popsection\n");')
++            out.append(r'        ".byte %s\n"' % ",".join("0x%02X" % b for b in z[k:k + 16]))
++        out.append(r'        ".popsection\n");')
+     out += ["#else", "#define MOD_INV_NAME_NONE", "#endif", ""]
+     text = "\n".join(out)
+     if not os.path.exists(path) or open(path).read() != text:
+diff --git a/src/config_us.h b/src/config_us.h
+index cec9403..1428085 100644
+--- a/src/config_us.h
++++ b/src/config_us.h
+@@ -238,9 +238,12 @@ SpellDef g_SpellDefs[] = {
+     {"", _S(""), "", 0, 20, 8, 2, 129, 0, 16448, 45},
+ };
+ 
+-#if defined(MOD_ULTIMATE) && defined(MOD_DRA_CONFIG)
++#if defined(MOD_ULTIMATE) && defined(MOD_DRA_CONFIG) && !defined(VERSION_PC) && \
++    !defined(SOTN3DS)
+ // Saturn port: DRA's relic table moves to rodata, freeing its data bytes for
+-// the new item records (MOD_DATA_PAD keeps sound_data where it was)
++// the new item records (MOD_DATA_PAD keeps sound_data where it was). Native
++// targets must keep it writable: the mod's dub-text setup replaces the
++// table's string pointers at runtime.
+ const
+ #endif
+ RelicDesc g_RelicDefs[] = {
+@@ -321,7 +324,8 @@ const
+         999999,
+ };
+ 
+-#if defined(MOD_ULTIMATE) && defined(MOD_DRA_CONFIG)
++#if defined(MOD_ULTIMATE) && defined(MOD_DRA_CONFIG) && !defined(VERSION_PC) && \
++    !defined(SOTN3DS)
+ // Saturn port: the System screen's "Ultimate settings" row and popup
+ // (mods/sotn-ultimate/src/pause_menu/sysopt.c, in BIN/ARC_F2.BIN, loaded only
+ // in Alucard games): the three stubs menu.c calls instead of func_800F5E68 /
+diff --git a/src/decelerate.h b/src/decelerate.h
+index 391506f..9a5a2d6 100644
+--- a/src/decelerate.h
++++ b/src/decelerate.h
+@@ -1,6 +1,12 @@
++#if defined(SOTN3DS) && !defined(SOTN3DS_GLOBAL_HELPERS)
++#define SOTN3DS_HELPER static
++#else
++#define SOTN3DS_HELPER
++#endif
++
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ 
+-void DecelerateX(s32 amount) {
++SOTN3DS_HELPER void DecelerateX(s32 amount) {
+     if (g_CurrentEntity->velocityX < 0) {
+         g_CurrentEntity->velocityX += amount;
+         if (g_CurrentEntity->velocityX > 0) {
+@@ -14,7 +20,7 @@ void DecelerateX(s32 amount) {
+     }
+ }
+ 
+-void DecelerateY(s32 amount) {
++SOTN3DS_HELPER void DecelerateY(s32 amount) {
+     if (g_CurrentEntity->velocityY < 0) {
+         g_CurrentEntity->velocityY += amount;
+         if (g_CurrentEntity->velocityY > 0) {
+diff --git a/src/dra/42398.c b/src/dra/42398.c
+index 2f8426b..12c9068 100644
+--- a/src/dra/42398.c
++++ b/src/dra/42398.c
+@@ -31,7 +31,9 @@ static s32 g_DebugWaitInfoTimer;
+ // Saturn port: takes over the dropped video recorder's slot so DRA's BSS
+ // keeps its retail size
+ s32 g_GodspeedTapTimer;
+-#else
++#endif
++#if !defined(MOD_GODSPEED) || defined(VERSION_PC)
++// The PC/3DS target keeps the video recorder code; the disc build drops it.
+ static s32 g_DebugRecordVideoFid;
+ #endif
+ static s16 D_80136308[128];
+@@ -275,7 +277,7 @@ const u8 g_ModDraPad[MOD_DRA_PAD] = {1};
+ // and HBlank readouts further down, are only called from the HD/PC parts of
+ // DebugUpdate and MainGame. The mod drops them on US to make room (see
+ // g_ModDraPad and MOD_DATA_PAD).
+-#if !defined(MOD_ULTIMATE)
++#if !defined(MOD_ULTIMATE) || defined(VERSION_PC)
+ const char* D_800A0144[] = {
+     "normal", "dark", "light", "reverse", "pale",
+ };
+diff --git a/src/dra/4AEA4.c b/src/dra/4AEA4.c
+index bf9741d..2cf8f24 100644
+--- a/src/dra/4AEA4.c
++++ b/src/dra/4AEA4.c
+@@ -67,10 +67,14 @@ void LoadGfxAsync(s32 gfxId) {
+ #endif
+         gfxBank = g_GfxSharedBank[gfxId];
+     }
+-    if (gfxBank->kind == GFX_BANK_NONE) {
+-        return;
+-    }
+-    if (gfxBank->kind == -1) {
++    // GFX_BANK_NONE (0) and the GFX_TERMINATE() empty banks must not be
++    // queued. GfxBankKind is a *short* enum (one byte on ARM), so the original
++    // `kind == -1` test read the 0xFFFFFFFF terminator word as 0xFF and let
++    // the empty shared bank through with kind 255. LoadPendingGfx then never
++    // cleared it, func_800EB720() stayed true and MENU_STEP_EXIT_6 (pause
++    // resume) waited forever - in the rooms whose objGfxId is 0 (D_80097904
++    // == 0 -> LoadGfxAsync(0) on menu exit): save rooms, etc.
++    if ((u32)gfxBank->kind > (u32)GFX_BANK_COMPRESSED) {
+         return;
+     }
+     for (i = 0; i < LEN(g_GfxLoad); i++) {
+diff --git a/src/dra/4B758.c b/src/dra/4B758.c
+index ac1c516..cae2b70 100644
+--- a/src/dra/4B758.c
++++ b/src/dra/4B758.c
+@@ -342,6 +342,10 @@ void RenderEntities(void) {
+                     break;
+                 }
+                 animFrameFlags = animFrame[0];
++                // Animation frame flip (bit 1) flips only UV direction;
++                // geometry/pivot stay retail-convention except the narrow
++                // blue-flame frame correction below.
++                tempFlagCheck = (animFrameFlags & 2) ^ r->flipX;
+                 poly->tpage = animFrame[6];
+                 poly->tpage += entity->unk5A;
+                 r->unk0 = poly->tpage & 3;
+@@ -374,7 +378,17 @@ void RenderEntities(void) {
+                         r->yPivot++;
+                     }
+                 }
+-                if (entity->facingLeft) {
++                // SOTN3DS: the blue-flame wall candle frame (D_800D0F68_2)
++                // has its flipped xPivot authored 1px left of frame 1
++                // (-12 vs -11 for the same 24x24 box). Correct only that
++                // frame so UV-only flipping keeps the box stationary; other
++                // single-part flip frames (hearts, inverted candelabra,
++                // explosions, ...) keep their retail UV-only geometry.
++                if (r->animSet == 3 && pose == 2 && r->spriteSheetIdx == 1 &&
++                    (animFrameFlags & 2)) {
++                    r->xPivot++;
++                }
++                if (r->flipX) {
+                     polyX = r->x - r->xPivot;
+                 } else {
+                     polyX = r->x + r->xPivot;
+@@ -838,6 +852,10 @@ void RenderEntitiesPSP(void) {
+                     break;
+                 }
+                 animFrameFlags = animFrame[0];
++                // Animation frame flip (bit 1) flips only UV direction;
++                // geometry/pivot stay retail-convention except the narrow
++                // blue-flame frame correction below.
++                tempFlagCheck = (animFrameFlags & 2) ^ r->flipX;
+                 poly->tpage = animFrame[6];
+                 poly->tpage += entity->unk5A;
+                 r->unk0 = poly->tpage & 3;
+@@ -870,7 +888,17 @@ void RenderEntitiesPSP(void) {
+                         r->yPivot++;
+                     }
+                 }
+-                if (entity->facingLeft) {
++                // SOTN3DS: the blue-flame wall candle frame (D_800D0F68_2)
++                // has its flipped xPivot authored 1px left of frame 1
++                // (-12 vs -11 for the same 24x24 box). Correct only that
++                // frame so UV-only flipping keeps the box stationary; other
++                // single-part flip frames (hearts, inverted candelabra,
++                // explosions, ...) keep their retail UV-only geometry.
++                if (r->animSet == 3 && pose == 2 && r->spriteSheetIdx == 1 &&
++                    (animFrameFlags & 2)) {
++                    r->xPivot++;
++                }
++                if (r->flipX) {
+                     polyX = r->x - r->xPivot;
+                 } else {
+                     polyX = r->x + r->xPivot;
+diff --git a/src/dra/4CE2C.c b/src/dra/4CE2C.c
+index b8cb2b4..9427875 100644
+--- a/src/dra/4CE2C.c
++++ b/src/dra/4CE2C.c
+@@ -1,6 +1,16 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ //! PSPO=4,p
+ #include "dra.h"
++
++#if defined(SOTN3DS)
++// Register a tilemap/background layer's OT slot range with the C3D backend so
++// all page slots in that layer share one stereo depth (adjacent tiles must not
++// shift by different fractional parallax in the right eye). Weak so non-3DS
++// targets link unchanged.
++extern void Sotn3dsRegisterTilemapDepth(int first, int last, int depth_slot)
++    __attribute__((weak));
++extern void Sotn3dsClearTilemapDepths(void) __attribute__((weak));
++#endif
+ #include "dra_bss.h"
+ #include <scratchpad.h>
+ 
+@@ -37,6 +47,11 @@ typedef struct {
+ 
+ void RenderTilemap(void) {
+     s32 i, j;
++#if defined(SOTN3DS)
++    if (Sotn3dsClearTilemapDepths) {
++        Sotn3dsClearTilemapDepths();
++    }
++#endif
+     s32 l;
+     BgLayer* bg;
+     s32 subX, subY;
+@@ -85,6 +100,12 @@ void RenderTilemap(void) {
+             r->gfx = t->tileDef->gfxIndex;
+             r->clut = t->tileDef->clut;
+             r->order = t->order;
++#if defined(SOTN3DS)
++            if (Sotn3dsRegisterTilemapDepth) {
++                Sotn3dsRegisterTilemapDepth(r->order, r->order + 23,
++                                            r->order);
++            }
++#endif
+             r->roomTileWidth = t->hSize * 16;
+             r->roomTileHeight = t->vSize * 16;
+             subX = t->scrollX.i.hi & 0xF;
+@@ -176,6 +197,11 @@ void RenderTilemap(void) {
+         r->gfx = bg->tileDef->gfxIndex;
+         r->clut = bg->tileDef->clut;
+         r->order = bg->order;
++#if defined(SOTN3DS)
++        if (Sotn3dsRegisterTilemapDepth) {
++            Sotn3dsRegisterTilemapDepth(r->order, r->order + 23, r->order);
++        }
++#endif
+         r->roomTileWidth = bg->w * 16;
+         r->roomTileHeight = bg->h * 16;
+         subX = bg->scrollX.i.hi & 0xF;
+@@ -299,6 +325,20 @@ static void SetRoomForegroundLayer(LayerDef* layerDef) {
+     g_Tilemap.bottom = layerDef->rect.bottom;
+     g_Tilemap.hSize = g_Tilemap.right - g_Tilemap.left + 1;
+     g_Tilemap.vSize = g_Tilemap.bottom - g_Tilemap.top + 1;
++#if defined(SOTN3DS)
++    // The generated layer data is const (.rodata), but the game writes into
++    // the foreground layer at runtime (red doors paint their tiles, breakables
++    // erase theirs). Take a RAM copy of the room's layer - see
++    // port/3ds/source/fg_layer_ram.c.
++    {
++        extern u16* Sotn3dsFgWritable(const u16* src, u32 tiles);
++        u16* ram = Sotn3dsFgWritable(
++            layerDef->layout, g_Tilemap.hSize * g_Tilemap.vSize * 0x100);
++        if (ram) {
++            g_Tilemap.fg = ram;
++        }
++    }
++#endif
+     g_Tilemap.y = 0;
+     g_Tilemap.x = 0;
+     g_Tilemap.width = g_Tilemap.hSize << 8;
+diff --git a/src/dra/4DA70.c b/src/dra/4DA70.c
+index 2c3905a..650213f 100644
+--- a/src/dra/4DA70.c
++++ b/src/dra/4DA70.c
+@@ -159,7 +159,17 @@ s16 AllocPrimitives(u8 primType, s32 count) {
+             return i;
+         }
+     }
++#if defined(VERSION_PC) || defined(SOTN3DS)
++    // Never return -1 on native: several callers (notably SEL) index
++    // g_PrimBuf[-1], which aliases g_GpuUsage, and corrupt the GPU usage
++    // counters. Return a harmless dummy slot instead.
++    prim = &g_PrimBuf[MAX_PRIM_COUNT - 1];
++    prim->type = primType;
++    prim->next = NULL;
++    return MAX_PRIM_COUNT - 1;
++#else
+     return -1;
++#endif
+ }
+ #endif
+ 
+@@ -185,6 +195,13 @@ s16 AllocPrimitivesReverse(u8 type, s32 count) {
+     }
+ #if TARGET == TARGET_PSP
+     return 0;
++#elif defined(VERSION_PC) || defined(SOTN3DS)
++    prim = &g_PrimBuf[MAX_PRIM_COUNT - 1];
++    prim->type = type;
++    prim->next = NULL;
++    return MAX_PRIM_COUNT - 1;
++#else
++    return -1;
+ #endif
+ }
+ 
+diff --git a/src/dra/5087C.c b/src/dra/5087C.c
+index cc99418..07593ea 100644
+--- a/src/dra/5087C.c
++++ b/src/dra/5087C.c
+@@ -2,6 +2,7 @@
+ //! PSPO=4,p
+ #include "dra.h"
+ #include "dra_bss.h"
++#include <string.h> // memset (Sotn3dsMapBuild)
+ #include "menu.h"
+ #include "servant.h" // for InitializeMode enum
+ 
+@@ -227,6 +228,11 @@ RoomTeleport D_800A245C[] = {
+ // the MOD_TP_* indices in include/game.h must match the table
+ typedef char ModTeleportCountCheck[LEN(D_800A245C) == MOD_TP_END ? 1 : -1];
+ #endif
++#if defined(SOTN3DS)
++// PS1 overlays get this alias from the linker --defsym in build_gdn.sh;
++// in the static 3DS build the mod stage's extern points at the same table.
++extern RoomTeleport g_ModTeleports[] __attribute__((alias("D_800A245C")));
++#endif
+ #if defined(PLATFORM_PSYZ) && defined(ENABLE_SATURN_STAGES)
+ _Static_assert(LEN(D_800A245C) == RETAIL_ROOM_TELEPORT_COUNT,
+                "stitched door triggers assume the retail teleport count");
+@@ -337,6 +343,18 @@ void func_800F0940(void) {
+     }
+ }
+ 
++// A warp ("teleport") room: a 1x1 stub whose tileLayoutId is an index
++// into D_800A245C, not a layer. The retail stage tables mark it with
++// tilesetId 1 and no object graphics/layout; the decomp and the Ultimate
++// mod's generated tables use tilesetId 0xFF for the same thing. Accept
++// both, otherwise every stage still on a retail table (NZ0 among them)
++// walks into the stub and loads a room of the *current* stage, because
++// the "layer index" is really a teleport index.
++static bool IsWarpRoom(RoomLoadDef* def) {
++    return def->tilesetId == 0xFF ||
++           (def->tilesetId == 1 && def->objGfxId == 0 && def->objLayoutId == 0);
++}
++
+ s32 SetNextRoomToLoad(u32 x, u32 y) {
+     s32 res;
+     RoomHeader* room;
+@@ -376,7 +394,7 @@ s32 SetNextRoomToLoad(u32 x, u32 y) {
+ 
+         // Don't know what this is testing for.
+         loader[0] = &room->load;
+-        if (loader[0]->tilesetId == 0xFF) {
++        if (IsWarpRoom(loader[0])) {
+             tele = ROOM_TELEPORT(loader[0]->tileLayoutId);
+             if (tele->stageId == STAGE_ST0) {
+                 return 0;
+@@ -961,6 +979,330 @@ void RevealSecretPassageOnMap(s32 playerTileX, s32 playerTileY, s32 flagId) {
+     }
+ }
+ 
++#if defined(SOTN3DS)
++// Bottom-screen minimap (port/3ds/source/c3d_rasterizer.c): the player's
++// position in map-tile units, the same computation that reveals the map.
++// The castle map is a fixed 64x64 grid of 4x4 px tiles shared by both
++// castles (the inverted one mirrors).
++int Sotn3dsMapCursor(int* tile_x, int* tile_y) {
++    s32 x;
++    s32 y;
++
++    // only while playing: the title/menus have no meaningful map state
++    if (g_GameState != Game_Play) {
++        return -1;
++    }
++    x = g_Tilemap.left + (g_PlayerX >> 8);
++    y = g_Tilemap.top + (g_PlayerY >> 8);
++
++    // No rotation: this returns the tile in DISPLAY space, which is where the
++    // room ends up. Proven by the reveal trace on hardware: in the inverted
++    // castle the player's raw room tile (x,y) has its reveal recorded at the
++    // rotated cell (63-x,63-y) - the inverted castle is the normal castle
++    // rotated 180 degrees - and the map image is rotated back when displayed,
++    // so the room (and therefore the marker and the window) belong at the raw
++    // tile.
++    if (x < 0 || x > 63 || y < 0 || y > 63) {
++        return -1;
++    }
++    *tile_x = (int)x;
++    *tile_y = (int)y;
++    return 0;
++}
++#endif
++
++#if defined(SOTN3DS)
++// ---------------------------------------------------------------------------
++// Bottom-screen minimap data hooks (port/3ds/source/c3d_rasterizer.c).
++//
++// The retail pipeline paints revealed rooms into a VRAM page and samples it
++// back through a palette that nothing on this port ever loads (the DRA
++// palette ops cover ids 0x000/0x100/0x1A1/0x1D0/0x1F0 only; clut 0x1C0 has
++// no loader). The 3DS minimap therefore renders the map itself, from data
++// that is known-good: the blueprint bitmap (F_MAP.BIN, loaded at init) and
++// the reveal flags, with its own palette. See
++// docs/BOTTOM_MAP_BLACK_DIAGNOSIS.md for how this was established.
++
++// The map's own palette: F_MAP.BIN uses indices 0 (background), 1 and 2
++// (room fills), 4 and 5 (marks). (r<<24)|(g<<16)|(b<<8)|a, matching the
++// rasterizer's RGBA8 byte order.
++static const u32 g_Sotn3dsMapPal[16] = {
++    0x00000000, // 0: background (transparent -> black over the clear)
++    0x304878FF, // 1: room fill (dark blue-grey)
++    0x304878FF, // 2: never appears (the reveal maps 2 -> 1, as retail does)
++    0x304878FF, // 3: partial-reveal fill (same blue; tunable)
++    0xC83830FF, // 4: save rooms (red)
++    0xC88410FF, // 5: teleport rooms (dark amber/orange, upper map is FF8400)
++    0x505868FF, 0x606878FF, 0x707888FF, 0x808898FF, // 6..: grey ramp
++    0x8890A0FF, 0x9098A8FF, 0xA0A8B0FF,
++    0xA8A8B4FF, // 13: the game's partial-reveal border
++    0xE8E8F0FF, // 14: the reveal BORDER (white) - the retail outline
++    0x00000000, // 15
++};
++// Each map tile is 5x5 pixels: 64 tiles = 320, exactly the bottom screen's
++// width, so the whole castle fits horizontally with no scaling. The 4x4
++// blueprint texels are nearest-scaled to 5x5 (tile-aligned, uniform across
++// the map), and the wall outline is applied at PIXEL level afterwards, so
++// outlines are exactly 1px everywhere.
++#define SOTN3DS_MAP_PX 5
++#define SOTN3DS_MAP_IMG 320 // 64 tiles * 5 px
++
++// The official map's wall outline: a light line around the EXPLORED
++// region - walls and corridor edges, never across passages into
++// unexplored areas (filled junctions have no adjacent black to outline).
++#define SOTN3DS_MAP_BORDER 0xE8E8F0FF
++
++// The reveal flags for the currently displayed castle (0x400 bytes).
++const u8* Sotn3dsMapFlags(void) {
++    return g_CastleMap +
++           ((g_StageId & STAGE_INVERTEDCASTLE_FLAG) ? 0x400 : 0);
++}
++
++// Bitmask of opened secret passages relevant to the displayed castle, so the
++// rasterizer's map cache rebuilds when a secret opens (the retail page is
++// modified in place by DrawSecretPassageOnMap, without changing g_CastleMap).
++u32 Sotn3dsMapSecretState(void) {
++    const u8* entry = D_800A2BC0;
++    u32 mask = 0;
++    u32 bit = 1;
++    int inverted = (g_StageId & STAGE_INVERTEDCASTLE_FLAG) != 0;
++    while (*entry) {
++        s32 flag;
++        entry += 3; // tileX, tileY, direction
++        if (inverted) {
++            entry++; // normal flag
++            flag = *entry++;
++        } else {
++            flag = *entry++;
++            entry++; // reverse flag
++        }
++        if (flag != 0xFF && g_CastleFlags[flag]) {
++            mask |= bit;
++        }
++        bit <<= 1;
++    }
++    return mask;
++}
++
++// Render the 256x256 map image, row-linear RGBA8, from the blueprint and
++// the reveal flags. The inverted castle mirrors the retail map view.
++void Sotn3dsMapBuild(u32* dst) {
++    // ------------------------------------------------------------------
++    // Faithful port of the retail map painter (func_800F1B08), applied to
++    // every revealed tile, then rendered at 5px per tile.
++    //
++    // The retail reveal works on a 5x5-TEXEL window at the tile's page
++    // origin (the 4x4 tile plus one texel right and one down - it
++    // overlaps the neighbours):
++    //   full reveal (the 0x55 flag bit):
++    //     spots whose current page index is 0/3/13 get the BLUEPRINT's
++    //     index (2 -> 1: corridors are drawn in the room colour, exactly
++    //     what retail does), and where the blueprint is EMPTY the reveal
++    //     writes 14 - the white border. The outline is DATA the reveal
++    //     writes into neighbouring tile space, not a detected edge: that
++    //     is what gives the official map its hard corners, real wall
++    //     widths and correct doors.
++    //   partial reveal (the 0xAA bit): black spots get 13 (border) or
++    //     3 (fill).
++    // The page is rebuilt from the flags in row-major order; the merge
++    // rules (only overwrite 0/3/13) make the result match the retail
++    // accumulation.
++    // ------------------------------------------------------------------
++    static u8 page[256 * 256]; // 4-bit indices, as the retail VRAM page
++    s32 x, y, px, py;
++    const u8* flags = Sotn3dsMapFlags();
++    int inverted = (g_StageId & STAGE_INVERTEDCASTLE_FLAG) != 0;
++
++    memset(page, 0, sizeof(page));
++    for (y = 0; y < 64; y++) {
++        for (x = 0; x < 64; x++) {
++            // Data space: the reveal flags of the inverted castle live in the
++            // SAME 64x64 grid as the normal one (func_800F2014 indexes them
++            // unmirrored, Sotn3dsMapFlags() already offsets by 0x400), and the
++            // blueprint is shared. Mirroring the *lookups* (as this code used
++            // to) mixed the two spaces: revealed-for-inverted tiles were read
++            // against the normal blueprint and came out as white borders.
++            // Only the displayed tile is rotated, in the render loop below.
++            s32 fx = x;
++            s32 fy = y;
++            // Flags are in this (unmirrored) space - mirroring the lookup
++            // emptied the map on hardware (everything read as unexplored).
++            u8 bits = flags[(fx >> 2) + fy * 16];
++            int shift = (3 - (fx & 3)) * 2;
++            int full = bits & (1 << shift);      // the 0x55 mask bit
++            int partial = bits & (2 << shift);   // the 0xAA mask bit
++            if (!full && !partial) {
++                continue;
++            }
++            // inverted reveal window overhangs left/top (-1 texel)
++            int ox = x * 4 - (inverted ? 1 : 0);
++            int oy = y * 4 - (inverted ? 1 : 0);
++
++            for (py = 0; py < 5; py++) {
++                int vy = oy + py;
++                if ((unsigned)vy > 255) continue;
++
++                for (px = 0; px < 5; px++) {
++                    int vx = ox + px;
++                    if ((unsigned)vx > 255) continue;
++
++                    u8 cur = page[vy * 256 + vx];
++                    // Blueprint texel. The blueprint is the NORMAL castle's
++                    // image while the reveal flags live in the player's
++                    // (inverted) space, so the shape must be read rotated 180
++                    // degrees: at the dumped flag cells (24,54)/(25,54)/(26,55)
++                    // the straight blueprint is EMPTY (0/16 texels) and the
++                    // rotated one is full (10..16/16), measured against the real
++                    // F_MAP.BIN.
++                    int btx = inverted ? 0xFF - vx : vx;
++                    int bty = inverted ? 0xFF - vy : vy;
++                    int b;
++                    // Whole-bitmap 180-degree sampling using the *destination*
++                    // page texel: with the -1 reveal window overhang, source
++                    // and destination must share vx/vy or the pattern shifts
++                    // one texel the opposite way and borders split.
++                    b = g_BmpCastleMap[bty * 128 + btx / 2];
++                    int bp = (btx & 1) ? (b >> 4) : (b & 15);
++                    if (full) {
++                        if (cur == 0 || cur == 3 || cur == 13) {
++                            int idx = bp == 2 ? 1 : bp;
++                            page[vy * 256 + vx] = idx ? idx : 14;
++                        }
++                    } else if (cur == 0) {
++                        page[vy * 256 + vx] = bp ? 3 : 13;
++                    }
++                }
++            }
++        }
++    }
++
++    // Opened secret passages: the retail page is modified in place by
++    // DrawSecretPassageOnMap() after a full-revealed tile is painted. It
++    // copies the texel just inside a wall onto the wall texel (the 5x5
++    // window's edge), which opens a gap in the outlined wall.
++    {
++        const u8* entry = D_800A2BC0;
++        while (*entry) {
++            s32 ex = *entry++;
++            s32 ey = *entry++;
++            s32 dir = *entry++;
++            s32 normalFlag = *entry++;
++            s32 reverseFlag = *entry++;
++            s32 flag = inverted ? reverseFlag : normalFlag;
++            s32 tx;
++            s32 ty;
++            int px, py, dx, dy, sx, sy;
++            if (flag == 0xFF || !g_CastleFlags[flag]) {
++                continue;
++            }
++            // The reveal call happens only for a FULL-revealed player tile.
++            // In the inverted castle the retail page coords are rotated 180
++            // relative to the flag/player space.
++            tx = inverted ? 63 - ex : ex;
++            ty = inverted ? 63 - ey : ey;
++            {
++                u8 bits = flags[(tx >> 2) + ty * 16];
++                int shift = (3 - (tx & 3)) * 2;
++                if (!(bits & (1 << shift))) {
++                    continue;
++                }
++            }
++            px = ex * 4;
++            py = ey * 4;
++            if (dir == WALL_TOP) {
++                dx = px + 2; dy = py + 0;
++                sx = px + 2; sy = py + 1;
++            } else if (dir == WALL_LEFT) {
++                dx = px + 0; dy = py + 2;
++                sx = px + 1; sy = py + 2;
++            } else if (dir == WALL_BOTTOM) {
++                dx = px + 2; dy = py + 4;
++                sx = px + 2; sy = py + 3;
++            } else if (dir == WALL_RIGHT) {
++                dx = px + 4; dy = py + 2;
++                sx = px + 3; sy = py + 2;
++            } else {
++                continue;
++            }
++            // Our page is unrotated display space: retail inverted page is
++            // the 180-degree mirror (Q = 255 - P) of it.
++            if (inverted) {
++                dx = 255 - dx;
++                dy = 255 - dy;
++                sx = 255 - sx;
++                sy = 255 - sy;
++            }
++            if (dx >= 0 && dx < 256 && dy >= 0 && dy < 256 &&
++                sx >= 0 && sx < 256 && sy >= 0 && sy < 256) {
++                page[dy * 256 + dx] = page[sy * 256 + sx];
++            }
++        }
++    }
++
++    // render: 5px per tile from the simulated page. Scaling 4 texels to
++    // 5 px necessarily duplicates one texel; put the duplicate on the
++    // LAST texel only when that texel is content (flat fill - invisible),
++    // and on an interior texel when the last one is a BORDER, so the
++    // retail 1-texel outline stays exactly 1px on every edge.
++    for (y = 0; y < 64; y++) {
++        for (x = 0; x < 64; x++) {
++            const u8* t[4];
++            int r, c;
++            for (r = 0; r < 4; r++) {
++                t[r] = &page[(y * 4 + r) * 256 + x * 4];
++            }
++            // horizontal px -> texel: borders keep 1px. Check the whole
++            // last column/row, not just one corner: an isolated corner
++            // border elsewhere in the tile must not be duplicated into a
++            // 2x2 square.
++            int hmap[5] = {0, 1, 2, 3, 3};
++            int vmap[5] = {0, 1, 2, 3, 3};
++            int right_border = 0;
++            int bottom_border = 0;
++            for (r = 0; r < 4; r++) {
++                if (t[r][3] == 13 || t[r][3] == 14) {
++                    right_border = 1;
++                }
++                if (t[3][r] == 13 || t[3][r] == 14) {
++                    bottom_border = 1;
++                }
++            }
++            if (right_border) {
++                hmap[3] = 2;
++                hmap[4] = 3;
++            }
++            if (bottom_border) {
++                vmap[3] = 2;
++                vmap[4] = 3;
++            }
++            // NO rotation. Proven by the on-console dump
++            // (sdmc:/3ds/sotn/mapdump.bin): the inverted castle's reveal flags
++            // are stored at the SAME tiles the player occupies - the dump held
++            // cells (24..32, 54..56) for a cursor at (24,54). Rotating the
++            // image moved them to y=7..9, i.e. away from the player, which is
++            // what made the minimap look like it drew "the other castle".
++            // (Retail's map screen does rotate its page 180 degrees - see
++            // SetMapOpacity - but its page is built from a page-space canon;
++            // with our data the unrotated image is the one that matches what
++            // the player sees, and it keeps the marker and the follow-the-
++            // marker window on the rooms.)
++            s32 dx = x;
++            s32 dy = y;
++            u32* out = &dst[(dy * SOTN3DS_MAP_PX) * SOTN3DS_MAP_IMG +
++                            dx * SOTN3DS_MAP_PX];
++            for (py = 0; py < SOTN3DS_MAP_PX; py++) {
++                const u8* row = t[vmap[py]];
++                for (px = 0; px < SOTN3DS_MAP_PX; px++) {
++                    out[px] = g_Sotn3dsMapPal[row[hmap[px]]];
++                }
++                out += SOTN3DS_MAP_IMG;
++            }
++        }
++    }
++}
++
++#endif
++
+ void RevealSecretPassageAtPlayerPositionOnMap(s32 castleFlagId) {
+     RevealSecretPassageOnMap(g_Tilemap.left + (g_PlayerX >> 8),
+                              g_Tilemap.top + (g_PlayerY >> 8), castleFlagId);
+@@ -1696,7 +2038,7 @@ void RunMainEngine(void) {
+                 g_GameStep = Play_PrepareNextStage;
+                 return;
+             }
+-            if (D_801375BC.def->tilesetId == 0xFF) {
++            if (IsWarpRoom(D_801375BC.def)) {
+                 D_8006C374 = D_801375BC.def->tileLayoutId;
+                 g_GameStep = Play_PrepareNextStage;
+                 return;
+diff --git a/src/dra/5F60C.c b/src/dra/5F60C.c
+index 69d1d94..9ab8eea 100644
+--- a/src/dra/5F60C.c
++++ b/src/dra/5F60C.c
+@@ -1423,6 +1423,14 @@ void DrawHudSubweapon() {
+         DrawRichterHudSubweapon();
+         return;
+     }
++#if defined(SOTN3DS)
++    // Old saves (made by early test builds) can hold an out-of-range
++    // subWeapon, which read past the 11-entry table into icon pixel data
++    // and crashed. Clamp and log for diagnosis.
++    if ((u32)g_Status.subWeapon >= 11) {
++        g_Status.subWeapon = 0; // early-build saves can hold a bad index
++    }
++#endif
+     func_800EB4F8(D_800C52F8[g_Status.subWeapon], 0, 0x3C0, 0x120);
+     prim = &g_PrimBuf[g_PlayerHud.primIndex1];
+     if (g_Status.subWeapon != 0) {
+diff --git a/src/dra/dra.h b/src/dra/dra.h
+index f1bb2c2..96a1e05 100644
+--- a/src/dra/dra.h
++++ b/src/dra/dra.h
+@@ -953,7 +953,8 @@ int MemcardDetectSave(s32 nPort, u8* expectedSaveName, s32 block);
+ #define FntPrint(...) ((void)0)
+ #endif
+ 
+-#if defined(MOD_ULTIMATE) && VERSION == VER_US
++#if defined(MOD_ULTIMATE) && VERSION == VER_US && !defined(VERSION_PC) && \
++    !defined(SOTN3DS)
+ // Saturn port: DRA code the US disc build can never run is dropped to free
+ // room for the mod (MOD_DRA_PAD). Each removal says why it is dead. No
+ // overlay calls DRA's code directly
+diff --git a/src/dra/game_handlers.c b/src/dra/game_handlers.c
+index 011551a..7542497 100644
+--- a/src/dra/game_handlers.c
++++ b/src/dra/game_handlers.c
+@@ -25,6 +25,7 @@ void SetGameState(GameState gameState) {
+     g_cameraOffsetY = 0;
+ }
+ 
++
+ void func_800E414C(void) {
+     RoomTeleport* tele;
+ 
+@@ -501,6 +502,16 @@ void HandlePlay(void) {
+         func_800FDE00();
+         ClearStatBuffs();
+         ApplyJosephsCloakPalette();
++#if defined(SOTN3DS)
++        // The character select starts the game at Play_Reset, which skips
++        // Play_PrepareNextStage -> Play_WaitStagePrg, the only other caller of
++        // InitStatsAndGear: a new game would otherwise start with zeroed stats
++        // (0 HP, no hearts, zero base stats -> zero defence -> 1-hit deaths,
++        // and saves written from that state stay broken).
++        if (D_8003C730 == 0 && g_Status.hpMax == 0) {
++            InitStatsAndGear(false);
++        }
++#endif
+         func_800EAD0C();
+         g_GameStep++;
+         break;
+@@ -1352,7 +1363,7 @@ void AnimateNowLoading(NowLoadingModel* self, s16 x, s16 y, bool isDone) {
+ }
+ 
+ void InitializeServant(InitializeMode mode) {
+-    if (g_Servant != 0) {
++    if (g_Servant != 0 && g_ServantDesc.Init != NULL) {
+         g_ServantDesc.Init(mode);
+     }
+ }
+@@ -1582,7 +1593,15 @@ void HandleNowLoading(void) {
+                     if (LOADFILESIM_PSPALT(0x8003, SimFileType_Vb) < 0) {
+                         break;
+                     }
+-                    if (g_StageId == STAGE_ST0) {
++                    // Retail loads the SD_MAR bank (vab 2) only in the
++                    // prologue, where it is the prologue Maria's. The mod
++                    // puts the *Saturn Maria player's* voices and specials in
++                    // vab 2 (src/dra/cd.c loads both of her banks), so for a
++                    // Maria game it must load here too - otherwise her
++                    // specials play whatever stale bank sits in vab 2 (the
++                    // Alucard familiars' lines, in the sim path).
++                    if (g_StageId == STAGE_ST0 ||
++                        g_PlayableCharacter == PLAYER_MARIA) {
+ #if TARGET == TARGET_PSP
+                         // BUGS: wrong signature
+                         if (LoadFileSim(0x8004, SimFileType_Vh, true) < 0) {
+diff --git a/src/dra/lba_stage.c b/src/dra/lba_stage.c
+index 0f32efa..9e84a59 100644
+--- a/src/dra/lba_stage.c
++++ b/src/dra/lba_stage.c
+@@ -4,7 +4,7 @@
+ #include "lba.h"
+ #include "mod_xa_music.h" // Saturn port: the Garden's Saturn track
+ 
+-#if defined(MOD_ULTIMATE)
++#if defined(MOD_ULTIMATE) && !defined(VERSION_PC) && !defined(SOTN3DS)
+ // Saturn port: the gfx/overlay/name strings are only read by the dev-kit
+ // ("sim:") loader, which the mod drops (47BB8.c), and by FntPrint, which
+ // prints nothing on US: left out for room in DRA. The name field holds the
+diff --git a/src/dra/menu.c b/src/dra/menu.c
+index 9c6f74c..35e0ceb 100644
+--- a/src/dra/menu.c
++++ b/src/dra/menu.c
+@@ -12,6 +12,18 @@
+ 
+ u16* func_80106A28(u32 arg0, u16 kind);
+ 
++// The Richter/Maria pause menu (mods/sotn-ultimate/src/menu/charmenu.c) is a
++// PS1 overlay on the mod's builds: the engine drops it in next to these
++// symbols, so it reaches them without an export. The 3DS compiles the same C
++// into its binary instead (port/3ds/source/charmenu_native.c) and must drive
++// the engine's own menu state - the real g_Menus, the same MenuShow - rather
++// than copies, so what it uses is given external linkage there.
++#if defined(SOTN3DS)
++#define MOD_CHARMENU_EXPORT
++#else
++#define MOD_CHARMENU_EXPORT static
++#endif
++
+ // BSS
+ static s32 D_801375CC;
+ static s32 D_801375D0;
+@@ -26,11 +38,11 @@ static s32 g_IsSelectingEquipment;
+ static s32 g_EquipmentCursor;
+ static s32 D_80137614;
+ static s32 g_EquipOrderType;
+-static MenuContext g_Menus[NUM_MENU];
++MOD_CHARMENU_EXPORT MenuContext g_Menus[NUM_MENU];
+ static s32 D_801377FC[NUM_MENU + 2];
+ static s32 D_80137844[2];
+ #if IS_VER_INTL
+-static s32 D_8013784C;
++MOD_CHARMENU_EXPORT s32 D_8013784C;
+ #endif
+ static s16 g_RelicMenuFadeTimer;
+ STATIC_PAD_BSS(2);
+@@ -99,7 +111,7 @@ const char* D_800A2D48[] = {
+ #if REGION != REGION_JP
+ static const char* D_800A2D64 = "ＡＴＤＥＦ";
+ 
+-static const char* D_800A2D68[] = {
++MOD_CHARMENU_EXPORT const char* D_800A2D68[] = {
+ #ifndef PLATFORM_PSYZ
+     _S2("ＡＴＴ"),
+     _S2("ＤＥＦ"),
+@@ -627,6 +639,24 @@ void MenuDrawImg(MenuContext* ctx, s32 x, s32 y, s32 w, u32 h, s32 u, s32 v,
+     OT_TYPE* ot;
+ 
+     ot = g_CurrentBuffer->ot;
++#if defined(VERSION_PC) || defined(SOTN3DS)
++    // The sprite pool is 0x200 (MAX_SPRT_COUNT) and DRA's menu does not check
++    // it, unlike SEL's drawers (src/st/sel/318CC.c, 4DA70.c). When a menu frame
++    // asks for more, the cursor runs into the *next* GpuBuffer's header, and
++    // AddPrim() links that header into the OT: psyz reads it as a DR_ENV with
++    // garbage lengths and the packet walk runs off into unmapped memory (black
++    // screen, game stops updating). Drop the overflow instead - the alternative
++    // is corrupting the buffer.
++    if (g_GpuUsage.sp >= MAX_SPRT_COUNT) {
++#if defined(SOTN3DS)
++        // (port/3ds/source/menu_sprite_guard.c; a strong reference - a weak one
++        // lets --gc-sections drop the definition)
++        extern void Sotn3dsMenuSpriteOverflow(s32 sp);
++        Sotn3dsMenuSpriteOverflow(g_GpuUsage.sp);
++#endif
++        return;
++    }
++#endif
+     sp = &g_CurrentBuffer->sprite[g_GpuUsage.sp];
+ #if IS_VER_INTL
+     if (D_8013784C == 1) {
+@@ -2480,6 +2510,9 @@ void func_800F98AC(const char* str, u32 y) {
+     s32 i;
+     u8* bitmap;
+     u32 ch16;
++#ifdef SOTN3DS
++    char norm[512];
++#endif
+ 
+     x = 0;
+     if (y & 0x100) {
+@@ -2487,6 +2520,13 @@ void func_800F98AC(const char* str, u32 y) {
+     }
+     y = func_800F548C(y);
+ 
++#ifdef SOTN3DS
++    {
++        extern int Sotn3dsText12Normalize(const char*, char*, int, int);
++        Sotn3dsText12Normalize(str, norm, sizeof(norm), 1);
++        str = norm;
++    }
++#endif
+     while (*str != 0) {
+         // Loads a big-endian u16 from str.
+         // This is connected to shift-jis.
+@@ -2521,6 +2561,9 @@ void func_800F99B8(const char* str, u32 y, bool arg2) {
+     s32 x;
+     s32 i, j;
+     u8* dest_addr;
++#ifdef SOTN3DS
++    char norm[512];
++#endif
+ 
+     if (arg2 == 0) {
+         var_s4 = 0x90;
+@@ -2540,6 +2583,13 @@ void func_800F99B8(const char* str, u32 y, bool arg2) {
+         y &= ~0x200;
+     }
+     y = func_800F548C(y);
++#ifdef SOTN3DS
++    {
++        extern int Sotn3dsText12Normalize(const char*, char*, int, int);
++        Sotn3dsText12Normalize(str, norm, sizeof(norm), 0);
++        str = norm;
++    }
++#endif
+     while (*str != 0) {
+         var_s2 = 0;
+         ch = *str++;
+@@ -3142,7 +3192,7 @@ void MenuHide(s32 menuDialogue) {
+     g_Menus[menuDialogue].unk1D = 0;
+ }
+ 
+-static void MenuShow(s32 menuDialogue) {
++MOD_CHARMENU_EXPORT void MenuShow(s32 menuDialogue) {
+     g_Menus[menuDialogue].unk1C = 3;
+     g_Menus[menuDialogue].unk1D = 0;
+ }
+diff --git a/src/dra/sound.c b/src/dra/sound.c
+index faa9086..3eeaff0 100644
+--- a/src/dra/sound.c
++++ b/src/dra/sound.c
+@@ -21,6 +21,10 @@ u8 aPbav_1[] = {
+ #define XA_CONFIG(i) g_XaMusicConfigs[i]
+ #endif
+ 
++#ifdef SOTN3DS
++void Psyz_CdSetXaLoop(unsigned int sector);
++#endif
++
+ // files included as headers as data should not be aligned by 4
+ #ifndef PLATFORM_PSYZ
+ __asm__(".pushsection .data\n"
+@@ -342,12 +346,21 @@ void SetMonoStereo(u8 soundMode) {
+ }
+ 
+ void SoundInit(void) {
++#if defined(SOTN3DS)
++    printf("SoundInit: start\n");
++#endif
+     g_SoundInitialized = 1;
+     SsInitHot();
++#if defined(SOTN3DS)
++    printf("SoundInit: SsInitHot done\n");
++#endif
+     SsSetTickMode(SS_TICK60);
+     SetMonoStereo(STEREO_SOUND);
+     SsSetReservedVoice(0x10);
+     SsStart();
++#if defined(SOTN3DS)
++    printf("SoundInit: SsStart done\n");
++#endif
+     SsSetTableSize(g_SeqTable, SEQ_TABLE_S_MAX, SEQ_TABLE_T_MAX);
+     SsUtSetReverbType(SS_REV_TYPE_STUDIO_B);
+     SpuClearReverbWorkArea(SS_REV_TYPE_STUDIO_B);
+@@ -357,13 +370,22 @@ void SoundInit(void) {
+     SsSetSerialAttr(SS_SERIAL_A, SS_MIX, SS_SON);
+     SetCdVolume(0, g_CdVolume, g_CdVolume);
+     g_CdParam[0] = CdlModeSpeed | CdlModeRT | CdlModeSF;
++#if defined(SOTN3DS)
++    printf("SoundInit: before DoCdCommand\n");
++#endif
+     DoCdCommand(CdlSetmode, g_CdParam, 0);
++#if defined(SOTN3DS)
++    printf("SoundInit: DoCdCommand done\n");
++#endif
+     InitSoundVars1();
+     SetReverbDepth(10);
+     SpuSetTransferMode(0);
+     SpuSetIRQCallback(NULL);
+     CdReadyCallback(NULL);
+     SpuMallocWithStartAddr(0x1010, 0x10000);
++#if defined(SOTN3DS)
++    printf("SoundInit: done\n");
++#endif
+ }
+ 
+ u8 func_801326D8(void) {
+@@ -560,6 +582,20 @@ void CdSoundCommand4(void) {
+             D_8013AE90 = XA_CONFIG(g_CurrentXaConfigId).unk228;
+         }
+         address += g_CurCdPos;
++#ifdef SOTN3DS
++        // Only looping music (mode 1) has a paired loop region next;
++        // one-shot streams (mode 2: voices/SFX) must stop at their end.
++        if (XA_CONFIG(g_CurrentXaConfigId).unk230 == 1) {
++            unsigned int loop = XA_CONFIG(g_CurrentXaConfigId + 1).filter_channel_id +
++                                XA_CONFIG(g_CurrentXaConfigId + 1).cd_addr + 150 +
++                                g_CurCdPos;
++            // The config address includes the 150-sector pregap that
++            // MakeCdLoc/CdPosToInt strip; the stream cursor is in LBAs.
++            Psyz_CdSetXaLoop(loop - 150);
++        } else {
++            Psyz_CdSetXaLoop(0);
++        }
++#endif
+         MakeCdLoc(address, &D_8013B640);
+         g_CdSoundCommandStep++;
+         /* fallthrough */
+@@ -634,6 +670,9 @@ void CdSoundCommand6(void) {
+         cd_pos = XA_CONFIG(g_QueuedXaBgmId + 1).filter_channel_id +
+                  XA_CONFIG(g_QueuedXaBgmId + 1).cd_addr;
+         cd_pos += CD_PREGAP_BLOCKS + g_CurCdPos;
++#ifdef SOTN3DS
++        Psyz_CdSetXaLoop(cd_pos - 150);
++#endif
+         MakeCdLoc(cd_pos, &D_8013B640);
+         g_CdSoundCommandStep++;
+         /* fallthrough */
+diff --git a/src/maria/ovl_load.c b/src/maria/ovl_load.c
+index c14c188..58208af 100644
+--- a/src/maria/ovl_load.c
++++ b/src/maria/ovl_load.c
+@@ -231,7 +231,12 @@ extern PlayerOvl MARIA_player;
+ void MARIA_Load(void) {
+ #if TARGET == TARGET_PSP || defined(PLATFORM_PSYZ)
+     memcpy(&g_PlOvl, &MARIA_player, sizeof(PlayerOvl));
+-    memcpy(&g_PlOvlSpritesheet, maria_sprites, sizeof(maria_sprites));
++    {
++        // the sheet is a pointer now: give PSP Maria her own writable copy
++        static u8* s_mariaSheet[LEN(maria_sprites)];
++        memcpy(s_mariaSheet, maria_sprites, sizeof(maria_sprites));
++        g_PlOvlSpritesheet = s_mariaSheet;
++    }
+ #endif
+     func_psp_091040A0(wpn_owl_img);
+     func_psp_091040A0(wpn_turtle_img);
+diff --git a/src/maria/pl_header.c b/src/maria/pl_header.c
+index cc218c2..8fd1be7 100644
+--- a/src/maria/pl_header.c
++++ b/src/maria/pl_header.c
+@@ -12,7 +12,20 @@ void MarSoundTest(void);
+ void MarInit(u16 initParam);
+ void MarUpdatePlayerEntities(void);
+ void MarGetPlayerSensor(Collider* col);
++#if defined(SOTN3DS)
++// The PSP Maria's static counterpart of mar2.c's MARIA_override (see
++// port/3ds/source/maria_psp_glue.c): installs her HUD icons, item frames
++// and two-subweapon slot layout around MarInit/MarMain/MarUpdatePlayerEntities.
++void MarPsxMain(void);
++void MarPsxInit(u16 initParam);
++void MarPsxUpdate(void);
++PlayerOvl MARIA_player = {
++    MarPsxMain,    MarPsxInit,    MarPsxUpdate, MarGetPlayerSensor,
++    maria_sprites, maria_sprites, maria_sprites, maria_sprites,
++};
++#else
+ PlayerOvl MARIA_player = {
+     MARIA_MAIN,    MarInit,       MarUpdatePlayerEntities, MarGetPlayerSensor,
+     maria_sprites, maria_sprites, maria_sprites,           maria_sprites,
+ };
++#endif
+diff --git a/src/pc/io.c b/src/pc/io.c
+index 923b522..1dd0375 100644
+--- a/src/pc/io.c
++++ b/src/pc/io.c
+@@ -3,6 +3,9 @@
+ #include <stdlib.h>
+ #include <string.h>
+ #include "pc.h"
++#if defined(SOTN3DS)
++#include "iso_3ds.h"
++#endif
+ 
+ static FILE* OpenFileRead(const char* filename, char* resolved, size_t size) {
+ #ifdef PC_ASSET_OVERRIDE_DIR
+@@ -89,6 +92,24 @@ static bool _FileUseContentCb(const struct FileOpenRead* f) {
+ // true if successful.
+ bool FileOpenRead(
+     bool (*cb)(const struct FileOpenRead*), const char* filename, void* param) {
++#if defined(SOTN3DS)
++    size_t len = 0;
++    void* content = Sotn3dsIsoReadAll(filename, &len);
++    if (!content) {
++        ERRORF("unable to open '%s'", filename);
++        return false;
++    }
++    FILE* f = fmemopen(content, len, "rb");
++    if (!f) {
++        free(content);
++        return false;
++    }
++    struct FileOpenRead s = {filename, f, len, param};
++    bool r = cb(&s);
++    fclose(f);
++    free(content);
++    return r;
++#else
+     char resolved[1024];
+     FILE* f = OpenFileRead(filename, resolved, sizeof(resolved));
+     INFOF("open '%s'", resolved);
+@@ -109,11 +130,19 @@ bool FileOpenRead(
+     bool r = cb(&s);
+     fclose(f);
+     return r;
++#endif
+ }
+ 
+ // Read the content of a binary file into the specified buffer by maxlen bytes.
+ // The number of read bytes is returned; a negative value represents a failure.
+ int FileReadToBuf(const char* filename, void* dst, int offset, size_t maxlen) {
++#if defined(SOTN3DS)
++    int n = Sotn3dsIsoReadFile(filename, dst, (unsigned)offset, maxlen);
++    if (n < 0) {
++        ERRORF("unable to read '%s'", filename);
++    }
++    return n;
++#else
+     char resolved[1024];
+     FILE* f = OpenFileRead(filename, resolved, sizeof(resolved));
+     INFOF("open '%s'", resolved);
+@@ -125,6 +154,7 @@ int FileReadToBuf(const char* filename, void* dst, int offset, size_t maxlen) {
+     size_t bytesRead = fread(dst, 1, maxlen, f);
+     fclose(f);
+     return (int)(bytesRead);
++#endif
+ }
+ 
+ // Read the content of a file as a null-terminated string and pass it to
+diff --git a/src/pc/pl_arc.c b/src/pc/pl_arc.c
+index 34d303d..f284313 100644
+--- a/src/pc/pl_arc.c
++++ b/src/pc/pl_arc.c
+@@ -6,7 +6,8 @@
+ #include <string.h>
+ 
+ static const int BaseAddr = 0x8013C000;
+-u8* g_PlOvlSpritesheet[256];
++static u8* s_playerSheet[256];
++u8** g_PlOvlSpritesheet = s_playerSheet;
+ u8** g_PlOvlAluBatSpritesheet[1];
+ static u8* g_batSpritesheetData[256];
+ static u8* sprite_data = NULL;
+@@ -39,7 +40,13 @@ void InitPlayerArc(const struct FileUseContent* file) {
+     memcpy(sprite_data, file->content, file->length);
+ 
+     // clean-up previously allocated data, only useful for memory sanity checks
+-    memset(g_PlOvlSpritesheet, 0, sizeof(g_PlOvlSpritesheet));
++    memset(s_playerSheet, 0, sizeof(s_playerSheet));
++    // Maria's overlays set the sheet themselves (MARIA_Load for PSP, her own
++    // 346-entry table for Saturn) and this parse runs AFTER their init, so it
++    // must not undo it. Ric/Alucard use the table parsed here.
++    if (g_PlayableCharacter != PLAYER_MARIA) {
++        g_PlOvlSpritesheet = s_playerSheet;
++    }
+     memset(g_batSpritesheetData, 0, sizeof(g_batSpritesheetData));
+ 
+     u32* header = (u32*)sprite_data;
+@@ -50,6 +57,9 @@ void InitPlayerArc(const struct FileUseContent* file) {
+     }
+     g_PlOvlAluBatSpritesheet[0] = g_batSpritesheetData;
+ 
+-    ParseSpritesheetTable(8 * sizeof(u32), file->length, g_PlOvlSpritesheet,
+-                          LEN(g_PlOvlSpritesheet));
++    ParseSpritesheetTable(8 * sizeof(u32), file->length, s_playerSheet,
++                          (int)LEN(s_playerSheet));
++    if (g_PlayableCharacter != PLAYER_MARIA) {
++        g_PlOvlSpritesheet = s_playerSheet;
++    }
+ }
+diff --git a/src/pc/pl_maria.c b/src/pc/pl_maria.c
+index 5b292a8..940d558 100644
+--- a/src/pc/pl_maria.c
++++ b/src/pc/pl_maria.c
+@@ -5,15 +5,50 @@
+ // To use Maria as a playable character, add -DUSE_PLAYER_MARIA=1 in cmake
+ 
+ void MARIA_Load();
++
++#if defined(SOTN3DS_MARIA_SAT)
++// Saturn Maria: src/ric compiled a second time with -DMOD_MARIA_SAT
++// (mods/sotn-ultimate/tools/build_mar.sh) - its symbols are renamed so both
++// player modules live in one binary (port/3ds/ric_maria_rename.cmake).
++extern PlayerOvl MAR_RIC_player;
++// her overlay's sprite table (346 entries, LZSS images unpacked into it at
++// init). On PS1 SPRITESHEET_PTR is the overlay's own table (0x8013C020); the
++// port's renderer reads g_PlOvlSpritesheet, so point it here - otherwise it
++// reads the 256-entry file-parsed table (Ric's images, out-of-range indices
++// for her later frames).
++extern u8* MAR_richter_sprites[];
++#endif
++
+ void InitPlayerMaria(void) {
+     g_CurrentEntity = &PLAYER;
++#if defined(SOTN3DS_MARIA_SAT)
++    // the select screen's "Version" row: Saturn (default) or PSP
++    if (!MOD_MARIA_PSP()) {
++        // src/ric's static overlay (its OvlLoad is not part of the port: the
++        // spritesheet comes from MARIA.BIN through pl_arc.c, as for Ric)
++        memcpy(&g_PlOvl, &MAR_RIC_player, sizeof(PlayerOvl));
++        g_PlOvlSpritesheet = MAR_richter_sprites;
++        return;
++    }
++#endif
+     MARIA_Load();
++#if defined(SOTN3DS)
++    // The first MarPsxInit reloads MARIA_Load()'s gfx at Engine_Init, after
++    // the new-game tileset loads (F_GAME2 overwrites the weapon VRAM pages).
++    {
++        extern void Mar2MarkFresh(void);
++        Mar2MarkFresh();
++    }
++#endif
+ }
+ 
++#if !defined(SOTN3DS)
++// On 3DS the PSP Maria glue is port/3ds/source/maria_psp_glue.c.
+ int PadReadPSP() { return 0; }
+ int func_psp_090E4C58() { return 0; }
+ void func_psp_090E4C18() {}
+ void func_psp_090E4C68() {}
++#endif
+ 
+ void LoadPendingGfx();
+ void ResetPendingGfxLoad();
+diff --git a/src/pc/replay.c b/src/pc/replay.c
+index 2bbc607..66f2821 100644
+--- a/src/pc/replay.c
++++ b/src/pc/replay.c
+@@ -571,8 +571,15 @@ void Replay_Init(const struct InitGameParams* params) {
+             Psyz_VideoSetVsyncMode(PSYZ_VSYNC_LIMITLESS);
+         }
+     } else {
++#if defined(SOTN3DS)
++        // Do NOT record by default on 3DS: RecordFrame() fwrites and
++        // fflush()es a pad+drift record to the SD card every frame, costing
++        // ~17 ms/frame plus continuous SD bus contention. Recording remains
++        // available when an explicit replay/demo path is supplied above.
++#else
+         // always record, useful for catching bugs
+         StartRecording(params);
++#endif
+     }
+ }
+ 
+diff --git a/src/pc/sim_pc.c b/src/pc/sim_pc.c
+index dd93e75..b35361f 100644
+--- a/src/pc/sim_pc.c
++++ b/src/pc/sim_pc.c
+@@ -14,6 +14,10 @@
+ 
+ s32 g_SimVabId = 0;
+ 
++// Ultimate mod: DRA's sim-loader buffers became g_ModDub (src/dra/47BB8.c).
++// The PC/3DS target uses sim_pc.c instead, so define the state here.
++ModDubState g_ModDub;
++
+ SimFile D_800A024C[] = {
+     {"sim:c:\\bin\\f_title1.bin", 13}, {"sim:c:\\bin\\f_game.bin", 1},
+     {"sim:c:\\bin\\f_title0.bin", 2},  {"sim:c:\\bin\\face.bin", 6},
+@@ -397,8 +401,13 @@ bool LoadFilePc(const struct FileUseContent* file) {
+         switch (g_PlayableCharacter) {
+         case PLAYER_ALUCARD:
+         case PLAYER_RICHTER:
+-            // Both Richter and Alucard sprites needs to be loaded straight
+-            // from the PSX binary file
++#ifdef USE_PLAYER_MARIA
++        case PLAYER_MARIA:
++#endif
++            // All player sprites are loaded straight from the PSX binary
++            // file. Maria's overlay (MARIA.BIN / MARIA2.BIN) has the same
++            // pointer-table layout as Ric's, which is what her module's
++            // MarInit/Maria init unpacks from.
+             InitPlayerArc(file);
+             break;
+         }
+@@ -505,6 +514,14 @@ static bool IsBossOvl(const char* ovlName) {
+            !strcmp(ovlName, "MAR");
+ }
+ 
++// The Ultimate mod's inverted stages live in TE3/TE4 slots, whose audio
++// banks were built with the normal-castle SD_ZK names (there is no SD_ZTE3/4
++// on the disc). Without this they retry a missing file forever in loading.
++static bool UseNormalAudioBankName(void) {
++    const char* ovlName = g_StagesLba[g_StageId].ovlName;
++    return !strcmp(ovlName, "TE3") || !strcmp(ovlName, "TE4");
++}
++
+ static bool LoadStagePrg(const char* name) {
+     char ovlName[16];
+     unsigned i;
+@@ -524,6 +541,57 @@ bool PcLoadStageChr(const char* path) {
+     return FileUseContent(LoadFilePc, path, &sim);
+ }
+ 
++#ifdef USE_PLAYER_MARIA
++// Maria's voice banks. On the CD path her overlay's load reads the four
++// consecutive CdFiles g_LbaSdRihVh..g_LbaSdMarVb (VAB/SD_RIH = vab 1,
++// VAB/SD_MAR = vab 2, the prologue's Maria) out of BIN/MARIA_SD.BIN.
++// The sim substitutes the same two banks here; PSP Maria uses MARIA2_SD.BIN
++// (JP falls back to the Saturn bank). Layout from gen_mar_sounds.py:
++//   data = pad(vh1, 3 sectors) + pad(vb1, 29)
++//        + pad(vh2, 2) + pad(vb2)
++#define MARIA_SD_VH_A_OFF 0x0000
++#define MARIA_SD_VB_A_OFF 0x1800
++#define MARIA_SD_VH_B_OFF 0x10000
++#define MARIA_SD_VB_B_OFF 0x11000
++#define MARIA_SD_VH_A_LEN 0x1020
++#define MARIA_SD_VB_A_LEN 0xE190
++#define MARIA_SD_VH_B_LEN 0x0E20
++#define MARIA_SD_VB_B_LEN 0xFBF0
++#define MARIA_SD_SIZE 0x21000
++
++static u8* s_mariaSd;
++static int s_mariaSdTried;
++
++// Reads her two banks once; NULL if the file is unavailable.
++static u8* MariaSdLoad(void) {
++    extern int FileReadToBuf(const char*, void*, int, size_t);
++    char path[128];
++    const char* file;
++
++    if (s_mariaSdTried) {
++        return s_mariaSd;
++    }
++    s_mariaSdTried = 1;
++    if (MOD_MARIA_PSP()) {
++        file = MOD_JP_DUB_ON() ? "MARIA_SD.BIN" : "MARIA2_SD.BIN";
++    } else if (MOD_JP_DUB_ON()) {
++        file = "MARIA_SD.BIN";
++    } else if (MOD_PSP_DUB_ON()) {
++        file = "MARIA_SD_PSP.BIN";
++    } else {
++        file = "MARIA_SD_PS1.BIN";
++    }
++    snprintf(path, sizeof(path), SOTN_DATA_DIR "/BIN/%s", file);
++    s_mariaSd = malloc(MARIA_SD_SIZE);
++    if (!s_mariaSd ||
++        FileReadToBuf(path, s_mariaSd, 0, MARIA_SD_SIZE) < MARIA_SD_SIZE) {
++        free(s_mariaSd);
++        s_mariaSd = NULL;
++    }
++    return s_mariaSd;
++}
++#endif
++
+ s32 LoadFileSim(s32 fileId, SimFileType type) {
+     char smolbuf[48];
+     char buf[512];
+@@ -549,7 +617,8 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
+             sim.path = "BIN/ARC_F.BIN";
+             sim.kind = 99;
+             break;
+-        case 5:
++        case 5: {
++            const char* playerFile = "BIN/RIC.BIN";
+             switch (g_PlayableCharacter) {
+             case PLAYER_ALUCARD:
+                 if (g_StageId == STAGE_ST0) {
+@@ -562,12 +631,24 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
+ #ifdef USE_PLAYER_MARIA
+             case PLAYER_MARIA:
+                 InitPlayerMaria();
+-                return;
++                playerFile =
++                    MOD_MARIA_PSP() ? "BIN/MARIA2.BIN" : "BIN/MARIA.BIN";
++                break;
+ #endif
+             }
+-            sim.path = "BIN/RIC.BIN";
++#if defined(MOD_ULTIMATE) || defined(SOTN3DS)
++            {
++                extern void Sotn3dsModMarSfxPrio(s32 maria);
++                Sotn3dsModMarSfxPrio(
++                    g_PlayableCharacter != PLAYER_MARIA ? 0
++                    : MOD_MARIA_PSP()                   ? 2
++                                                        : 1);
++            }
++#endif
++            sim.path = playerFile;
+             sim.kind = 99;
+             break;
++        }
+         case 6:
+             sim.path = "BIN/F_PROLO0.BIN";
+             sim.kind = SIM_11;
+@@ -702,6 +783,33 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
+             sim.size = D_800A036C[actualFileId].size;
+             sim.addr = D_800A036C[actualFileId].addr;
+             sim.kind = SIM_VH;
++#ifdef USE_PLAYER_MARIA
++            // Maria has no real familiars: skip all servant banks (6..) that
++            // would overwrite aPbav_1 = vab 2, which holds her second bank.
++            if (g_PlayableCharacter == PLAYER_MARIA && actualFileId >= 6) {
++                return 0;
++            }
++            if (g_PlayableCharacter == PLAYER_MARIA &&
++                (actualFileId == 2 || actualFileId == 4) && MariaSdLoad()) {
++                if (actualFileId == 2) {
++                    memcpy((void*)aPbav_0, s_mariaSd + MARIA_SD_VH_A_OFF,
++                           MARIA_SD_VH_A_LEN);
++                } else {
++                    memcpy((void*)aPbav_1, s_mariaSd + MARIA_SD_VH_B_OFF,
++                           MARIA_SD_VH_B_LEN);
++                }
++                g_SimVabId = actualFileId == 2 ? 1 : 2;
++                SsVabClose(g_SimVabId);
++                while (SsVabTransCompleted(SS_IMEDIATE) != 1) {
++                }
++                if (SsVabOpenHeadSticky(actualFileId == 2 ? aPbav_0 : aPbav_1,
++                                        g_SimVabId,
++                                        g_VabAddrs[g_SimVabId]) < 0) {
++                    return -1;
++                }
++                return 0;
++            }
++#endif
+             snprintf(buf, sizeof(buf), SOTN_DATA_DIR "/%s", sim.path);
+             if (FileReadToBuf(buf, sim.addr, 0, sim.size) < 0) {
+                 return -1;
+@@ -736,7 +844,8 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
+                              g_StagesLba[g_StageId].ovlName);
+                 }
+             } else {
+-                if (g_StageId & STAGE_INVERTEDCASTLE_FLAG) {
++                if ((g_StageId & STAGE_INVERTEDCASTLE_FLAG) &&
++                    !UseNormalAudioBankName()) {
+                     snprintf(smolbuf, sizeof(smolbuf), "ST/%s/SD_Z%s.VH",
+                              g_StagesLba[g_StageId].ovlName,
+                              g_StagesLba[g_StageId].ovlName);
+@@ -780,6 +889,24 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
+             sim.size = D_800A036C[actualFileId].size;
+             sim.addr = D_800A036C[actualFileId].addr;
+             sim.kind = SIM_VB;
++#ifdef USE_PLAYER_MARIA
++            if (g_PlayableCharacter == PLAYER_MARIA && actualFileId >= 6) {
++                return 0; // servant banks: keep her vab 2 (see VH case)
++            }
++            if (g_PlayableCharacter == PLAYER_MARIA &&
++                (actualFileId == 3 || actualFileId == 5) && MariaSdLoad()) {
++                u8* body = actualFileId == 3 ? s_mariaSd + MARIA_SD_VB_A_OFF
++                                             : s_mariaSd + MARIA_SD_VB_B_OFF;
++                u32 len = actualFileId == 3 ? MARIA_SD_VB_A_LEN
++                                            : MARIA_SD_VB_B_LEN;
++                if (SsVabTransBodyPartly(body, len, g_SimVabId) == -1) {
++                    return -1;
++                }
++                while (SsVabTransCompleted(SS_IMEDIATE) != 1) {
++                }
++                return 0;
++            }
++#endif
+             snprintf(buf, sizeof(buf), SOTN_DATA_DIR "/%s", sim.path);
+             if (FileReadToBuf(buf, sim.addr, 0, sim.size) < 0) {
+                 return -1;
+@@ -803,7 +930,8 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
+                              g_StagesLba[g_StageId].ovlName);
+                 }
+             } else {
+-                if (g_StageId & STAGE_INVERTEDCASTLE_FLAG) {
++                if ((g_StageId & STAGE_INVERTEDCASTLE_FLAG) &&
++                    !UseNormalAudioBankName()) {
+                     snprintf(smolbuf, sizeof(smolbuf), "ST/%s/SD_Z%s.VB",
+                              g_StagesLba[g_StageId].ovlName,
+                              g_StagesLba[g_StageId].ovlName);
+diff --git a/src/pc/sotn.c b/src/pc/sotn.c
+index 354bbe2..42ba0d7 100644
+--- a/src/pc/sotn.c
++++ b/src/pc/sotn.c
+@@ -66,7 +66,7 @@ void LoadGfxAsync(s32 gfxId);
+ void PlaySfx(s16 sfxId);
+ void func_800EA538(s32 arg0);
+ void func_800EA5AC(u16 a, u8 r, u8 g, u8 b);
+-void SetFadeMode(u32 arg0);
++void SetFadeMode(FadeModes fadeMode);
+ void func_800EB758(s16 px, s16 py, Entity* e, u8 flags, POLY_GT4* p, u8 flipX);
+ bool func_80131F68(void);
+ DR_ENV* func_800EDB08(Primitive* prim);
+diff --git a/src/pc/spawn_point.c b/src/pc/spawn_point.c
+index 582b132..518f270 100644
+--- a/src/pc/spawn_point.c
++++ b/src/pc/spawn_point.c
+@@ -20,6 +20,13 @@ static const struct SpawnPoint s_SpawnPoints[] = {
+     {STAGE_NO4, 5, 176, 396, "caverns-soul"},
+     {STAGE_RNO0, 0, 64, 132, "reverse-marble-soul"},
+     {STAGE_RNO4, 5, 208, 132, "reverse-caverns-soul"},
++    // dev spawn points used by the 3DS boot.txt perf investigations:
++    // TOP/RTOP are Castle Keep (big room index 2, 8x8 tiles);
++    // NZ1/RNZ1 are Clock Tower (big room index 10, 6x5 tiles).
++    {STAGE_TOP, 2, 1152, 1152, "top-big"},
++    {STAGE_RTOP, 2, 1152, 1152, "rtop-big"},
++    {STAGE_NZ1, 10, 896, 640, "nz1-big"},
++    {STAGE_RNZ1, 10, 896, 640, "rnz1-big"},
+ };
+ 
+ enum SpawnPointStep {
+@@ -114,6 +121,11 @@ static void SpawnPoint_PlacePlayerNow(void) {
+     g_Tilemap.scrollY.i.hi = (D_8009791C.y - g_Tilemap.top) << 8;
+     g_PrevScrollX = g_Tilemap.scrollX.i.hi;
+     g_PrevScrollY = g_Tilemap.scrollY.i.hi;
++    // The spawn hook sets D_8003C730=1 so func_800F14CC picks this room;
++    // leaving it set makes func_800F16D0 keep the current stage on every
++    // later warp and makes func_800F14CC reset the player to its special
++    // spawn position on every transition. Clear it once placement is done.
++    D_8003C730 = 0;
+ }
+ 
+ static void SpawnPoint_InitRoomEntities(s32 layoutId) {
+diff --git a/src/pc/stages/stage_gdn.c b/src/pc/stages/stage_gdn.c
+new file mode 100644
+index 0000000..318e1ae
+--- /dev/null
++++ b/src/pc/stages/stage_gdn.c
+@@ -0,0 +1,35 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++// Underground Garden - a stage that only exists in the SOTN Ultimate mod
++// (mods/sotn-ultimate/src/garden/gdn). Statically linked on the 3DS: the
++// module entry copies the stage's own overlay descriptor (renamed GDN_* by the
++// per-stage COMPILE_DEFINITIONS) over the engine's, exactly like the vanilla
++// wrappers do.
++#include <psyz/module.h>
++#include <game.h>
++#include <string.h>
++#include "overlay.h"
++
++extern Overlay g_Overlay; // GDN_g_Overlay after the per-stage renaming
++
++extern PfnEntityUpdate EntityUpdates[];
++extern PfnEntityUpdate* PfnEntityUpdates;
++struct LayoutEntity_;
++extern struct LayoutEntity_** g_pStObjLayoutHorizontal;
++extern struct LayoutEntity_** g_pStObjLayoutVertical;
++
++void Psyz_ModuleStart(void* param) {
++    Overlay* o = param;
++
++    memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay));
++    // The mod's sources are written against the *engine's* globals (on the PC
++    // build the overlay is a shared object that resolves them at load). In a
++    // static link they are renamed per stage, so the engine's copies have to
++    // be pointed at this stage's tables here - without this the engine keeps
++    // the previous stage's entity table and crashes on the first entity.
++    PfnEntityUpdates = EntityUpdates;
++    // These stages have no BgLayout (their overlay publishes NULL).
++    g_pStObjLayoutHorizontal = NULL;
++    g_pStObjLayoutVertical = NULL;
++}
++
++void Psyz_ModuleStop(void) {}
+diff --git a/src/pc/stages/stage_no3.c b/src/pc/stages/stage_no3.c
+index 368160d..2db90fe 100644
+--- a/src/pc/stages/stage_no3.c
++++ b/src/pc/stages/stage_no3.c
+@@ -34,7 +34,15 @@ static void InitCutscenePc(void) {
+ 
+ void Psyz_ModuleStart(void* param) {
+     Overlay* o = param;
+-
++#if defined(MOD_SATURN_CASTLE)
++    // Fill the native mod gfx bank table before the overlay is copied:
++    // g_Overlay.gfxBanks points at it (the PS1-pointer mod table cannot
++    // be dereferenced on native targets).
++    {
++        extern void ModGfxBanksNativeInit(void);
++        ModGfxBanksNativeInit();
++    }
++#endif
+     memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay));
+     PfnEntityUpdates = EntityUpdates;
+     g_pStObjLayoutHorizontal = entityLayoutHorizontal;
+diff --git a/src/pc/stages/stage_no4.c b/src/pc/stages/stage_no4.c
+index dd184ec..c3a20de 100644
+--- a/src/pc/stages/stage_no4.c
++++ b/src/pc/stages/stage_no4.c
+@@ -21,14 +21,9 @@ extern u8 gfx_portrait_ferryman[];
+ 
+ s16 D_us_80180F1A[] = {0x00C0};
+ 
+-static void UnsupportedWaterEntity(Entity* self) { DestroyEntity(self); }
+-
+-void EntityAlucardWaterEffect(Entity* self) { UnsupportedWaterEntity(self); }
+-void EntitySplashWater(Entity* self) { UnsupportedWaterEntity(self); }
+-void EntitySurfacingWater(Entity* self) { UnsupportedWaterEntity(self); }
+-void EntitySideWaterSplash(Entity* self) { UnsupportedWaterEntity(self); }
+-void EntitySmallWaterDrop(Entity* self) { UnsupportedWaterEntity(self); }
+-void EntityWaterDrop(Entity* self) { UnsupportedWaterEntity(self); }
++// (The water effects used to be stubbed here while only the PC port built
++// the stage; the 3DS links the stage's real implementations, so the stubs
++// would collide. Keep only what the stage sources still reference.)
+ 
+ static void InitCutscenePc(void) {
+     static const CutsceneSymbolRange symbols[] = {
+diff --git a/src/pc/stages/stage_np3.c b/src/pc/stages/stage_np3.c
+index d5cecb3..00a27e2 100644
+--- a/src/pc/stages/stage_np3.c
++++ b/src/pc/stages/stage_np3.c
+@@ -35,11 +35,25 @@ static void PatchSlograPalettePc(void) {
+ void Psyz_ModuleStart(void* param) {
+     Overlay* o = param;
+ 
++#if defined(SOTN3DS) && defined(MOD_ULTIMATE)
++    // Fill the native mod gfx bank table before the overlay is copied:
++    // g_Overlay.gfxBanks points at it (the PS1-pointer mod table cannot be
++    // dereferenced on native targets).
++    {
++        extern void ModGfxBanksNativeInit(void);
++        ModGfxBanksNativeInit();
++    }
++#endif
+     memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay));
+     PfnEntityUpdates = EntityUpdates;
+     g_pStObjLayoutHorizontal = entityLayoutHorizontal;
+     g_pStObjLayoutVertical = entityLayoutVertical;
++#if !defined(SOTN3DS)
++    // PC only: rewrites the palette table in .rodata (PAL_BULK count), which
++    // is read-only on native targets. The 3DS loader reads exact file sizes,
++    // so the over-long count does not overflow anything here.
+     PatchSlograPalettePc();
++#endif
+ }
+ 
+ void Psyz_ModuleStop(void) {}
+diff --git a/src/pc/stages/stage_prs.c b/src/pc/stages/stage_prs.c
+new file mode 100644
+index 0000000..d59be51
+--- /dev/null
++++ b/src/pc/stages/stage_prs.c
+@@ -0,0 +1,32 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++// Cursed Prison - a mod-only stage (mods/sotn-ultimate/src/prison/prs),
++// statically linked on the 3DS like the Underground Garden.
++#include <psyz/module.h>
++#include <game.h>
++#include <string.h>
++#include "overlay.h"
++
++extern Overlay g_Overlay; // PRS_g_Overlay after the per-stage renaming
++
++extern PfnEntityUpdate EntityUpdates[];
++extern PfnEntityUpdate* PfnEntityUpdates;
++struct LayoutEntity_;
++extern struct LayoutEntity_** g_pStObjLayoutHorizontal;
++extern struct LayoutEntity_** g_pStObjLayoutVertical;
++
++void Psyz_ModuleStart(void* param) {
++    Overlay* o = param;
++
++    memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay));
++    // The mod's sources are written against the *engine's* globals (on the PC
++    // build the overlay is a shared object that resolves them at load). In a
++    // static link they are renamed per stage, so the engine's copies have to
++    // be pointed at this stage's tables here - without this the engine keeps
++    // the previous stage's entity table and crashes on the first entity.
++    PfnEntityUpdates = EntityUpdates;
++    // These stages have no BgLayout (their overlay publishes NULL).
++    g_pStObjLayoutHorizontal = NULL;
++    g_pStObjLayoutVertical = NULL;
++}
++
++void Psyz_ModuleStop(void) {}
+diff --git a/src/pc/stages/stage_rgdn.c b/src/pc/stages/stage_rgdn.c
+new file mode 100644
+index 0000000..aa3c52a
+--- /dev/null
++++ b/src/pc/stages/stage_rgdn.c
+@@ -0,0 +1,32 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++// Inverted Underground Garden - mod-only stage,
++// statically linked on the 3DS.
++#include <psyz/module.h>
++#include <game.h>
++#include <string.h>
++#include "overlay.h"
++
++extern Overlay g_Overlay; // RGDN_g_Overlay after the per-stage renaming
++
++extern PfnEntityUpdate EntityUpdates[];
++extern PfnEntityUpdate* PfnEntityUpdates;
++struct LayoutEntity_;
++extern struct LayoutEntity_** g_pStObjLayoutHorizontal;
++extern struct LayoutEntity_** g_pStObjLayoutVertical;
++
++void Psyz_ModuleStart(void* param) {
++    Overlay* o = param;
++
++    memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay));
++    // The mod's sources are written against the *engine's* globals (on the PC
++    // build the overlay is a shared object that resolves them at load). In a
++    // static link they are renamed per stage, so the engine's copies have to
++    // be pointed at this stage's tables here - without this the engine keeps
++    // the previous stage's entity table and the stage renders black.
++    PfnEntityUpdates = EntityUpdates;
++    // These stages have no BgLayout (their overlay publishes NULL).
++    g_pStObjLayoutHorizontal = NULL;
++    g_pStObjLayoutVertical = NULL;
++}
++
++void Psyz_ModuleStop(void) {}
+diff --git a/src/pc/stages/stage_rprs.c b/src/pc/stages/stage_rprs.c
+new file mode 100644
+index 0000000..a503f6e
+--- /dev/null
++++ b/src/pc/stages/stage_rprs.c
+@@ -0,0 +1,32 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++// Inverted Cursed Prison - mod-only stage,
++// statically linked on the 3DS.
++#include <psyz/module.h>
++#include <game.h>
++#include <string.h>
++#include "overlay.h"
++
++extern Overlay g_Overlay; // RPRS_g_Overlay after the per-stage renaming
++
++extern PfnEntityUpdate EntityUpdates[];
++extern PfnEntityUpdate* PfnEntityUpdates;
++struct LayoutEntity_;
++extern struct LayoutEntity_** g_pStObjLayoutHorizontal;
++extern struct LayoutEntity_** g_pStObjLayoutVertical;
++
++void Psyz_ModuleStart(void* param) {
++    Overlay* o = param;
++
++    memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay));
++    // The mod's sources are written against the *engine's* globals (on the PC
++    // build the overlay is a shared object that resolves them at load). In a
++    // static link they are renamed per stage, so the engine's copies have to
++    // be pointed at this stage's tables here - without this the engine keeps
++    // the previous stage's entity table and the stage renders black.
++    PfnEntityUpdates = EntityUpdates;
++    // These stages have no BgLayout (their overlay publishes NULL).
++    g_pStObjLayoutHorizontal = NULL;
++    g_pStObjLayoutVertical = NULL;
++}
++
++void Psyz_ModuleStop(void) {}
+diff --git a/src/pc/stubs.c b/src/pc/stubs.c
+index 5a5af74..d50e1ae 100644
+--- a/src/pc/stubs.c
++++ b/src/pc/stubs.c
+@@ -7,6 +7,23 @@
+ // game.h
+ s32 g_UserLanguage = LANG_EN;
+ u32 g_ConfirmButton = PAD_CROSS;
++
++// The Ultimate settings menu's three PS1 entry points are MIPS trampolines
++// in src/config_us.h. On the PC/3DS target, forward to the retail functions
++// directly (the menu stays enabled; see include/game.h MOD_ULTIMATE_MENU).
++void func_800F5E68(MenuContext* ctx, s32 cursorIdx, s32 x, s32 y, s32 w,
++                   s32 h, s32 yGap, s32 bColorMode);
++void MenuHandleCursorInput(s32* nav, u8 nOptions, u32 type);
++void MenuSoundConfigDraw(MenuContext* ctx);
++void ModSysOptBox(MenuContext* ctx, s32 cursorIdx, s32 x, s32 y, s32 w, s32 h,
++                  s32 yGap, s32 bColorMode) {
++    func_800F5E68(ctx, cursorIdx, x, y, w, h, yGap, bColorMode);
++}
++void ModSysOptInput(s32* nav, u8 nOptions, u32 type) {
++    MenuHandleCursorInput(nav, nOptions, type);
++}
++void ModSysOptSound(MenuContext* ctx) { MenuSoundConfigDraw(ctx); }
++
+ GameApi g_api;
+ u32 g_GameStep;
+ Pad g_pads[PAD_COUNT];
+diff --git a/src/pc/weapon_pc.c b/src/pc/weapon_pc.c
+index 838f163..44b6e9e 100644
+--- a/src/pc/weapon_pc.c
++++ b/src/pc/weapon_pc.c
+@@ -66,15 +66,23 @@ void HandleWeaponChr(unsigned handId, unsigned weaponId) {
+     const int PixLen = Width * Height / 2;
+     const int EntryLen = 0x3000 + PixLen;
+     char path[512];
++    unsigned slot = weaponId;
+ 
+-    snprintf(path, sizeof(path), SOTN_DATA_DIR "/BIN/WEAPON%d.BIN", handId);
++    // Saturn weapons 60-63 live in BIN/WEAPON2.BIN, two slots per weapon
++    // (hand 0 then hand 1), as on the modded PS1 disc (MOD_FIRST_WEAPON2).
++    if (weaponId >= 60 && weaponId <= 63) {
++        snprintf(path, sizeof(path), SOTN_DATA_DIR "/BIN/WEAPON2.BIN");
++        slot = (weaponId - 60) * 2 + handId;
++    } else {
++        snprintf(path, sizeof(path), SOTN_DATA_DIR "/BIN/WEAPON%d.BIN", handId);
++    }
+     switch (handId) {
+     case 0:
+-        FileReadToBuf(path, g_Pix[0], weaponId * EntryLen, PixLen);
++        FileReadToBuf(path, g_Pix[0], slot * EntryLen, PixLen);
+         LoadTPage(g_Pix[0], 0, 0, 0x240, 0x100, Width, Height);
+         break;
+     case 1:
+-        FileReadToBuf(path, g_Pix[2], weaponId * EntryLen, PixLen);
++        FileReadToBuf(path, g_Pix[2], slot * EntryLen, PixLen);
+         LoadTPage(g_Pix[2], 0, 0, 0x240, 0x180, Width, Height);
+         break;
+     default:
+diff --git a/src/save_mgr.h b/src/save_mgr.h
+index a273cda..f5882af 100644
+--- a/src/save_mgr.h
++++ b/src/save_mgr.h
+@@ -536,7 +536,7 @@ static void ModMarkSave(PlayerStatus* status) {
+     status->modPadding[3] = MOD_SAVE_MAGIC >> 24;
+ }
+ 
+-#if !defined(MOD_SAVE_DRA)
++#if !defined(MOD_SAVE_DRA) || defined(SOTN3DS)
+ // The equip menu lists body POSITIONS by the category of the item whose id
+ // is the position (func_800FAF44), then shows the item stored there: every
+ // position must hold an item of its own category (sorting swaps within one
+@@ -563,7 +563,7 @@ static void ModRegroupBodyOrder(
+ }
+ #endif
+ 
+-#if !defined(MOD_SAVE_DRA)
++#if !defined(MOD_SAVE_DRA) || defined(SOTN3DS)
+ // (the conversions on load: SEL only; DRA loads back only its own demo
+ // snapshot, stored as it is)
+ static bool ModHasMagic(PlayerStatus* status, u32 magic) {
+@@ -701,9 +701,14 @@ typedef char ModSaveOrderCheck
+          ? 1
+          : -1];
+ #if defined(MOD_SAVE_DRA)
++#if defined(VERSION_PC) || defined(SOTN3DS)
++// Native targets have a real memcpy; the PS1 BIOS address is unmapped.
++#define MOD_MEMCPY memcpy
++#else
+ // main.exe's BIOS memcpy (retail overlays call it too); DRA's link has no
+ // symbol for it. Smaller than a copy loop
+ #define MOD_MEMCPY ((void* (*)(void*, const void*, s32))0x800160C4)
++#endif
+ typedef char ModRelicsSpellsCheck
+     [MOD_OFFSETOF(PlayerStatus, spells) == NUM_RELICS &&
+              MOD_OFFSETOF(PlayerStatusRetail, spells) == NUM_RELICS
+@@ -824,10 +829,21 @@ static void ModItemsTestGift(PlayerStatus* status) {
+ #if defined(MOD_ULTIMATE) && !defined(MOD_SAVE_DRA)
+ // Saturn port: SEL's saves (the ending's, the file menu's) are DRA's
+ // StoreSaveData, which writes the retail layout; DRA sets the pointer every
+-// frame (at the fixed address SEL's 2C048.c MOD_DUB_STATE uses too)
++// frame (at the fixed address SEL's 2C048.c MOD_DUB_STATE uses too).
++// NOTE: keep this to !MOD_SAVE_DRA. In DRA's translation unit g_ModDub.storeSave
++// points at this very function, so compiling it there recurses forever (the
++// game freezes when saving).
+ void StoreSaveData(SaveData* save, s32 block, s32 cardIcon) {
++#if defined(VERSION_PC) || defined(SOTN3DS)
++    {
++        extern ModDubState g_ModDub;
++        ((void (*)(SaveData*, s32, s32))g_ModDub.storeSave)(
++            save, block, cardIcon);
++    }
++#else
+     ((void (*)(SaveData*, s32, s32))((ModDubState*)0x8013644C)->storeSave)(
+         save, block, cardIcon);
++#endif
+ }
+ #else
+ void StoreSaveData(SaveData* save, s32 block, s32 cardIcon) {
+@@ -1036,7 +1052,7 @@ void StoreSaveData(SaveData* save, s32 block, s32 cardIcon) {
+ }
+ #endif
+ 
+-#if defined(MOD_ULTIMATE) && !defined(MOD_SAVE_DRA)
++#if defined(MOD_ULTIMATE) && (!defined(MOD_SAVE_DRA) || defined(SOTN3DS))
+ // is o[0..n) a whole sort order (each id below n once)?
+ static bool ModIsWholeOrder(const u8* o, s32 n) {
+     u8 seen[HAND_ITEMS_CAP];
+@@ -1074,7 +1090,7 @@ static void ModLoadSavedOrder(PlayerStatus* status, const u8* o) {
+ }
+ #endif
+ 
+-#if defined(MOD_ULTIMATE) && !defined(MOD_SAVE_DRA)
++#if defined(MOD_ULTIMATE) && (!defined(MOD_SAVE_DRA) || defined(SOTN3DS))
+ // 1.6 betas up to RC4 could save a hand order holding an id twice and
+ // missing another (the resident's Saturn hand order written over an order
+ // AddToInventory had moved: resident.c ModHandOrder; player report
+@@ -1108,7 +1124,7 @@ s32 ApplySaveData(SaveData* save) {
+     MenuNavigation* srcNav;
+     GameSettings* settings;
+     SaveData* savePtr = save;
+-#if defined(MOD_ULTIMATE) && !defined(MOD_SAVE_DRA)
++#if defined(MOD_ULTIMATE) && (!defined(MOD_SAVE_DRA) || defined(SOTN3DS))
+     s32 oldGodspeed;
+ #endif
+ 
+@@ -1125,7 +1141,7 @@ s32 ApplySaveData(SaveData* save) {
+     g_RoomCount = savePtr->info.nRoomsExplored;
+     g_Tilemap.left = savePtr->info.roomX;
+     g_Tilemap.top = savePtr->info.roomY;
+-#if defined(MOD_ULTIMATE) && !defined(MOD_SAVE_DRA)
++#if defined(MOD_ULTIMATE) && (!defined(MOD_SAVE_DRA) || defined(SOTN3DS))
+     // the Castle Entrance save room moved from (3,42) to (3,43), behind the
+     // Saturn shaft's alcove (mods/sotn-ultimate/tools/gen_mod_rooms.py): move
+     // saves made in the old spot (retail, SAT1) with it; in the first visit's
+@@ -1142,7 +1158,7 @@ s32 ApplySaveData(SaveData* save) {
+ #endif
+ 
+     g_Status = *srcStatus;
+-#if defined(MOD_ULTIMATE) && !defined(MOD_SAVE_DRA)
++#if defined(MOD_ULTIMATE) && (!defined(MOD_SAVE_DRA) || defined(SOTN3DS))
+     // every save older than "SAT3" kept God Speed Shoes in RELIC_JP_0 (the
+     // Sprite card's slot); they move to their castle flag byte below
+     oldGodspeed = 0;
+@@ -1205,7 +1221,7 @@ s32 ApplySaveData(SaveData* save) {
+     g_Settings = *settings;
+     g_Settings.D_8003CB00 |= prevCompletionFlags1;
+     g_Settings.D_8003CB04 |= prevCompletionFlags2;
+-#if defined(MOD_ULTIMATE) && !defined(MOD_SAVE_DRA)
++#if defined(MOD_ULTIMATE) && (!defined(MOD_SAVE_DRA) || defined(SOTN3DS))
+     // Richter and Maria have no menu to leave mono (the retail new-game
+     // default, kept by saves made before stereo became the default): their
+     // saves load in stereo
+@@ -1228,7 +1244,7 @@ s32 ApplySaveData(SaveData* save) {
+     for (i = 0; i < LEN(g_CastleFlags); i++) {
+         g_CastleFlags[i] = savePtr->castleFlags[i];
+     }
+-#if defined(MOD_ULTIMATE) && !defined(MOD_SAVE_DRA)
++#if defined(MOD_ULTIMATE) && (!defined(MOD_SAVE_DRA) || defined(SOTN3DS))
+     if (oldGodspeed) {
+         // one-time move of God Speed Shoes out of RELIC_JP_0 (see above);
+         // the familiar stat bytes next to it were never used by old saves
+@@ -1244,7 +1260,8 @@ s32 ApplySaveData(SaveData* save) {
+     }
+ 
+     g_randomNext = savePtr->rng;
+-    return 0;
++
++return 0;
+ }
+ 
+ void MakeMemcardPath(char* dstSaveName, s32 block) {
+diff --git a/src/servant/tt_003/demon.c b/src/servant/tt_003/demon.c
+index bdde934..a068876 100644
+--- a/src/servant/tt_003/demon.c
++++ b/src/servant/tt_003/demon.c
+@@ -21,7 +21,8 @@ extern s16 D_092F2810[];
+ static s16* EventsAsS16(void);
+ #define buggyPtr (EventsAsS16())
+ #else
+-extern ServantEvent g_Events[];
++static ServantEvent g_Events[];
++static s32 g_PlaySfxStep;
+ #define buggyPtr ((s16*)g_Events)
+ #endif
+ 
+diff --git a/src/set_speed_x.h b/src/set_speed_x.h
+index 3c70cc4..67c1be7 100644
+--- a/src/set_speed_x.h
++++ b/src/set_speed_x.h
+@@ -1,7 +1,13 @@
++#if defined(SOTN3DS) && !defined(SOTN3DS_GLOBAL_HELPERS)
++#define SOTN3DS_HELPER static
++#else
++#define SOTN3DS_HELPER
++#endif
++
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ 
+ // Sets velocity based on an input speed, and the existing facing value
+-void SetSpeedX(s32 speed) {
++SOTN3DS_HELPER void SetSpeedX(s32 speed) {
+     if (g_CurrentEntity->facingLeft == 1) {
+         speed = -speed;
+     }
+diff --git a/src/st/cutscene_actor_name.h b/src/st/cutscene_actor_name.h
+index 7b95fc6..f253845 100644
+--- a/src/st/cutscene_actor_name.h
++++ b/src/st/cutscene_actor_name.h
+@@ -7,7 +7,7 @@
+ // Creates primitives for the actor name at the head of the dialogue.
+ // Function is drastically different than JP 1.1 and above.
+ // SEL always uses this old version in JP 1.1 and JP 1.2
+-void DrawCutsceneActorName(u16 actorIndex, Entity* self) {
++static void DrawCutsceneActorName(u16 actorIndex, Entity* self) {
+     Primitive* prim;
+     u16 ch;
+     u16 i;
+diff --git a/src/st/cutscene_actor_name_psp.h b/src/st/cutscene_actor_name_psp.h
+index 1ab0309..b6bc3da 100644
+--- a/src/st/cutscene_actor_name_psp.h
++++ b/src/st/cutscene_actor_name_psp.h
+@@ -12,7 +12,7 @@ extern u16 actor_names_ge[];
+ extern u16 actor_names_it[];
+ 
+ // Creates primitives for the actor name at the head of the dialogue
+-void DrawCutsceneActorName(u16 actorIndex, Entity* self, u16* actorNames,
++static void DrawCutsceneActorName(u16 actorIndex, Entity* self, u16* actorNames,
+                            u8* arg3, u8* arg4, s32 nActors) {
+     Primitive* prim;
+     u16 ch;
+diff --git a/src/st/cutscene_script_text.h b/src/st/cutscene_script_text.h
+index 6c20c41..c446f4a 100644
+--- a/src/st/cutscene_script_text.h
++++ b/src/st/cutscene_script_text.h
+@@ -3,7 +3,7 @@
+ // must be set in ovl.h
+ 
+ // pspeu needs this to not be static
+-void CutsceneUnk1(void) {
++static void CutsceneUnk1(void) {
+     g_Dialogue.nextLineY = g_Dialogue.startY + 20;
+     g_Dialogue.nextCharX = g_Dialogue.nextLineX = CUTSCENE_UNK1_NEXT_X;
+     g_Dialogue.nextCharY = 0;
+diff --git a/src/st/cutscene_skip.h b/src/st/cutscene_skip.h
+index fe7b080..8db6bcf 100644
+--- a/src/st/cutscene_skip.h
++++ b/src/st/cutscene_skip.h
+@@ -2,7 +2,7 @@
+ extern Dialogue g_Dialogue;
+ extern s32 g_SkipCutscene;
+ 
+-void CutsceneSkip(Entity* self) {
++static void CutsceneSkip(Entity* self) {
+     if (g_pads[0].tapped == PAD_START) {
+         g_SkipCutscene = true;
+         g_api.FreePrimitives(self->primIndex);
+diff --git a/src/st/cutscene_unk1.h b/src/st/cutscene_unk1.h
+index 473537a..381f862 100644
+--- a/src/st/cutscene_unk1.h
++++ b/src/st/cutscene_unk1.h
+@@ -7,7 +7,7 @@
+ #define CUTSCENE_UNK1_UNK17 8
+ #endif
+ 
+-void CutsceneUnk1(void) {
++static void CutsceneUnk1(void) {
+     g_Dialogue.nextLineY = g_Dialogue.startY + 0x14;
+     g_Dialogue.nextCharX = g_Dialogue.nextLineX = CUTSCENE_UNK1_NEXT_X;
+     g_Dialogue.nextCharY = 0;
+diff --git a/src/st/cutscene_unk4.h b/src/st/cutscene_unk4.h
+index cfdea5b..182473b 100644
+--- a/src/st/cutscene_unk4.h
++++ b/src/st/cutscene_unk4.h
+@@ -7,7 +7,7 @@
+ #define CUTSCENE_UNK4_V_OFFSET 128
+ #endif
+ 
+-void CutsceneUnk4(void) {
++static void CutsceneUnk4(void) {
+     Primitive* prim;
+ 
+     CutsceneUnk3(g_Dialogue.nextCharY);
+diff --git a/src/st/dre/e_init.c b/src/st/dre/e_init.c
+index 3aadaea..7cdf8fc 100644
+--- a/src/st/dre/e_init.c
++++ b/src/st/dre/e_init.c
+@@ -88,7 +88,7 @@ EInit g_EInitUnkId13 = {ANIMSET_DRA(0), 0x00, 0x00, PAL_NONE, ENEMY_PARTICLE};
+ EInit g_EInitLockCamera = {ANIMSET_DRA(0), 0x00, 0x00, PAL_NONE, ENEMY_OBTAINABLE};
+ EInit g_EInitCommon = {ANIMSET_DRA(0), 0x00, 0x00, PAL_NONE, ENEMY_COMMON};
+ EInit g_EInitDamageNum = {ANIMSET_DRA(0), 0x00, 0x00, PAL_NONE, ENEMY_COMMON};
+-static EInit __unused__ = {ANIMSET_OVL(1), 0x00, 0x00, PAL_NONE, ENEMY_COMMON};
++static EInit unused_einit = {ANIMSET_OVL(1), 0x00, 0x00, PAL_NONE, ENEMY_COMMON};
+ // e_succubus
+ EInit g_EInitSuccubus = {ANIMSET_OVL(1), 0x00, 0x48, PAL_SUCCUBUS, ENEMY_SUCCUBUS};
+ EInit D_801804DC = {ANIMSET_OVL(1), 0x00, 0x48, PAL_SUCCUBUS, ENEMY_SUCCUBUS_PETAL};
+diff --git a/src/st/e_red_door.h b/src/st/e_red_door.h
+index 4d9cb1e..abfe2de 100644
+--- a/src/st/e_red_door.h
++++ b/src/st/e_red_door.h
+@@ -50,6 +50,7 @@ void EntityRedDoor(Entity* self) {
+     u8* uv;
+     s16 x, y;
+     u8 params;
++    s32 maxTile;
+     s16 endX;
+     s16 scrollX, scrollY;
+     s32 tileIdx;
+@@ -363,23 +364,53 @@ void EntityRedDoor(Entity* self) {
+     }
+ 
+     params = self->params & 0xFF;
+-    if (self->animCurFrame) {
+-        for (i = 0; i < 4; i++) {
+-            x = self->posX.i.hi;
+-            y = self->posY.i.hi - 24 + i * 0x10;
+-            scrollX = x + g_Tilemap.scrollX.i.hi;
+-            scrollY = y + g_Tilemap.scrollY.i.hi;
+-            tileIdx = (scrollX >> 4) + (scrollY >> 4) * g_Tilemap.hSize * 0x10;
+-            g_Tilemap.fg[tileIdx] = g_RedDoorTiles[params][i];
++#if defined(SOTN3DS) || defined(VERSION_PC)
++    // Mod shaft doors (e.g. the Entrance -> Underground Garden shaft,
++    // src/st/no3/mod_layout2.h) carry a marker in the low byte (0x90) instead
++    // of a tile-set index, and no retail table has more than 6 rows (NO1,
++    // RNO1). Indexing g_RedDoorTiles[0x90] read far out of bounds and then
++    // wrote garbage tile ids into the tilemap - the crash on approaching the
++    // Garden door. Clamp to a valid row; the door then draws its default
++    // tiles instead of the shaft's (a cosmetic follow-up, not a crash).
++    if (params >= 6) {
++        extern void Sotn3dsTrace(const char* fmt, ...)
++            __attribute__((weak));
++        static u8 traced;
++        if (Sotn3dsTrace && !traced) {
++            // Once, not per frame: a per-frame fflush to the SD card is what
++            // made every red door drop the game below 10 fps.
++            traced = 1;
++            Sotn3dsTrace("REDDOOR params=%d clamped", params);
+         }
+-    } else {
++        params = 0;
++    }
++#endif
++    // A room with no foreground layer has g_Tilemap.fg == NULL, and a room
++    // whose layer def carries no layout leaves the *previous* room's pointer
++    // in place - writing door tiles through either is a crash. The mod's
++    // Entrance/NP3 -> Underground Garden shaft room is the former; this was
++    // the crash on approaching the Garden door (after the params clamp).
++    if (!g_Tilemap.fg) {
++        return;
++    }
++    maxTile = (s32)(g_Tilemap.hSize * 0x10) * (s32)(g_Tilemap.vSize * 0x10);
++    if (maxTile <= 0) {
++        return;
++    }
++    {
++        // [0..3] closed tiles, [4..7] open ones (unchanged semantics: only the
++        // out-of-range writes are skipped now)
++        s32 base = self->animCurFrame ? 0 : 4;
+         for (i = 0; i < 4; i++) {
+             x = self->posX.i.hi;
+             y = self->posY.i.hi - 24 + i * 0x10;
+             scrollX = x + g_Tilemap.scrollX.i.hi;
+             scrollY = y + g_Tilemap.scrollY.i.hi;
+             tileIdx = (scrollX >> 4) + (scrollY >> 4) * g_Tilemap.hSize * 0x10;
+-            g_Tilemap.fg[tileIdx] = g_RedDoorTiles[params][i + 4];
++            if (tileIdx < 0 || tileIdx >= maxTile) {
++                continue;
++            }
++            g_Tilemap.fg[tileIdx] = g_RedDoorTiles[params][base + i];
+         }
+     }
+ }
+diff --git a/src/st/no0/header.c b/src/st/no0/header.c
+index 5898a37..c86e124 100644
+--- a/src/st/no0/header.c
++++ b/src/st/no0/header.c
+@@ -15,6 +15,11 @@ extern RoomHeader g_ModRooms[];
+ extern RoomDef g_ModRoomsLayers[];
+ #endif
+ 
++
++#if defined(MOD_ULTIMATE) && defined(SOTN3DS)
++extern const RoomDef g_ModRoomsLayersNative[];
++#endif
++
+ AbbreviatedOverlay g_Overlay = {
+     .Update = Update,
+     .HitDetection = HitDetection,
+@@ -29,7 +34,11 @@ AbbreviatedOverlay g_Overlay = {
+     .cluts = cluts,
+     .objLayoutHorizontal = &OBJ_LAYOUT_HORIZONTAL,
+ #if defined(MOD_ULTIMATE)
++#if defined(SOTN3DS)
++    .tileLayers = g_ModRoomsLayersNative,
++#else
+     .tileLayers = g_ModRoomsLayers,
++#endif
+ #else
+     .tileLayers = rooms_layers,
+ #endif
+@@ -43,3 +52,48 @@ AbbreviatedOverlay g_Overlay = {
+ #include <gen/layers.h>
+ #include <gen/graphics_banks.h>
+ #endif
++
++#if defined(MOD_ULTIMATE) && defined(SOTN3DS)
++// Native copy of the mod's room-def table. The generated table
++// (src/st/STAGE/mod_rooms.h, gen_prs_links.py) references
++// layer_empty/layers[] as PS1 byte offsets before rooms_layers, which
++// LTO/--gc-sections do not preserve; resolve them to real pointers here
++// (header.c is the translation unit that owns layers[]).
++static const LayerDef s_ModLoadLayer = { (u16*)no0_tilemap_46, no0_tiledef_load, {27, 36, 27, 36, 0x41}, 0x89, 0x0203 };
++const RoomDef g_ModRoomsLayersNative[] = {
++    { &layers[0], &layers[1] },
++    { &layers[2], &layers[3] },
++    { &layers[4], &layers[5] },
++    { &layers[6], &layers[7] },
++    { &layers[8], &layers[9] },
++    { &layers[10], &layers[11] },
++    { &layers[12], &layers[13] },
++    { &layers[14], &layers[15] },
++    { &layers[16], &layers[17] },
++    { &layers[18], &layers[19] },
++    { &layers[20], &layers[21] },
++    { &layers[22], &layers[23] },
++    { &layers[24], &layers[25] },
++    { &layers[26], &layer_empty },
++    { &layers[27], &layer_empty },
++    { &layers[28], &layers[29] },
++    { &layers[30], &layers[31] },
++    { &layers[32], &layers[33] },
++    { &layers[34], &layers[35] },
++    { &layers[36], &layers[37] },
++    { &layers[38], &layer_empty },
++    { &layers[39], &layer_empty },
++    { &layers[40], &layer_empty },
++    { &layers[41], &layers[42] },
++    { &layers[43], &layers[44] },
++    { &layers[45], &layer_empty },
++    { &layers[46], &layer_empty },
++    { &layers[47], &layer_empty },
++    { &layers[48], &layer_empty },
++    { &layers[49], &layer_empty },
++    { &layers[50], &layer_empty },
++    { &layers[51], &layer_empty },
++    { &layers[52], &layer_empty },
++    { &s_ModLoadLayer, &layer_empty },
++};
++#endif
+diff --git a/src/st/no1/bss.c b/src/st/no1/bss.c
+new file mode 100644
+index 0000000..fd355f8
+--- /dev/null
++++ b/src/st/no1/bss.c
+@@ -0,0 +1,16 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++// NO1's zero-initialised stage globals. The decomp has no bss.c for
++// this stage yet (they are referenced from unk_40E98.c); declaring
++// them here keeps the statically linked module complete.
++#include "no1.h"
++
++s32 D_us_801D6FFC;
++s32 D_us_801D7000;
++s32 D_us_801D7004;
++s32 D_us_801D7008;
++s32 D_us_801D700C;
++s32 D_us_801D7010;
++s32 D_us_801D7014;
++s32 D_us_801D7018;
++s32 D_us_801D701C;
++s32 D_us_801D7020;
+diff --git a/src/st/no1/gfx_blobs.c b/src/st/no1/gfx_blobs.c
+new file mode 100644
+index 0000000..1c9eb7c
+--- /dev/null
++++ b/src/st/no1/gfx_blobs.c
+@@ -0,0 +1,129 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++// NO1 gfx blobs: the stage animation sets referenced by gfxBanks.
++#include "no1.h"
++
++extern u8 D_801844FC[];
++extern u8 D_801850D8[];
++extern u8 D_80185FC8[];
++extern u8 D_80186BB8[];
++extern u8 D_80188720[];
++extern u8 D_801890CC[];
++extern u8 D_80189FD4[];
++extern u8 D_8018A704[];
++extern u8 D_8018B264[];
++extern u8 D_8018B9A0[];
++extern u8 D_8018C4DC[];
++extern u8 D_8018D2EC[];
++extern u8 D_8018DF80[];
++extern u8 D_8018E650[];
++extern u8 D_8018F584[];
++extern u8 D_801905E4[];
++extern u8 D_801911F4[];
++extern u8 D_80191CB0[];
++extern u8 D_8019257C[];
++extern u8 D_80192D20[];
++extern u8 D_801937E4[];
++extern u8 D_801941F0[];
++extern u8 D_80194460[];
++extern u8 D_80194E14[];
++extern u8 D_8019519C[];
++
++u8 D_801844FC[] = {
++#include <gen/D_801844FC.h>
++};
++
++u8 D_801850D8[] = {
++#include <gen/D_801850D8.h>
++};
++
++u8 D_80185FC8[] = {
++#include <gen/D_80185FC8.h>
++};
++
++u8 D_80186BB8[] = {
++#include <gen/D_80186BB8.h>
++};
++
++u8 D_80188720[] = {
++#include <gen/D_80188720.h>
++};
++
++u8 D_801890CC[] = {
++#include <gen/D_801890CC.h>
++};
++
++u8 D_80189FD4[] = {
++#include <gen/D_80189FD4.h>
++};
++
++u8 D_8018A704[] = {
++#include <gen/D_8018A704.h>
++};
++
++u8 D_8018B264[] = {
++#include <gen/D_8018B264.h>
++};
++
++u8 D_8018B9A0[] = {
++#include <gen/D_8018B9A0.h>
++};
++
++u8 D_8018C4DC[] = {
++#include <gen/D_8018C4DC.h>
++};
++
++u8 D_8018D2EC[] = {
++#include <gen/D_8018D2EC.h>
++};
++
++u8 D_8018DF80[] = {
++#include <gen/D_8018DF80.h>
++};
++
++u8 D_8018E650[] = {
++#include <gen/D_8018E650.h>
++};
++
++u8 D_8018F584[] = {
++#include <gen/D_8018F584.h>
++};
++
++u8 D_801905E4[] = {
++#include <gen/D_801905E4.h>
++};
++
++u8 D_801911F4[] = {
++#include <gen/D_801911F4.h>
++};
++
++u8 D_80191CB0[] = {
++#include <gen/D_80191CB0.h>
++};
++
++u8 D_8019257C[] = {
++#include <gen/D_8019257C.h>
++};
++
++u8 D_80192D20[] = {
++#include <gen/D_80192D20.h>
++};
++
++u8 D_801937E4[] = {
++#include <gen/D_801937E4.h>
++};
++
++u8 D_801941F0[] = {
++#include <gen/D_801941F0.h>
++};
++
++u8 D_80194460[] = {
++#include <gen/D_80194460.h>
++};
++
++u8 D_80194E14[] = {
++#include <gen/D_80194E14.h>
++};
++
++u8 D_8019519C[] = {
++#include <gen/D_8019519C.h>
++};
+diff --git a/src/st/no1/header.c b/src/st/no1/header.c
+index 24c07bb..69faef6 100644
+--- a/src/st/no1/header.c
++++ b/src/st/no1/header.c
+@@ -22,7 +22,6 @@ AbbreviatedOverlay g_Overlay = {
+     .UpdateStageEntities = UpdateStageEntities,
+ };
+ 
+-// #include "gen/sprite_banks.h"
++// #include "gen/sprite_banks.h" // provided by sprite_banks.c
+ // #include "gen/palette_def.h"
+-// #include "gen/layers.h"
+-// #include "gen/graphics_banks.h"
++// #include "gen/layers.h" // provided by layers.c
+diff --git a/src/st/no3/cutscene_data.c b/src/st/no3/cutscene_data.c
+index aab3de6..b9a2a80 100644
+--- a/src/st/no3/cutscene_data.c
++++ b/src/st/no3/cutscene_data.c
+@@ -5,29 +5,29 @@
+ #if TARGET == TARGET_PSP
+ 
+ u8 cutscene_data_it[] = {
+-#include <gen/cutscene_data_it.h>
++#include "gen/cutscene_data_it.h"
+ };
+ 
+ u8 cutscene_data_sp[] = {
+-#include <gen/cutscene_data_sp.h>
++#include "gen/cutscene_data_sp.h"
+ };
+ 
+ u8 cutscene_data_fr[] = {
+-#include <gen/cutscene_data_fr.h>
++#include "gen/cutscene_data_fr.h"
+ };
+ 
+ u8 cutscene_data_ge[] = {
+-#include <gen/cutscene_data_ge.h>
++#include "gen/cutscene_data_ge.h"
+ };
+ 
+ u8 cutscene_data_en[] = {
+-#include <gen/cutscene_data_en.h>
++#include "gen/cutscene_data_en.h"
+ };
+ 
+ #else
+ u8 cutscene_data[] = {
+-#include <gen/cutscene_data.h>
+-#include <gen/cutscene_events.h>
++#include "gen/cutscene_data.h"
++#include "gen/cutscene_events.h"
+ };
+ 
+ #endif
+diff --git a/src/st/no3/graphics_banks.c b/src/st/no3/graphics_banks.c
+index b03861e..c6ad357 100644
+--- a/src/st/no3/graphics_banks.c
++++ b/src/st/no3/graphics_banks.c
+@@ -1,4 +1,4 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ #include "no3.h"
+ 
+-#include <gen/graphics_banks.h>
++#include "gen/graphics_banks.h"
+diff --git a/src/st/no3/header.c b/src/st/no3/header.c
+index 0b48e9e..cffd851 100644
+--- a/src/st/no3/header.c
++++ b/src/st/no3/header.c
+@@ -31,3 +31,22 @@ AbbreviatedOverlay g_Overlay = {
+     .gfxBanks = MOD_GFX_BANKS,
+     .UpdateStageEntities = UpdateStageEntities,
+ };
++
++#if defined(SOTN3DS) && defined(MOD_SATURN_CASTLE)
++void ModGfxBanksNativeInit(void) {
++    int i;
++    for (i = 0; i < 20; i++) {
++        g_ModGfxBanksNative[i] = gfxBanks[i];
++    }
++    g_ModGfxBanksNative[8] = g_ModSconceBank;
++    // Writable copies of the mod's (MOD_RO) sprite/clut tables: player
++    // inits write their sprite banks into the table at runtime.
++    for (i = 0; i < 24; i++) {
++        g_ModSpriteBanksNative[i] =
++            (SpriteParts*)g_ModSpriteBanks[i];
++    }
++    for (i = 0; i < 1; i++) {
++        g_ModClutsNative[i] = g_ModCluts[i];
++    }
++}
++#endif
+diff --git a/src/st/no3/layers.c b/src/st/no3/layers.c
+index 843fdd8..ed29aba 100644
+--- a/src/st/no3/layers.c
++++ b/src/st/no3/layers.c
+@@ -1,4 +1,4 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ #include "no3.h"
+ 
+-#include <gen/layers.h>
++#include "gen/layers.h"
+diff --git a/src/st/no3/palette_def.c b/src/st/no3/palette_def.c
+index 986eb9d..4a16a26 100644
+--- a/src/st/no3/palette_def.c
++++ b/src/st/no3/palette_def.c
+@@ -1,4 +1,4 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ #include "no3.h"
+ 
+-#include <gen/palette_def.h>
++#include "gen/palette_def.h"
+diff --git a/src/st/no3/sprite_banks.c b/src/st/no3/sprite_banks.c
+index 59a5ae4..4c8f1bb 100644
+--- a/src/st/no3/sprite_banks.c
++++ b/src/st/no3/sprite_banks.c
+@@ -1,4 +1,4 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ #include "no3.h"
+ 
+-#include <gen/sprite_banks.h>
++#include "gen/sprite_banks.h"
+diff --git a/src/st/no3/stage_data.c b/src/st/no3/stage_data.c
+index e4b3569..5ccdd02 100644
+--- a/src/st/no3/stage_data.c
++++ b/src/st/no3/stage_data.c
+@@ -2,143 +2,143 @@
+ #include <stage.h>
+ 
+ u8 stage_title_no3_jp[] = {
+-#include <gen/stage_title_no3_jp.h>
++#include "gen/stage_title_no3_jp.h"
+ };
+ u8 stage_placeholder_no3[] = {
+-#include <gen/stage_placeholder_no3.h>
++#include "gen/stage_placeholder_no3.h"
+ };
+ u8 e_skyswirl_g0[] = {
+-#include <gen/e_skyswirl_g0.h>
++#include "gen/e_skyswirl_g0.h"
+ };
+ u8 e_skyswirl_g1[] = {
+-#include <gen/e_skyswirl_g1.h>
++#include "gen/e_skyswirl_g1.h"
+ };
+ u8 e_merman_g0[] = {
+-#include <gen/e_merman_g0.h>
++#include "gen/e_merman_g0.h"
+ };
+ u8 e_merman_g1[] = {
+-#include <gen/e_merman_g1.h>
++#include "gen/e_merman_g1.h"
+ };
+ u8 e_merman_g2[] = {
+-#include <gen/e_merman_g2.h>
++#include "gen/e_merman_g2.h"
+ };
+ u8 e_merman_g3[] = {
+-#include <gen/e_merman_g3.h>
++#include "gen/e_merman_g3.h"
+ };
+ u8 e_slinger_g[] = {
+-#include <gen/e_slinger_g.h>
++#include "gen/e_slinger_g.h"
+ };
+ u8 e_ghost_bat_g[] = {
+-#include <gen/e_ghost_bat_g.h>
++#include "gen/e_ghost_bat_g.h"
+ };
+ u8 e_warg_rider_g0[] = {
+-#include <gen/e_warg_rider_g0.h>
++#include "gen/e_warg_rider_g0.h"
+ };
+ u8 e_warg_rider_g1[] = {
+-#include <gen/e_warg_rider_g1.h>
++#include "gen/e_warg_rider_g1.h"
+ };
+ u8 e_warg_rider_g2[] = {
+-#include <gen/e_warg_rider_g2.h>
++#include "gen/e_warg_rider_g2.h"
+ };
+ u8 e_warg_rider_g3[] = {
+-#include <gen/e_warg_rider_g3.h>
++#include "gen/e_warg_rider_g3.h"
+ };
+ u8 e_warg_rider_g4[] = {
+-#include <gen/e_warg_rider_g4.h>
++#include "gen/e_warg_rider_g4.h"
+ };
+ u8 e_zombie_g[] = {
+-#include <gen/e_zombie_g.h>
++#include "gen/e_zombie_g.h"
+ };
+ u8 cutscene_alucard[] = {
+-#include <gen/cutscene_alucard.h>
++#include "gen/cutscene_alucard.h"
+ };
+ u8 cutscene_death[] = {
+-#include <gen/cutscene_death.h>
++#include "gen/cutscene_death.h"
+ };
+ u8 e_death_g0[] = {
+-#include <gen/e_death_g0.h>
++#include "gen/e_death_g0.h"
+ };
+ u8 e_death_g1[] = {
+-#include <gen/e_death_g1.h>
++#include "gen/e_death_g1.h"
+ };
+ u8 e_death_g2[] = {
+-#include <gen/e_death_g2.h>
++#include "gen/e_death_g2.h"
+ };
+ u8 e_explosion_g[] = {
+-#include <gen/e_explosion_g.h>
++#include "gen/e_explosion_g.h"
+ };
+ u16 e_skyswirl_p[] = {
+-#include <gen/e_skyswirl_p.h>
++#include "gen/e_skyswirl_p.h"
+ };
+ u16 e_merman_p[] = {
+-#include <gen/e_merman_p.h>
++#include "gen/e_merman_p.h"
+ };
+ u16 D_80197918[] = {
+-#include <gen/D_80197918.h>
++#include "gen/D_80197918.h"
+ };
+ u16 D_80197958[] = {
+-#include <gen/D_80197958.h>
++#include "gen/D_80197958.h"
+ };
+ u16 D_80197998[] = {
+-#include <gen/D_80197998.h>
++#include "gen/D_80197998.h"
+ };
+ u16 D_801979D8[] = {
+-#include <gen/D_801979D8.h>
++#include "gen/D_801979D8.h"
+ };
+ u16 D_80197A18[] = {
+-#include <gen/D_80197A18.h>
++#include "gen/D_80197A18.h"
+ };
+ u16 D_80197A58[] = {
+-#include <gen/D_80197A58.h>
++#include "gen/D_80197A58.h"
+ };
+ u16 D_80197A98[] = {
+-#include <gen/D_80197A98.h>
++#include "gen/D_80197A98.h"
+ };
+ u16 D_80197AD8[] = {
+-#include <gen/D_80197AD8.h>
++#include "gen/D_80197AD8.h"
+ };
+ u16 D_80197B18[] = {
+-#include <gen/D_80197B18.h>
++#include "gen/D_80197B18.h"
+ };
+ u16 D_80197B58[] = {
+-#include <gen/D_80197B58.h>
++#include "gen/D_80197B58.h"
+ };
+ u16 D_80197B98[] = {
+-#include <gen/D_80197B98.h>
++#include "gen/D_80197B98.h"
+ };
+ u16 D_80197BD8[] = {
+-#include <gen/D_80197BD8.h>
++#include "gen/D_80197BD8.h"
+ };
+ u16 D_80197C18[] = {
+-#include <gen/D_80197C18.h>
++#include "gen/D_80197C18.h"
+ };
+ u16 D_80197C58[] = {
+-#include <gen/D_80197C58.h>
++#include "gen/D_80197C58.h"
+ };
+ u16 D_80197C98[] = {
+-#include <gen/D_80197C98.h>
++#include "gen/D_80197C98.h"
+ };
+ u16 e_slinger_p[] = {
+-#include <gen/e_slinger_p.h>
++#include "gen/e_slinger_p.h"
+ };
+ u16 e_ghost_bat_p[] = {
+-#include <gen/e_ghost_bat_p.h>
++#include "gen/e_ghost_bat_p.h"
+ };
+ u16 e_warg_rider_p[] = {
+-#include <gen/e_warg_rider_p.h>
++#include "gen/e_warg_rider_p.h"
+ };
+ u16 e_zombie_p[] = {
+-#include <gen/e_zombie_p.h>
++#include "gen/e_zombie_p.h"
+ };
+ u16 D_80198118[] = {
+-#include <gen/D_80198118.h>
++#include "gen/D_80198118.h"
+ };
+ u16 D_80198318[] = {
+-#include <gen/D_80198318.h>
++#include "gen/D_80198318.h"
+ };
+ u16 e_death_p[] = {
+-#include <gen/e_death_p.h>
++#include "gen/e_death_p.h"
+ };
+ u16 e_explosion_p[] = {
+-#include <gen/e_explosion_p.h>
++#include "gen/e_explosion_p.h"
+ };
+diff --git a/src/st/no3/tilemaps.c b/src/st/no3/tilemaps.c
+index 45b9fdd..e22cd63 100644
+--- a/src/st/no3/tilemaps.c
++++ b/src/st/no3/tilemaps.c
+@@ -1,49 +1,49 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ #include <stage.h>
+ 
+-#include <gen/no3_tilemap_0.h>
+-#include <gen/no3_tilemap_1.h>
+-#include <gen/no3_tilemap_2.h>
+-#include <gen/no3_tilemap_3.h>
+-#include <gen/no3_tilemap_4.h>
+-#include <gen/no3_tilemap_5.h>
+-#include <gen/no3_tilemap_6.h>
+-#include <gen/no3_tilemap_7.h>
+-#include <gen/no3_tilemap_8.h>
+-#include <gen/no3_tilemap_9.h>
+-#include <gen/no3_tilemap_10.h>
+-#include <gen/no3_tilemap_11.h>
+-#include <gen/no3_tilemap_12.h>
+-#include <gen/no3_tilemap_13.h>
+-#include <gen/no3_tilemap_14.h>
+-#include <gen/no3_tilemap_15.h>
+-#include <gen/no3_tilemap_16.h>
+-#include <gen/no3_tilemap_17.h>
+-#include <gen/no3_tilemap_18.h>
+-#include <gen/no3_tilemap_19.h>
+-#include <gen/no3_tilemap_20.h>
+-#include <gen/no3_tilemap_21.h>
+-#include <gen/no3_tilemap_22.h>
+-#include <gen/no3_tilemap_23.h>
+-#include <gen/no3_tilemap_24.h>
+-#include <gen/no3_tilemap_25.h>
+-#include <gen/no3_tilemap_26.h>
+-#include <gen/no3_tilemap_27.h>
+-#include <gen/no3_tilemap_28.h>
+-#include <gen/no3_tilemap_29.h>
+-#include <gen/no3_tilemap_30.h>
+-#include <gen/no3_tilemap_31.h>
+-#include <gen/no3_tilemap_32.h>
+-#include <gen/no3_tilemap_33.h>
+-#include <gen/no3_tilemap_34.h>
+-#include <gen/no3_tilemap_35.h>
+-#include <gen/no3_tilemap_36.h>
+-#include <gen/no3_tilemap_37.h>
+-#include <gen/no3_tilemap_38.h>
+-#include <gen/no3_tilemap_39.h>
+-#include <gen/no3_tilemap_40.h>
+-#include <gen/no3_tilemap_41.h>
+-#include <gen/no3_tilemap_42.h>
+-#include <gen/no3_tiledef_load.h>
+-#include <gen/no3_tiledef_save.h>
+-#include <gen/no3_tiledef_no3.h>
++#include "gen/no3_tilemap_0.h"
++#include "gen/no3_tilemap_1.h"
++#include "gen/no3_tilemap_2.h"
++#include "gen/no3_tilemap_3.h"
++#include "gen/no3_tilemap_4.h"
++#include "gen/no3_tilemap_5.h"
++#include "gen/no3_tilemap_6.h"
++#include "gen/no3_tilemap_7.h"
++#include "gen/no3_tilemap_8.h"
++#include "gen/no3_tilemap_9.h"
++#include "gen/no3_tilemap_10.h"
++#include "gen/no3_tilemap_11.h"
++#include "gen/no3_tilemap_12.h"
++#include "gen/no3_tilemap_13.h"
++#include "gen/no3_tilemap_14.h"
++#include "gen/no3_tilemap_15.h"
++#include "gen/no3_tilemap_16.h"
++#include "gen/no3_tilemap_17.h"
++#include "gen/no3_tilemap_18.h"
++#include "gen/no3_tilemap_19.h"
++#include "gen/no3_tilemap_20.h"
++#include "gen/no3_tilemap_21.h"
++#include "gen/no3_tilemap_22.h"
++#include "gen/no3_tilemap_23.h"
++#include "gen/no3_tilemap_24.h"
++#include "gen/no3_tilemap_25.h"
++#include "gen/no3_tilemap_26.h"
++#include "gen/no3_tilemap_27.h"
++#include "gen/no3_tilemap_28.h"
++#include "gen/no3_tilemap_29.h"
++#include "gen/no3_tilemap_30.h"
++#include "gen/no3_tilemap_31.h"
++#include "gen/no3_tilemap_32.h"
++#include "gen/no3_tilemap_33.h"
++#include "gen/no3_tilemap_34.h"
++#include "gen/no3_tilemap_35.h"
++#include "gen/no3_tilemap_36.h"
++#include "gen/no3_tilemap_37.h"
++#include "gen/no3_tilemap_38.h"
++#include "gen/no3_tilemap_39.h"
++#include "gen/no3_tilemap_40.h"
++#include "gen/no3_tilemap_41.h"
++#include "gen/no3_tilemap_42.h"
++#include "gen/no3_tiledef_load.h"
++#include "gen/no3_tiledef_save.h"
++#include "gen/no3_tiledef_no3.h"
+diff --git a/src/st/no4/d_water_data.c b/src/st/no4/d_water_data.c
+new file mode 100644
+index 0000000..46cdf7d
+--- /dev/null
++++ b/src/st/no4/d_water_data.c
+@@ -0,0 +1,7 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++// NO4 (Underground Caverns) uses the shared water-effect code in
++// src/dra/4DA70.c, which reads g_WaterXTbl / g_WaterSounds. The decomp only
++// extracted those tables for NO3; the physics tables are generic, so NO4
++// shares them. Compiled as part of the NO4 unit, so the symbols get the NO4_
++// prefix like the rest of the stage.
++#include "../no3/d_water_data.c"
+diff --git a/src/st/no4/header.c b/src/st/no4/header.c
+index 8bbfbe2..41e9e4b 100644
+--- a/src/st/no4/header.c
++++ b/src/st/no4/header.c
+@@ -15,6 +15,11 @@ extern RoomHeader g_ModRooms[];
+ extern RoomDef g_ModRoomsLayers[];
+ #endif
+ 
++
++#if defined(MOD_ULTIMATE) && defined(SOTN3DS)
++extern const RoomDef g_ModRoomsLayersNative[];
++#endif
++
+ AbbreviatedOverlay g_Overlay = {
+     .Update = Update,
+     .HitDetection = HitDetection,
+@@ -29,7 +34,11 @@ AbbreviatedOverlay g_Overlay = {
+     .cluts = cluts,
+     .objLayoutHorizontal = entityLayoutHorizontal,
+ #if defined(MOD_ULTIMATE)
++#if defined(SOTN3DS)
++    .tileLayers = g_ModRoomsLayersNative,
++#else
+     .tileLayers = g_ModRoomsLayers,
++#endif
+ #else
+     .tileLayers = rooms_layers,
+ #endif
+@@ -37,7 +46,59 @@ AbbreviatedOverlay g_Overlay = {
+     .UpdateStageEntities = UpdateStageEntities,
+ };
+ 
++
++
+ #include <gen/sprite_banks.h>
+ #include <gen/palette_def.h>
+ #include <gen/layers.h>
+ #include <gen/graphics_banks.h>
++
++#if defined(MOD_ULTIMATE) && defined(SOTN3DS)
++// Native copy of the mod's room-def table. The generated table
++// (src/st/STAGE/mod_rooms.h, gen_prs_links.py) references
++// layer_empty/layers[] as PS1 byte offsets before rooms_layers, which
++// LTO/--gc-sections do not preserve; resolve them to real pointers here
++// (header.c is the translation unit that owns layers[]).
++static const LayerDef s_ModLoadLayer = { (u16*)no4_tilemap_57, no4_tiledef_load, {36, 34, 36, 34, 0x40}, 0x87, 0x0203 };
++const RoomDef g_ModRoomsLayersNative[] = {
++    { &layers[0], &layers[1] },
++    { &layers[2], &layers[3] },
++    { &layers[4], &layers[5] },
++    { &layers[6], &layers[7] },
++    { &layers[8], &layer_empty },
++    { &layers[9], &layers[10] },
++    { &layers[11], &layers[12] },
++    { &layers[13], &layers[14] },
++    { &layers[15], &layer_empty },
++    { &layers[16], &layer_empty },
++    { &layers[17], &layers[18] },
++    { &layers[19], &layer_empty },
++    { &layers[20], &layers[21] },
++    { &layers[22], &layers[23] },
++    { &layers[24], &layers[25] },
++    { &layers[26], &layers[27] },
++    { &layers[28], &layers[29] },
++    { &layers[30], &layers[31] },
++    { &layers[32], &layers[33] },
++    { &layers[34], &layers[35] },
++    { &layers[36], &layers[37] },
++    { &layers[38], &layers[39] },
++    { &layers[40], &layers[41] },
++    { &layers[42], &layers[43] },
++    { &layers[44], &layers[45] },
++    { &layers[46], &layers[47] },
++    { &layers[48], &layers[49] },
++    { &layers[50], &layers[51] },
++    { &layers[52], &layers[53] },
++    { &layers[54], &layers[55] },
++    { &layers[56], &layer_empty },
++    { &layers[57], &layer_empty },
++    { &layers[58], &layer_empty },
++    { &layers[59], &layer_empty },
++    { &layers[60], &layer_empty },
++    { &layers[61], &layer_empty },
++    { &layers[62], &layer_empty },
++    { &layers[63], &layer_empty },
++    { &s_ModLoadLayer, &layer_empty },
++};
++#endif
+diff --git a/src/st/np3/header.c b/src/st/np3/header.c
+index fd2cda1..dfb5858 100644
+--- a/src/st/np3/header.c
++++ b/src/st/np3/header.c
+@@ -17,6 +17,27 @@ extern RoomDef g_ModRoomsLayers[];
+ extern s16** g_ModSpriteBanks[];
+ extern u_long* g_ModCluts[];
+ extern u_long** g_ModGfxBanks[];
++extern u_long* g_ModSconceBank[];
++#if defined(SOTN3DS)
++// Native targets (3DS) do not map the PS1 overlay at 0x8018xxxx, so the
++// mod's g_ModGfxBanks (raw retail PS1 pointers) cannot be dereferenced.
++// The retail native gfxBanks[] (gen/graphics_banks.h) has the same 20
++// entries in the same order; only slot 8 differs (the shaft sconce). The
++// mod's sprite/clut tables are native but MOD_RO (.rodata), and player
++// inits write their sprite banks into the table at runtime. Filled at
++// module start (ModGfxBanksNativeInit) before the overlay copy.
++u_long** g_ModGfxBanksNative[20];
++s16** g_ModSpriteBanksNative[24];
++u_long* g_ModClutsNative[1];
++void ModGfxBanksNativeInit(void);
++#define MOD_GFX_BANKS g_ModGfxBanksNative
++#define MOD_SPRITE_BANKS g_ModSpriteBanksNative
++#define MOD_CLUTS g_ModClutsNative
++#else
++#define MOD_GFX_BANKS g_ModGfxBanks
++#define MOD_SPRITE_BANKS g_ModSpriteBanks
++#define MOD_CLUTS g_ModCluts
++#endif
+ #endif
+ 
+ AbbreviatedOverlay g_Overlay = {
+@@ -30,8 +51,13 @@ AbbreviatedOverlay g_Overlay = {
+     .rooms = rooms,
+ #endif
+ #if defined(MOD_ULTIMATE)
++#if defined(SOTN3DS)
++    .spriteBanks = MOD_SPRITE_BANKS,
++    .cluts = MOD_CLUTS,
++#else
+     .spriteBanks = g_ModSpriteBanks,
+     .cluts = g_ModCluts,
++#endif
+ #else
+     .spriteBanks = spriteBanks,
+     .cluts = cluts,
+@@ -43,7 +69,11 @@ AbbreviatedOverlay g_Overlay = {
+     .tileLayers = rooms_layers,
+ #endif
+ #if defined(MOD_ULTIMATE)
++#if defined(SOTN3DS)
++    .gfxBanks = MOD_GFX_BANKS,
++#else
+     .gfxBanks = g_ModGfxBanks,
++#endif
+ #else
+     .gfxBanks = gfxBanks,
+ #endif
+@@ -54,3 +84,21 @@ AbbreviatedOverlay g_Overlay = {
+ #include <gen/palette_def.h>
+ #include <gen/layers.h>
+ #include <gen/graphics_banks.h>
++
++#if defined(MOD_ULTIMATE) && defined(SOTN3DS)
++#include "mod_sconce.h"
++
++void ModGfxBanksNativeInit(void) {
++    int i;
++    for (i = 0; i < 20; i++) {
++        g_ModGfxBanksNative[i] = gfxBanks[i];
++    }
++    g_ModGfxBanksNative[8] = g_ModSconceBank;
++    for (i = 0; i < 24; i++) {
++        g_ModSpriteBanksNative[i] = (s16**)g_ModSpriteBanks[i];
++    }
++    for (i = 0; i < 1; i++) {
++        g_ModClutsNative[i] = g_ModCluts[i];
++    }
++}
++#endif
+diff --git a/src/st/np3/stage_data.c b/src/st/np3/stage_data.c
+index 26c4bdd..2b49baa 100644
+--- a/src/st/np3/stage_data.c
++++ b/src/st/np3/stage_data.c
+@@ -2,195 +2,195 @@
+ #include <stage.h>
+ 
+ u8 stage_title_np3_jp[] = {
+-#include <gen/stage_title_np3_jp.h>
++#include "gen/stage_title_np3_jp.h"
+ };
+ u8 stage_placeholder_np3[] = {
+-#include <gen/stage_placeholder_np3.h>
++#include "gen/stage_placeholder_np3.h"
+ };
+ u8 e_skyswirl_g0[] = {
+-#include <gen/e_skyswirl_g0.h>
++#include "gen/e_skyswirl_g0.h"
+ };
+ u8 e_skyswirl_g1[] = {
+-#include <gen/e_skyswirl_g1.h>
++#include "gen/e_skyswirl_g1.h"
+ };
+ u8 e_merman_g0[] = {
+-#include <gen/e_merman_g0.h>
++#include "gen/e_merman_g0.h"
+ };
+ u8 e_merman_g1[] = {
+-#include <gen/e_merman_g1.h>
++#include "gen/e_merman_g1.h"
+ };
+ u8 e_merman_g2[] = {
+-#include <gen/e_merman_g2.h>
++#include "gen/e_merman_g2.h"
+ };
+ u8 e_merman_g3[] = {
+-#include <gen/e_merman_g3.h>
++#include "gen/e_merman_g3.h"
+ };
+ u8 e_slinger_g[] = {
+-#include <gen/e_slinger_g.h>
++#include "gen/e_slinger_g.h"
+ };
+ u8 e_ghost_bat_g[] = {
+-#include <gen/e_ghost_bat_g.h>
++#include "gen/e_ghost_bat_g.h"
+ };
+ u8 e_zombie_g[] = {
+-#include <gen/e_zombie_g.h>
++#include "gen/e_zombie_g.h"
+ };
+ u8 e_bloody_zombie_g[] = {
+-#include <gen/e_bloody_zombie_g.h>
++#include "gen/e_bloody_zombie_g.h"
+ };
+ u8 e_owlknight_g0[] = {
+-#include <gen/e_owlknight_g0.h>
++#include "gen/e_owlknight_g0.h"
+ };
+ u8 e_owlknight_g1[] = {
+-#include <gen/e_owlknight_g1.h>
++#include "gen/e_owlknight_g1.h"
+ };
+ u8 e_owlknight_g2[] = {
+-#include <gen/e_owlknight_g2.h>
++#include "gen/e_owlknight_g2.h"
+ };
+ u8 e_explosion_g[] = {
+-#include <gen/e_explosion_g.h>
++#include "gen/e_explosion_g.h"
+ };
+ u8 e_slogra_g0[] = {
+-#include <gen/e_slogra_g0.h>
++#include "gen/e_slogra_g0.h"
+ };
+ u8 e_slogra_g1[] = {
+-#include <gen/e_slogra_g1.h>
++#include "gen/e_slogra_g1.h"
+ };
+ u8 e_slogra_g2[] = {
+-#include <gen/e_slogra_g2.h>
++#include "gen/e_slogra_g2.h"
+ };
+ u8 e_gaibon_g0[] = {
+-#include <gen/e_gaibon_g0.h>
++#include "gen/e_gaibon_g0.h"
+ };
+ u8 e_gaibon_g1[] = {
+-#include <gen/e_gaibon_g1.h>
++#include "gen/e_gaibon_g1.h"
+ };
+ u8 e_gurkha_g[] = {
+-#include <gen/e_gurkha_g.h>
++#include "gen/e_gurkha_g.h"
+ };
+ u16 e_skyswirl_p[] = {
+-#include <gen/e_skyswirl_p.h>
++#include "gen/e_skyswirl_p.h"
+ };
+ u16 e_merman_p[] = {
+-#include <gen/e_merman_p.h>
++#include "gen/e_merman_p.h"
+ };
+ u16 D_80195B54[] = {
+-#include <gen/D_80195B54.h>
++#include "gen/D_80195B54.h"
+ };
+ u16 D_80195B74[] = {
+-#include <gen/D_80195B74.h>
++#include "gen/D_80195B74.h"
+ };
+ u16 D_80195BB4[] = {
+-#include <gen/D_80195BB4.h>
++#include "gen/D_80195BB4.h"
+ };
+ u16 D_80195BF4[] = {
+-#include <gen/D_80195BF4.h>
++#include "gen/D_80195BF4.h"
+ };
+ u16 D_80195C34[] = {
+-#include <gen/D_80195C34.h>
++#include "gen/D_80195C34.h"
+ };
+ u16 D_80195C74[] = {
+-#include <gen/D_80195C74.h>
++#include "gen/D_80195C74.h"
+ };
+ u16 D_80195CB4[] = {
+-#include <gen/D_80195CB4.h>
++#include "gen/D_80195CB4.h"
+ };
+ u16 D_80195CF4[] = {
+-#include <gen/D_80195CF4.h>
++#include "gen/D_80195CF4.h"
+ };
+ u16 D_80195D34[] = {
+-#include <gen/D_80195D34.h>
++#include "gen/D_80195D34.h"
+ };
+ u16 D_80195D74[] = {
+-#include <gen/D_80195D74.h>
++#include "gen/D_80195D74.h"
+ };
+ u16 D_80195DB4[] = {
+-#include <gen/D_80195DB4.h>
++#include "gen/D_80195DB4.h"
+ };
+ u16 D_80195DF4[] = {
+-#include <gen/D_80195DF4.h>
++#include "gen/D_80195DF4.h"
+ };
+ u16 D_80195E34[] = {
+-#include <gen/D_80195E34.h>
++#include "gen/D_80195E34.h"
+ };
+ u16 D_80195E74[] = {
+-#include <gen/D_80195E74.h>
++#include "gen/D_80195E74.h"
+ };
+ u16 D_80195EB4[] = {
+-#include <gen/D_80195EB4.h>
++#include "gen/D_80195EB4.h"
+ };
+ u16 D_80195EF4[] = {
+-#include <gen/D_80195EF4.h>
++#include "gen/D_80195EF4.h"
+ };
+ u16 e_slinger_p[] = {
+-#include <gen/e_slinger_p.h>
++#include "gen/e_slinger_p.h"
+ };
+ u16 e_ghost_bat_p[] = {
+-#include <gen/e_ghost_bat_p.h>
++#include "gen/e_ghost_bat_p.h"
+ };
+ u16 e_zombie_p[] = {
+-#include <gen/e_zombie_p.h>
++#include "gen/e_zombie_p.h"
+ };
+ u16 e_bloody_zombie_p[] = {
+-#include <gen/e_bloody_zombie_p.h>
++#include "gen/e_bloody_zombie_p.h"
+ };
+ u16 e_owlknight_p[] = {
+-#include <gen/e_owlknight_p.h>
++#include "gen/e_owlknight_p.h"
+ };
+ u16 e_explosion_p[] = {
+-#include <gen/e_explosion_p.h>
++#include "gen/e_explosion_p.h"
+ };
+ u16 D_801965B4[] = {
+-#include <gen/D_801965B4.h>
++#include "gen/D_801965B4.h"
+ };
+ u16 e_slogra_p[] = {
+-#include <gen/e_slogra_p.h>
++#include "gen/e_slogra_p.h"
+ };
+ u16 e_gaibon_p[] = {
+-#include <gen/e_gaibon_p.h>
++#include "gen/e_gaibon_p.h"
+ };
+ u16 e_gurkha_p[] = {
+-#include <gen/e_gurkha_p.h>
++#include "gen/e_gurkha_p.h"
+ };
+ 
+-#include <gen/np3_tilemap_0.h>
+-#include <gen/np3_tilemap_1.h>
+-#include <gen/np3_tilemap_2.h>
+-#include <gen/np3_tilemap_3.h>
+-#include <gen/np3_tilemap_4.h>
+-#include <gen/np3_tilemap_5.h>
+-#include <gen/np3_tilemap_6.h>
+-#include <gen/np3_tilemap_7.h>
+-#include <gen/np3_tilemap_8.h>
+-#include <gen/np3_tilemap_9.h>
+-#include <gen/np3_tilemap_10.h>
+-#include <gen/np3_tilemap_11.h>
+-#include <gen/np3_tilemap_12.h>
+-#include <gen/np3_tilemap_13.h>
+-#include <gen/np3_tilemap_14.h>
+-#include <gen/np3_tilemap_15.h>
+-#include <gen/np3_tilemap_16.h>
+-#include <gen/np3_tilemap_17.h>
+-#include <gen/np3_tilemap_18.h>
+-#include <gen/np3_tilemap_19.h>
+-#include <gen/np3_tilemap_20.h>
+-#include <gen/np3_tilemap_21.h>
+-#include <gen/np3_tilemap_22.h>
+-#include <gen/np3_tilemap_23.h>
+-#include <gen/np3_tilemap_24.h>
+-#include <gen/np3_tilemap_25.h>
+-#include <gen/np3_tilemap_26.h>
+-#include <gen/np3_tilemap_27.h>
+-#include <gen/np3_tilemap_28.h>
+-#include <gen/np3_tilemap_29.h>
+-#include <gen/np3_tilemap_30.h>
+-#include <gen/np3_tilemap_31.h>
+-#include <gen/np3_tilemap_32.h>
+-#include <gen/np3_tilemap_33.h>
+-#include <gen/np3_tilemap_34.h>
+-#include <gen/np3_tilemap_35.h>
+-#include <gen/np3_tilemap_36.h>
+-#include <gen/np3_tilemap_37.h>
+-#include <gen/np3_tilemap_38.h>
+-#include <gen/np3_tiledef_load.h>
+-#include <gen/np3_tiledef_save.h>
+-#include <gen/np3_tiledef_np3.h>
++#include "gen/np3_tilemap_0.h"
++#include "gen/np3_tilemap_1.h"
++#include "gen/np3_tilemap_2.h"
++#include "gen/np3_tilemap_3.h"
++#include "gen/np3_tilemap_4.h"
++#include "gen/np3_tilemap_5.h"
++#include "gen/np3_tilemap_6.h"
++#include "gen/np3_tilemap_7.h"
++#include "gen/np3_tilemap_8.h"
++#include "gen/np3_tilemap_9.h"
++#include "gen/np3_tilemap_10.h"
++#include "gen/np3_tilemap_11.h"
++#include "gen/np3_tilemap_12.h"
++#include "gen/np3_tilemap_13.h"
++#include "gen/np3_tilemap_14.h"
++#include "gen/np3_tilemap_15.h"
++#include "gen/np3_tilemap_16.h"
++#include "gen/np3_tilemap_17.h"
++#include "gen/np3_tilemap_18.h"
++#include "gen/np3_tilemap_19.h"
++#include "gen/np3_tilemap_20.h"
++#include "gen/np3_tilemap_21.h"
++#include "gen/np3_tilemap_22.h"
++#include "gen/np3_tilemap_23.h"
++#include "gen/np3_tilemap_24.h"
++#include "gen/np3_tilemap_25.h"
++#include "gen/np3_tilemap_26.h"
++#include "gen/np3_tilemap_27.h"
++#include "gen/np3_tilemap_28.h"
++#include "gen/np3_tilemap_29.h"
++#include "gen/np3_tilemap_30.h"
++#include "gen/np3_tilemap_31.h"
++#include "gen/np3_tilemap_32.h"
++#include "gen/np3_tilemap_33.h"
++#include "gen/np3_tilemap_34.h"
++#include "gen/np3_tilemap_35.h"
++#include "gen/np3_tilemap_36.h"
++#include "gen/np3_tilemap_37.h"
++#include "gen/np3_tilemap_38.h"
++#include "gen/np3_tiledef_load.h"
++#include "gen/np3_tiledef_save.h"
++#include "gen/np3_tiledef_np3.h"
+diff --git a/src/st/popup.h b/src/st/popup.h
+index 37866fa..f56d3d7 100644
+--- a/src/st/popup.h
++++ b/src/st/popup.h
+@@ -22,8 +22,13 @@ void BottomCornerText(u8* str, u8 leftAlign) {
+     chIdx = (u8*)&toPrint;
+ 
+     while (true) {
+-        // Copy values from the incoming arg0 array to the local array, until we
+-        // get a 0xFF followed by a 0
++        // Hard bound: the local buffer is 64 bytes, never walk past it.
++        // (The strings are sotn_str-encoded: 0x00 is the space glyph, the
++        // terminator is 0xFF followed by 0 - do NOT break on ch == 0, that
++        // truncated every multi-word enemy/item popup at its first space.)
++        if (chIdx >= toPrint + 63) {
++            break;
++        }
+         ch = *str++;
+         if (ch == 0xFF) {
+             ch = *str++;
+@@ -68,6 +73,7 @@ void BottomCornerText(u8* str, u8 leftAlign) {
+ #endif
+     }
+ 
++    *chIdx = 0;
+     g_unkGraphicsStruct.BottomCornerTextPrims =
+         g_api.AllocPrimitives(PRIM_SPRT, xPos + 4);
+ 
+diff --git a/src/st/rno0/header.c b/src/st/rno0/header.c
+index 65ab412..441b5af 100644
+--- a/src/st/rno0/header.c
++++ b/src/st/rno0/header.c
+@@ -1,6 +1,12 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ #include "rno0.h"
+ #include "../pfn_entity_update.h"
++// gen/layers.h defines a non-static rooms_layers[]; this stage owns it
++// elsewhere, so keep the include (for layers[]/layer_empty) from
++// defining a second one.
++#define rooms_layers rno0_rooms_layers_unused
++#include <gen/layers.h>
++#undef rooms_layers
+ 
+ // common
+ extern RoomHeader rooms[];
+@@ -16,12 +22,17 @@ void UpdateStageEntities(void);
+ extern RoomHeader g_ModRooms[];
+ extern RoomDef g_ModRoomsLayers[];
+ #define MOD_ROOMS g_ModRooms
+-#define MOD_ROOMS_LAYERS g_ModRoomsLayers
++#define MOD_ROOMS_LAYERS g_ModRoomsLayersNative
+ #else
+ #define MOD_ROOMS rooms
+ #define MOD_ROOMS_LAYERS rooms_layers
+ #endif
+ 
++
++#if defined(MOD_ULTIMATE) && defined(SOTN3DS)
++extern const RoomDef g_ModRoomsLayersNative[];
++#endif
++
+ AbbreviatedOverlay g_Overlay = {
+     .Update = Update,
+     .HitDetection = HitDetection,
+@@ -35,3 +46,48 @@ AbbreviatedOverlay g_Overlay = {
+     .gfxBanks = gfxBanks,
+     .UpdateStageEntities = UpdateStageEntities,
+ };
++
++#if defined(MOD_ULTIMATE) && defined(SOTN3DS)
++// Native copy of the mod's room-def table. The generated table
++// (src/st/STAGE/mod_rooms.h, gen_prs_links.py) references
++// layer_empty/layers[] as PS1 byte offsets before rooms_layers, which
++// LTO/--gc-sections do not preserve; resolve them to real pointers here
++// (header.c is the translation unit that owns layers[]).
++static const LayerDef s_ModLoadLayer = { (u16*)rno0_tilemap_46, rno0_tiledef_rload, {36, 27, 36, 27, 0x40}, 0x89, 0x0203 };
++const RoomDef g_ModRoomsLayersNative[] = {
++    { &layers[0], &layers[1] },
++    { &layers[2], &layers[3] },
++    { &layers[4], &layers[5] },
++    { &layers[6], &layers[7] },
++    { &layers[8], &layers[9] },
++    { &layers[10], &layers[11] },
++    { &layers[12], &layers[13] },
++    { &layers[14], &layers[15] },
++    { &layers[16], &layers[17] },
++    { &layers[18], &layers[19] },
++    { &layers[20], &layers[21] },
++    { &layers[22], &layers[23] },
++    { &layers[24], &layers[25] },
++    { &layers[26], &layer_empty },
++    { &layers[27], &layer_empty },
++    { &layers[28], &layers[29] },
++    { &layers[30], &layers[31] },
++    { &layers[32], &layers[33] },
++    { &layers[34], &layers[35] },
++    { &layers[36], &layers[37] },
++    { &layers[38], &layer_empty },
++    { &layers[39], &layer_empty },
++    { &layers[40], &layer_empty },
++    { &layers[41], &layers[42] },
++    { &layers[43], &layers[44] },
++    { &layers[45], &layer_empty },
++    { &layers[46], &layer_empty },
++    { &layers[47], &layer_empty },
++    { &layers[48], &layer_empty },
++    { &layers[49], &layer_empty },
++    { &layers[50], &layer_empty },
++    { &layers[51], &layer_empty },
++    { &layers[52], &layer_empty },
++    { &s_ModLoadLayer, &layer_empty },
++};
++#endif
+diff --git a/src/st/rno2/e_medusa_head.c b/src/st/rno2/e_medusa_head.c
+index 121bd07..95aada2 100644
+--- a/src/st/rno2/e_medusa_head.c
++++ b/src/st/rno2/e_medusa_head.c
+@@ -1,7 +1,5 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ #include "rno2.h"
+ 
+-#define g_EInitMedusaHeadBlue g_EInitMedusaHeadBlue
+-#define g_EInitMedusaHeadYellow g_EInitMedusaHeadYellow
+ 
+ #include "../e_medusa_head.h"
+diff --git a/src/st/rno3/header.c b/src/st/rno3/header.c
+index b4d8c77..ed76c87 100644
+--- a/src/st/rno3/header.c
++++ b/src/st/rno3/header.c
+@@ -32,3 +32,19 @@ AbbreviatedOverlay g_Overlay = {
+     .gfxBanks = MOD_GFX_BANKS,
+     .UpdateStageEntities = UpdateStageEntities,
+ };
++
++#if defined(MOD_SATURN_CASTLE) && defined(SOTN3DS)
++void ModGfxBanksNativeInit(void) {
++    int i;
++    for (i = 0; i < 20; i++) {
++        g_ModGfxBanksNative[i] = gfxBanks[i];
++    }
++    g_ModGfxBanksNative[8] = g_ModSconceBank;
++    for (i = 0; i < 24; i++) {
++        g_ModSpriteBanksNative[i] = (SpriteParts*)g_ModSpriteBanks[i];
++    }
++    for (i = 0; i < 1; i++) {
++        g_ModClutsNative[i] = g_ModCluts[i];
++    }
++}
++#endif
+diff --git a/src/st/rno4/e_cave_troll.c b/src/st/rno4/e_cave_troll.c
+index c97583f..75b0db4 100644
+--- a/src/st/rno4/e_cave_troll.c
++++ b/src/st/rno4/e_cave_troll.c
+@@ -236,7 +236,10 @@ void func_us_801D5E90(Entity* self) {
+             }
+ 
+         case 1:
+-            if (!AnimateEntity(D_us_8018236C, self, explosion)) {
++            // The 3-argument form does not exist here (u8 AnimateEntity(
++            // frames[], Entity*)); the trailing cast was a decomp leftover
++            // and breaks the build as soon as the prototype is visible.
++            if (!AnimateEntity(D_us_8018236C, self)) {
+                 self->facingLeft ^= 0x1;
+                 self->animCurFrame = 1;
+                 SetSubStep(2);
+@@ -358,7 +361,7 @@ void func_us_801D5E90(Entity* self) {
+             }
+ 
+         case 1:
+-            if (!AnimateEntity(D_us_8018236C, self, explosion)) {
++            if (!AnimateEntity(D_us_8018236C, self)) {
+                 self->facingLeft ^= 0x1;
+                 self->animCurFrame = 1;
+                 SetSubStep(2);
+diff --git a/src/st/rno4/header.c b/src/st/rno4/header.c
+index 52fb2b7..3610fc0 100644
+--- a/src/st/rno4/header.c
++++ b/src/st/rno4/header.c
+@@ -1,5 +1,11 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ #include "rno4.h"
++// gen/layers.h defines a non-static rooms_layers[]; this stage owns it
++// elsewhere, so keep the include (for layers[]/layer_empty) from
++// defining a second one.
++#define rooms_layers rno4_rooms_layers_unused
++#include <gen/layers.h>
++#undef rooms_layers
+ 
+ // common
+ extern RoomHeader rooms[];
+@@ -15,12 +21,17 @@ void UpdateStageEntities(void);
+ extern RoomHeader g_ModRooms[];
+ extern RoomDef g_ModRoomsLayers[];
+ #define MOD_ROOMS g_ModRooms
+-#define MOD_ROOMS_LAYERS g_ModRoomsLayers
++#define MOD_ROOMS_LAYERS g_ModRoomsLayersNative
+ #else
+ #define MOD_ROOMS rooms
+ #define MOD_ROOMS_LAYERS rooms_layers
+ #endif
+ 
++
++#if defined(MOD_ULTIMATE) && defined(SOTN3DS)
++extern const RoomDef g_ModRoomsLayersNative[];
++#endif
++
+ Overlay g_StageOverlay = {
+     .Update = Update,
+     .HitDetection = HitDetection,
+@@ -39,3 +50,53 @@ Overlay g_StageOverlay = {
+     .unk38 = NULL,
+     .StageEndCutScene = NULL,
+ };
++
++#if defined(MOD_ULTIMATE) && defined(SOTN3DS)
++// Native copy of the mod's room-def table. The generated table
++// (src/st/STAGE/mod_rooms.h, gen_prs_links.py) references
++// layer_empty/layers[] as PS1 byte offsets before rooms_layers, which
++// LTO/--gc-sections do not preserve; resolve them to real pointers here
++// (header.c is the translation unit that owns layers[]).
++static const LayerDef s_ModLoadLayer = { (u16*)rno4_tilemap_57, rno4_tiledef_rload, {27, 29, 27, 29, 0x41}, 0x87, 0x0203 };
++const RoomDef g_ModRoomsLayersNative[] = {
++    { &layers[0], &layers[1] },
++    { &layers[2], &layers[3] },
++    { &layers[4], &layers[5] },
++    { &layers[6], &layers[7] },
++    { &layers[8], &layer_empty },
++    { &layers[9], &layers[10] },
++    { &layers[11], &layers[12] },
++    { &layers[13], &layers[14] },
++    { &layers[15], &layer_empty },
++    { &layers[16], &layer_empty },
++    { &layers[17], &layers[18] },
++    { &layers[19], &layer_empty },
++    { &layers[20], &layers[21] },
++    { &layers[22], &layers[23] },
++    { &layers[24], &layers[25] },
++    { &layers[26], &layers[27] },
++    { &layers[28], &layers[29] },
++    { &layers[30], &layers[31] },
++    { &layers[32], &layers[33] },
++    { &layers[34], &layers[35] },
++    { &layers[36], &layers[37] },
++    { &layers[38], &layers[39] },
++    { &layers[40], &layers[41] },
++    { &layers[42], &layers[43] },
++    { &layers[44], &layers[45] },
++    { &layers[46], &layers[47] },
++    { &layers[48], &layers[49] },
++    { &layers[50], &layers[51] },
++    { &layers[52], &layers[53] },
++    { &layers[54], &layers[55] },
++    { &layers[56], &layer_empty },
++    { &layers[57], &layer_empty },
++    { &layers[58], &layer_empty },
++    { &layers[59], &layer_empty },
++    { &layers[60], &layer_empty },
++    { &layers[61], &layer_empty },
++    { &layers[62], &layer_empty },
++    { &layers[63], &layer_empty },
++    { &s_ModLoadLayer, &layer_empty },
++};
++#endif
+diff --git a/src/st/rtop/e_init.c b/src/st/rtop/e_init.c
+index b24d263..69b336d 100644
+--- a/src/st/rtop/e_init.c
++++ b/src/st/rtop/e_init.c
+@@ -91,7 +91,7 @@ EInit g_EInitBreakable = {ANIMSET_OVL(1), 0x00, 0x00, PAL_NONE, ENEMY_BREAKABLE}
+ 
+ #include "../e_init_common.h"
+ 
+-static EInit __unused__ = {ANIMSET_OVL(1), 0x00, 0x00, PAL_NONE, ENEMY_COMMON};
++static EInit unused_einit = {ANIMSET_OVL(1), 0x00, 0x00, PAL_NONE, ENEMY_COMMON};
+ EInit g_EInitRTOPCommon = {ANIMSET_OVL(2), 0x00, 0x00, PAL_NONE, ENEMY_INTERACTABLE};
+ EInit g_EInitTombstone = {ANIMSET_OVL(5), 0x15, 0x4D, PAL_TOMBSTONE, ENEMY_TOMBSTONE};
+ EInit g_EInitYorick = {ANIMSET_OVL(6), 0x01, 0x56, PAL_YORICK, ENEMY_YORICK};
+diff --git a/src/st/rwrp/warp.c b/src/st/rwrp/warp.c
+index 38fe802..4f02657 100644
+--- a/src/st/rwrp/warp.c
++++ b/src/st/rwrp/warp.c
+@@ -106,7 +106,7 @@ void EntityRWarpRoom(Entity* self) {
+     Primitive* prim;
+     s32 primIndex;
+     Entity* entity;
+-    Point16* warpCoords;
++    const Point16* warpCoords;
+     s32 i;
+     s32 angle;
+     s32 temp;
+diff --git a/src/st/sel/cutscene.c b/src/st/sel/cutscene.c
+index 9280fe8..41ccd20 100644
+--- a/src/st/sel/cutscene.c
++++ b/src/st/sel/cutscene.c
+@@ -518,7 +518,7 @@ void EntityCutscene(Entity* self) {
+         rect->w = 2;
+         rect->h = 8;
+         y = g_Dialogue.nextCharY * 12 + 0x180;
+-        MoveImage(rect, g_Dialogue.nextCharX, y);
++        MoveImage(&rect, g_Dialogue.nextCharX, y);
+         g_Dialogue.nextCharX += 2;
+ #endif
+         break;
+diff --git a/src/st/sel/select.c b/src/st/sel/select.c
+index 87ef73b..baaebda 100644
+--- a/src/st/sel/select.c
++++ b/src/st/sel/select.c
+@@ -1,5 +1,9 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ #include "sel.h"
++#include <string.h>
++#if defined(VERSION_PC) || defined(SOTN3DS)
++extern void DestroyAllPrimitives(void);
++#endif
+ 
+ extern u8* ending_sprites[];
+ extern char g_AsciiSet[];
+@@ -1395,6 +1399,13 @@ void Update(void) {
+     s32 temp_s1;
+     s32 var_s4;
+ 
++#if defined(VERSION_PC) || defined(SOTN3DS)
++    // The intro/logo shares the primitive and GPU-usage globals. SEL is
++    // entered without going through DRA's per-frame reset, so start from a
++    // clean slate here as well.
++    memset(&g_GpuUsage, 0, sizeof(g_GpuUsage));
++#endif
++
+ #if defined(MOD_PTBR)
+     if (MOD_PTBR_BLOB[1] == MOD_PTBR_MAGIC) {
+         MOD_PTBR_FRAME(0);
+@@ -1421,6 +1432,13 @@ void Update(void) {
+ #else
+     case Upd_Eng_Init:
+ #endif
++#if defined(VERSION_PC) || defined(SOTN3DS)
++        // The logo/intro stage can leave primitives allocated; the
++        // AllocPrimitives() pool is only 0x400 entries and SEL does not
++        // check for -1. Clear it before the menu allocates its own.
++        memset(&g_GpuUsage, 0, sizeof(g_GpuUsage));
++        DestroyAllPrimitives();
++#endif
+ #if defined(MOD_PTBR)
+         if (ModPtbrLoad(MOD_PTBR_BLOCK_MENU)) {
+             break;
+diff --git a/src/st/sel/utils.c b/src/st/sel/utils.c
+index 3d2acad..650d2a7 100644
+--- a/src/st/sel/utils.c
++++ b/src/st/sel/utils.c
+@@ -226,7 +226,17 @@ void func_801B1FD8(char* str, s32 y) {
+     s32 i;
+     s32 x;
+     u8* chPix;
++#ifdef SOTN3DS
++    char norm[512];
++#endif
+ 
++#ifdef SOTN3DS
++    {
++        extern int Sotn3dsText12Normalize(const char*, char*, int, int);
++        Sotn3dsText12Normalize(str, norm, sizeof(norm), 1);
++        str = norm;
++    }
++#endif
+     y = func_801B1EF4(y);
+     x = 0;
+     while (*str) {
+@@ -268,6 +278,9 @@ void func_801B2108(const char* str, s32 arg1) {
+     s32 i;
+     s32 j;
+     u8* dest_addr;
++#ifdef SOTN3DS
++    char norm[512];
++#endif
+ 
+     var_s4 = 0x90;
+     for (i = 0; i < var_s4 * FontHeight; i++) {
+@@ -279,6 +292,13 @@ void func_801B2108(const char* str, s32 arg1) {
+         var_s6 += 0x20;
+         arg1 &= ~0x200;
+     }
++#ifdef SOTN3DS
++    {
++        extern int Sotn3dsText12Normalize(const char*, char*, int, int);
++        Sotn3dsText12Normalize(str, norm, sizeof(norm), 0);
++        str = norm;
++    }
++#endif
+     arg1 = func_801B1EF4(arg1);
+     while (*str) {
+         var_s2 = 0;
+@@ -423,7 +443,14 @@ void func_801B263C(char* str, s32 id) {
+ 
+ void func_801B2700(s32 tpage, s32 otIdx) {
+     OT_TYPE* ot = g_CurrentBuffer->ot;
+-    DR_MODE* drawMode = &g_CurrentBuffer->drawModes[g_GpuUsage.drawModes];
++    DR_MODE* drawMode;
++
++#if defined(VERSION_PC) || defined(SOTN3DS)
++    if (g_GpuUsage.drawModes >= MAX_DRAW_MODES) {
++        return;
++    }
++#endif
++    drawMode = &g_CurrentBuffer->drawModes[g_GpuUsage.drawModes];
+ 
+     SetDrawMode(drawMode, 0, 0, tpage, &D_80182584);
+     AddPrim(&ot[otIdx], drawMode);
+@@ -433,7 +460,14 @@ void func_801B2700(s32 tpage, s32 otIdx) {
+ void DrawGlyph(s32 x, s32 y, s32 w, s32 h, s32 u, s32 v, s32 clut, s32 tpage,
+                s32 tge, s32 c) {
+     OT_TYPE* ot = g_CurrentBuffer->ot;
+-    SPRT* sprite = &g_CurrentBuffer->sprite[g_GpuUsage.sp];
++    SPRT* sprite;
++
++#if defined(VERSION_PC) || defined(SOTN3DS)
++    if (g_GpuUsage.sp >= MAX_SPRT_COUNT) {
++        return;
++    }
++#endif
++    sprite = &g_CurrentBuffer->sprite[g_GpuUsage.sp];
+     s32 otIdx = 0x20;
+ 
+     SetSemiTrans(sprite, 0);
+diff --git a/src/st/wrp/warp.c b/src/st/wrp/warp.c
+index 9463179..3658229 100644
+--- a/src/st/wrp/warp.c
++++ b/src/st/wrp/warp.c
+@@ -74,8 +74,9 @@ void EntityWarpRoom(Entity* self) {
+     s32 i;
+     Entity* entity;
+     s32 move_room;
+-    s32 moveX, moveY;
+-    Point16* warpCoords;
++    s32 moveX;
++    s32 moveY;
++    const Point16* warpCoords;
+     s32 primIndex;
+ 
+     FntPrint("step %x\n", self->step);
+diff --git a/tools/builds/gen.py b/tools/builds/gen.py
+index ea49d1c..c8dfac9 100644
+--- a/tools/builds/gen.py
++++ b/tools/builds/gen.py
+@@ -25,6 +25,11 @@ dummy_object = bytes()
+ if sotn_progress_report:
+     # https://decomp.wiki/en/tools/decomp-dev
+     extra_cpp_defs += " -DSKIP_ASM=1"
++
++if "NO_MOD_ULTIMATE" in os.environ:
++    # Build the retail/vanilla game from the Ultimate tree. Used to produce
++    # the retail map files the mod generators read before the modded build.
++    extra_cpp_defs += " -DNO_MOD_ULTIMATE"
+     dummy_object = base64.b64decode(
+         "f0VMRgEBAQAAAAAAAAAAAAEACAABAAAAAAAAAAAAAABYAAAAABAAADQAAAAAACgABgAFAAAuc2hz"
+         "dHJ0YWIALnRleHQALmRhdGEALmJzcwAucGRyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+diff --git a/tools/sotn-assets/assets/itemdefs/handler.go b/tools/sotn-assets/assets/itemdefs/handler.go
+index e939869..73f7af9 100644
+--- a/tools/sotn-assets/assets/itemdefs/handler.go
++++ b/tools/sotn-assets/assets/itemdefs/handler.go
+@@ -424,10 +424,15 @@ func validateRange(
+ }
+ 
+ func validatePadding(padding []byte, kind string, index int) error {
++	// SOTN Ultimate intentionally rewrites equipment and accessory records.
++	// The retail compiler left these padding bytes at zero, so the original
++	// check rejected the modded disc. Keep the diagnostic, but do not fail the
++	// extraction: the padding is not read back into the generated tables.
+ 	for offset, value := range padding {
+ 		if value != 0 {
+-			return fmt.Errorf(
+-				"%s %#x has non-zero compiler padding byte %#x at +%#x",
++			fmt.Fprintf(
++				os.Stderr,
++				"warning: %s %#x has non-zero compiler padding byte %#x at +%#x (modded data)\n",
+ 				kind, index, value, offset)
+ 		}
+ 	}
+diff --git a/tools/sotn-assets/build.go b/tools/sotn-assets/build.go
+index 5ed1f06..aede600 100644
+--- a/tools/sotn-assets/build.go
++++ b/tools/sotn-assets/build.go
+@@ -72,7 +72,7 @@ func buildVersions(versions []string) error {
+ func ninjaStampValue(versionStr string) string {
+ 	stamp := versionStr
+ 	// These env vars change gen.py output, so include them in the stamp
+-	for _, key := range []string{"SKIP_CHECK", "SOTN_PROGRESS_REPORT", "FORCE_SYMBOLS"} {
++	for _, key := range []string{"SKIP_CHECK", "SOTN_PROGRESS_REPORT", "FORCE_SYMBOLS", "NO_MOD_ULTIMATE"} {
+ 		if _, ok := os.LookupEnv(key); ok {
+ 			stamp += "," + key
+ 		}

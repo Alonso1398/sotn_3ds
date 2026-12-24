@@ -51,6 +51,29 @@ set(REPO "${UPSTREAM_DIR}")
 include("${CMAKE_CURRENT_SOURCE_DIR}/game_sources.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/weapon_sources.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/stage_dup_syms.cmake")
+
+# v1.6 made the weapon overlay entry points external (each overlay is separate
+# upstream); in the one-binary 3DS build each weapon/hand needs its own names.
+set(WEAPON_DUP_SYMS
+    EntityWeaponAttack
+    EntityWeaponShieldSpell
+    GetWeaponId
+    LoadWeaponPalette
+    func_ptr_80170004 func_ptr_80170008 func_ptr_8017000C
+    func_ptr_80170010 func_ptr_80170014 func_ptr_80170024 func_ptr_80170028
+    WeaponUnused2C WeaponUnused30 WeaponUnused34 WeaponUnused38 WeaponUnused3C
+)
+foreach(src ${GAME_SOURCE_FILES_WEAPONS})
+    get_filename_component(_wname "${src}" NAME_WE)
+    if(_wname MATCHES "^w([01])_([0-9][0-9][0-9])$")
+        string(TOUPPER "W${CMAKE_MATCH_1}_${CMAKE_MATCH_2}" _prefix)
+        set(_defs)
+        foreach(_sym ${WEAPON_DUP_SYMS})
+            list(APPEND _defs "${_sym}=${_prefix}_${_sym}")
+        endforeach()
+        set_property(SOURCE ${src} APPEND PROPERTY COMPILE_DEFINITIONS ${_defs})
+    endif()
+endforeach()
 include("${CMAKE_CURRENT_SOURCE_DIR}/ric_maria_rename.cmake")
 
 set(SOTN3DS_STAGE_SRC_GDN "${UPSTREAM_DIR}/mods/sotn-ultimate/src/garden/gdn")
@@ -99,19 +122,25 @@ set(SOTN3DS_LINKED_STAGES
     RGDN
     RPRS
     RARE
+    RDAI
+    RLIB
 )
 
 set(SOTN3DS_LINKED_BOSSES
     BO1
+    BO3
+    BO5
+    MAR
     RBO0
     RBO3
     RBO4
+    RBO7
 )
 
 add_executable(sotn3ds-game
     source/game_main.c
+    source/game_helpers.c
     source/iso_3ds.c
-    source/gte_compat.c
     source/fg_layer_ram.c
     source/cluts_safe.c
     source/lba_demokey.c
@@ -131,7 +160,7 @@ add_executable(sotn3ds-game
     source/maria_psp_glue.c
     # The Richter/Maria pause menu's drawing (see charmenu_native.c): compiled
     # in because the mod ships it as a PS1 overlay only to save PS1 RAM.
-    "${UPSTREAM_DIR}/mods/sotn-ultimate/src/menu/charmenu.c"
+    "${UPSTREAM_DIR}/mods/sotn-ultimate/src/pause_menu/charmenu.c"
     # Saturn third-hand ("Holder") use/food code: on PS1 it rides in
     # ARC_F2.BIN and is reached through MOD_HOLDER_TBL; 3DS links it directly
     # (patch 0086 avoids dereferencing the PS1 RAM table address).
@@ -242,7 +271,7 @@ endif()
 # module, so compile it without LTO. lba_char_sd.c includes the mod's CD
 # headers through dra.h, so it is in the same boat.
 set_property(SOURCE
-    "${UPSTREAM_DIR}/mods/sotn-ultimate/src/menu/charmenu.c"
+    "${UPSTREAM_DIR}/mods/sotn-ultimate/src/pause_menu/charmenu.c"
     "source/lba_char_sd.c"
     APPEND PROPERTY COMPILE_OPTIONS -fno-lto)
 
@@ -384,12 +413,11 @@ target_include_directories(sotn3ds-game PRIVATE
     "${UPSTREAM_DIR}/include"
     "${UPSTREAM_DIR}/src/dra"
     "${UPSTREAM_DIR}/src/pc"
-    "${UPSTREAM_DIR}/src/pc/3rd"
     "${UPSTREAM_DIR}/src/st"
     "${UPSTREAM_DIR}/src/maria"
     "${UPSTREAM_DIR}/src/weapon"
     # generated mar2_items.h (PSP Maria's drop frames, see maria_psp_glue.c)
-    "${UPSTREAM_DIR}/mods/sotn-ultimate/src/maria_psp"
+    "${UPSTREAM_DIR}/mods/sotn-ultimate/src/characters/maria_psp"
     # the mod's CD glue headers: cd_mod_char_sd.h (ModCharSdLocs, see
     # source/lba_char_sd.c) and cd_mod_files.h (the disc layout it needs)
     "${UPSTREAM_DIR}/mods/sotn-ultimate/src/disc"
@@ -399,7 +427,7 @@ target_include_directories(sotn3ds-game PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/source"
 )
 
-target_compile_definitions(psyz PRIVATE PSYZ_LOG_LEVEL=LOG_LEVEL_W)
+target_compile_definitions(psyz PRIVATE PSYZ_LOG_LEVEL=LOG_LEVEL_W SOTN3DS)
 target_compile_options(psyz PRIVATE -O3 -flto -g0)
 target_include_directories(psyz PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/source")
 if(SOTN3DS_TRACE_PRIMS)
@@ -411,6 +439,7 @@ target_compile_definitions(sotn3ds-game PRIVATE
     _USE_MATH_DEFINES
     PSYZ_LOG_LEVEL=LOG_LEVEL_W
     VERSION_PC
+    PLATFORM_PSYZ
     PERMUTER
     NON_MATCHING
     HARD_LINK
@@ -418,6 +447,7 @@ target_compile_definitions(sotn3ds-game PRIVATE
     __psyz
     SOTN3DS
     SOTN3DS_STATIC_MODULES
+    SOTN_DATA_DIR="disks/us"
 )
 
 target_compile_options(sotn3ds-game PRIVATE

@@ -1,0 +1,18 @@
+--- a/psyz/src/psyz/libapi.c
++++ b/psyz/src/psyz/libapi.c
+@@ -204,6 +204,7 @@
+     return (sjis >> 8) * 188 + trail - 0x40 - (trail >= 0x7F);
+ }
+ 
++#if !defined(SOTN3DS)
+ u_long Krom2RawAdd(unsigned short sjis) {
+     int i, index = 0;
+     if (sjis >= 0x889F && sjis <= 0x9872) {
+@@ -226,6 +227,7 @@
+     // HW returns 0xBFC66000 + sjis * 30, past the end of the ROM font
+     return (u_long)&krom_font[0];
+ }
++#endif
+ 
+ int psyz_get_errno(void) {
+     NOT_IMPLEMENTED;

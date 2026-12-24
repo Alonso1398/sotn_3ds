@@ -165,8 +165,30 @@ must be forward-ported onto PsyZ `35c673ec...`, preserving:
       stage data / PC wrappers that v1.6 now owns (take v1.6), plus a smaller
       set of real 3DS port hooks to merge (SEL text/font, charmenu, saves,
       native PC stubs, map hooks, endings/prologue).
-- [ ] Still to do: resolve the SOTN merge conflicts, update the 3DS CMake/stage
-      lists for v1.6, build the game, and hardware-test.
+- [x] Resolved the SOTN v1.5->v1.6 merge conflicts in a scratch upstream tree
+      and produced the first **working 3DS link** on the migration branch:
+      `sotn3ds-game.3dsx` (12,769,504 bytes, MD5
+      `8f14d5682cfa2ecd11de09e192d12fc9`) and `SOTN3DS.smdh` build with
+      devkitARM + the forward-ported PsyZ backend and the v1.6 LBA header.
+      This is a build/link milestone only; runtime (Azahar/hardware) is not
+      tested yet.
+- [x] Added the v1.6 port compatibility pieces: merged the moved mod paths
+      and new decompiled stages/bosses (RDAI, RLIB, MAR, BO3, BO5, RBO7),
+      added `PLATFORM_PSYZ`/`SOTN_DATA_DIR`/`SOTN3DS` definitions, replaced the
+      old `gte_compat.c` fallback with v1.6 PsyZ's GTE functions, per-weapon
+      symbol renaming for the now-external weapon entry points, static helper
+      definitions (`game_helpers.c`), stage duplicate-symbol updates, and
+      v1.6 `inv_names.py` fixes (escape newlines in the asm strings and give
+      each stage's banner bank a unique global symbol).
+- [x] For the WIP migration branch the 82-file v1.5 SOTN series has been
+      consolidated into `patches/sotn-ultimate/0001-v16-static-port.patch`
+      (88 source files vs v1.6) so bootstrap/parity can be iterated quickly;
+      it should be split back into isolated patches before stable promotion.
+- [ ] Still to do: verify runtime boot on Azahar/hardware, clean-tree asset
+      generation from the v1.6 disc/tools, review stale 3DS feature patches
+      (save/dialog/menu/font hooks not yet semantically retested), restore the
+      `sotn_str` build launcher checks, split the consolidated patch series,
+      and hardware-test.
 
 ## Migration checklist
 
