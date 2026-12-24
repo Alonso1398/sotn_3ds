@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package the 0.0.1-style beta release ZIP for SD-root extraction (no game data)."""
+"""Package the release ZIP for SD-root extraction (no game data)."""
 import hashlib
 import sys
 import zipfile
@@ -11,10 +11,19 @@ README = ROOT / "docs" / "RELEASE_README.txt"
 VERSION = sys.argv[1] if len(sys.argv) > 1 else "0.0.1-beta"
 OUT = DIST / f"SOTN3DS-v{VERSION}.zip"
 
+if not README.is_file():
+    raise SystemExit(f"missing release input: {README}")
+readme_text = README.read_text()
+for key, val in {
+    "{{VERSION}}": VERSION,
+    "{{VERSION_DISPLAY}}": VERSION.replace("-", " "),
+    "{{TAG}}": f"v{VERSION}",
+}.items():
+    readme_text = readme_text.replace(key, val)
+
 entries = [
     (DIST / "SOTN3DS.3dsx", "3ds/SOTN3DS/SOTN3DS.3dsx"),
     (DIST / "SOTN3DS.smdh", "3ds/SOTN3DS/SOTN3DS.smdh"),
-    (README, "README.txt"),
     (ROOT / "LICENSE", "LICENSE"),
     (ROOT / "NOTICE.md", "NOTICE.md"),
 ]
@@ -24,13 +33,17 @@ for src, _ in entries:
 
 DIST.mkdir(parents=True, exist_ok=True)
 with zipfile.ZipFile(OUT, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-    for src, arc in entries:
-        zf.write(src, arc)
+    zf.writestr("3ds/SOTN3DS/SOTN3DS.3dsx", (DIST / "SOTN3DS.3dsx").read_bytes())
+    zf.writestr("3ds/SOTN3DS/SOTN3DS.smdh", (DIST / "SOTN3DS.smdh").read_bytes())
+    zf.writestr("README.txt", readme_text)
+    zf.writestr("LICENSE", (ROOT / "LICENSE").read_bytes())
+    zf.writestr("NOTICE.md", (ROOT / "NOTICE.md").read_bytes())
 
 print(f"zip: {OUT} ({OUT.stat().st_size} bytes)")
 for src, _ in entries:
     d = hashlib.md5(src.read_bytes()).hexdigest()
     print(f"  {d}  {src.relative_to(ROOT)}")
+print(f"  {hashlib.md5(readme_text.encode()).hexdigest()}  docs/RELEASE_README.txt (rendered)")
 for alg in ("md5", "sha256"):
     h = hashlib.new(alg)
     h.update(OUT.read_bytes())

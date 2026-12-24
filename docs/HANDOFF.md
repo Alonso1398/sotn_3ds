@@ -55,6 +55,22 @@ python -m builder.sotn3ds_builder \
     --sd /path/to/sd
 ```
 
+Release automation (maintainers; requires clean tracked tree and `gh` auth):
+
+```sh
+python3 tools/release.py 0.0.2-beta --dry-run   # show steps, change nothing
+python3 tools/release.py 0.0.2-beta             # checks, build, ZIP, hashes,
+                                                # release commit, tag, push, gh release
+```
+
+`tools/release.py` runs `tools/verify_patches.sh` + builder tests, builds with
+`./build_3ds.sh`, packages via `tools/make_release_zip.py`, updates the
+checksums in `docs/RELEASE_NOTES_<base>.md`, commits the notes update, creates
+and pushes `v<version>`, and creates the GitHub release. If the notes file is
+missing it generates one from `docs/RELEASE_NOTES_TEMPLATE.md` and exits so you
+can edit it before re-running. Flags: `--skip-build`, `--skip-checks`,
+`--skip-push`, `--notes PATH`, `--title TEXT`, `--[no-]prerelease`.
+
 SD layout:
 
 ```text

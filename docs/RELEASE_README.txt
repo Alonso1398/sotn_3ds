@@ -1,7 +1,7 @@
 Castlevania: Symphony of the Night — native New 3DS port
 =======================================================
 
-Version: 0.0.1 beta (Homebrew Launcher .3dsx)
+Version: {{VERSION_DISPLAY}} (Homebrew Launcher .3dsx)
 
 This archive contains only the homebrew application. It does NOT contain any
 game data.
