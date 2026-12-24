@@ -83,7 +83,7 @@ reproduce `build/upstream` byte for byte. After editing the tree or a patch:
 
 ```sh
 tools/verify_patches.sh
-# PARITY OK: 81 SOTN / 22 psyz patches reproduce .../build/upstream from v1.5, 5c5173b03005 (4788 source paths)
+# PARITY OK: 82 SOTN / 22 psyz patches reproduce .../build/upstream from v1.5, 5c5173b03005 (4813 source paths)
 ```
 
 The reference is the commit pinned in `upstream.lock`, not a tag hardcoded in

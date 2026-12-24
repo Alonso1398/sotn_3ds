@@ -1,0 +1,19 @@
+diff --git a/src/pc/sim_pc.c b/src/pc/sim_pc.c
+--- a/src/pc/sim_pc.c
++++ b/src/pc/sim_pc.c
+@@ -594,6 +594,15 @@
+                 break;
+ #endif
+             }
++#if defined(MOD_SATURN)
++            {
++                extern void Sotn3dsModMarSfxPrio(s32 maria);
++                Sotn3dsModMarSfxPrio(
++                    g_PlayableCharacter != PLAYER_MARIA ? 0
++                    : MOD_MARIA_PSP()                   ? 2
++                                                        : 1);
++            }
++#endif
+             sim.path = playerFile;
+             sim.kind = 99;
+             break;

@@ -84,3 +84,10 @@ MOD_CHAR_SD CdFile g_LbaSdMarVb = {0x614F, 17, 0x0CEA0, 2, 2, 0xFF, 0};
 // ModCharSdLocs(): the dub's sectors for those four, and unlink them from the
 // stage bank (see the header).
 #include "cd_mod_char_sd.h"
+
+// src/dra/cd.c calls this static helper from cd_mod_files.h when the player
+// overlay loads; the 3DS static build does not compile cd.c, so expose it for
+// src/pc/sim_pc.c. It applies Saturn/PSP Maria sound priorities and puts
+// Seiryuu's loop (0x889) on channels 22/23 for Saturn Maria so her dragon can
+// release it with SFX_UNUSED_79C.
+void Sotn3dsModMarSfxPrio(s32 maria) { ModMarSfxPrio(maria); }

@@ -1,14 +1,31 @@
 # Current state — 2026-11-19 (night)
 
 > **Release prep snapshot (2026-12-23):** 0.0.1 beta candidate is
-> `dist/SOTN3DS.3dsx` (md5 `3af751455893a6c9fa0b4455d30588e2`), with
+> `dist/SOTN3DS.3dsx` (md5 `7d2d86c949925aae6bc1a558dae477e4`), with
 > `dist/sd/3ds/SOTN3DS/SOTN3DS.3dsx` staged alongside. It moves the install to
 > `/3ds/SOTN3DS/SOTN3DS.3dsx`, makes `game.cue` optional (raw single-track
 > `.bin` fallback), defaults to the C3D GPU renderer, rejects Ultimate v1.4 in
-> the builder, and removes stale `saves/`/`logs/` placeholders (real saves are
-> `bu00`/`bu10`). 81 SOTN / 22 psyz patches. CIA remains deferred. Hardware
-> confirmed: `/3ds/SOTN3DS/` bundle layout, optional `game.cue`/raw `game.bin`
-> fallback, and Saturn Maria loaded correctly from an existing save.
+> the builder, removes stale `saves/`/`logs/` placeholders (real saves are
+> `bu00`/`bu10`), and fixes Saturn Maria's Seiryuu dragon loop persisting after
+> the dragon disappears. 82 SOTN / 22 psyz patches. CIA remains deferred.
+> Hardware confirmed (previous candidate `3af75145`): `/3ds/SOTN3DS/` bundle
+> layout, optional `game.cue`/raw `game.bin` fallback, and Saturn Maria loaded
+> correctly from an existing save. Seiryuu sound fix pending hardware test.
+
+### Seiryuu dragon sound fix (2026-12-23)
+
+Saturn Maria's Seiryuu sound (`MAR_SFX_SEIRYU`, 0x889) is meant to be a loop
+on SPU channels 22/23, released by `SFX_UNUSED_79C` (mode
+`SFX_MODE_RELEASE_22_23`) when her dragon finishes. On the 3DS static build
+`src/dra/cd.c` is not compiled, so its `ModMarSfxPrio()` call never ran:
+`g_SfxData[0x889 - SFX_START].mode` stayed at the retail default (channels
+12-19), while `MarSeiryuStop()` released channels 22/23. The loop therefore
+only ended when another SFX happened to reuse/steal its channel pair, which is
+why the sound sometimes stayed after the dragon vanished. Fix: expose
+`ModMarSfxPrio()` from `port/3ds/source/lba_char_sd.c` (the TU that includes
+`cd_mod_files.h`) and call it when the sim player overlay loads
+(`src/pc/sim_pc.c`, patch `0088-pc-sim-mar-sfx-prio.patch`), matching cd.c's
+character selection. This also restores Maria's sound priorities on 3DS.
 
 ## Stable builds
 
