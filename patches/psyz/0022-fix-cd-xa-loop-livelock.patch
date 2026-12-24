@@ -1,7 +1,8 @@
 diff --git a/psyz/src/psyz/libcd.c b/psyz/src/psyz/libcd.c
+index 19796eb..5669d01 100644
 --- a/psyz/src/psyz/libcd.c
 +++ b/psyz/src/psyz/libcd.c
-@@ -546,6 +546,11 @@
+@@ -546,6 +546,11 @@ static struct {
      int hist_l_old, hist_l_older;
      int hist_r_old, hist_r_older;
      int scan_miss; // consecutive sectors that did not match the XA filter
@@ -13,7 +14,7 @@ diff --git a/psyz/src/psyz/libcd.c b/psyz/src/psyz/libcd.c
      // Hermite ring: index [0]=oldest .. [3]=newest per channel
      short rh_l[4], rh_r[4];
      unsigned int phase; // 16.16 fractional position into the input stream
-@@ -646,7 +651,8 @@
+@@ -648,7 +653,8 @@ static int xa_read_and_decode_sector(void) {
              // continuous while the game's own (frame-rate delayed) loop
              // command catches up. One-shot streams (voices, SFX) have no
              // target: stop instead of scanning the rest of the disc.
@@ -23,7 +24,7 @@ diff --git a/psyz/src/psyz/libcd.c b/psyz/src/psyz/libcd.c
                  int tune = xa_load_loop_shift();
                  unsigned int target =
                      (int)xa_loop_sector + tune >= 0
-@@ -656,6 +662,7 @@
+@@ -658,6 +664,7 @@ static int xa_read_and_decode_sector(void) {
                             (long)((int)target - xa_stream_start_sector) *
                                 SECTOR_SIZE;
                  if (off >= 0 && fseek(track_file, off, SEEK_SET) == 0) {
@@ -31,7 +32,7 @@ diff --git a/psyz/src/psyz/libcd.c b/psyz/src/psyz/libcd.c
                      xa_batch_reset();
                      xa_reset_stream();
                      xa.cur_abs_sector = (int)target - 1;
-@@ -681,6 +688,7 @@
+@@ -683,6 +690,7 @@ static int xa_read_and_decode_sector(void) {
              continue;
          }
          xa.scan_miss = 0;
@@ -39,7 +40,7 @@ diff --git a/psyz/src/psyz/libcd.c b/psyz/src/psyz/libcd.c
          const unsigned char* user = &sector[0x18];
          int stereo = (ci & 0x03) == 1;
          int rate18900 = (ci & 0x04) != 0;
-@@ -936,6 +944,7 @@
+@@ -938,6 +946,7 @@ static void psyz_xa_read(void) {
      xa_stream_start_sector = CdPosToInt(&CD_pos);
      Psyz_AudioLock();
      xa_reset_stream();

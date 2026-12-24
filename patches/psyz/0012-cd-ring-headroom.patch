@@ -1,6 +1,8 @@
+diff --git a/psyz/src/psyz/psyz_spu.c b/psyz/src/psyz/psyz_spu.c
+index 38eb22c..4d6896e 100644
 --- a/psyz/src/psyz/psyz_spu.c
 +++ b/psyz/src/psyz/psyz_spu.c
-@@ -28,9 +28,12 @@
+@@ -28,9 +28,12 @@ _Static_assert(
  #endif
  
  #define N_CHANNELS 2                      // stereo interleaved

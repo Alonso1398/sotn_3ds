@@ -11,16 +11,16 @@
 # Primary source tree: the Ultimate mod on top of sotn-decomp.
 # License: AGPL-3.0-or-later.
 repository = "https://github.com/renanbianchi/sotn-ultimate.git"
-commit = "5c5173b03005612b0b0faa242b5074d432d53346"
-version = "v1.5"
-notes = "Ultimate disc layout v1.5; the PC/PsyZ target lives in src/pc and CMakeLists.txt."
+commit = "ff61d7e216b4f6885200b0c3f425ff3b1355b332"
+version = "v1.6"
+notes = "Ultimate disc layout v1.6; v1.6 migration is in progress on branch v1.6 (PsyZ backend forward-ported; SOTN patch series and 3DS build still to rebase)."
 
 [psyz]
 # PlayStation 1 runtime replacement used by the native target.
 # License: MIT (the vendored PSY-Q decomp portions keep their own notices).
 repository = "https://github.com/Xeeynamo/psyz.git"
-commit = "b52003e55c0d1b20719e984dd19bd4d760eeb14a"
-notes = "Commit pinned by sotn-ultimate. The 3DS backend is added by patches/psyz."
+commit = "35c673ecf1c4ba799a812d701918c2c52935475b"
+notes = "Commit pinned by sotn-ultimate v1.6. The 3DS backend patches are forward-ported to this commit."
 
 [sotn_decomp]
 # Read-only reference for upstream diffs and documentation. Not fetched by

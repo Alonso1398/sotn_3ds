@@ -1,6 +1,8 @@
+diff --git a/psyz/src/platform/3ds/3ds_gpu.c b/psyz/src/platform/3ds/3ds_gpu.c
+index b1a6142..00d6bf5 100644
 --- a/psyz/src/platform/3ds/3ds_gpu.c
 +++ b/psyz/src/platform/3ds/3ds_gpu.c
-@@ -123,7 +123,13 @@
+@@ -123,7 +123,13 @@ int Draw_ExequeSync(void) { return g_draw_backend->exeque_sync(); }
  #define PRESENT_W 320
  #define PRESENT_H 240
  
@@ -14,7 +16,7 @@
      static unsigned fps_frames;
      static u64 fps_last;
      static unsigned present_frames;
-@@ -244,6 +250,10 @@
+@@ -244,6 +250,10 @@ unsigned Psyz_VideoGetInternalResolution(void) { return 1; }
  int Psyz_VideoVSync(int mode) {
      if (mode == 0) {
          Sotn3dsPresent();

@@ -1,6 +1,8 @@
+diff --git a/psyz/src/platform/3ds/3ds_module.c b/psyz/src/platform/3ds/3ds_module.c
+index 3098850..ffbf8a3 100644
 --- a/psyz/src/platform/3ds/3ds_module.c
 +++ b/psyz/src/platform/3ds/3ds_module.c
-@@ -90,6 +90,20 @@
+@@ -90,6 +90,20 @@ extern void GDN_ModuleStop(void) __attribute__((weak));
  extern void RPRS_ModuleStop(void) __attribute__((weak));
  extern void RGDN_ModuleStop(void) __attribute__((weak));
  extern void PRS_ModuleStop(void) __attribute__((weak));
@@ -21,7 +23,7 @@
  
  static const struct {
      const char* name;
-@@ -140,6 +154,13 @@
+@@ -140,6 +154,13 @@ static const struct {
      {"lib", LIB_ModuleStart, LIB_ModuleStop},
      {"no1", NO1_ModuleStart, NO1_ModuleStop},
      {"no0", NO0_ModuleStart, NO0_ModuleStop},
@@ -35,22 +37,3 @@
  #include "static_weapon_entries.inc"
  };
  #endif
---- a/psyz/include/libgte.h
-+++ b/psyz/include/libgte.h
-@@ -380,7 +380,7 @@
-  * @param m Pointer to output matrix
-  * @return Pointer to matrix
-  */
--MATRIX* CompMatrix(SVECTOR* rot, VECTOR* trans, MATRIX* m);
-+MATRIX* CompMatrix(MATRIX* m0, MATRIX* m1, MATRIX* m2);
- 
- /**
-  * @brief Set geometry offset
-@@ -2199,6 +2199,7 @@
- #define gte_SetTransVector(r0) SetTransVector(r0)
- #define gte_rtps() Psyz_GteRtps()
- #define gte_stsxy(x) Psyz_GteStsxy((unsigned int*)(x))
-+void gte_stdp(long* p);
- #define gte_stszotz(x) Psyz_GteStszotz((unsigned int*)(x))
- #define gte_stotz(x) Psyz_GteStotz((unsigned int*)(x))
- #define gte_ldv3(x, y, z) Psyz_GteLdv3(x, y, z)

@@ -1,6 +1,8 @@
+diff --git a/psyz/src/platform/3ds/3ds_module.c b/psyz/src/platform/3ds/3ds_module.c
+index ffbf8a3..f0f29ac 100644
 --- a/psyz/src/platform/3ds/3ds_module.c
 +++ b/psyz/src/platform/3ds/3ds_module.c
-@@ -104,6 +104,14 @@
+@@ -104,6 +104,14 @@ extern void TT_005_ModuleStart(void* param) __attribute__((weak));
  extern void TT_005_ModuleStop(void) __attribute__((weak));
  extern void TT_006_ModuleStart(void* param) __attribute__((weak));
  extern void TT_006_ModuleStop(void) __attribute__((weak));
@@ -15,7 +17,7 @@
  
  static const struct {
      const char* name;
-@@ -161,6 +169,10 @@
+@@ -161,6 +169,10 @@ static const struct {
      {"tt_004", TT_004_ModuleStart, TT_004_ModuleStop},
      {"tt_005", TT_005_ModuleStart, TT_005_ModuleStop},
      {"tt_006", TT_006_ModuleStart, TT_006_ModuleStop},

@@ -1,5 +1,5 @@
 diff --git a/psyz/CMakeLists.txt b/psyz/CMakeLists.txt
-index 106f2c5..88f9bfa 100644
+index f218b34..5d2aa97 100644
 --- a/psyz/CMakeLists.txt
 +++ b/psyz/CMakeLists.txt
 @@ -12,7 +12,9 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/module.cmake)
@@ -13,7 +13,7 @@ index 106f2c5..88f9bfa 100644
      set(SDL_SHARED OFF CACHE BOOL "" FORCE)
      set(SDL_STATIC ON CACHE BOOL "" FORCE)
      set(SDL_TEST OFF CACHE BOOL "" FORCE)
-@@ -264,6 +266,18 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+@@ -288,6 +290,19 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "iOS")
          message(FATAL_ERROR "UIKit framework not found for iOS target")
      endif()
      list(APPEND PSYZ_LIBS ${PSYZ_UIKIT_FRAMEWORK})
@@ -27,12 +27,22 @@ index 106f2c5..88f9bfa 100644
 +    list(APPEND PSYZ_SOURCES src/platform/3ds/3ds_audio.c)
 +    list(APPEND PSYZ_SOURCES src/platform/3ds/3ds_log.c)
 +    list(APPEND PSYZ_SOURCES src/platform/3ds/3ds_file.c)
++    list(APPEND PSYZ_SOURCES src/platform/3ds/3ds_os.c)
 +    list(APPEND PSYZ_SOURCES src/psyz/psyz_spu.c)
 +    list(APPEND PSYZ_LIBS ctru)
  elseif(PSP)
      # The pspdev toolchain provides the SDK include/link paths; the GE, the
      # display, the controller and the audio channel are driven directly, so
-@@ -310,7 +324,7 @@ if(PSYZ_IS_IOS)
+@@ -326,7 +341,7 @@ else()
+     endif()
+ endif()
+ 
+-if(NOT PSP AND NOT EMSCRIPTEN AND PSYZ_RENDERER STREQUAL "sdl3_gpu")
++if(NOT PSP AND NOT EMSCRIPTEN AND NOT SOTN3DS AND PSYZ_RENDERER STREQUAL "sdl3_gpu")
+     list(APPEND PSYZ_SOURCES src/platform/sdl3_software.c)
+ endif()
+ 
+@@ -341,7 +356,7 @@ if(PSYZ_IS_IOS)
  endif()
  target_include_directories(psyz PUBLIC ${PSYZ_INC})
  set_property(TARGET psyz PROPERTY PSYZ_EXPORT_TO_MODULES 1)
@@ -462,7 +472,7 @@ index 0000000..2e7d85e
 +}
 diff --git a/psyz/src/platform/3ds/3ds_gpu.c b/psyz/src/platform/3ds/3ds_gpu.c
 new file mode 100644
-index 0000000..0975eed
+index 0000000..cd5c4d2
 --- /dev/null
 +++ b/psyz/src/platform/3ds/3ds_gpu.c
 @@ -0,0 +1,286 @@
@@ -519,8 +529,8 @@ index 0000000..0975eed
 +    if (mode->reversed) {
 +        WARNF("reverse display mode is not supported");
 +    }
-+    if (mode->horizontal_resolution_368) {
-+        g_3ds_disp_w = 368;
++    if (mode->horizontal_resolution_384) {
++        g_3ds_disp_w = 384;
 +    } else {
 +        switch (mode->horizontal_resolution) {
 +        case 0:
@@ -1011,6 +1021,93 @@ index 0000000..eea0f8c
 +#else
 +    (void)module;
 +#endif
++}
+diff --git a/psyz/src/platform/3ds/3ds_os.c b/psyz/src/platform/3ds/3ds_os.c
+new file mode 100644
+index 0000000..fee099f
+--- /dev/null
++++ b/psyz/src/platform/3ds/3ds_os.c
+@@ -0,0 +1,81 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++// Host primitives for PsyZ's emulated PS1 kernel (locks, bells, timers and
++// the interrupt thread) backed by libctru.
++#include "3ds_compat.h"
++#include <psyz/log.h>
++#include <stdint.h>
++#include <stdlib.h>
++#include "../../psyz/os.h"
++
++uint32_t Psyz_OsNowUs(void) {
++    // svcGetSystemTick always counts at SYSCLOCK_ARM11 (268.111856 MHz),
++    // independently of the New 3DS 804 MHz speedup setting.
++    return (uint32_t)(svcGetSystemTick() /
++                      (uint64_t)(SYSCLOCK_ARM11 / 1000000ULL));
++}
++
++uintptr_t Psyz_OsThreadSelf(void) { return (uintptr_t)threadGetCurrent(); }
++
++void* Psyz_OsLockCreate(void) {
++    LightLock* lock = (LightLock*)malloc(sizeof(*lock));
++    if (lock) {
++        LightLock_Init(lock);
++    }
++    return lock;
++}
++
++void Psyz_OsLock(void* lock) { LightLock_Lock((LightLock*)lock); }
++
++void Psyz_OsUnlock(void* lock) { LightLock_Unlock((LightLock*)lock); }
++
++void* Psyz_OsBellCreate(void) {
++    LightEvent* bell = (LightEvent*)malloc(sizeof(*bell));
++    if (bell) {
++        LightEvent_Init(bell, RESET_ONESHOT);
++    }
++    return bell;
++}
++
++void Psyz_OsBellRing(void* bell) { LightEvent_Signal((LightEvent*)bell); }
++
++void Psyz_OsBellWait(void* bell, uint32_t timeout_us) {
++    LightEvent* event = (LightEvent*)bell;
++    if (timeout_us == PSYZ_OS_FOREVER) {
++        LightEvent_Wait(event);
++        return;
++    }
++    s64 ns = (s64)timeout_us * 1000;
++    if (ns <= 0) {
++        ns = 1;
++    }
++    LightEvent_WaitTimeout(event, ns);
++}
++
++typedef struct {
++    void (*fn)(void);
++} OsThreadStartArgs;
++
++static void OsThreadEntry(void* arg) {
++    OsThreadStartArgs args = *(OsThreadStartArgs*)arg;
++    free(arg);
++    args.fn();
++}
++
++int Psyz_OsThreadStart(void (*fn)(void), const char* name) {
++    (void)name;
++    OsThreadStartArgs* args = (OsThreadStartArgs*)malloc(sizeof(*args));
++    if (!args) {
++        return -1;
++    }
++    args->fn = fn;
++    // Run on the system core, above the game thread's priority (0x30) and
++    // the audio thread (0x34): the emulated PS1 timer IRQ thread only wakes
++    // for due callbacks and sleeps otherwise.
++    Thread thread = threadCreate(OsThreadEntry, args, 32 * 1024, 0x2C, 1, true);
++    if (!thread) {
++        free(args);
++        WARNF("cannot start PsyZ thread %s", name ? name : "(unnamed)");
++        return -1;
++    }
++    return 0;
 +}
 diff --git a/psyz/src/platform/3ds/rasterizer.h b/psyz/src/platform/3ds/rasterizer.h
 new file mode 100644
@@ -1746,53 +1843,3 @@ index 0000000..758058d
 +    .push_prim = Software_PushPrim,
 +    .exeque_sync = Software_ExequeSync,
 +};
-diff --git a/psyz/src/psyz/libgpu.c b/psyz/src/psyz/libgpu.c
-index 758b192..b8ee37f 100644
---- a/psyz/src/psyz/libgpu.c
-+++ b/psyz/src/psyz/libgpu.c
-@@ -1,4 +1,8 @@
- #include <psyz.h>
-+#include <stdio.h>
-+#if defined(__3DS__)
-+extern unsigned long long osGetTime(void);
-+#endif
- #include <libgpu.h>
- #include "../../../decomp/src/libgpu/libgpu_private.h"
- #include <psyz/log.h>
-@@ -135,6 +139,9 @@ static void DispatchPackets(u_long* buf, int len) {
- }
- 
- int Psyz_GpuExeque() {
-+#if defined(__3DS__)
-+    unsigned long long prof_start = osGetTime();
-+#endif
-     Draw_ResetBuffer();
-     if (queue_len > 0) {
-         DispatchPackets(queue_buf, queue_len);
-@@ -142,6 +149,26 @@ int Psyz_GpuExeque() {
-     }
-     Draw_ExequeSync();
-     queue_len = 0;
-+#if defined(__3DS__)
-+    {
-+        static unsigned long long prof_last;
-+        static unsigned long long prof_total;
-+        static unsigned prof_frames;
-+        unsigned long long now = osGetTime();
-+        prof_total += now - prof_start;
-+        prof_frames++;
-+        if (prof_last == 0) {
-+            prof_last = now;
-+        } else if (now - prof_last >= 1000) {
-+            double avg = prof_frames ? (double)prof_total / prof_frames : 0.0;
-+            printf("raster=%.2fms/frame calls=%u\n", avg, prof_frames);
-+            fflush(stdout);
-+            prof_last = now;
-+            prof_total = 0;
-+            prof_frames = 0;
-+        }
-+    }
-+#endif
-     return queue_len;
- }
- 

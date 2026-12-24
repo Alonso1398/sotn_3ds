@@ -1,6 +1,8 @@
+diff --git a/psyz/src/platform/3ds/3ds_module.c b/psyz/src/platform/3ds/3ds_module.c
+index f0f29ac..e09c1de 100644
 --- a/psyz/src/platform/3ds/3ds_module.c
 +++ b/psyz/src/platform/3ds/3ds_module.c
-@@ -124,6 +124,9 @@
+@@ -124,6 +124,9 @@ static const struct {
      {"te1", GDN_ModuleStart, GDN_ModuleStop},
      {"rprs", RPRS_ModuleStart, RPRS_ModuleStop},
      {"rgdn", RGDN_ModuleStart, RGDN_ModuleStop},

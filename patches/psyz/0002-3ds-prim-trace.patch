@@ -1,3 +1,5 @@
+diff --git a/psyz/src/platform/3ds/software_rasterizer.c b/psyz/src/platform/3ds/software_rasterizer.c
+index 758058d..7390ed2 100644
 --- a/psyz/src/platform/3ds/software_rasterizer.c
 +++ b/psyz/src/platform/3ds/software_rasterizer.c
 @@ -7,6 +7,7 @@
@@ -8,7 +10,7 @@
  
  typedef struct {
      int x, y;
-@@ -26,6 +27,7 @@
+@@ -26,6 +27,7 @@ typedef struct {
  
  static u16 vram[VRAM_W * VRAM_H];
  static bool dither_enabled;
@@ -16,7 +18,7 @@
  unsigned Psyz_SoftwareFastQuads;
  unsigned Psyz_SoftwareSprites;
  unsigned Psyz_SoftwareTris;
-@@ -394,6 +396,21 @@
+@@ -394,6 +396,21 @@ static void RasterSprite(
      }
  }
  
@@ -38,7 +40,7 @@
  static void Software_Reset(void) {
      cur_tpage = 0;
      draw_offset = (Point){0, 0};
-@@ -410,6 +427,10 @@
+@@ -410,6 +427,10 @@ static void Software_SetTexpageMode(ParamDrawTexpageMode* p) {
  
  static void Software_SetTextureWindow(unsigned int mask_x, unsigned int mask_y,
                                        unsigned int off_x, unsigned int off_y) {
@@ -49,7 +51,7 @@
      mask_x &= 31;
      mask_y &= 31;
      twin_and_x = (u8) ~(mask_x * 8);
-@@ -567,6 +588,8 @@
+@@ -567,6 +588,8 @@ static int Software_PushPrim(u_long* words, int max_len) {
                  color = words[at++];
              }
          }
@@ -58,7 +60,7 @@
          if (count == 4 && RasterAxisQuad(v, textured, raw_texture, semi,
                                           gouraud, tpage, clut)) {
              return at;
-@@ -641,6 +664,7 @@
+@@ -641,6 +664,7 @@ static int Software_PushPrim(u_long* words, int max_len) {
              w = h = 16;
              break;
          }

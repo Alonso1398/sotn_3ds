@@ -1,3 +1,5 @@
+diff --git a/psyz/src/psyz/psyz_spu.c b/psyz/src/psyz/psyz_spu.c
+index 080ba9e..38eb22c 100644
 --- a/psyz/src/psyz/psyz_spu.c
 +++ b/psyz/src/psyz/psyz_spu.c
 @@ -4,6 +4,8 @@
@@ -9,7 +11,7 @@
  #ifdef __3DS__
  // libctru's LightLock is a 32-bit word; declaring the three entry points
  // avoids pulling in <3ds.h>, whose u32/s32 conflict with PsyZ's types.
-@@ -377,8 +379,14 @@
+@@ -381,8 +383,14 @@ static void spu_tick(short* out) {
      // decode+resample, scale volume by ADSR envelope, then mix voices
      short v1_sample = 0, v3_sample = 0;
      for (int v = 0; v < PSYZ_SPU_NUM_VOICES; v++) {
@@ -22,6 +24,6 @@
 +            _spu_keystat &= ~(1 << v);
              continue;
 +        }
-         short s = spu_voice_step(&spu.voice[v], rxx->voice[v].pitch, spu.ram);
-         spu_voice_envelope_step(&spu.voice[v]);
-         if (spu.voice[v].env_state == ADSR_OFF) {
+         if (spu.voice[v].key_off_wait && !--spu.voice[v].key_off_wait) {
+             spu.voice[v].key_off = 1;
+         }

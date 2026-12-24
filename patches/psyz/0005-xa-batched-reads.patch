@@ -1,6 +1,8 @@
+diff --git a/psyz/src/psyz/libcd.c b/psyz/src/psyz/libcd.c
+index c783fb2..b524c9c 100644
 --- a/psyz/src/psyz/libcd.c
 +++ b/psyz/src/psyz/libcd.c
-@@ -392,18 +392,59 @@
+@@ -393,18 +393,46 @@ void Psyz_CdSetReadCB(PsyzCdReadCB cb) { disk_read_cb = cb; }
  #define N_CHANNELS 2
  #define SAMPLE_SIZE sizeof(short)
  #define SECTOR_SIZE 2352
@@ -18,19 +20,6 @@
 +static unsigned char xa_batch[XA_BATCH_SECTORS * SECTOR_SIZE];
 +static size_t xa_batch_pos;
 +static size_t xa_batch_count;
-+
-+// CdlDataEnd is detected on the audio thread but must be delivered to the
-+// game on the main thread: the callback can mutate the CD load state machine.
-+static volatile int cd_data_end_pending = 0;
-+
-+static void cd_deliver_data_end(void) {
-+    if (cd_data_end_pending) {
-+        cd_data_end_pending = 0;
-+        if (CD_cbready) {
-+            CD_cbready(CdlDataEnd, NULL);
-+        }
-+    }
-+}
 +
 +static void xa_batch_reset(void) {
 +    xa_batch_pos = 0;
@@ -61,18 +50,7 @@
  }
  static s16 cd_buf[CD_BUF_FRAMES * N_CHANNELS];
  static size_t cd_buf_pos = 0;   // current read position (in frames)
-@@ -450,8 +491,8 @@
-     }
- end:
-     Psyz_AudioUnlock();
--    if (hit_eof && CD_cbready) {
--        CD_cbready(CdlDataEnd, NULL);
-+    if (hit_eof) {
-+        cd_data_end_pending = 1;
-     }
-     return written;
- }
-@@ -468,6 +509,7 @@
+@@ -481,6 +509,7 @@ static struct {
      int decoded_pos;
      int hist_l_old, hist_l_older;
      int hist_r_old, hist_r_older;
@@ -80,7 +58,7 @@
      // Hermite ring: index [0]=oldest .. [3]=newest per channel
      short rh_l[4], rh_r[4];
      unsigned int phase; // 16.16 fractional position into the input stream
-@@ -479,6 +521,7 @@
+@@ -493,6 +522,7 @@ static void xa_reset_stream(void) {
      xa.decoded_pos = 0;
      xa.hist_l_old = xa.hist_l_older = 0;
      xa.hist_r_old = xa.hist_r_older = 0;
@@ -88,12 +66,15 @@
      memset(xa.rh_l, 0, sizeof(xa.rh_l));
      memset(xa.rh_r, 0, sizeof(xa.rh_r));
      xa.phase = 0;
-@@ -558,8 +601,12 @@
+@@ -572,10 +602,13 @@ static int xa_decode_user_mono_4bit(const unsigned char* user) {
+ 
  static int xa_read_and_decode_sector(void) {
      unsigned char sector[SECTOR_SIZE];
-     while (1) {
+-    int gap = 0;
+-    while (!xa.stream_ended) {
 -        const size_t n = fread(sector, 1, SECTOR_SIZE, track_file);
 -        if (n != SECTOR_SIZE) {
++    while (1) {
 +        if (xa.scan_miss > 512) {
 +            // No matching XA sector for ~1.2 MB: end of stream. Stop scanning
 +            // instead of reading through the rest of the disc image.
@@ -103,14 +84,20 @@
              return 0; // EOF or short read
          }
          xa.cur_abs_sector++;
-@@ -568,11 +615,14 @@
+@@ -583,13 +616,15 @@ static int xa_read_and_decode_sector(void) {
+         const unsigned char channel = sector[0x11];
          const unsigned char submode = sector[0x12];
          const unsigned char ci = sector[0x13];
-         if ((submode & 0x44) != 0x44) {
+-        if ((submode & 0x44) != 0x44 || !xa_sector_matches(file, channel)) {
+-            // data sector or filtered out, skip from XA stream
+-            if (++gap >= XA_MAX_SECTOR_GAP) {
+-                xa.stream_ended = 1;
+-            }
++        if ((submode & 0x44) != 0x44) {
 +            xa.scan_miss++;
-             continue; // data sector, skip from XA stream
-         }
-         if (!xa_sector_matches(file, channel)) {
++            continue; // data sector, skip from XA stream
++        }
++        if (!xa_sector_matches(file, channel)) {
 +            xa.scan_miss++;
              continue;
          }
@@ -118,30 +105,14 @@
          const unsigned char* user = &sector[0x18];
          int stereo = (ci & 0x03) == 1;
          int rate18900 = (ci & 0x04) != 0;
-@@ -675,8 +725,8 @@
-         xa.active = 0;
+@@ -606,10 +641,6 @@ static int xa_read_and_decode_sector(void) {
+         xa.decoded_pos = 0;
+         return 1;
      }
-     Psyz_AudioUnlock();
--    if (hit_eof && CD_cbready) {
--        CD_cbready(CdlDataEnd, NULL);
-+    if (hit_eof) {
-+        cd_data_end_pending = 1;
-     }
-     return written;
- }
-@@ -942,6 +992,7 @@
+-    memset(xa.decoded, 0, sizeof(xa.decoded));
+-    xa.decoded_count = XA_DECODED_MAX_FRAMES / 2;
+-    xa.decoded_pos = 0;
+-    return 1;
  }
  
- int CD_sync(int mode, u_char* result) {
-+    cd_deliver_data_end();
-     if (result) {
-         // Hand back only what the last command produced; the caller sized its
-         // buffer for that command, not for last_result.
-@@ -971,6 +1022,7 @@
-     return CdlDataReady;
- }
- int CD_cw(u_char com, u_char* param, u_char* result, s32 arg3) {
-+    cd_deliver_data_end();
-     int total;
-     int t;
-     int abs_sector;
+ // Pull next 37800 Hz stereo input frame into the Hermite ring buffers.

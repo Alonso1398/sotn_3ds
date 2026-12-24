@@ -1,15 +1,5 @@
-The 3DS module registry.
-
-`static_modules[]` is the port's replacement for the PS1 overlay loader: it maps
-the name the engine asks for ("sel", "nz0", "te1", ...) to a statically linked
-module. Entries are weak so an unlinked stage simply reports "not linked".
-The registry had accreted without patch coverage; this captures the whole file.
-
-(There was briefly a `Psyz_ModuleLinked()` query here, used by a guard that
-refused stage changes to unlinked overlays. That guard was removed on the
-user's request - it blocked walking between areas whose destination overlay is
-not linked. See docs/STAGE_LINKS.md.)
-
+diff --git a/psyz/src/platform/3ds/3ds_module.c b/psyz/src/platform/3ds/3ds_module.c
+index eea0f8c..3098850 100644
 --- a/psyz/src/platform/3ds/3ds_module.c
 +++ b/psyz/src/platform/3ds/3ds_module.c
 @@ -5,26 +5,157 @@

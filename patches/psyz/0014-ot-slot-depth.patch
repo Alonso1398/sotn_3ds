@@ -1,32 +1,9 @@
-Stereo 3D: publish the ordering-table slot of each primitive
-
-The 3DS port needs a per-primitive depth for stereoscopic rendering. SOTN is a
-2D game - the GTE has already projected every vertex, so there is no Z left by
-the time a primitive reaches the rasterizer. What the game does have is a flat
-0x200-entry ordering table (g_CurrentOT): every primitive is linked into a slot
-by its zPriority (tile layers via BgLayer.order, entities via
-entity->zPriority, the pseudo-3D keep/cloud/mist/sword prims at their own
-priorities), and DrawOTag walks the table in order.
-
-So the index of the OT entry being walked IS the primitive's depth. The walk in
-GPU_Enqueue visits the OT entries themselves (they land inside
-[packets, packets + 0x200)) between the primitives chained to each one, which
-is how the slot is tracked; primitives inherit the last slot seen.
-
-The slot is clamped to 0..0x1FF: a walk whose base is not the OT array
-(DrawOTag on a DR_ENV as the font code does, sub-ranges, DrawPrim) must never
-produce a wild depth, because the rasterizer turns it into the vertex z and a
-z outside the clip volume silently culls the primitive.
-
-See docs/STEREO3D_RESEARCH.md.
-
+diff --git a/psyz/src/psyz/libgpu.c b/psyz/src/psyz/libgpu.c
+index 9ac8031..e7c8589 100644
 --- a/psyz/src/psyz/libgpu.c
 +++ b/psyz/src/psyz/libgpu.c
-
---- a/psyz/src/psyz/libgpu.c
-+++ b/psyz/src/psyz/libgpu.c
-@@ -56,7 +56,12 @@
-     return Draw_SetHorizontalGrid(source_width, target_width);
+@@ -60,7 +60,12 @@ static inline int SignExtend11(int v) {
+     return x & 0x400 ? x - 0x800 : x;
  }
  
 +extern unsigned g_Sotn3dsTWords __attribute__((weak));
@@ -38,8 +15,8 @@ See docs/STEREO3D_RESEARCH.md.
      RECT rect;
      unsigned int x, y;
      for (int i = 0; i < len; i++) {
-@@ -149,13 +154,46 @@
-     return queue_len;
+@@ -202,14 +207,47 @@ static void GPU_SyncIfPending(void) {
+     }
  }
  
 +// Depth for the stereo 3D renderer: the ordering table slot a primitive
@@ -53,6 +30,7 @@ See docs/STEREO3D_RESEARCH.md.
  static void GPU_Enqueue(u_long* packets) {
      DR_ENV* env = (DR_ENV*)packets;
 +    u_long* ot_base = packets;
+     gpu_busy = 1;
      if (sizeof(u_long) == 4) {
          // fast path for 32-bit systems
          while (1) {

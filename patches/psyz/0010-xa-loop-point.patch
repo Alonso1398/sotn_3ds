@@ -1,20 +1,22 @@
+diff --git a/psyz/src/psyz/libcd.c b/psyz/src/psyz/libcd.c
+index a9d20df..19796eb 100644
 --- a/psyz/src/psyz/libcd.c
 +++ b/psyz/src/psyz/libcd.c
-@@ -409,6 +409,35 @@
+@@ -410,6 +410,35 @@ static size_t xa_batch_count;
  // Start of the current XA stream, for the auto-rewind safety net.
  static long xa_stream_offset = -1;
  static int xa_stream_start_sector;
 +static int xa_loop_valid;
 +static unsigned int xa_loop_sector;
 +// Loop calibration in sectors (negative = earlier). Hardware listening
-+// against the retail loop point calibrated -256; sdmc:/3ds/sotn/loopshift
++// against the retail loop point calibrated -256; sdmc:/3ds/SOTN3DS/loopshift
 +// (decimal integer) overrides it per install, read once at first loop.
 +static int xa_loop_shift = -256;
 +static int xa_loop_shift_loaded;
 +static int xa_load_loop_shift(void) {
 +    if (!xa_loop_shift_loaded) {
 +        xa_loop_shift_loaded = 1;
-+        FILE* f = fopen("sdmc:/3ds/sotn/loopshift", "r");
++        FILE* f = fopen("sdmc:/3ds/SOTN3DS/loopshift", "r");
 +        if (f) {
 +            fscanf(f, "%d", &xa_loop_shift);
 +            fclose(f);
@@ -34,9 +36,9 @@
 +    Psyz_AudioUnlock();
 +}
  
- // CdlDataEnd is detected on the audio thread but must be delivered to the
- // game on the main thread: the callback can mutate the CD load state machine.
-@@ -449,6 +478,8 @@
+ static void xa_batch_reset(void) {
+     xa_batch_pos = 0;
+@@ -437,6 +466,8 @@ static void close_track_file(void) {
      }
      track_file_track = NULL;
      xa_stream_offset = -1;
@@ -45,7 +47,7 @@
      xa_batch_reset();
  }
  static s16 cd_buf[CD_BUF_FRAMES * N_CHANNELS];
-@@ -606,16 +637,30 @@
+@@ -608,16 +639,30 @@ static int xa_decode_user_mono_4bit(const unsigned char* user) {
  static int xa_read_and_decode_sector(void) {
      unsigned char sector[SECTOR_SIZE];
      while (1) {
@@ -86,7 +88,7 @@
              }
              return 0;
          }
-@@ -900,6 +945,7 @@
+@@ -902,6 +947,7 @@ static void psyz_xa_read(void) {
  static void psyz_stop() {
      need_cdda_rewind = 1;
      Psyz_AudioLock();

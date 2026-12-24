@@ -1,8 +1,9 @@
 # SOTN Ultimate v1.6 migration spike
 
-Status: **investigation complete, migration not started**. Branch `spike/v1.6`
-keeps v1.5/`main` unchanged; the v1.5 pin and patch series still build the
-published 0.0.1-beta.
+Status: **in progress on branch `v1.6`** (branched from the `spike/v1.6`
+investigation). `main` and tag `v0.0.1-beta` remain on the v1.5 pin. The PsyZ
+3DS backend has been forward-ported to the v1.6 PsyZ pin and compiles/links as
+a static library; the SOTN patch series and full 3DS build are still pending.
 
 This document records the compatibility findings from the initial spike and
 the ordered checklist for a future `0.0.2-beta` (or later) migration.
@@ -122,6 +123,37 @@ must be forward-ported onto PsyZ `35c673ec...`, preserving:
 - `0023-sotn3ds-bundle-folder-and-bin-cue.patch` and raw `game.bin` fallback;
 - existing audio fixes (SPU lock/voice release, XA batching, vsync clock).
 
+## PsyZ forward-port progress (branch `v1.6`)
+
+- [x] Rebased the PsyZ patch series onto v1.6 PsyZ pin
+      `35c673ecf1c4ba799a812d701918c2c52935475b`.
+      The series is now **21 patches**; all apply cleanly in sequence on a
+      pristine v1.6 PsyZ export.
+- [x] Dropped `0021-fix-gte-normalcolor-command.patch`: v1.6 PsyZ already fixes
+      `NormalColorCol`/`NormalColorDpq` (`NCCS 0x108041B`, `NCDS 0x0E80413`) and
+      implements `CompMatrix`/`gte_stdp`.
+- [x] Added `3ds_os.c` implementing the new v1.6 PsyZ kernel OS primitives via
+      libctru (`svcGetSystemTick`, `LightLock`, `LightEvent`, detached
+      `threadCreate` IRQ thread on the system core).
+- [x] Updated the 3DS `DisplayMode` field (`368` -> `384`) and excluded the
+      upstream `sdl3_software.c` from the 3DS build to keep the port's
+      software rasterizer (with primitive tracing) as the single implementation.
+- [x] Adapted the libcd/SPU patches to v1.6 PsyZ while preserving 3DS fixes:
+      - 64-sector XA batching, auto-rewind, loop point (`-256` default,
+        `sdmc:/3ds/SOTN3DS/loopshift` override), and one-retry XA loop livelock
+        guard;
+      - SPU register/RAM lock and CD-ring refill outside the per-frame lock;
+      - natural VAG voice release (`_spu_keystat`/`volumex`) on the new v1.6
+        SPU/reverb core;
+      - upstream now posts `CdlDataEnd` through `Psyz_KernelPost(cd_data_end)`,
+        so the old `cd_data_end_pending` main-thread shim was not carried over;
+      - raw `game.bin` single-track fallback and `SOTN3DS/` bundle paths.
+- [x] Verified with devkitARM: the v1.6 PsyZ static library builds and links
+      into a whole-archive dummy `.elf`; `3ds_module.c` compiles against the new
+      headers.
+- [ ] Still to do: rebase the 82 SOTN patches, update the 3DS CMake/stage lists
+      for v1.6, supply a v1.6 Track 1 `.bin`, build the game, and hardware-test.
+
 ## Migration checklist
 
 ### 0. Keep v1.5 stable
@@ -145,15 +177,17 @@ must be forward-ported onto PsyZ `35c673ec...`, preserving:
 - [ ] Update builder tests for v1.5/v1.6 installability policy.
 
 ### 2. Bootstrap, pin, and PsyZ
-- [ ] Update `upstream.lock` `[sotn_ultimate]` commit/version to v1.6
+- [x] Update `upstream.lock` `[sotn_ultimate]` commit/version to v1.6
       `ff61d7e...` and `[psyz]` to `35c673ec...` on the migration branch.
-- [ ] Fetch/checkout the v1.6 PsyZ submodule; forward-port the 3DS PsyZ backend
+- [x] Fetch/checkout the v1.6 PsyZ submodule; forward-port the 3DS PsyZ backend
       first (`0001-3ds-platform`, logs, input, file, NJ/GPU, audio hooks).
-- [ ] Rebase the remaining PsyZ patches onto the new pin, checking upstream
+- [x] Rebase the remaining PsyZ patches onto the new pin, checking upstream
       PsyZ changes for equivalent fixes before carrying each patch.
-- [ ] Re-apply `0022` (XA loop livelock) and `0023` (bundle folder/bin+cue)
-      carefully; re-test RNO0↔RCEN and raw `game.bin` boot.
-- [ ] Re-verify `tools/verify_patches.sh` against the new pin.
+- [x] Re-apply `0022` (XA loop livelock) and `0023` (bundle folder/bin+cue)
+      carefully; runtime re-test (RNO0↔RCEN and raw `game.bin` boot) is still
+      pending the full game build/hardware pass.
+- [ ] Re-verify `tools/verify_patches.sh` against the new pin (SOTN series still
+      v1.5-targeted; full parity waits for the SOTN rebase).
 
 ### 3. SOTN patch series and upstream features
 - [ ] Start from the 29 clean-applying patches; review each for semantic

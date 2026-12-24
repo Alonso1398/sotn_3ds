@@ -1,29 +1,8 @@
---- a/psyz/src/platform/3ds/3ds_gpu.c
-+++ b/psyz/src/platform/3ds/3ds_gpu.c
-@@ -11,6 +11,7 @@
- 
- #include "rasterizer.h"
- extern void Sotn3dsRequestQuit(void);
-+extern void Sotn3dsQuit(void) __attribute__((weak));
- #include "../../internal.h"
- 
- int g_3ds_disp_x;
-@@ -136,6 +137,12 @@
-     static u64 present_total;
-     u64 present_start = osGetTime();
-     if (!aptMainLoop()) {
-+        // The HOME menu asked the app to close. The game loop does not poll
-+        // Psyz_QuitRequested, so shut the process down right here instead
-+        // of leaving the system waiting on an app that never exits.
-+        if (Sotn3dsQuit) {
-+            Sotn3dsQuit();
-+        }
-         Sotn3dsRequestQuit();
-     }
-     if (g_sotn3ds_gpu && Sotn3dsGpuPresent) {
+diff --git a/psyz/src/platform/3ds/3ds_audio.c b/psyz/src/platform/3ds/3ds_audio.c
+index 473f7d4..bd752d3 100644
 --- a/psyz/src/platform/3ds/3ds_audio.c
 +++ b/psyz/src/platform/3ds/3ds_audio.c
-@@ -36,9 +36,12 @@
+@@ -36,9 +36,12 @@ static void AudioThread(void* arg) {
              } else {
                  Psyz_SpuPullSamples(pcm[i], BUF_FRAMES);
              }
@@ -37,7 +16,7 @@
          }
          svcSleepThread(3000000LL);
      }
-@@ -162,16 +165,18 @@
+@@ -162,16 +165,18 @@ void Psyz_AudioDestroy(void) {
      }
      stop_requested = true;
      if (thread) {
@@ -63,3 +42,28 @@
      }
      if (ndsp_started) {
          ndspExit();
+diff --git a/psyz/src/platform/3ds/3ds_gpu.c b/psyz/src/platform/3ds/3ds_gpu.c
+index 00d6bf5..fffd062 100644
+--- a/psyz/src/platform/3ds/3ds_gpu.c
++++ b/psyz/src/platform/3ds/3ds_gpu.c
+@@ -11,6 +11,7 @@
+ 
+ #include "rasterizer.h"
+ extern void Sotn3dsRequestQuit(void);
++extern void Sotn3dsQuit(void) __attribute__((weak));
+ #include "../../internal.h"
+ 
+ int g_3ds_disp_x;
+@@ -136,6 +137,12 @@ void Sotn3dsPresent(void) {
+     static u64 present_total;
+     u64 present_start = osGetTime();
+     if (!aptMainLoop()) {
++        // The HOME menu asked the app to close. The game loop does not poll
++        // Psyz_QuitRequested, so shut the process down right here instead
++        // of leaving the system waiting on an app that never exits.
++        if (Sotn3dsQuit) {
++            Sotn3dsQuit();
++        }
+         Sotn3dsRequestQuit();
+     }
+     if (g_sotn3ds_gpu && Sotn3dsGpuPresent) {

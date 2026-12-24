@@ -1,6 +1,8 @@
+diff --git a/psyz/src/platform/3ds/3ds_audio.c b/psyz/src/platform/3ds/3ds_audio.c
+index 3560cb5..473f7d4 100644
 --- a/psyz/src/platform/3ds/3ds_audio.c
 +++ b/psyz/src/platform/3ds/3ds_audio.c
-@@ -138,7 +138,10 @@
+@@ -138,7 +138,10 @@ int Psyz_AudioInit(void) {
      }
      stop_requested = false;
      paused = false;

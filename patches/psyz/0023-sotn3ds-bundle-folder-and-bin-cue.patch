@@ -1,7 +1,8 @@
 diff --git a/psyz/src/platform/3ds/3ds_audio.c b/psyz/src/platform/3ds/3ds_audio.c
+index bd752d3..9b11a07 100644
 --- a/psyz/src/platform/3ds/3ds_audio.c
 +++ b/psyz/src/platform/3ds/3ds_audio.c
-@@ -83,10 +83,10 @@
+@@ -83,10 +83,10 @@ int Psyz_AudioInit(void) {
          return 0;
      }
      {
@@ -15,14 +16,15 @@ diff --git a/psyz/src/platform/3ds/3ds_audio.c b/psyz/src/platform/3ds/3ds_audio
              return -1;
          }
 diff --git a/psyz/src/psyz/libcd.c b/psyz/src/psyz/libcd.c
+index 5669d01..e56761d 100644
 --- a/psyz/src/psyz/libcd.c
 +++ b/psyz/src/psyz/libcd.c
-@@ -317,6 +317,37 @@
+@@ -318,6 +318,37 @@ static int parse_cue_file(const char* cue_path) {
      return 0;
  }
  
 +// Treat a raw single-track MODE2/2352 .bin as one valid track. The Ultimate
-+// v1.5 disc is self-contained in Track 1; game.cue is only a convenience.
++// disc is self-contained in Track 1; game.cue is only a convenience.
 +static int set_single_track_bin(const char* bin_path) {
 +    FILE* fp = fopen(bin_path, "rb");
 +    if (!fp) {
@@ -55,7 +57,7 @@ diff --git a/psyz/src/psyz/libcd.c b/psyz/src/psyz/libcd.c
  // Number of bytes CD_cw writes for the short status-style responses.
  #define CD_STATUS_RESULT_LEN 4
  
-@@ -378,8 +409,18 @@
+@@ -379,8 +410,18 @@ int Psyz_CdSetDiskPath(const char* diskPath) {
          DEBUGF("Disk path unset");
          return 0;
      }
@@ -76,20 +78,3 @@ diff --git a/psyz/src/psyz/libcd.c b/psyz/src/psyz/libcd.c
      }
      is_disk_loaded = 1;
      DEBUGF("Disk path set: %s", diskPath);
-@@ -412,14 +453,14 @@
- static int xa_loop_valid;
- static unsigned int xa_loop_sector;
- // Loop calibration in sectors (negative = earlier). Hardware listening
--// against the retail loop point calibrated -256; sdmc:/3ds/sotn/loopshift
-+// against the retail loop point calibrated -256; sdmc:/3ds/SOTN3DS/loopshift
- // (decimal integer) overrides it per install, read once at first loop.
- static int xa_loop_shift = -256;
- static int xa_loop_shift_loaded;
- static int xa_load_loop_shift(void) {
-     if (!xa_loop_shift_loaded) {
-         xa_loop_shift_loaded = 1;
--        FILE* f = fopen("sdmc:/3ds/sotn/loopshift", "r");
-+        FILE* f = fopen("sdmc:/3ds/SOTN3DS/loopshift", "r");
-         if (f) {
-             fscanf(f, "%d", &xa_loop_shift);
-             fclose(f);

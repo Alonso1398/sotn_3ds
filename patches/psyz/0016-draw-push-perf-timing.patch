@@ -1,14 +1,8 @@
-Draw_PushPrim timing for the 3DS perf counters.
-
-The perf traces ("PERF") attribute the frame to update / render / OT dispatch /
-push / present. The push time has to be measured at this single call site rather
-than inside the backend: a timer inside the callee would also include the gaps
-between calls, i.e. the ordering-table walker's own work, which is exactly the
-part we want to see separately. SOTN3DS-only; inert otherwise.
-
+diff --git a/psyz/src/platform/3ds/3ds_gpu.c b/psyz/src/platform/3ds/3ds_gpu.c
+index fffd062..8a066f9 100644
 --- a/psyz/src/platform/3ds/3ds_gpu.c
 +++ b/psyz/src/platform/3ds/3ds_gpu.c
-@@ -111,8 +111,23 @@
+@@ -111,8 +111,23 @@ extern unsigned Psyz_SoftwareFastQuads;
  extern unsigned Psyz_SoftwareSprites;
  extern unsigned Psyz_SoftwareTris;
  extern unsigned Psyz_SoftwareLines;
