@@ -9,7 +9,8 @@ exact commit).
   (md5 `3af751455893a6c9fa0b4455d30588e2`), built with the 0.0.1 bundle-folder
   layout, GPU renderer default, optional `game.cue`, RNO0/RCEN fix, and
   psyz patches through `0023`. Old `SOTN3DSGPU.3dsx`/stale `dist` outputs
-  removed. Hardware confirmation of the path/cue migration is pending.
+  removed. Hardware-confirmed: bundle-folder layout, optional `game.cue` (raw
+  `game.bin` fallback), and Saturn Maria selection all work on the new build.
 - **0.0.1 beta preparation:**
   - Bundle-folder layout: `/3ds/SOTN3DS/SOTN3DS.3dsx` + game data/saves in
     the same folder.

@@ -7,7 +7,8 @@
 > `.bin` fallback), defaults to the C3D GPU renderer, rejects Ultimate v1.4 in
 > the builder, and removes stale `saves/`/`logs/` placeholders (real saves are
 > `bu00`/`bu10`). 81 SOTN / 22 psyz patches. CIA remains deferred. Hardware
-> confirmation of the path/cue migration is pending.
+> confirmed: `/3ds/SOTN3DS/` bundle layout, optional `game.cue`/raw `game.bin`
+> fallback, and Saturn Maria loaded correctly from an existing save.
 
 ## Stable builds
 
