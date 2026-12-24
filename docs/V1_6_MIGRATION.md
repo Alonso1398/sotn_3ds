@@ -151,8 +151,22 @@ must be forward-ported onto PsyZ `35c673ec...`, preserving:
 - [x] Verified with devkitARM: the v1.6 PsyZ static library builds and links
       into a whole-archive dummy `.elf`; `3ds_module.c` compiles against the new
       headers.
-- [ ] Still to do: rebase the 82 SOTN patches, update the 3DS CMake/stage lists
-      for v1.6, supply a v1.6 Track 1 `.bin`, build the game, and hardware-test.
+- [x] Player supplied the official v1.6 image at
+      `output/SOTN Ultimate (PS1 Version) v1.6.bin` (verified MD5
+      `bb540de60ee3b245ae793847ffef39ab`, 677,667,648 bytes).
+- [x] Regenerated `include/lba_us.h` for the v1.6 disc with
+      `tools/gen_lba_us.py`; replaced patch `0056` with
+      `0056-lba-us-from-v16-disc.patch` (new v1.6 entries include
+      `OFF_BIN_ULTIMATE`/`OFF_BIN_FS`, `OFF_SD_XA_STR1=0xEBAC`; old `BIN_RIC`
+      entries are gone in v1.6 `lba.go`).
+- [x] Audited the v1.5 SOTN patch series against v1.6 via a three-way merge:
+      v1.6 is a descendant of the v1.5 tag, so `mig-v15` (v1.5 + 82 patches)
+      merges onto `v1.6` with **78 conflicted paths**. Most are old generated
+      stage data / PC wrappers that v1.6 now owns (take v1.6), plus a smaller
+      set of real 3DS port hooks to merge (SEL text/font, charmenu, saves,
+      native PC stubs, map hooks, endings/prologue).
+- [ ] Still to do: resolve the SOTN merge conflicts, update the 3DS CMake/stage
+      lists for v1.6, build the game, and hardware-test.
 
 ## Migration checklist
 

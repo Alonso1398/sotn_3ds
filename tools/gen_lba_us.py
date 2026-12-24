@@ -9,6 +9,7 @@ every disc build. This port compiles against a *prebuilt* disc image, and the
 tracked lba_us.h is the retail/decomp one, so its sectors do not match a v1.5
 image: the XA music table then points into the middle of tracks (music starts
 mid-song), and sound banks are read from the wrong sectors (missing SFX).
+The v1.6 disc moved the layout again; regenerate whenever the disc changes.
 
 This script reads the same entry table out of `tools/sotn-assets/mods/lba.go`
 (miscEntries, seqEntries, uniqueStages and the stage naming rules) and queries
@@ -18,7 +19,7 @@ does - so the values are the disc's real file locations and sizes, not guesses.
 Usage:
     tools/gen_lba_us.py [disc-image] [--check]
 
-    disc-image  defaults to output/*v1.5*.bin
+    disc-image  defaults to output/*v1.6*.bin (falling back to v1.5)
     --check     only report whether the existing header matches the image
 """
 import re
@@ -161,7 +162,7 @@ def main():
     if args:
         img = args[0]
     else:
-        cands = sorted((ROOT / "output").glob("*v1.5*.bin"))
+        cands = sorted((ROOT / "output").glob("*v1.6*.bin")) or sorted((ROOT / "output").glob("*v1.5*.bin"))
         if not cands:
             raise SystemExit("no disc image given and none found in output/")
         img = str(cands[0])
