@@ -64,10 +64,12 @@ single-track `.bin` without it). `--extract` is a developer/debug option only.
 - known images are rejected if their size does not match.
 
 **SOTN Ultimate v1.5** (`bff57a70f92e84b0812b57a85450c35c`) is the supported
-input. Ultimate v1.4 is recognised but rejected because v1.5 changed the
-disc's LBA layout, and v1.6 is not supported yet. Retail US Track 1 is
-recognised but not installable yet; Saturn and PSP discs are only inputs to
-the official Ultimate builder.
+input for 0.0.1-beta. Ultimate v1.6
+(`bb540de60ee3b245ae793847ffef39ab`, 677,667,648 bytes) is recognised but
+not installable yet while the port migrates to its new LBA layout.
+Ultimate v1.4 is recognised but rejected because v1.5 changed the
+disc's LBA layout. Retail US Track 1 is recognised but not installable yet;
+Saturn and PSP discs are only inputs to the official Ultimate builder.
 
 ## Tests
 

@@ -22,6 +22,20 @@ class DiscInfo:
 
 
 KNOWN_DISCS: dict[str, DiscInfo] = {
+    "bb540de60ee3b245ae793847ffef39ab": DiscInfo(
+        key="ultimate-v1.6",
+        name="SOTN Ultimate (PS1 Version) v1.6",
+        md5="bb540de60ee3b245ae793847ffef39ab",
+        size=677667648,
+        kind="ps1-track1",
+        installable=False,
+        note=(
+            "Latest upstream Ultimate release, recognised but not installable "
+            "yet: the current 0.0.1-beta port targets the v1.5 LBA layout. "
+            "v1.6 support is in progress (spike/v1.6); use the official v1.5 "
+            "builder and v1.5 Track 1 .bin for the current release."
+        ),
+    ),
     "901d74656aedbd8da3050d6a3716f32f": DiscInfo(
         key="ultimate-v1.4",
         name="SOTN Ultimate (PS1 Version) v1.4",

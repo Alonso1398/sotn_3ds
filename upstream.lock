@@ -47,6 +47,12 @@ notes = "Reference-only. Do not vendor, do not copy code."
 ultimate_v15_md5 = "bff57a70f92e84b0812b57a85450c35c"
 ultimate_v15_size = 715485456
 #
+# SOTN Ultimate v1.6: recognised by the builder but not supported by the port
+# yet (the current pin still targets v1.5; v1.6 migration is on spike/v1.6).
+# Values from the upstream v1.6 release checksums.txt.
+ultimate_v16_md5 = "bb540de60ee3b245ae793847ffef39ab"
+ultimate_v16_size = 677667648
+#
 # Superseded: kept so an older image is still recognised by the builder and
 # reported as v1.4 instead of "unknown disc".
 ultimate_v14_md5 = "901d74656aedbd8da3050d6a3716f32f"

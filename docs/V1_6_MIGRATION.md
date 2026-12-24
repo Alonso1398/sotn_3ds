@@ -1,0 +1,244 @@
+# SOTN Ultimate v1.6 migration spike
+
+Status: **investigation complete, migration not started**. Branch `spike/v1.6`
+keeps v1.5/`main` unchanged; the v1.5 pin and patch series still build the
+published 0.0.1-beta.
+
+This document records the compatibility findings from the initial spike and
+the ordered checklist for a future `0.0.2-beta` (or later) migration.
+
+## Upstream facts
+
+| Item | v1.5 (current pin) | v1.6 (target) |
+|---|---|---|
+| Commit | `5c5173b03005612b0b0faa242b5074d432d53346` | `ff61d7e216b4f6885200b0c3f425ff3b1355b332` |
+| Track 1 MD5 | `bff57a70f92e84b0812b57a85450c35c` | `bb540de60ee3b245ae793847ffef39ab` |
+| Track 1 size | 715,485,456 bytes | 677,667,648 bytes |
+| PsyZ submodule | `b52003e55c0d1b20719e984dd19bd4d760eeb14a` | `35c673ecf1c4ba799a812d701918c2c52935475b` |
+| Diff vs v1.5 | — | 2,198 files, +272,343 / -38,654 lines; 314 files under `mods/sotn-ultimate` |
+
+v1.6 is a full new disc build with changed LBAs and a large mod update:
+Ultimate balance, levels for Richter and both Marias, minimap, Bestiary,
+Full screen mode, DualShock analog/rumble, seamless Saturn music, redrawn
+Saturn areas, expanded Japanese dub/subtitles, and many fixes. It is not a
+drop-in pin bump.
+
+The builder now recognises v1.6 (`builder/sotn3ds_builder/known.py`) and
+rejects it with an explicit “not installable yet” message instead of calling
+it unknown. That change is safe to carry back to `main` independently.
+
+## What v1.6 solves for missing stages/bosses
+
+`INCLUDE_ASM` / missing-source audit of the v1.6 tree:
+
+| Area / boss | v1.5 | v1.6 | Effect |
+|---|---|---|---|
+| RDAI (Anti-Chapel) | 9 ASM files, no gen data | **0 ASM, all C** | removes previous RDAI crash/port blocker |
+| RLIB (Forbidden Library) | 3 ASM files | **0 ASM, all C** | now linkable |
+| MAR (Marble Gallery Clock Room) | incomplete data | **`src/boss/mar/`, 32 files, 0 ASM** | now linkable |
+| BO3 | 5 ASM files | **0 ASM, all C** | now linkable |
+| BO5 | 9 ASM files | **0 ASM, all C** | now linkable |
+| RBO7 | 1 ASM file | **0 ASM, all C** | now linkable |
+| RNO4 (Reverse Caverns) | 5 ASM files | **still 4 ASM files** | still needs work |
+
+RNO4's remaining ASM files in v1.6:
+`e_breakable.c`, `e_ferryman.c`, `first_c_file.c`, `unk_48C84.c`.
+
+Other boss overlays still containing ASM in v1.6 (counts are files with
+`INCLUDE_ASM`): BO0 (1), BO2 (4), BO4 (2), BO6 (3), BO7 (6), RBO1 (2),
+RBO2 (5), RBO5 (3), RBO6 (2), RBO8 (2). Existing linked bosses must be
+re-audited because their sources changed in v1.6.
+
+Upstream v1.6 already has PC stage/boss wrappers for many of these
+(`src/pc/stages/stage_rdai.c`, `stage_rlib.c`, `src/pc/bosses/boss_mar.c`,
+`boss_bo3.c`, `boss_bo5.c`, `boss_rbo5.c`, `boss_rbo7.c`); the 3DS static
+module registries and CMake source lists still need to be generated/wired.
+
+## Patch audit against pristine v1.6
+
+Method: export `v1.6` with `git archive`, then run `git apply --check` on every
+`patches/sotn-ultimate/*.patch` independently and sequentially (no fuzz, no
+3-way), and the same for `patches/psyz/*.patch` against the v1.6 PsyZ pin.
+
+### SOTN Ultimate patches: 82 total
+
+- **27** apply independently on pristine v1.6.
+- **29** apply in the sequential greedy run (all patches attempted in order,
+  skipping failures).
+- **53** fail in the sequential run.
+
+Applying cleanly does **not** mean “keep unchanged”: each patch still needs a
+semantic review, and `0056-lba-us-from-v15-disc.patch` is intentionally stale
+for v1.6 and must be replaced with a v1.6-generated `lba_us.h`.
+
+Clean in sequence (29):
+`0001-assets-allow-modded-padding`, `0002-build-no-mod-flag`,
+`0003-assets-no-mod-stamp`, `0009-pc-io-callback-types`,
+`0013-native-ric2-guard`, `0016-native-memcpy`, `0021-3ds-status-log`,
+`0023-3ds-weapon-fallback`, `0026-3ds-cleanup`, `0027-popup-text-bounds`,
+`0030-disable-3ds-replay-recording`, `0033-no3-native-mod-gfxbanks`,
+`0038-load-castle-map-blueprint`, `0039-bottom-screen-map-hook`,
+`0042-mod-stage-modules`, `0046-foreground-layer-writable-copy`,
+`0047-subweapon-index-clamp`, `0049-red-door-marker-clamp`,
+`0056-lba-us-from-v15-disc` *(replace for v1.6)*,
+`0057-loadgfx-terminator-guard`, `0061-clock-tower-spawn-points`,
+`0063-rno0-rno4-native-room-layers`, `0068-rgdn-rprs-e-cave-troll-animate`,
+`0070-rgdn-rprs-wrapper-engine-tables`, `0074-tilemap-stereo-depth-registration`,
+`0075-render-entities-anim-frame-flip-geometry`, `0076-ending-files-sim-loader`,
+`0086-holder-direct-calls`, `0087-spawn-point-clear-fade-flag`.
+
+Conflicts needing work (53):
+`0004` `0005` `0006` `0007` `0008` `0010` `0011` `0012` `0014` `0015`
+`0017` `0018` `0019` `0020` `0029` `0031` `0032` `0035` `0036` `0037`
+`0040` `0041` `0043` `0045` `0048` `0050` `0051` `0052` `0053` `0054`
+`0055` `0058` `0059` `0060` `0062` `0064` `0065` `0066` `0067` `0069`
+`0071` `0072` `0073` `0077` `0078` `0079` `0080` `0081` `0082` `0083`
+`0084` `0085` `0088`.
+
+Main conflict causes:
+- v1.6 moved mod menu/UI sources: `mods/sotn-ultimate/src/menu/` is now
+  split across `main_menu/` and `pause_menu/` (e.g. `2C048_mod_player_select.h`,
+  `game_handlers_mod_balance.h`, `menu_mod_charmenu.h` moved).
+- Upstream PC/engine files changed heavily (`src/pc/*`, `src/dra/*`,
+  `src/st/sel/*`, `src/maria/*`, `src/dra/game_handlers.c`, etc.).
+- Stage/boss wrappers now exist in v1.6, colliding with our old
+  “link-stage-modules” patches.
+- v1.6 introduced new UI/audio/balance features that overlap our native
+  character/menu/sound hooks.
+
+### PsyZ patches: 22 total
+
+v1.6 changed the PsyZ submodule pin. Only **1** of 22 patches applies cleanly
+(`0012-cd-ring-headroom.patch`); **21 fail**:
+
+`0001` `0002` `0003` `0004` `0005` `0007` `0008` `0009` `0010` `0011`
+`0013` `0014` `0015` `0016` `0017` `0018` `0019` `0020` `0021` `0022`
+`0023`.
+
+This is the highest-risk dependency: the 3DS platform/audio/CD/video backend
+must be forward-ported onto PsyZ `35c673ec...`, preserving:
+- the 3DS platform branch and static module/servant/boss registries;
+- `0022-fix-cd-xa-loop-livelock.patch`;
+- `0023-sotn3ds-bundle-folder-and-bin-cue.patch` and raw `game.bin` fallback;
+- existing audio fixes (SPU lock/voice release, XA batching, vsync clock).
+
+## Migration checklist
+
+### 0. Keep v1.5 stable
+- [ ] Keep `main` and tag `v0.0.1-beta` on the v1.5 pin until v1.6 is
+      hardware-confirmed.
+- [ ] Land only the safe builder v1.6-recognition change on `main` if desired.
+- [ ] Keep all v1.6 work on a dedicated branch (`spike/v1.6` now; rename to
+      `v1.6` when implementation starts).
+
+### 1. Builder and disc layout
+- [ ] During migration, mark v1.6 `installable=True`; update CLI help/default
+      message, `tools/ultimate_pipeline.sh` `EXPECTED_MD5`, and docs from v1.5
+      to v1.6.
+- [ ] Keep v1.5 recognised-but-rejected (or explicitly supported) with a clear
+      message; do not let it silently pass v1.6 code.
+- [ ] Obtain a v1.6 Track 1 `.bin` via the official v1.6 builder and verify
+      MD5 `bb540de60ee3b245ae793847ffef39ab` / size 677,667,648.
+- [ ] Regenerate `build/upstream/include/lba_us.h` from the v1.6 disc and check
+      `tools/gen_lba_us.py` / `tools/sotn-assets/mods/lba.go` still match the
+      v1.6 layout. Replace patch `0056` with the regenerated pin.
+- [ ] Update builder tests for v1.5/v1.6 installability policy.
+
+### 2. Bootstrap, pin, and PsyZ
+- [ ] Update `upstream.lock` `[sotn_ultimate]` commit/version to v1.6
+      `ff61d7e...` and `[psyz]` to `35c673ec...` on the migration branch.
+- [ ] Fetch/checkout the v1.6 PsyZ submodule; forward-port the 3DS PsyZ backend
+      first (`0001-3ds-platform`, logs, input, file, NJ/GPU, audio hooks).
+- [ ] Rebase the remaining PsyZ patches onto the new pin, checking upstream
+      PsyZ changes for equivalent fixes before carrying each patch.
+- [ ] Re-apply `0022` (XA loop livelock) and `0023` (bundle folder/bin+cue)
+      carefully; re-test RNO0↔RCEN and raw `game.bin` boot.
+- [ ] Re-verify `tools/verify_patches.sh` against the new pin.
+
+### 3. SOTN patch series and upstream features
+- [ ] Start from the 29 clean-applying patches; review each for semantic
+      overlap, not just text apply.
+- [ ] Regenerate stage/boss/module linking patches for the v1.6 tree:
+      new modules include RDAI, RLIB, MAR, BO3, BO5, RBO7 and changed wrappers.
+- [ ] Rebase conflicting gameplay/engine patches (native PC stubs, disk/LBA
+      names, sound trace/dub state, relic table, menu strings, playable Maria,
+      save layout/layer tables, charmenu blob, font, servant statics, ending/
+      prologue hooks, weapon2, sim SFX priority).
+- [ ] Triage patches made obsolete by v1.6 fixes (e.g. upstream v1.6 fixes
+      Frozen Half freeze, Saturn Maria save hang, and several Maria/Richter
+      bugs); drop duplicate hacks where upstream now owns the fix.
+- [ ] Recheck our unique 3DS-only fixes: Holder direct calls (`0086`), spawn
+      point fade flag (`0087`), Toadstool null guard (`0084`), weapon2/charmenu
+      work, RNO0/RNO4 native room layers, ending/prologue hooks, frozen shade.
+- [ ] Confirm `mods/sotn-ultimate` moved paths (`main_menu/`, `pause_menu/`,
+      `characters/`, `hud/`, `screen/`, etc.) in every patch.
+
+### 4. 3DS build, stage/boss linking, and assets
+- [ ] Update `port/3ds/CMakeLists.txt` stage/boss/servant/weapon source lists
+      and static module registries to v1.6's sources.
+- [ ] Link newly available stages/bosses: RDAI, RLIB, MAR, BO3, BO5, RBO7;
+      keep RNO4/remaining ASM bosses on the existing dummy/stub fallback until
+      ported.
+- [ ] Re-run asset generation for v1.6's new/changed disc files (new stages,
+      redrawn Saturn areas, Skeleton Leader, Ghost Skull, bestiary/minimap/
+      subtitle assets, new music/VAB/voice data). Rebuild generated `gen/`
+      headers and generated sound/menu assets.
+- [ ] Verify `game.cue`/raw `game.bin` path, save layout compatibility
+      (`bu00`/`bu10`), and that v1.5 saves load in v1.6 on 3DS.
+
+### 5. 3DS-specific feature work
+- [ ] **Full screen (240-line) mode**: verify C3D viewport/scissor, HUD/map/
+      cutscene layout and 60 fps; v1.6 warns full-screen draws ~16% more per
+      frame and can slow busy rooms. Check C3D performance and fallback policy.
+- [ ] **Minimap / Bestiary / new menus**: adapt native 3DS menu/font/sprite
+      bounds and charmenu hooks; verify button help/Circle/B/Start navigation
+      and bottom-screen map coexistence.
+- [ ] **Ultimate balance / levels / new moves**: likely mostly C logic; test
+      Alucard, Richter, Saturn Maria, PSP Maria, save/load, New Game Select
+      defaults, and level-up/stat persistence.
+- [ ] **DualShock analog/rumble**: map 3DS Circle Pad appropriately to analog/
+      D-pad expectations; decide behavior for rumble (3DS has no rumble motor)
+      and ensure it does not break the existing PS1 pad input path.
+- [ ] **Japanese dub / subtitles / missing lines**: ensure new string/font/
+      audio paths work on 3DS SD; check PSP/Saturn Maria voice slots and sound
+      priority with v1.6's new audio code.
+- [ ] **Seamless Saturn music loops**: verify against the XA/CD loop fixes and
+      XA loop livelock patch.
+
+### 6. Validation and hardware gates
+- [ ] Builder unit tests + `tools/verify_patches.sh` parity against v1.6 pin.
+- [ ] PC/upstream baseline smoke test if available (no game data committed).
+- [ ] 3DS debug build: boot title, new game each character, save/load, pause/
+      options, minimap/Bestiary, full-screen on/off, stage transitions.
+- [ ] Azahar functional pass (close Azahar and restore emulated SD afterwards).
+- [ ] New 3DS hardware pass: 60 fps/performance (busy rooms + full screen),
+      audio/music transitions, RNO0→RCEN, RDAI/RLIB/MAR/BO3/BO5/RBO7 access,
+      identities/endings, PSP↔Saturn Maria switches, sleep/home close.
+- [ ] Update docs, release notes, checksums, and `tools/release.py` flow for
+      the next release; keep 0.0.1-beta assets untouched.
+
+## Explicit non-goals for the first v1.6 migration
+- Do not port RNO4's remaining 4 ASM files or remaining ASM bosses in the same
+  pass; get v1.6 booting and the newly decompiled stages/bosses linked first.
+- Do not revive `.cia` or retail US support during this migration unless they
+  block v1.6 testing.
+- Do not chase Cthulhu ~55 fps or the PSP↔Saturn Maria voice carryover until
+  the v1.6 baseline is hardware-stable (v1.6 changes character/audio code).
+
+## Reproduce the audit
+
+```sh
+ROOT=/home/luis/Workspace/3ds/sotn_3ds
+git -C "$ROOT/build/upstream" fetch origin tag v1.6
+rm -rf /tmp/sotn3ds-v16-audit && mkdir -p /tmp/sotn3ds-v16-audit/tree
+git -C "$ROOT/build/upstream" archive v1.6 | tar -x -C /tmp/sotn3ds-v16-audit/tree
+git -C /tmp/sotn3ds-v16-audit/tree init -q
+git -C /tmp/sotn3ds-v16-audit/tree add -A
+git -C /tmp/sotn3ds-v16-audit/tree -c user.name=audit -c user.email=audit@local \
+    commit -q -m 'v1.6 pristine'
+for p in "$ROOT"/patches/sotn-ultimate/*.patch; do
+    printf '%s: ' "$(basename "$p")"
+    git -C /tmp/sotn3ds-v16-audit/tree apply --check --whitespace=nowarn "$p" \
+        && echo OK || echo FAIL
+done
+```
