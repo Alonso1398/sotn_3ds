@@ -112,14 +112,15 @@ def main():
     ap.add_argument("--skip-checks", action="store_true", help="skip parity and builder tests")
     ap.add_argument("--skip-push", action="store_true", help="stop after local commit/tag")
     ap.add_argument("--prerelease", action=argparse.BooleanOptionalAction,
-                    default=None, help="mark GitHub release as prerelease")
+                    default=False,
+                    help="mark GitHub release as prerelease (hidden from the repo's Latest release; off by default)")
     args = ap.parse_args()
 
     version = args.version.lstrip("v")
     tag = f"v{version}"
     notes = find_notes(version, args.notes)
     title = args.title or f"Castlevania: SotN 3DS {version.replace('-', ' ')}"
-    prerelease = ("-" in version) if args.prerelease is None else args.prerelease
+    prerelease = bool(args.prerelease)
 
     dirty = git_clean_tracked()
     if dirty:

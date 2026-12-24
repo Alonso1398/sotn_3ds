@@ -69,7 +69,8 @@ checksums in `docs/RELEASE_NOTES_<base>.md`, commits the notes update, creates
 and pushes `v<version>`, and creates the GitHub release. If the notes file is
 missing it generates one from `docs/RELEASE_NOTES_TEMPLATE.md` and exits so you
 can edit it before re-running. Flags: `--skip-build`, `--skip-checks`,
-`--skip-push`, `--notes PATH`, `--title TEXT`, `--[no-]prerelease`.
+`--skip-push`, `--notes PATH`, `--title TEXT`, `--prerelease` (off by
+default, because GitHub hides prereleases from the repo's Latest release).
 
 SD layout:
 
