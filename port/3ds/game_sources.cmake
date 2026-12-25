@@ -2288,6 +2288,40 @@ set(GAME_SOURCE_FILES_STAGE_RPRS
     ${REPO}/mods/sotn-ultimate/src/prison/rprs/stage_data.c
 )
 
+set(GAME_SOURCE_FILES_STAGE_SLB
+    ${REPO}/src/pc/stages/stage_slb.c
+    ${REPO}/mods/sotn-ultimate/src/garden/slb/background_block_init.c
+    ${REPO}/mods/sotn-ultimate/src/garden/slb/bss.c
+    ${REPO}/mods/sotn-ultimate/src/garden/slb/cluts.c
+    ${REPO}/mods/sotn-ultimate/src/garden/slb/collision.c
+    ${REPO}/mods/sotn-ultimate/src/garden/slb/create_entity.c
+    ${REPO}/mods/sotn-ultimate/src/garden/slb/d_prize_drops.c
+    ${REPO}/mods/sotn-ultimate/src/garden/slb/e_breakable.c
+    ${REPO}/mods/sotn-ultimate/src/garden/slb/e_collect.c
+    ${REPO}/mods/sotn-ultimate/src/garden/slb/e_init.c
+    ${REPO}/mods/sotn-ultimate/src/garden/slb/e_lock_camera.c
+    ${REPO}/mods/sotn-ultimate/src/garden/slb/e_misc.c
+    ${REPO}/mods/sotn-ultimate/src/garden/slb/e_particles.c
+    ${REPO}/mods/sotn-ultimate/src/garden/slb/e_red_door.c
+    ${REPO}/mods/sotn-ultimate/src/garden/slb/e_red_door_tiles.c
+    ${REPO}/mods/sotn-ultimate/src/garden/slb/e_room_bg.c
+    ${REPO}/mods/sotn-ultimate/src/garden/slb/e_room_fg.c
+    ${REPO}/mods/sotn-ultimate/src/garden/slb/e_stage_name.c
+    ${REPO}/mods/sotn-ultimate/src/garden/slb/gen/e_laydef.c
+    ${REPO}/mods/sotn-ultimate/src/garden/slb/gen/e_layout.c
+    ${REPO}/mods/sotn-ultimate/src/garden/slb/gen/rooms.c
+    ${REPO}/mods/sotn-ultimate/src/garden/slb/gen/us/sprites.c
+    ${REPO}/mods/sotn-ultimate/src/garden/slb/graphics_banks.c
+    ${REPO}/mods/sotn-ultimate/src/garden/slb/header.c
+    ${REPO}/mods/sotn-ultimate/src/garden/slb/layers.c
+    ${REPO}/mods/sotn-ultimate/src/garden/slb/popup.c
+    ${REPO}/mods/sotn-ultimate/src/garden/slb/prim_helpers.c
+    ${REPO}/mods/sotn-ultimate/src/garden/slb/sprite_banks.c
+    ${REPO}/mods/sotn-ultimate/src/garden/slb/st_common.c
+    ${REPO}/mods/sotn-ultimate/src/garden/slb/st_update.c
+    ${REPO}/mods/sotn-ultimate/src/garden/slb/stage_data.c
+)
+
 set(GAME_SOURCE_FILES_RIC_MARIA
     ${CMAKE_CURRENT_SOURCE_DIR}/ric_maria/2F8E8.c
     ${CMAKE_CURRENT_SOURCE_DIR}/ric_maria/319C4.c

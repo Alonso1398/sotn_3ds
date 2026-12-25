@@ -81,6 +81,7 @@ set(SOTN3DS_STAGE_SRC_GDN "${UPSTREAM_DIR}/mods/sotn-ultimate/src/garden/gdn")
 set(SOTN3DS_STAGE_SRC_RGDN "${UPSTREAM_DIR}/mods/sotn-ultimate/src/garden/rgdn")
 set(SOTN3DS_STAGE_SRC_PRS "${UPSTREAM_DIR}/mods/sotn-ultimate/src/prison/prs")
 set(SOTN3DS_STAGE_SRC_RPRS "${UPSTREAM_DIR}/mods/sotn-ultimate/src/prison/rprs")
+set(SOTN3DS_STAGE_SRC_SLB "${UPSTREAM_DIR}/mods/sotn-ultimate/src/garden/slb")
 set(SOTN3DS_STAGE_SRC_BO1 "${UPSTREAM_DIR}/src/boss/bo1")
 set(SOTN3DS_STAGE_SRC_RBO0 "${UPSTREAM_DIR}/src/boss/rbo0")
 set(SOTN3DS_STAGE_SRC_RBO3 "${UPSTREAM_DIR}/src/boss/rbo3")
@@ -122,6 +123,7 @@ set(SOTN3DS_LINKED_STAGES
     RNO3
     RGDN
     RPRS
+    SLB
     RARE
     RDAI
     RLIB

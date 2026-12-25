@@ -431,20 +431,28 @@ regressions on a real New 3DS:
   copied the stage VB past the buffer and overwrote `D_801374...`,
   `g_NowLoadingModel`, etc. Enlarged `D_80280000` to 0x40000
   (`patches/sotn-ultimate/0011-v16-enlarge-sim-audio-buffer.patch`).
-- **Performance regressions identified from v1.5→v1.6.**
-  `MAX_POLY_GT4_COUNT` was raised from 0x300 to 0x1400 for
-  `PLATFORM_PSYZ`, growing both `GpuBuffer`s by ~510 KiB and allowing up to
-  5120 quads (beyond the C3D 4096-vertex limit); 3DS now keeps the 0x300
-  stage budget (`0012-v16-3ds-poly-budget.patch`). `ModPadRead2` also ran all
-  per-frame mod work twice per frame (DRA reads two PS1 pad ports mapped to
-  controller 0) and ran DualShock rumble simulation despite the 3DS having no
-  rumble motor; 3DS now runs the mod pad work once and skips `RumbleUpdate`
-  (`0013-v16-3ds-pad-frame-work-once.patch`). Still untested on hardware:
-  v1.6's new upper-screen minimap (default on in Ultimate) and the heavier
-  v1.6 SPU reverb/audio-thread cost are remaining suspects if lag persists.
+- **Skeleton Leader boss crash (Underground Garden room 2).** The Saturn
+  port's Skeleton Leader stage lives in the TE5 slot (`STAGE_TE5`, overlay
+  name `TE5`), but `SLB` was not in `SOTN3DS_LINKED_STAGES` or the PsyZ
+  module registry. Entering the boss stage requested `te5`, `Psyz_ModuleOpen`
+  returned 0, and `Play_LoadStagePrg` retried forever. Added a
+  `src/pc/stages/stage_slb.c` wrapper and its source list
+  (`0014-v16-stage-slb-wrapper.patch`, `tools/gen_3ds_sources.py`,
+  `game_sources.cmake`, `CMakeLists.txt`), and registered `mods/sotn-ultimate/
+  src/garden/slb` as `SLB`/`slb`/`te5` in PsyZ
+  (`patches/psyz/0027-v16-register-slb-overlay.patch`). Verified in Azahar:
+  direct boot `stage=0x4A` loads `MODULE open=te5` and weapons.
+- **Performance investigation (open).** A first pass tested restoring the
+  v1.5 `MAX_POLY_GT4_COUNT=0x300` cap and de-duplicating `ModPadRead2` per
+  frame, but the user still reported lag on hardware; those two changes were
+  reverted so the baseline stays close to upstream. Remaining suspects from
+  the subagent audit: v1.6's new upper-screen minimap (default on in Ultimate),
+  the heavier v1.6 SPU reverb/audio-thread work, and the per-push timing
+  wrappers (`patches/psyz/0016-draw-push-perf-timing.patch`). Isolate with
+  minimap off and/or `sdmc:/3ds/SOTN3DS/noaudio` before changing code.
 
 Clean-tree test build: `dist/v16-test/SOTN3DS.3dsx` (md5
-`38971d2e0a9b2fca7633c4f6ac0d2e62`, 14,254,152 bytes).
+`f0146a2b187f2c610da0ef2ed880c7b2`, 14,525,316 bytes).
 
 **Open issue — boss-room freeze:** v1.6's `LoadStagePrg` returns false and
 `Play_LoadStagePrg` retries forever when a requested overlay is not statically

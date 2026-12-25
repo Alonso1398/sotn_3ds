@@ -63,6 +63,7 @@ MOD_STAGES = {
     "PRS": ("src/pc/stages/stage_prs.c", "mods/sotn-ultimate/src/prison/prs"),
     "RGDN": ("src/pc/stages/stage_rgdn.c", "mods/sotn-ultimate/src/garden/rgdn"),
     "RPRS": ("src/pc/stages/stage_rprs.c", "mods/sotn-ultimate/src/prison/rprs"),
+    "SLB": ("src/pc/stages/stage_slb.c", "mods/sotn-ultimate/src/garden/slb"),
 }
 
 

@@ -1,0 +1,21 @@
+diff --git a/psyz/src/platform/3ds/3ds_module.c b/psyz/src/platform/3ds/3ds_module.c
+--- a/psyz/src/platform/3ds/3ds_module.c
++++ b/psyz/src/platform/3ds/3ds_module.c
+@@ -120,6 +120,8 @@
+ extern void MAR_ModuleStop(void) __attribute__((weak));
+ extern void RBO7_ModuleStart(void* param) __attribute__((weak));
+ extern void RBO7_ModuleStop(void) __attribute__((weak));
++extern void SLB_ModuleStart(void* param) __attribute__((weak));
++extern void SLB_ModuleStop(void) __attribute__((weak));
+ 
+ static const struct {
+     const char* name;
+@@ -188,6 +190,8 @@
+     {"bo5", BO5_ModuleStart, BO5_ModuleStop},
+     {"mar", MAR_ModuleStart, MAR_ModuleStop},
+     {"rbo7", RBO7_ModuleStart, RBO7_ModuleStop},
++    {"slb", SLB_ModuleStart, SLB_ModuleStop},
++    {"te5", SLB_ModuleStart, SLB_ModuleStop},
+ #include "static_weapon_entries.inc"
+ };
+ #endif

@@ -1,0 +1,36 @@
+diff --git a/src/pc/stages/stage_slb.c b/src/pc/stages/stage_slb.c
+new file mode 100644
+index 0000000..d58f1c5
+--- /dev/null
++++ b/src/pc/stages/stage_slb.c
+@@ -0,0 +1,30 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++// Skeleton Leader boss stage - the Underground Garden's room 2, a mod-only
++// stage (mods/sotn-ultimate/src/garden/slb). Statically linked on the 3DS:
++// the module entry copies the stage's own overlay descriptor (renamed SLB_*
++// by the per-stage COMPILE_DEFINITIONS) over the engine's, exactly like the
++// other mod stage wrappers.
++#include <psyz/module.h>
++#include <game.h>
++#include <string.h>
++#include "overlay.h"
++
++extern Overlay g_Overlay; // SLB_g_Overlay after the per-stage renaming
++
++extern PfnEntityUpdate EntityUpdates[];
++extern PfnEntityUpdate* PfnEntityUpdates;
++struct LayoutEntity_;
++extern struct LayoutEntity_** g_pStObjLayoutHorizontal;
++extern struct LayoutEntity_** g_pStObjLayoutVertical;
++
++void Psyz_ModuleStart(void* param) {
++    Overlay* o = param;
++
++    memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay));
++    PfnEntityUpdates = EntityUpdates;
++    // This stage has no BgLayout (its overlay publishes NULL).
++    g_pStObjLayoutHorizontal = NULL;
++    g_pStObjLayoutVertical = NULL;
++}
++
++void Psyz_ModuleStop(void) {}
