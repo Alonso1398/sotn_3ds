@@ -25,4 +25,5 @@
 #define g_HandId W0_053_g_HandId
 #define Psyz_ModuleStart W0_053_Psyz_ModuleStart
 #define Psyz_ModuleStop W0_053_Psyz_ModuleStop
-#include "../../../../build/upstream/src/weapon/w_053.c"
+#include "../../../../src/weapon/w_053.c"
+#include "weapon_module_start.h"

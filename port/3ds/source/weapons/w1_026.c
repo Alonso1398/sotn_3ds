@@ -39,4 +39,5 @@
 #define D_BA000_8017CC3C W1_026_D_BA000_8017CC3C
 #define Psyz_ModuleStart W1_026_Psyz_ModuleStart
 #define Psyz_ModuleStop W1_026_Psyz_ModuleStop
-#include "../../../../build/upstream/src/weapon/w_026.c"
+#include "../../../../src/weapon/w_026.c"
+#include "weapon_module_start.h"

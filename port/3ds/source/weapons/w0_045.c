@@ -4,4 +4,6 @@
 #define func_13F000_8017A718 W0_045_func_13F000_8017A718
 #define Psyz_ModuleStart W0_045_Psyz_ModuleStart
 #define Psyz_ModuleStop W0_045_Psyz_ModuleStop
-#include "../../../../build/upstream/src/weapon/w_045.c"
+#include "../../../../src/weapon/w_045.c"
+#include "weapon_module_start.h"
+#include "../../../../src/weapon/hand.h"

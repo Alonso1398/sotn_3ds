@@ -9,4 +9,6 @@
 #define func_107000_8017B0AC W0_037_func_107000_8017B0AC
 #define Psyz_ModuleStart W0_037_Psyz_ModuleStart
 #define Psyz_ModuleStop W0_037_Psyz_ModuleStop
-#include "../../../../build/upstream/src/weapon/w_037.c"
+#include "../../../../src/weapon/w_037.c"
+#include "weapon_module_start.h"
+#include "../../../../src/weapon/hand.h"

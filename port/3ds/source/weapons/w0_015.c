@@ -13,4 +13,5 @@
 #define D_6D000_8017BFC8 W0_015_D_6D000_8017BFC8
 #define Psyz_ModuleStart W0_015_Psyz_ModuleStart
 #define Psyz_ModuleStop W0_015_Psyz_ModuleStop
-#include "../../../../build/upstream/src/weapon/w_015.c"
+#include "../../../../src/weapon/w_015.c"
+#include "weapon_module_start.h"

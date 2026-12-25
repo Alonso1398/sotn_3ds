@@ -23,4 +23,5 @@
 #define D_19A000_8017BB40 W0_058_D_19A000_8017BB40
 #define Psyz_ModuleStart W0_058_Psyz_ModuleStart
 #define Psyz_ModuleStop W0_058_Psyz_ModuleStop
-#include "../../../../build/upstream/src/weapon/w_058.c"
+#include "../../../../src/weapon/w_058.c"
+#include "weapon_module_start.h"

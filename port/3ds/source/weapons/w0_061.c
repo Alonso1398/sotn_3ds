@@ -3,4 +3,6 @@
 #define WEAPON0
 #define Psyz_ModuleStart W0_061_Psyz_ModuleStart
 #define Psyz_ModuleStop W0_061_Psyz_ModuleStop
-#include "../../../../build/upstream/mods/sotn-ultimate/src/items/weapon/w_061.c"
+#include "../../../../mods/sotn-ultimate/src/items/weapon/w_061.c"
+#include "weapon_module_start.h"
+#include "../../../../src/weapon/hand.h"

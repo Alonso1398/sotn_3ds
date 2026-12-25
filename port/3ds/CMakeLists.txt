@@ -55,6 +55,7 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/stage_dup_syms.cmake")
 # v1.6 made the weapon overlay entry points external (each overlay is separate
 # upstream); in the one-binary 3DS build each weapon/hand needs its own names.
 set(WEAPON_DUP_SYMS
+    g_HandId
     EntityWeaponAttack
     EntityWeaponShieldSpell
     GetWeaponId

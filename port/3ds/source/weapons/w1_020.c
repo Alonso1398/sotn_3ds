@@ -19,4 +19,5 @@
 #define D_90000_8017C238 W1_020_D_90000_8017C238
 #define Psyz_ModuleStart W1_020_Psyz_ModuleStart
 #define Psyz_ModuleStop W1_020_Psyz_ModuleStop
-#include "../../../../build/upstream/src/weapon/w_020.c"
+#include "../../../../src/weapon/w_020.c"
+#include "weapon_module_start.h"

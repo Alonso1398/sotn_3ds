@@ -8,4 +8,6 @@
 #define func_123000_8017A994 W1_041_func_123000_8017A994
 #define Psyz_ModuleStart W1_041_Psyz_ModuleStart
 #define Psyz_ModuleStop W1_041_Psyz_ModuleStop
-#include "../../../../build/upstream/src/weapon/w_041.c"
+#include "../../../../src/weapon/w_041.c"
+#include "weapon_module_start.h"
+#include "../../../../src/weapon/hand.h"

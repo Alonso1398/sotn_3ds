@@ -6,4 +6,6 @@
 #define func_162000_8017BA38 W1_050_func_162000_8017BA38
 #define Psyz_ModuleStart W1_050_Psyz_ModuleStart
 #define Psyz_ModuleStop W1_050_Psyz_ModuleStop
-#include "../../../../build/upstream/src/weapon/w_050.c"
+#include "../../../../src/weapon/w_050.c"
+#include "weapon_module_start.h"
+#include "../../../../src/weapon/hand.h"

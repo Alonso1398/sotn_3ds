@@ -27,4 +27,5 @@
 #define D_CF000_8017C9A0 W1_029_D_CF000_8017C9A0
 #define Psyz_ModuleStart W1_029_Psyz_ModuleStart
 #define Psyz_ModuleStop W1_029_Psyz_ModuleStop
-#include "../../../../build/upstream/src/weapon/w_029.c"
+#include "../../../../src/weapon/w_029.c"
+#include "weapon_module_start.h"

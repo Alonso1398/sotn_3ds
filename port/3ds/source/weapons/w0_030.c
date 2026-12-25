@@ -36,4 +36,5 @@
 #define D_D6000_8017CC44 W0_030_D_D6000_8017CC44
 #define Psyz_ModuleStart W0_030_Psyz_ModuleStart
 #define Psyz_ModuleStop W0_030_Psyz_ModuleStop
-#include "../../../../build/upstream/src/weapon/w_030.c"
+#include "../../../../src/weapon/w_030.c"
+#include "weapon_module_start.h"

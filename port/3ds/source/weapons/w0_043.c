@@ -3,4 +3,6 @@
 #define WEAPON0
 #define Psyz_ModuleStart W0_043_Psyz_ModuleStart
 #define Psyz_ModuleStop W0_043_Psyz_ModuleStop
-#include "../../../../build/upstream/src/weapon/w_043.c"
+#include "../../../../src/weapon/w_043.c"
+#include "weapon_module_start.h"
+#include "../../../../src/weapon/hand.h"

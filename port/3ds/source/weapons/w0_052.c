@@ -8,4 +8,6 @@
 #define D_170000_8017CBD0 W0_052_D_170000_8017CBD0
 #define Psyz_ModuleStart W0_052_Psyz_ModuleStart
 #define Psyz_ModuleStop W0_052_Psyz_ModuleStop
-#include "../../../../build/upstream/src/weapon/w_052.c"
+#include "../../../../src/weapon/w_052.c"
+#include "weapon_module_start.h"
+#include "../../../../src/weapon/hand.h"

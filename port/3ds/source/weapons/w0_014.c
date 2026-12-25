@@ -6,4 +6,5 @@
 #define g_HandId W0_014_g_HandId
 #define Psyz_ModuleStart W0_014_Psyz_ModuleStart
 #define Psyz_ModuleStop W0_014_Psyz_ModuleStop
-#include "../../../../build/upstream/src/weapon/w_014.c"
+#include "../../../../src/weapon/w_014.c"
+#include "weapon_module_start.h"

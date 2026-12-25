@@ -8,4 +8,5 @@
 #define D_74000_8017BD74 W1_016_D_74000_8017BD74
 #define Psyz_ModuleStart W1_016_Psyz_ModuleStart
 #define Psyz_ModuleStop W1_016_Psyz_ModuleStop
-#include "../../../../build/upstream/src/weapon/w_016.c"
+#include "../../../../src/weapon/w_016.c"
+#include "weapon_module_start.h"

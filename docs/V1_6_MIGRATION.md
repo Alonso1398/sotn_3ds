@@ -414,8 +414,25 @@ regressions on a real New 3DS:
   Switch pause menu → System → Music → **Reverse OST** to **Original** to use
   the retail inverted tracks.
 
+- **Static weapon overlays missing in the clean build.** v1.6 moved the
+  weapon `Weapon` table / `Psyz_ModuleStart` into `src/weapon/w_init.c` and
+  `g_HandId` into `src/weapon/hand.h`, while the per-hand wrappers still only
+  included `w_XXX.c`. Every `W0_*/W1_*_Psyz_ModuleStart` was therefore an
+  undefined weak symbol, so a fresh build could not load any weapon overlay
+  (and direct stage boots looped at `Play_Unk11`). The wrappers now include a
+  small `weapon_module_start.h` table, define `g_HandId` per hand (renamed in
+  `CMakeLists.txt`), and point at the upstream tree instead of a
+  `build/upstream/` convenience link. All 126 hand wrappers now link.
+
 Clean-tree test build: `dist/v16-test/SOTN3DS.3dsx` (md5
-`9b654d0f81a36792dffb50ec91efdf20`, 13,451,436 bytes). Azahar checks confirmed music
+`923abb8b1674eb2b178d316e0f4e61c5`, 14,323,728 bytes).
+
+**Open issue — boss-room freeze:** v1.6's `LoadStagePrg` returns false and
+`Play_LoadStagePrg` retries forever when a requested overlay is not statically
+linked; v1.5 ignored the failure (warping into a wrong room). Most boss
+overlays are still unlinked (BO0/BO2/BO4/BO6/BO7, RBO1/RBO2/RBO5/RBO6/RBO8;
+linked: BO1/BO3/BO5/MAR/RBO0/RBO3/RBO4/RBO7). Waiting for the specific room to
+decide between linking more bosses and a graceful non-freeze fallback. Azahar checks confirmed music
 plays at the main menu, existing-save file loading advances through all cards
 and slots, and the patch series still applies cleanly to pristine v1.6.
 

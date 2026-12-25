@@ -11,4 +11,5 @@
 #define D_14D000_8017B6A4 W1_047_D_14D000_8017B6A4
 #define Psyz_ModuleStart W1_047_Psyz_ModuleStart
 #define Psyz_ModuleStop W1_047_Psyz_ModuleStop
-#include "../../../../build/upstream/src/weapon/w_047.c"
+#include "../../../../src/weapon/w_047.c"
+#include "weapon_module_start.h"
