@@ -182,10 +182,14 @@ must be forward-ported onto PsyZ `35c673ec...`, preserving:
       definitions (`game_helpers.c`), stage duplicate-symbol updates, and
       v1.6 `inv_names.py` fixes (escape newlines in the asm strings and give
       each stage's banner bank a unique global symbol).
-- [x] For the WIP migration branch the 82-file v1.5 SOTN series has been
-      consolidated into `patches/sotn-ultimate/0001-v16-static-port.patch`
-      (88 source files vs v1.6) so bootstrap/parity can be iterated quickly;
-      it should be split back into isolated patches before stable promotion.
+- [x] The v1.5 SOTN series was consolidated during the merge, then split into
+      eight logical v1.6 patches (97 files vs pristine v1.6):
+      `0001-v16-lba-and-build-tooling`, `0002-v16-core-engine-hooks`,
+      `0003-v16-dra-gameplay-hooks`, `0004-v16-mod-resident-and-menu-hooks`,
+      `0005-v16-stage-common-hooks`, `0006-v16-character-and-servant-hooks`,
+      `0007-v16-stage-data-and-layouts`, `0008-v16-pc-stage-wrappers`.
+      The split series applies cleanly in order to pristine v1.6 and its
+      resulting files are byte-identical to the former consolidated patch.
 - [x] Runtime boot / menu smoke test in Azahar (2026-12-24):
       - boot/title at 60 fps; title -> main menu -> New Game -> name entry ->
         Player Select (Richter/Alucard/Maria) -> Alucard version panel ->
@@ -226,9 +230,14 @@ must be forward-ported onto PsyZ `35c673ec...`, preserving:
 - [x] Fixed `port/3ds/ric_maria/*.c` wrappers to include `../../../src/ric/...`
       (the bootstrapped upstream root) instead of `../../../build/upstream/...`
       which only worked when a convenience `build/upstream` symlink existed.
+- [x] Registered the newly linked v1.6 boss overlays: BO3, BO5, MAR and RBO7
+      were compiled by the 3DS target but dropped by `--gc-sections` because
+      `3ds_module.c` had no registry entries for them. PsyZ patch
+      `0025-v16-link-new-boss-overlays.patch` adds the weak declarations and
+      `bo3`/`bo5`/`mar`/`rbo7` entries; the rebuilt ELF now exports all four
+      `*_ModuleStart`/`*_ModuleStop` symbols. PsyZ series is now 23 patches.
 - [ ] Still to do: hardware runtime boot/tests, review stale 3DS feature
-      patches (save/dialog/menu/font hooks not yet semantically retested),
-      split the consolidated patch series, make the builder install v1.6, and
+      patches (save/dialog/menu/font hooks not yet semantically retested), and
       verify v1.6 stages/bosses/saves/audio on hardware.
 
 ## Migration checklist

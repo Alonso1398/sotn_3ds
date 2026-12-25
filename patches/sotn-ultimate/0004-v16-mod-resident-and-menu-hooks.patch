@@ -1,0 +1,434 @@
+diff --git a/mods/sotn-ultimate/include/mod/char_menu.h b/mods/sotn-ultimate/include/mod/char_menu.h
+index b03b0bb..db00a04 100644
+--- a/mods/sotn-ultimate/include/mod/char_menu.h
++++ b/mods/sotn-ultimate/include/mod/char_menu.h
+@@ -96,5 +96,14 @@ typedef struct {
+ #define MOD_PAD_CHAR()                                                         \
+     (g_PlayableCharacter == PLAYER_RICHTER ? 0 : MOD_MARIA_PSP() ? 1 : 2)
+ #define MOD_PAD_WORD(c) (g_Settings.timeAttackRecords[28 + (c)])
++#if defined(SOTN3DS)
++// The 3DS compiles the menu in (port/3ds/source/charmenu_native.c) instead of
++// reading the PS1 overlay into g_Pix[1..3]: the blob is MIPS code and the
++// demo-key load path is not built here. The reason the mod ships it as an
++// overlay is PS1 RAM, which the 3DS does not lack.
++extern ModCharMenuBlob g_Sotn3dsCharMenuBlob;
++#define MOD_CHARMENU_BLOB (&g_Sotn3dsCharMenuBlob)
++#else
+ #define MOD_CHARMENU_BLOB ((ModCharMenuBlob*)g_Pix[1])
++#endif
+ #define MOD_CHARMENU_OK() (MOD_CHARMENU_BLOB->magic == MOD_CHARMENU_MAGIC)
+diff --git a/mods/sotn-ultimate/include/mod/resident.h b/mods/sotn-ultimate/include/mod/resident.h
+index c07b26f..455ad99 100644
+--- a/mods/sotn-ultimate/include/mod/resident.h
++++ b/mods/sotn-ultimate/include/mod/resident.h
+@@ -198,7 +198,14 @@ typedef struct ModSoundTrack {
+ // Japanese one otherwise (src/dra/sound.c ModXaConfig): this id sets the
+ // JP dub bit while it plays
+ #define MOD_SOUND_NOCTURNE_JP (MU_NOCTURNE | 0x8000)
++#if defined(SOTN3DS)
++// The 3DS statically links the resident systems (no PS1 BIN/ULTIMATE.BIN
++// program can run there); port/3ds/source/mod_resident.c provides this table.
++extern ModResHeader g_Sotn3dsModRes;
++#define MOD_RES (&g_Sotn3dsModRes)
++#else
+ #define MOD_RES ((ModResHeader*)MOD_RES_ADDR)
++#endif
+ // map completion's maximum, in tenths: the Saturn's 211.2% (its 1990 rooms
+ // x 1000 / 942). The mod's map has 1996 countable cells: the Saturn's 1990
+ // + the six Reverse Caverns ceiling cells src/dra/5087C.c g_ModRcavCeil
+diff --git a/mods/sotn-ultimate/src/castle/no3/header_mod_shaft.h b/mods/sotn-ultimate/src/castle/no3/header_mod_shaft.h
+index a8d6fcf..81ba7fc 100644
+--- a/mods/sotn-ultimate/src/castle/no3/header_mod_shaft.h
++++ b/mods/sotn-ultimate/src/castle/no3/header_mod_shaft.h
+@@ -16,5 +16,26 @@ void ModInitRoomEntities(s32 objLayoutId);
+ #define MOD_ROOMS_LAYERS g_ModRoomsLayers
+ #define MOD_SPRITE_BANKS g_ModSpriteBanks
+ #define MOD_CLUTS g_ModCluts
++#if defined(SOTN3DS)
++// Native targets (3DS) do not map the PS1 overlay at 0x8018xxxx, so the
++// mod's g_ModGfxBanks (raw retail PS1 pointers) cannot be dereferenced.
++// The retail native gfxBanks[] (gen/graphics_banks.h) has the same 20
++// entries in the same order; only slot 8 differs (the shaft sconce).
++// The mod's sprite/clut tables are native but MOD_RO (read-only .rodata):
++// player inits WRITE into them at runtime (RicInit stores its sprite banks
++// at spriteBanks[0x10..0x13]). Filled at module start
++// (ModGfxBanksNativeInit) before the overlay copy; keep writable copies.
++extern u_long* g_ModSconceBank[];
++extern SpriteParts* g_ModSpriteBanks[];
++extern u_long* g_ModCluts[];
++u_long** g_ModGfxBanksNative[20];
++SpriteParts* g_ModSpriteBanksNative[24];
++u_long** g_ModClutsNative[1];
++void ModGfxBanksNativeInit(void);
++#define MOD_GFX_BANKS g_ModGfxBanksNative
++#define MOD_SPRITE_BANKS g_ModSpriteBanksNative
++#define MOD_CLUTS g_ModClutsNative
++#else
+ #define MOD_GFX_BANKS g_ModGfxBanks
++#endif
+ #define MOD_INIT_ROOM_ENTITIES ModInitRoomEntities
+diff --git a/mods/sotn-ultimate/src/castle/rno3/header_mod_shaft.h b/mods/sotn-ultimate/src/castle/rno3/header_mod_shaft.h
+index 78b1bb9..89c1b10 100644
+--- a/mods/sotn-ultimate/src/castle/rno3/header_mod_shaft.h
++++ b/mods/sotn-ultimate/src/castle/rno3/header_mod_shaft.h
+@@ -13,4 +13,23 @@ extern GfxBank* g_ModGfxBanks[];
+ #define MOD_ROOMS_LAYERS g_ModRoomsLayers
+ #define MOD_SPRITE_BANKS g_ModSpriteBanks
+ #define MOD_CLUTS g_ModCluts
++#if defined(SOTN3DS)
++// Native targets (3DS) do not map the PS1 overlay at 0x8018xxxx, so the
++// mod's g_ModGfxBanks (raw retail PS1 pointers) cannot be dereferenced.
++// The retail native gfxBanks[] (gen/graphics_banks.h) has the same 20
++// entries in the same order; only slot 8 differs (the shaft sconce).
++// The mod's sprite/clut tables are native but MOD_RO (read-only .rodata):
++// filled at module start before the overlay copy; keep writable copies.
++extern u_long* g_ModSconceBank[];
++extern SpriteParts* g_ModSpriteBanks[];
++extern u_long* g_ModCluts[];
++u_long** g_ModGfxBanksNative[20];
++SpriteParts* g_ModSpriteBanksNative[24];
++u_long** g_ModClutsNative[1];
++void ModGfxBanksNativeInit(void);
++#define MOD_GFX_BANKS g_ModGfxBanksNative
++#define MOD_SPRITE_BANKS g_ModSpriteBanksNative
++#define MOD_CLUTS g_ModClutsNative
++#else
+ #define MOD_GFX_BANKS g_ModGfxBanks
++#endif
+diff --git a/mods/sotn-ultimate/src/disc/cd_mod_files.h b/mods/sotn-ultimate/src/disc/cd_mod_files.h
+index a948add..33f3139 100644
+--- a/mods/sotn-ultimate/src/disc/cd_mod_files.h
++++ b/mods/sotn-ultimate/src/disc/cd_mod_files.h
+@@ -155,6 +155,12 @@ static const u16 g_ModPspServantSfx[] = MOD_PSP_SFX_SERVANTS;
+ // so the magic never matches for the normal costume. Runs after every load of
+ // the overlay, which always follows F_GAME2's (CdFile_GameChr chains it), so
+ // nothing reloads the retail colours or arms afterwards.
++#if defined(VERSION_PC) || defined(SOTN3DS)
++// The RIC2 costume data is copied to the PS1 RIC overlay address. The native
++// targets use the PC loader and do not run this CD overlay path; keep it inert
++// rather than reading an unmapped 0x8013C000.
++static void ModRicCostumeApply(void) {}
++#else
+ #define MOD_RIC2_HDR ((u32*)(0x8013C000 + 0x170AC - 8))
+ static void ModRicCostumeApply(void) {
+     u32* p;
+@@ -189,3 +195,4 @@ static void ModRicCostumeApply(void) {
+         p += (rect.w * rect.h + 1) / 2;
+     }
+ }
++#endif
+diff --git a/mods/sotn-ultimate/src/enemies/e_cave_troll.h b/mods/sotn-ultimate/src/enemies/e_cave_troll.h
+index 60d630d..f989b34 100644
+--- a/mods/sotn-ultimate/src/enemies/e_cave_troll.h
++++ b/mods/sotn-ultimate/src/enemies/e_cave_troll.h
+@@ -226,7 +226,7 @@ void EntityCaveTroll(Entity* self) {
+             }
+ 
+         case 1:
+-            if (!AnimateEntity(anim_turn, self, explosion)) {
++            if (!AnimateEntity(anim_turn, self)) {
+                 self->facingLeft ^= 0x1;
+                 self->animCurFrame = 1;
+                 SetSubStep(2);
+@@ -348,7 +348,7 @@ void EntityCaveTroll(Entity* self) {
+             }
+ 
+         case 1:
+-            if (!AnimateEntity(anim_turn, self, explosion)) {
++            if (!AnimateEntity(anim_turn, self)) {
+                 self->facingLeft ^= 0x1;
+                 self->animCurFrame = 1;
+                 SetSubStep(2);
+diff --git a/mods/sotn-ultimate/src/input/pad.c b/mods/sotn-ultimate/src/input/pad.c
+index 9212acd..0b608c9 100644
+--- a/mods/sotn-ultimate/src/input/pad.c
++++ b/mods/sotn-ultimate/src/input/pad.c
+@@ -283,6 +283,20 @@ static u32 ModPadRead2(u32 bios) {
+         ModVesselDrop(); // vessel.c (captions waiting from the last game)
+     }
+     ModFileCentre(); // filecentre.c (the memory card screens centred)
++#if defined(SOTN3DS)
++    // 3DS: PsyZ supplies controller 1 via the BIOS pad value; skip the PS1
++    // SIO poll and rumble motor exchange, but keep the per-frame mod work.
++    if (g_PadFrame != g_Timer) {
++        g_PadFrame = g_Timer;
++        if (g_GameState == Game_Play) {
++            RumbleUpdate();
++            ModSubScan();
++        } else {
++            RumbleReset();
++        }
++    }
++    return bios;
++#endif
+     // the card in use: the BIOS's read meanwhile. In play the save room's
+     // own steps (PadCardBusy: D_800978C4 is clear for its whole sequence,
+     // its Yes / No questions too, which then took no input in analog mode:
+diff --git a/mods/sotn-ultimate/src/items/mod_holder.h b/mods/sotn-ultimate/src/items/mod_holder.h
+index de59c56..71a60b9 100644
+--- a/mods/sotn-ultimate/src/items/mod_holder.h
++++ b/mods/sotn-ultimate/src/items/mod_holder.h
+@@ -56,7 +56,15 @@ s32 ModHolderItem(void) {
+ // The use and the food entity: src/items/holder_code.c, in the Alucard-only
+ // code after his sprites (tools/build_sysopt.sh); these call it through the
+ // table there (include/game.h MOD_HOLDER_TBL), whose magic is only there in
+-// Alucard games (it is never called otherwise: the third hand is his only)
++// Alucard games (it is never called otherwise: the third hand is his only).
++#if defined(SOTN3DS)
++// 3DS statically links holder_code.c: call it directly instead of reading the
++// PS1 ARC_F2 RAM table at 0x8016FFF0 (unmapped on 3DS -> data abort on L2).
++s32 ModHolderUseCode(void);
++void EntityModHolderFoodCode(Entity* self);
++s32 ModHolderUse(void) { return ModHolderUseCode(); }
++void EntityModHolderFood(Entity* self) { EntityModHolderFoodCode(self); }
++#else
+ #define MOD_HOLDER_CALLS() (MOD_HOLDER_TBL[0] == MOD_HOLDER_MAGIC)
+ s32 ModHolderUse(void) {
+     if (!MOD_HOLDER_CALLS()) {
+@@ -71,3 +79,4 @@ void EntityModHolderFood(Entity* self) {
+     }
+     ((void (*)(Entity*))MOD_HOLDER_TBL[2])(self);
+ }
++#endif
+diff --git a/mods/sotn-ultimate/src/main_menu/2C048_mod_player_select.h b/mods/sotn-ultimate/src/main_menu/2C048_mod_player_select.h
+index ce56696..b8c1a21 100644
+--- a/mods/sotn-ultimate/src/main_menu/2C048_mod_player_select.h
++++ b/mods/sotn-ultimate/src/main_menu/2C048_mod_player_select.h
+@@ -163,6 +163,14 @@ static const char* const g_ModCharselMarDubOpts[2] MOD_RO = {
+ // the character sound banks, set every frame SEL's menu runs too
+ // (src/st/sel/select.c, by ModJpDubCopy)
+ #include "../characters/shared/char_banks.h"
++#if defined(VERSION_PC) || defined(SOTN3DS)
++// Native targets keep the state in DRA's g_ModDub, not at the PS1 BSS
++// address the disc build reserves for it (src/dra/47BB8.c defines it; the
++// disc build's address check is for the PS1 layout).
++extern ModDubState g_ModDub;
++#undef MOD_DUB_STATE
++#define MOD_DUB_STATE (&g_ModDub)
++#endif
+ static const ModJpDubTable g_ModJpDubTable MOD_RO = {
+     MOD_JP_XA_COUNT ? MOD_JP_MAGIC : 0, MOD_JP_XA_BASE, MOD_JP_SFX_PAIRS,
+     MOD_JP_XA_BITS, MOD_JP_XA_WORDS};
+@@ -173,7 +181,12 @@ static const ModJpDubTable g_ModJpDubTable MOD_RO = {
+ // mods/sotn-ultimate/tools/check_menu_text.py) and both versions, for src/dra/
+ // pause_menu/dub_text.c ModDubTextApply (the resident).
+ #include "../../../../src/st/sel/mod_dub_text.h"
+-#if defined(MOD_ULTIMATE_STAGE_TEST)
++#if defined(VERSION_PC) || defined(SOTN3DS)
++// Native targets keep g_MenuStr as a normal array; the PS1 address is not
++// mapped and ModTextSlot must index the native pointer array.
++extern const char* g_MenuStr[110];
++#define MOD_MENU_STR ((u8*)g_MenuStr)
++#elif defined(MOD_ULTIMATE_STAGE_TEST)
+ // test builds (dialogue warp chain): its teleports and stop table add 0x2C
+ // bytes of DRA data before g_MenuStr
+ #define MOD_MENU_STR ((u8*)0x800A83B8)
+@@ -375,6 +388,9 @@ static s32 ModCharselInit(void) {
+ // One textured quad, w x h on screen from a tw x th texture rectangle.
+ static void ModCharselQuad(s32 x, s32 y, s32 w, s32 h, s32 u, s32 v, s32 tw,
+                            s32 th, u16 tpage, u16 clut, s32 c, s32 otIdx) {
++    if (g_GpuUsage.gt4 >= MAX_POLY_GT4_COUNT) {
++        return; // never overflow the per-buffer primitive arrays
++    }
+     POLY_GT4* poly = &g_CurrentBuffer->polyGT4[g_GpuUsage.gt4];
+ 
+     setPolyGT4(poly);
+@@ -395,6 +411,9 @@ static void ModCharselQuad(s32 x, s32 y, s32 w, s32 h, s32 u, s32 v, s32 tw,
+ // a flat quad (degenerate into a triangle when x1 == x3, y1 == y3)
+ static void ModCharselFlat(s32 x0, s32 y0, s32 x1, s32 y1, s32 x2, s32 y2,
+                            s32 x3, s32 y3, s32 c, s32 otIdx) {
++    if (g_GpuUsage.g4 >= MAX_POLY_G4_COUNT) {
++        return;
++    }
+     POLY_G4* poly = &g_CurrentBuffer->polyG4[g_GpuUsage.g4];
+ 
+     setPolyG4(poly);
+@@ -419,6 +438,9 @@ void func_801B2700(s32 tpage, s32 otIdx);
+ // a draw mode with abr 0 before it in its OT slot, see ModCharselDrawPanel)
+ static void ModCharselBox(
+     s32 x, s32 y, s32 w, s32 h, u32 top, u32 bot, s32 semi, s32 otIdx) {
++    if (g_GpuUsage.g4 >= MAX_POLY_G4_COUNT) {
++        return;
++    }
+     POLY_G4* poly = &g_CurrentBuffer->polyG4[g_GpuUsage.g4];
+ 
+     setPolyG4(poly);
+@@ -435,6 +457,9 @@ static void ModCharselBox(
+ // DrawGlyph with a vertex colour and a VRAM CLUT id (OT slot 0x20)
+ static void ModCharselSprt(
+     s32 x, s32 y, s32 w, s32 h, s32 u, s32 v, u16 clut, s32 tpage, u32 c) {
++    if (g_GpuUsage.sp >= MAX_SPRT_COUNT) {
++        return;
++    }
+     SPRT* sp = &g_CurrentBuffer->sprite[g_GpuUsage.sp];
+ 
+     setSprt(sp);
+@@ -497,6 +522,9 @@ static void ModCharselDrawChar(s32 id, s32 x, s32 sel) {
+     s32 wx = x + MOD_CHARSEL_SX(MOD_CHARSEL_WIN_X);
+     s32 wy = MOD_CHARSEL_FRAME_Y + MOD_CHARSEL_WIN_Y;
+     s32 ww = MOD_CHARSEL_SX(MOD_CHARSEL_WIN_W);
++    if (g_GpuUsage.g4 >= MAX_POLY_G4_COUNT) {
++        return;
++    }
+     POLY_G4* poly = &g_CurrentBuffer->polyG4[g_GpuUsage.g4];
+ 
+     setPolyG4(poly);
+diff --git a/mods/sotn-ultimate/src/pause_menu/dub_text.c b/mods/sotn-ultimate/src/pause_menu/dub_text.c
+index da819f2..9847213 100644
+--- a/mods/sotn-ultimate/src/pause_menu/dub_text.c
++++ b/mods/sotn-ultimate/src/pause_menu/dub_text.c
+@@ -89,12 +89,16 @@ static const u8 g_ModGlyphDiag[30] __attribute__((aligned(4))) = {
+     0x00, 0x24, 0x00, 0x14, 0x00, 0x0C, 0x00, 0x7C, 0x00, 0x00};
+ // the stub's own BIOS call (B0h function 51h)
+ void* ModKromBios(s32 ch);
++#if !defined(SOTN3DS)
+ __asm__(".pushsection .text\n.align 2\n.set push\n.set noreorder\n.globl "
+         "ModKromBios\nModKromBios:\n"
+         "li $t2, 0xB0\n"
+         "jr $t2\n"
+         "li $t1, 0x51\n"
+         ".set pop\n.popsection\n");
++#else
++void* ModKromBios(s32 ch) { (void)ch; return NULL; }
++#endif
+ static void* ModKrom(s32 ch) {
+     if (ch == MOD_GLYPH_DIAG) {
+         return (void*)g_ModGlyphDiag;
+@@ -103,7 +107,7 @@ static void* ModKrom(s32 ch) {
+ }
+ 
+ void ModKromHook(void) {
+-#if !defined(MOD_PTBR)
++#if !defined(MOD_PTBR) && !defined(SOTN3DS)
+     u32 j = 0x08000000 | (((u32)ModKrom >> 2) & 0x03FFFFFF);
+ 
+     if (KROM2RAWADD[0] != j) {
+diff --git a/mods/sotn-ultimate/src/pause_menu/menu_mod_charmenu.h b/mods/sotn-ultimate/src/pause_menu/menu_mod_charmenu.h
+index 0edd054..10e0662 100644
+--- a/mods/sotn-ultimate/src/pause_menu/menu_mod_charmenu.h
++++ b/mods/sotn-ultimate/src/pause_menu/menu_mod_charmenu.h
+@@ -19,7 +19,15 @@ static void ModCharMenuInit(void) {
+ 
+     g_ModDub.charMenu = MOD_CHAR_MENU();
+     g_ModDub.charMenuLoad = 0;
++#if defined(SOTN3DS)
++    // The table is compiled in (charmenu_native.c), so there is no loader to
++    // set the magic - and MENU_STEP_EXIT_5 clears it when the menu closes, so
++    // it must be restored here every time the menu opens, or MOD_CHARMENU_OK()
++    // stays false for the rest of the session (the menu then draws nothing).
++    MOD_CHARMENU_BLOB->magic = MOD_CHARMENU_MAGIC;
++#else
+     MOD_CHARMENU_BLOB->magic = 0;
++#endif
+     if (!g_ModDub.charMenu) {
+         return;
+     }
+@@ -36,6 +44,10 @@ static void ModCharMenuInit(void) {
+ extern CdFile g_LbaBinDemokey; // src/dra/cd.c (the load borrowed)
+ 
+ static s32 ModCharMenuLoaded(void) {
++#if defined(SOTN3DS)
++    // Compiled in (see MOD_CHARMENU_BLOB): there is nothing to read.
++    return 1;
++#else
+     if (!g_ModDub.charMenu || g_ModDub.charMenuLoad == 2) {
+         return 1;
+     }
+@@ -53,6 +65,7 @@ static s32 ModCharMenuLoaded(void) {
+     g_CdStep = CdStep_LoadInit;
+     g_ModDub.charMenuLoad = 1;
+     return 0;
++#endif
+ }
+ 
+ // MENU_STEP_EXIT_5, after their Extra settings changed the costume /
+diff --git a/mods/sotn-ultimate/src/resident/42398_mod_resident_load.h b/mods/sotn-ultimate/src/resident/42398_mod_resident_load.h
+index acad21b..010ca8c 100644
+--- a/mods/sotn-ultimate/src/resident/42398_mod_resident_load.h
++++ b/mods/sotn-ultimate/src/resident/42398_mod_resident_load.h
+@@ -13,6 +13,12 @@
+ #define OFF_BIN_ULTIMATE 0 // (the first compile, before the disc's sectors)
+ #endif
+ static void ModResidentLoad(void) {
++#if defined(SOTN3DS)
++    // The resident systems are compiled into the 3DS binary (mod_resident.c),
++    // so there is no PS1 BIN/ULTIMATE.BIN program to read through libcd.
++    g_Sotn3dsModRes.magic = MOD_RES_MAGIC;
++    return;
++#else
+     CdlLOC loc;
+     s32 i;
+ 
+@@ -28,4 +34,5 @@ static void ModResidentLoad(void) {
+             break;
+         }
+     }
++#endif
+ }
+diff --git a/mods/sotn-ultimate/src/resident/resident.c b/mods/sotn-ultimate/src/resident/resident.c
+index f26575a..8eb84ce 100644
+--- a/mods/sotn-ultimate/src/resident/resident.c
++++ b/mods/sotn-ultimate/src/resident/resident.c
+@@ -39,6 +39,7 @@ extern s8 g_DubTextWas;  // pause_menu/dub_text.c
+ // the header DRA reads (first in .text, at MOD_RES_ADDR; game_mod.h
+ // ModResHeader): the frame entry, the controller read (pad.c), Richter's
+ // cut moves (ric_moves.c)
++#if !defined(SOTN3DS)
+ __asm__(
+     ".text\n"
+     ".word " MOD_RES_MAGIC_STR "\n"
+@@ -72,6 +73,7 @@ __asm__(
+     ".section .hi_head,\"a\"\n"
+     ".word " MOD_RES_HI_MAGIC_STR "\n"
+     ".text\n");
++#endif
+ 
+ // main.exe's libcd (retail main.exe: these never move), as DRA's boot read
+ // (42398_mod_resident_load.h)
+diff --git a/mods/sotn-ultimate/tools/gen_saturn_music.py b/mods/sotn-ultimate/tools/gen_saturn_music.py
+index 4432c52..96c4072 100644
+--- a/mods/sotn-ultimate/tools/gen_saturn_music.py
++++ b/mods/sotn-ultimate/tools/gen_saturn_music.py
+@@ -500,7 +500,7 @@ def build():
+                 f.write("#define MOD_XA_CACHE_%s %d // %s\n" % (
+                     CACHE[pcm].upper(), RETAIL_CONFIGS + k * 2, name))
+         f.write("#ifdef MOD_XA_MUSIC_TABLE\n")
+-        f.write("static const XaMusicConfig g_ModXaMusicConfigs[] = {\n")
++        f.write("const XaMusicConfig g_ModXaMusicConfigs[] = {\n")
+         for k, ((name, pcm, gain), info) in enumerate(zip(TRACKS, infos)):
+             f.write("    // %s: to the loop entry %.2f s (%d sectors into the loop), loop %.2f s x %d\n" % (
+                 pcm, float(info["intro_seconds"]), int(info["quiet_sectors"]),
+diff --git a/mods/sotn-ultimate/tools/inv_names.py b/mods/sotn-ultimate/tools/inv_names.py
+index 1051562..4ad929c 100755
+--- a/mods/sotn-ultimate/tools/inv_names.py
++++ b/mods/sotn-ultimate/tools/inv_names.py
+@@ -53,17 +53,21 @@ def header(path):
+         # banner), GFX_TERMINATE(); in .text (as the PT banners: .data must
+         # keep its retail layout), an asm block (cc1-psx drops section
+         # attributes)
+-        out.append("extern u_long* g_ModInvNameBank[];")
+-        out.append("extern u8 g_ModInvStageName[];")
+-        out.append('__asm__(".pushsection .text\n.align 2\ng_ModInvNameBank:\n"')
++        bank_sym = "g_ModInvNameBank_%s" % st
++        name_sym = "g_ModInvStageName_%s" % st
++        out.append("extern u_long* %s[];" % bank_sym)
++        out.append("extern u8 %s[];" % name_sym)
++        out.append("#define g_ModInvNameBank %s" % bank_sym)
++        out.append("#define g_ModInvStageName %s" % name_sym)
++        out.append(r'__asm__(".pushsection .text\n.align 2\n.globl %s\n.globl %s\n%s:\n"' % (bank_sym, name_sym, bank_sym))
+         # (VRAM x 64, y 256; RNZ0's at x 384: include/mod/banner_page.h)
+         x = 384 if st == "RNZ0" else 64
+-        out.append('        ".word 4, 0x%08X, 0x00800080, g_ModInvStageName, -1\n"'
+-                   % (x << 16 | 0x100))
+-        out.append('        "g_ModInvStageName:\n"')
++        out.append(r'        ".word 4, 0x%08X, 0x00800080, %s, -1\n"'
++                   % (x << 16 | 0x100, name_sym))
++        out.append(r'        "%s:\n"' % name_sym)
+         for k in range(0, len(z), 16):
+-            out.append('        ".byte %s\n"' % ",".join("0x%02X" % b for b in z[k:k + 16]))
+-        out.append('        ".popsection\n");')
++            out.append(r'        ".byte %s\n"' % ",".join("0x%02X" % b for b in z[k:k + 16]))
++        out.append(r'        ".popsection\n");')
+     out += ["#else", "#define MOD_INV_NAME_NONE", "#endif", ""]
+     text = "\n".join(out)
+     if not os.path.exists(path) or open(path).read() != text:

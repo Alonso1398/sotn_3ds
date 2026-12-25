@@ -1,0 +1,589 @@
+diff --git a/include/game.h b/include/game.h
+index 0f10bf3..abf1881 100644
+--- a/include/game.h
++++ b/include/game.h
+@@ -1870,7 +1870,12 @@ typedef struct {
+ } PlayerOvl;
+ extern PlayerOvl g_PlOvl;
+ extern u8** g_PlOvlAluBatSpritesheet[1];
+-extern u8* g_PlOvlSpritesheet[];
++// Points at the active player overlay's sprite table: Ric/Alucard's
++// file-parsed one, or (Saturn Maria) her overlay's 346-entry table.
++// On PS1 SPRITESHEET_PTR is the overlay address 0x8013C020, i.e. the
++// same thing; the PC port used a fixed 256-entry array, which is too
++// small for her and invisible to her repointing writes.
++extern u8** g_PlOvlSpritesheet;
+ 
+ /**** Helper signatures - used for M2C, not in main repo ****/
+ extern void (*g_api_FreePrimitives)(s32);
+diff --git a/src/dra/dra.h b/src/dra/dra.h
+index f1bb2c2..96a1e05 100644
+--- a/src/dra/dra.h
++++ b/src/dra/dra.h
+@@ -953,7 +953,8 @@ int MemcardDetectSave(s32 nPort, u8* expectedSaveName, s32 block);
+ #define FntPrint(...) ((void)0)
+ #endif
+ 
+-#if defined(MOD_ULTIMATE) && VERSION == VER_US
++#if defined(MOD_ULTIMATE) && VERSION == VER_US && !defined(VERSION_PC) && \
++    !defined(SOTN3DS)
+ // Saturn port: DRA code the US disc build can never run is dropped to free
+ // room for the mod (MOD_DRA_PAD). Each removal says why it is dead. No
+ // overlay calls DRA's code directly
+diff --git a/src/save_mgr.h b/src/save_mgr.h
+index a273cda..f5882af 100644
+--- a/src/save_mgr.h
++++ b/src/save_mgr.h
+@@ -536,7 +536,7 @@ static void ModMarkSave(PlayerStatus* status) {
+     status->modPadding[3] = MOD_SAVE_MAGIC >> 24;
+ }
+ 
+-#if !defined(MOD_SAVE_DRA)
++#if !defined(MOD_SAVE_DRA) || defined(SOTN3DS)
+ // The equip menu lists body POSITIONS by the category of the item whose id
+ // is the position (func_800FAF44), then shows the item stored there: every
+ // position must hold an item of its own category (sorting swaps within one
+@@ -563,7 +563,7 @@ static void ModRegroupBodyOrder(
+ }
+ #endif
+ 
+-#if !defined(MOD_SAVE_DRA)
++#if !defined(MOD_SAVE_DRA) || defined(SOTN3DS)
+ // (the conversions on load: SEL only; DRA loads back only its own demo
+ // snapshot, stored as it is)
+ static bool ModHasMagic(PlayerStatus* status, u32 magic) {
+@@ -701,9 +701,14 @@ typedef char ModSaveOrderCheck
+          ? 1
+          : -1];
+ #if defined(MOD_SAVE_DRA)
++#if defined(VERSION_PC) || defined(SOTN3DS)
++// Native targets have a real memcpy; the PS1 BIOS address is unmapped.
++#define MOD_MEMCPY memcpy
++#else
+ // main.exe's BIOS memcpy (retail overlays call it too); DRA's link has no
+ // symbol for it. Smaller than a copy loop
+ #define MOD_MEMCPY ((void* (*)(void*, const void*, s32))0x800160C4)
++#endif
+ typedef char ModRelicsSpellsCheck
+     [MOD_OFFSETOF(PlayerStatus, spells) == NUM_RELICS &&
+              MOD_OFFSETOF(PlayerStatusRetail, spells) == NUM_RELICS
+@@ -824,10 +829,21 @@ static void ModItemsTestGift(PlayerStatus* status) {
+ #if defined(MOD_ULTIMATE) && !defined(MOD_SAVE_DRA)
+ // Saturn port: SEL's saves (the ending's, the file menu's) are DRA's
+ // StoreSaveData, which writes the retail layout; DRA sets the pointer every
+-// frame (at the fixed address SEL's 2C048.c MOD_DUB_STATE uses too)
++// frame (at the fixed address SEL's 2C048.c MOD_DUB_STATE uses too).
++// NOTE: keep this to !MOD_SAVE_DRA. In DRA's translation unit g_ModDub.storeSave
++// points at this very function, so compiling it there recurses forever (the
++// game freezes when saving).
+ void StoreSaveData(SaveData* save, s32 block, s32 cardIcon) {
++#if defined(VERSION_PC) || defined(SOTN3DS)
++    {
++        extern ModDubState g_ModDub;
++        ((void (*)(SaveData*, s32, s32))g_ModDub.storeSave)(
++            save, block, cardIcon);
++    }
++#else
+     ((void (*)(SaveData*, s32, s32))((ModDubState*)0x8013644C)->storeSave)(
+         save, block, cardIcon);
++#endif
+ }
+ #else
+ void StoreSaveData(SaveData* save, s32 block, s32 cardIcon) {
+@@ -1036,7 +1052,7 @@ void StoreSaveData(SaveData* save, s32 block, s32 cardIcon) {
+ }
+ #endif
+ 
+-#if defined(MOD_ULTIMATE) && !defined(MOD_SAVE_DRA)
++#if defined(MOD_ULTIMATE) && (!defined(MOD_SAVE_DRA) || defined(SOTN3DS))
+ // is o[0..n) a whole sort order (each id below n once)?
+ static bool ModIsWholeOrder(const u8* o, s32 n) {
+     u8 seen[HAND_ITEMS_CAP];
+@@ -1074,7 +1090,7 @@ static void ModLoadSavedOrder(PlayerStatus* status, const u8* o) {
+ }
+ #endif
+ 
+-#if defined(MOD_ULTIMATE) && !defined(MOD_SAVE_DRA)
++#if defined(MOD_ULTIMATE) && (!defined(MOD_SAVE_DRA) || defined(SOTN3DS))
+ // 1.6 betas up to RC4 could save a hand order holding an id twice and
+ // missing another (the resident's Saturn hand order written over an order
+ // AddToInventory had moved: resident.c ModHandOrder; player report
+@@ -1108,7 +1124,7 @@ s32 ApplySaveData(SaveData* save) {
+     MenuNavigation* srcNav;
+     GameSettings* settings;
+     SaveData* savePtr = save;
+-#if defined(MOD_ULTIMATE) && !defined(MOD_SAVE_DRA)
++#if defined(MOD_ULTIMATE) && (!defined(MOD_SAVE_DRA) || defined(SOTN3DS))
+     s32 oldGodspeed;
+ #endif
+ 
+@@ -1125,7 +1141,7 @@ s32 ApplySaveData(SaveData* save) {
+     g_RoomCount = savePtr->info.nRoomsExplored;
+     g_Tilemap.left = savePtr->info.roomX;
+     g_Tilemap.top = savePtr->info.roomY;
+-#if defined(MOD_ULTIMATE) && !defined(MOD_SAVE_DRA)
++#if defined(MOD_ULTIMATE) && (!defined(MOD_SAVE_DRA) || defined(SOTN3DS))
+     // the Castle Entrance save room moved from (3,42) to (3,43), behind the
+     // Saturn shaft's alcove (mods/sotn-ultimate/tools/gen_mod_rooms.py): move
+     // saves made in the old spot (retail, SAT1) with it; in the first visit's
+@@ -1142,7 +1158,7 @@ s32 ApplySaveData(SaveData* save) {
+ #endif
+ 
+     g_Status = *srcStatus;
+-#if defined(MOD_ULTIMATE) && !defined(MOD_SAVE_DRA)
++#if defined(MOD_ULTIMATE) && (!defined(MOD_SAVE_DRA) || defined(SOTN3DS))
+     // every save older than "SAT3" kept God Speed Shoes in RELIC_JP_0 (the
+     // Sprite card's slot); they move to their castle flag byte below
+     oldGodspeed = 0;
+@@ -1205,7 +1221,7 @@ s32 ApplySaveData(SaveData* save) {
+     g_Settings = *settings;
+     g_Settings.D_8003CB00 |= prevCompletionFlags1;
+     g_Settings.D_8003CB04 |= prevCompletionFlags2;
+-#if defined(MOD_ULTIMATE) && !defined(MOD_SAVE_DRA)
++#if defined(MOD_ULTIMATE) && (!defined(MOD_SAVE_DRA) || defined(SOTN3DS))
+     // Richter and Maria have no menu to leave mono (the retail new-game
+     // default, kept by saves made before stereo became the default): their
+     // saves load in stereo
+@@ -1228,7 +1244,7 @@ s32 ApplySaveData(SaveData* save) {
+     for (i = 0; i < LEN(g_CastleFlags); i++) {
+         g_CastleFlags[i] = savePtr->castleFlags[i];
+     }
+-#if defined(MOD_ULTIMATE) && !defined(MOD_SAVE_DRA)
++#if defined(MOD_ULTIMATE) && (!defined(MOD_SAVE_DRA) || defined(SOTN3DS))
+     if (oldGodspeed) {
+         // one-time move of God Speed Shoes out of RELIC_JP_0 (see above);
+         // the familiar stat bytes next to it were never used by old saves
+@@ -1244,7 +1260,8 @@ s32 ApplySaveData(SaveData* save) {
+     }
+ 
+     g_randomNext = savePtr->rng;
+-    return 0;
++
++return 0;
+ }
+ 
+ void MakeMemcardPath(char* dstSaveName, s32 block) {
+diff --git a/src/decelerate.h b/src/decelerate.h
+index 391506f..9a5a2d6 100644
+--- a/src/decelerate.h
++++ b/src/decelerate.h
+@@ -1,6 +1,12 @@
++#if defined(SOTN3DS) && !defined(SOTN3DS_GLOBAL_HELPERS)
++#define SOTN3DS_HELPER static
++#else
++#define SOTN3DS_HELPER
++#endif
++
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ 
+-void DecelerateX(s32 amount) {
++SOTN3DS_HELPER void DecelerateX(s32 amount) {
+     if (g_CurrentEntity->velocityX < 0) {
+         g_CurrentEntity->velocityX += amount;
+         if (g_CurrentEntity->velocityX > 0) {
+@@ -14,7 +20,7 @@ void DecelerateX(s32 amount) {
+     }
+ }
+ 
+-void DecelerateY(s32 amount) {
++SOTN3DS_HELPER void DecelerateY(s32 amount) {
+     if (g_CurrentEntity->velocityY < 0) {
+         g_CurrentEntity->velocityY += amount;
+         if (g_CurrentEntity->velocityY > 0) {
+diff --git a/src/set_speed_x.h b/src/set_speed_x.h
+index 3c70cc4..67c1be7 100644
+--- a/src/set_speed_x.h
++++ b/src/set_speed_x.h
+@@ -1,7 +1,13 @@
++#if defined(SOTN3DS) && !defined(SOTN3DS_GLOBAL_HELPERS)
++#define SOTN3DS_HELPER static
++#else
++#define SOTN3DS_HELPER
++#endif
++
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ 
+ // Sets velocity based on an input speed, and the existing facing value
+-void SetSpeedX(s32 speed) {
++SOTN3DS_HELPER void SetSpeedX(s32 speed) {
+     if (g_CurrentEntity->facingLeft == 1) {
+         speed = -speed;
+     }
+diff --git a/src/pc/io.c b/src/pc/io.c
+index 923b522..1dd0375 100644
+--- a/src/pc/io.c
++++ b/src/pc/io.c
+@@ -3,6 +3,9 @@
+ #include <stdlib.h>
+ #include <string.h>
+ #include "pc.h"
++#if defined(SOTN3DS)
++#include "iso_3ds.h"
++#endif
+ 
+ static FILE* OpenFileRead(const char* filename, char* resolved, size_t size) {
+ #ifdef PC_ASSET_OVERRIDE_DIR
+@@ -89,6 +92,24 @@ static bool _FileUseContentCb(const struct FileOpenRead* f) {
+ // true if successful.
+ bool FileOpenRead(
+     bool (*cb)(const struct FileOpenRead*), const char* filename, void* param) {
++#if defined(SOTN3DS)
++    size_t len = 0;
++    void* content = Sotn3dsIsoReadAll(filename, &len);
++    if (!content) {
++        ERRORF("unable to open '%s'", filename);
++        return false;
++    }
++    FILE* f = fmemopen(content, len, "rb");
++    if (!f) {
++        free(content);
++        return false;
++    }
++    struct FileOpenRead s = {filename, f, len, param};
++    bool r = cb(&s);
++    fclose(f);
++    free(content);
++    return r;
++#else
+     char resolved[1024];
+     FILE* f = OpenFileRead(filename, resolved, sizeof(resolved));
+     INFOF("open '%s'", resolved);
+@@ -109,11 +130,19 @@ bool FileOpenRead(
+     bool r = cb(&s);
+     fclose(f);
+     return r;
++#endif
+ }
+ 
+ // Read the content of a binary file into the specified buffer by maxlen bytes.
+ // The number of read bytes is returned; a negative value represents a failure.
+ int FileReadToBuf(const char* filename, void* dst, int offset, size_t maxlen) {
++#if defined(SOTN3DS)
++    int n = Sotn3dsIsoReadFile(filename, dst, (unsigned)offset, maxlen);
++    if (n < 0) {
++        ERRORF("unable to read '%s'", filename);
++    }
++    return n;
++#else
+     char resolved[1024];
+     FILE* f = OpenFileRead(filename, resolved, sizeof(resolved));
+     INFOF("open '%s'", resolved);
+@@ -125,6 +154,7 @@ int FileReadToBuf(const char* filename, void* dst, int offset, size_t maxlen) {
+     size_t bytesRead = fread(dst, 1, maxlen, f);
+     fclose(f);
+     return (int)(bytesRead);
++#endif
+ }
+ 
+ // Read the content of a file as a null-terminated string and pass it to
+diff --git a/src/pc/sotn.c b/src/pc/sotn.c
+index 354bbe2..42ba0d7 100644
+--- a/src/pc/sotn.c
++++ b/src/pc/sotn.c
+@@ -66,7 +66,7 @@ void LoadGfxAsync(s32 gfxId);
+ void PlaySfx(s16 sfxId);
+ void func_800EA538(s32 arg0);
+ void func_800EA5AC(u16 a, u8 r, u8 g, u8 b);
+-void SetFadeMode(u32 arg0);
++void SetFadeMode(FadeModes fadeMode);
+ void func_800EB758(s16 px, s16 py, Entity* e, u8 flags, POLY_GT4* p, u8 flipX);
+ bool func_80131F68(void);
+ DR_ENV* func_800EDB08(Primitive* prim);
+diff --git a/src/pc/stubs.c b/src/pc/stubs.c
+index 5a5af74..d50e1ae 100644
+--- a/src/pc/stubs.c
++++ b/src/pc/stubs.c
+@@ -7,6 +7,23 @@
+ // game.h
+ s32 g_UserLanguage = LANG_EN;
+ u32 g_ConfirmButton = PAD_CROSS;
++
++// The Ultimate settings menu's three PS1 entry points are MIPS trampolines
++// in src/config_us.h. On the PC/3DS target, forward to the retail functions
++// directly (the menu stays enabled; see include/game.h MOD_ULTIMATE_MENU).
++void func_800F5E68(MenuContext* ctx, s32 cursorIdx, s32 x, s32 y, s32 w,
++                   s32 h, s32 yGap, s32 bColorMode);
++void MenuHandleCursorInput(s32* nav, u8 nOptions, u32 type);
++void MenuSoundConfigDraw(MenuContext* ctx);
++void ModSysOptBox(MenuContext* ctx, s32 cursorIdx, s32 x, s32 y, s32 w, s32 h,
++                  s32 yGap, s32 bColorMode) {
++    func_800F5E68(ctx, cursorIdx, x, y, w, h, yGap, bColorMode);
++}
++void ModSysOptInput(s32* nav, u8 nOptions, u32 type) {
++    MenuHandleCursorInput(nav, nOptions, type);
++}
++void ModSysOptSound(MenuContext* ctx) { MenuSoundConfigDraw(ctx); }
++
+ GameApi g_api;
+ u32 g_GameStep;
+ Pad g_pads[PAD_COUNT];
+diff --git a/src/pc/replay.c b/src/pc/replay.c
+index 2bbc607..66f2821 100644
+--- a/src/pc/replay.c
++++ b/src/pc/replay.c
+@@ -571,8 +571,15 @@ void Replay_Init(const struct InitGameParams* params) {
+             Psyz_VideoSetVsyncMode(PSYZ_VSYNC_LIMITLESS);
+         }
+     } else {
++#if defined(SOTN3DS)
++        // Do NOT record by default on 3DS: RecordFrame() fwrites and
++        // fflush()es a pad+drift record to the SD card every frame, costing
++        // ~17 ms/frame plus continuous SD bus contention. Recording remains
++        // available when an explicit replay/demo path is supplied above.
++#else
+         // always record, useful for catching bugs
+         StartRecording(params);
++#endif
+     }
+ }
+ 
+diff --git a/src/pc/spawn_point.c b/src/pc/spawn_point.c
+index 582b132..518f270 100644
+--- a/src/pc/spawn_point.c
++++ b/src/pc/spawn_point.c
+@@ -20,6 +20,13 @@ static const struct SpawnPoint s_SpawnPoints[] = {
+     {STAGE_NO4, 5, 176, 396, "caverns-soul"},
+     {STAGE_RNO0, 0, 64, 132, "reverse-marble-soul"},
+     {STAGE_RNO4, 5, 208, 132, "reverse-caverns-soul"},
++    // dev spawn points used by the 3DS boot.txt perf investigations:
++    // TOP/RTOP are Castle Keep (big room index 2, 8x8 tiles);
++    // NZ1/RNZ1 are Clock Tower (big room index 10, 6x5 tiles).
++    {STAGE_TOP, 2, 1152, 1152, "top-big"},
++    {STAGE_RTOP, 2, 1152, 1152, "rtop-big"},
++    {STAGE_NZ1, 10, 896, 640, "nz1-big"},
++    {STAGE_RNZ1, 10, 896, 640, "rnz1-big"},
+ };
+ 
+ enum SpawnPointStep {
+@@ -114,6 +121,11 @@ static void SpawnPoint_PlacePlayerNow(void) {
+     g_Tilemap.scrollY.i.hi = (D_8009791C.y - g_Tilemap.top) << 8;
+     g_PrevScrollX = g_Tilemap.scrollX.i.hi;
+     g_PrevScrollY = g_Tilemap.scrollY.i.hi;
++    // The spawn hook sets D_8003C730=1 so func_800F14CC picks this room;
++    // leaving it set makes func_800F16D0 keep the current stage on every
++    // later warp and makes func_800F14CC reset the player to its special
++    // spawn position on every transition. Clear it once placement is done.
++    D_8003C730 = 0;
+ }
+ 
+ static void SpawnPoint_InitRoomEntities(s32 layoutId) {
+diff --git a/src/pc/sim_pc.c b/src/pc/sim_pc.c
+index dd93e75..b35361f 100644
+--- a/src/pc/sim_pc.c
++++ b/src/pc/sim_pc.c
+@@ -14,6 +14,10 @@
+ 
+ s32 g_SimVabId = 0;
+ 
++// Ultimate mod: DRA's sim-loader buffers became g_ModDub (src/dra/47BB8.c).
++// The PC/3DS target uses sim_pc.c instead, so define the state here.
++ModDubState g_ModDub;
++
+ SimFile D_800A024C[] = {
+     {"sim:c:\\bin\\f_title1.bin", 13}, {"sim:c:\\bin\\f_game.bin", 1},
+     {"sim:c:\\bin\\f_title0.bin", 2},  {"sim:c:\\bin\\face.bin", 6},
+@@ -397,8 +401,13 @@ bool LoadFilePc(const struct FileUseContent* file) {
+         switch (g_PlayableCharacter) {
+         case PLAYER_ALUCARD:
+         case PLAYER_RICHTER:
+-            // Both Richter and Alucard sprites needs to be loaded straight
+-            // from the PSX binary file
++#ifdef USE_PLAYER_MARIA
++        case PLAYER_MARIA:
++#endif
++            // All player sprites are loaded straight from the PSX binary
++            // file. Maria's overlay (MARIA.BIN / MARIA2.BIN) has the same
++            // pointer-table layout as Ric's, which is what her module's
++            // MarInit/Maria init unpacks from.
+             InitPlayerArc(file);
+             break;
+         }
+@@ -505,6 +514,14 @@ static bool IsBossOvl(const char* ovlName) {
+            !strcmp(ovlName, "MAR");
+ }
+ 
++// The Ultimate mod's inverted stages live in TE3/TE4 slots, whose audio
++// banks were built with the normal-castle SD_ZK names (there is no SD_ZTE3/4
++// on the disc). Without this they retry a missing file forever in loading.
++static bool UseNormalAudioBankName(void) {
++    const char* ovlName = g_StagesLba[g_StageId].ovlName;
++    return !strcmp(ovlName, "TE3") || !strcmp(ovlName, "TE4");
++}
++
+ static bool LoadStagePrg(const char* name) {
+     char ovlName[16];
+     unsigned i;
+@@ -524,6 +541,57 @@ bool PcLoadStageChr(const char* path) {
+     return FileUseContent(LoadFilePc, path, &sim);
+ }
+ 
++#ifdef USE_PLAYER_MARIA
++// Maria's voice banks. On the CD path her overlay's load reads the four
++// consecutive CdFiles g_LbaSdRihVh..g_LbaSdMarVb (VAB/SD_RIH = vab 1,
++// VAB/SD_MAR = vab 2, the prologue's Maria) out of BIN/MARIA_SD.BIN.
++// The sim substitutes the same two banks here; PSP Maria uses MARIA2_SD.BIN
++// (JP falls back to the Saturn bank). Layout from gen_mar_sounds.py:
++//   data = pad(vh1, 3 sectors) + pad(vb1, 29)
++//        + pad(vh2, 2) + pad(vb2)
++#define MARIA_SD_VH_A_OFF 0x0000
++#define MARIA_SD_VB_A_OFF 0x1800
++#define MARIA_SD_VH_B_OFF 0x10000
++#define MARIA_SD_VB_B_OFF 0x11000
++#define MARIA_SD_VH_A_LEN 0x1020
++#define MARIA_SD_VB_A_LEN 0xE190
++#define MARIA_SD_VH_B_LEN 0x0E20
++#define MARIA_SD_VB_B_LEN 0xFBF0
++#define MARIA_SD_SIZE 0x21000
++
++static u8* s_mariaSd;
++static int s_mariaSdTried;
++
++// Reads her two banks once; NULL if the file is unavailable.
++static u8* MariaSdLoad(void) {
++    extern int FileReadToBuf(const char*, void*, int, size_t);
++    char path[128];
++    const char* file;
++
++    if (s_mariaSdTried) {
++        return s_mariaSd;
++    }
++    s_mariaSdTried = 1;
++    if (MOD_MARIA_PSP()) {
++        file = MOD_JP_DUB_ON() ? "MARIA_SD.BIN" : "MARIA2_SD.BIN";
++    } else if (MOD_JP_DUB_ON()) {
++        file = "MARIA_SD.BIN";
++    } else if (MOD_PSP_DUB_ON()) {
++        file = "MARIA_SD_PSP.BIN";
++    } else {
++        file = "MARIA_SD_PS1.BIN";
++    }
++    snprintf(path, sizeof(path), SOTN_DATA_DIR "/BIN/%s", file);
++    s_mariaSd = malloc(MARIA_SD_SIZE);
++    if (!s_mariaSd ||
++        FileReadToBuf(path, s_mariaSd, 0, MARIA_SD_SIZE) < MARIA_SD_SIZE) {
++        free(s_mariaSd);
++        s_mariaSd = NULL;
++    }
++    return s_mariaSd;
++}
++#endif
++
+ s32 LoadFileSim(s32 fileId, SimFileType type) {
+     char smolbuf[48];
+     char buf[512];
+@@ -549,7 +617,8 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
+             sim.path = "BIN/ARC_F.BIN";
+             sim.kind = 99;
+             break;
+-        case 5:
++        case 5: {
++            const char* playerFile = "BIN/RIC.BIN";
+             switch (g_PlayableCharacter) {
+             case PLAYER_ALUCARD:
+                 if (g_StageId == STAGE_ST0) {
+@@ -562,12 +631,24 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
+ #ifdef USE_PLAYER_MARIA
+             case PLAYER_MARIA:
+                 InitPlayerMaria();
+-                return;
++                playerFile =
++                    MOD_MARIA_PSP() ? "BIN/MARIA2.BIN" : "BIN/MARIA.BIN";
++                break;
+ #endif
+             }
+-            sim.path = "BIN/RIC.BIN";
++#if defined(MOD_ULTIMATE) || defined(SOTN3DS)
++            {
++                extern void Sotn3dsModMarSfxPrio(s32 maria);
++                Sotn3dsModMarSfxPrio(
++                    g_PlayableCharacter != PLAYER_MARIA ? 0
++                    : MOD_MARIA_PSP()                   ? 2
++                                                        : 1);
++            }
++#endif
++            sim.path = playerFile;
+             sim.kind = 99;
+             break;
++        }
+         case 6:
+             sim.path = "BIN/F_PROLO0.BIN";
+             sim.kind = SIM_11;
+@@ -702,6 +783,33 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
+             sim.size = D_800A036C[actualFileId].size;
+             sim.addr = D_800A036C[actualFileId].addr;
+             sim.kind = SIM_VH;
++#ifdef USE_PLAYER_MARIA
++            // Maria has no real familiars: skip all servant banks (6..) that
++            // would overwrite aPbav_1 = vab 2, which holds her second bank.
++            if (g_PlayableCharacter == PLAYER_MARIA && actualFileId >= 6) {
++                return 0;
++            }
++            if (g_PlayableCharacter == PLAYER_MARIA &&
++                (actualFileId == 2 || actualFileId == 4) && MariaSdLoad()) {
++                if (actualFileId == 2) {
++                    memcpy((void*)aPbav_0, s_mariaSd + MARIA_SD_VH_A_OFF,
++                           MARIA_SD_VH_A_LEN);
++                } else {
++                    memcpy((void*)aPbav_1, s_mariaSd + MARIA_SD_VH_B_OFF,
++                           MARIA_SD_VH_B_LEN);
++                }
++                g_SimVabId = actualFileId == 2 ? 1 : 2;
++                SsVabClose(g_SimVabId);
++                while (SsVabTransCompleted(SS_IMEDIATE) != 1) {
++                }
++                if (SsVabOpenHeadSticky(actualFileId == 2 ? aPbav_0 : aPbav_1,
++                                        g_SimVabId,
++                                        g_VabAddrs[g_SimVabId]) < 0) {
++                    return -1;
++                }
++                return 0;
++            }
++#endif
+             snprintf(buf, sizeof(buf), SOTN_DATA_DIR "/%s", sim.path);
+             if (FileReadToBuf(buf, sim.addr, 0, sim.size) < 0) {
+                 return -1;
+@@ -736,7 +844,8 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
+                              g_StagesLba[g_StageId].ovlName);
+                 }
+             } else {
+-                if (g_StageId & STAGE_INVERTEDCASTLE_FLAG) {
++                if ((g_StageId & STAGE_INVERTEDCASTLE_FLAG) &&
++                    !UseNormalAudioBankName()) {
+                     snprintf(smolbuf, sizeof(smolbuf), "ST/%s/SD_Z%s.VH",
+                              g_StagesLba[g_StageId].ovlName,
+                              g_StagesLba[g_StageId].ovlName);
+@@ -780,6 +889,24 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
+             sim.size = D_800A036C[actualFileId].size;
+             sim.addr = D_800A036C[actualFileId].addr;
+             sim.kind = SIM_VB;
++#ifdef USE_PLAYER_MARIA
++            if (g_PlayableCharacter == PLAYER_MARIA && actualFileId >= 6) {
++                return 0; // servant banks: keep her vab 2 (see VH case)
++            }
++            if (g_PlayableCharacter == PLAYER_MARIA &&
++                (actualFileId == 3 || actualFileId == 5) && MariaSdLoad()) {
++                u8* body = actualFileId == 3 ? s_mariaSd + MARIA_SD_VB_A_OFF
++                                             : s_mariaSd + MARIA_SD_VB_B_OFF;
++                u32 len = actualFileId == 3 ? MARIA_SD_VB_A_LEN
++                                            : MARIA_SD_VB_B_LEN;
++                if (SsVabTransBodyPartly(body, len, g_SimVabId) == -1) {
++                    return -1;
++                }
++                while (SsVabTransCompleted(SS_IMEDIATE) != 1) {
++                }
++                return 0;
++            }
++#endif
+             snprintf(buf, sizeof(buf), SOTN_DATA_DIR "/%s", sim.path);
+             if (FileReadToBuf(buf, sim.addr, 0, sim.size) < 0) {
+                 return -1;
+@@ -803,7 +930,8 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
+                              g_StagesLba[g_StageId].ovlName);
+                 }
+             } else {
+-                if (g_StageId & STAGE_INVERTEDCASTLE_FLAG) {
++                if ((g_StageId & STAGE_INVERTEDCASTLE_FLAG) &&
++                    !UseNormalAudioBankName()) {
+                     snprintf(smolbuf, sizeof(smolbuf), "ST/%s/SD_Z%s.VB",
+                              g_StagesLba[g_StageId].ovlName,
+                              g_StagesLba[g_StageId].ovlName);

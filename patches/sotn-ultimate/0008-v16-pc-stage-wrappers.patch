@@ -1,0 +1,228 @@
+diff --git a/src/pc/stages/stage_gdn.c b/src/pc/stages/stage_gdn.c
+new file mode 100644
+index 0000000..318e1ae
+--- /dev/null
++++ b/src/pc/stages/stage_gdn.c
+@@ -0,0 +1,35 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++// Underground Garden - a stage that only exists in the SOTN Ultimate mod
++// (mods/sotn-ultimate/src/garden/gdn). Statically linked on the 3DS: the
++// module entry copies the stage's own overlay descriptor (renamed GDN_* by the
++// per-stage COMPILE_DEFINITIONS) over the engine's, exactly like the vanilla
++// wrappers do.
++#include <psyz/module.h>
++#include <game.h>
++#include <string.h>
++#include "overlay.h"
++
++extern Overlay g_Overlay; // GDN_g_Overlay after the per-stage renaming
++
++extern PfnEntityUpdate EntityUpdates[];
++extern PfnEntityUpdate* PfnEntityUpdates;
++struct LayoutEntity_;
++extern struct LayoutEntity_** g_pStObjLayoutHorizontal;
++extern struct LayoutEntity_** g_pStObjLayoutVertical;
++
++void Psyz_ModuleStart(void* param) {
++    Overlay* o = param;
++
++    memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay));
++    // The mod's sources are written against the *engine's* globals (on the PC
++    // build the overlay is a shared object that resolves them at load). In a
++    // static link they are renamed per stage, so the engine's copies have to
++    // be pointed at this stage's tables here - without this the engine keeps
++    // the previous stage's entity table and crashes on the first entity.
++    PfnEntityUpdates = EntityUpdates;
++    // These stages have no BgLayout (their overlay publishes NULL).
++    g_pStObjLayoutHorizontal = NULL;
++    g_pStObjLayoutVertical = NULL;
++}
++
++void Psyz_ModuleStop(void) {}
+diff --git a/src/pc/stages/stage_no3.c b/src/pc/stages/stage_no3.c
+index 368160d..2db90fe 100644
+--- a/src/pc/stages/stage_no3.c
++++ b/src/pc/stages/stage_no3.c
+@@ -34,7 +34,15 @@ static void InitCutscenePc(void) {
+ 
+ void Psyz_ModuleStart(void* param) {
+     Overlay* o = param;
+-
++#if defined(MOD_SATURN_CASTLE)
++    // Fill the native mod gfx bank table before the overlay is copied:
++    // g_Overlay.gfxBanks points at it (the PS1-pointer mod table cannot
++    // be dereferenced on native targets).
++    {
++        extern void ModGfxBanksNativeInit(void);
++        ModGfxBanksNativeInit();
++    }
++#endif
+     memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay));
+     PfnEntityUpdates = EntityUpdates;
+     g_pStObjLayoutHorizontal = entityLayoutHorizontal;
+diff --git a/src/pc/stages/stage_no4.c b/src/pc/stages/stage_no4.c
+index dd184ec..c3a20de 100644
+--- a/src/pc/stages/stage_no4.c
++++ b/src/pc/stages/stage_no4.c
+@@ -21,14 +21,9 @@ extern u8 gfx_portrait_ferryman[];
+ 
+ s16 D_us_80180F1A[] = {0x00C0};
+ 
+-static void UnsupportedWaterEntity(Entity* self) { DestroyEntity(self); }
+-
+-void EntityAlucardWaterEffect(Entity* self) { UnsupportedWaterEntity(self); }
+-void EntitySplashWater(Entity* self) { UnsupportedWaterEntity(self); }
+-void EntitySurfacingWater(Entity* self) { UnsupportedWaterEntity(self); }
+-void EntitySideWaterSplash(Entity* self) { UnsupportedWaterEntity(self); }
+-void EntitySmallWaterDrop(Entity* self) { UnsupportedWaterEntity(self); }
+-void EntityWaterDrop(Entity* self) { UnsupportedWaterEntity(self); }
++// (The water effects used to be stubbed here while only the PC port built
++// the stage; the 3DS links the stage's real implementations, so the stubs
++// would collide. Keep only what the stage sources still reference.)
+ 
+ static void InitCutscenePc(void) {
+     static const CutsceneSymbolRange symbols[] = {
+diff --git a/src/pc/stages/stage_np3.c b/src/pc/stages/stage_np3.c
+index d5cecb3..00a27e2 100644
+--- a/src/pc/stages/stage_np3.c
++++ b/src/pc/stages/stage_np3.c
+@@ -35,11 +35,25 @@ static void PatchSlograPalettePc(void) {
+ void Psyz_ModuleStart(void* param) {
+     Overlay* o = param;
+ 
++#if defined(SOTN3DS) && defined(MOD_ULTIMATE)
++    // Fill the native mod gfx bank table before the overlay is copied:
++    // g_Overlay.gfxBanks points at it (the PS1-pointer mod table cannot be
++    // dereferenced on native targets).
++    {
++        extern void ModGfxBanksNativeInit(void);
++        ModGfxBanksNativeInit();
++    }
++#endif
+     memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay));
+     PfnEntityUpdates = EntityUpdates;
+     g_pStObjLayoutHorizontal = entityLayoutHorizontal;
+     g_pStObjLayoutVertical = entityLayoutVertical;
++#if !defined(SOTN3DS)
++    // PC only: rewrites the palette table in .rodata (PAL_BULK count), which
++    // is read-only on native targets. The 3DS loader reads exact file sizes,
++    // so the over-long count does not overflow anything here.
+     PatchSlograPalettePc();
++#endif
+ }
+ 
+ void Psyz_ModuleStop(void) {}
+diff --git a/src/pc/stages/stage_prs.c b/src/pc/stages/stage_prs.c
+new file mode 100644
+index 0000000..d59be51
+--- /dev/null
++++ b/src/pc/stages/stage_prs.c
+@@ -0,0 +1,32 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++// Cursed Prison - a mod-only stage (mods/sotn-ultimate/src/prison/prs),
++// statically linked on the 3DS like the Underground Garden.
++#include <psyz/module.h>
++#include <game.h>
++#include <string.h>
++#include "overlay.h"
++
++extern Overlay g_Overlay; // PRS_g_Overlay after the per-stage renaming
++
++extern PfnEntityUpdate EntityUpdates[];
++extern PfnEntityUpdate* PfnEntityUpdates;
++struct LayoutEntity_;
++extern struct LayoutEntity_** g_pStObjLayoutHorizontal;
++extern struct LayoutEntity_** g_pStObjLayoutVertical;
++
++void Psyz_ModuleStart(void* param) {
++    Overlay* o = param;
++
++    memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay));
++    // The mod's sources are written against the *engine's* globals (on the PC
++    // build the overlay is a shared object that resolves them at load). In a
++    // static link they are renamed per stage, so the engine's copies have to
++    // be pointed at this stage's tables here - without this the engine keeps
++    // the previous stage's entity table and crashes on the first entity.
++    PfnEntityUpdates = EntityUpdates;
++    // These stages have no BgLayout (their overlay publishes NULL).
++    g_pStObjLayoutHorizontal = NULL;
++    g_pStObjLayoutVertical = NULL;
++}
++
++void Psyz_ModuleStop(void) {}
+diff --git a/src/pc/stages/stage_rgdn.c b/src/pc/stages/stage_rgdn.c
+new file mode 100644
+index 0000000..aa3c52a
+--- /dev/null
++++ b/src/pc/stages/stage_rgdn.c
+@@ -0,0 +1,32 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++// Inverted Underground Garden - mod-only stage,
++// statically linked on the 3DS.
++#include <psyz/module.h>
++#include <game.h>
++#include <string.h>
++#include "overlay.h"
++
++extern Overlay g_Overlay; // RGDN_g_Overlay after the per-stage renaming
++
++extern PfnEntityUpdate EntityUpdates[];
++extern PfnEntityUpdate* PfnEntityUpdates;
++struct LayoutEntity_;
++extern struct LayoutEntity_** g_pStObjLayoutHorizontal;
++extern struct LayoutEntity_** g_pStObjLayoutVertical;
++
++void Psyz_ModuleStart(void* param) {
++    Overlay* o = param;
++
++    memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay));
++    // The mod's sources are written against the *engine's* globals (on the PC
++    // build the overlay is a shared object that resolves them at load). In a
++    // static link they are renamed per stage, so the engine's copies have to
++    // be pointed at this stage's tables here - without this the engine keeps
++    // the previous stage's entity table and the stage renders black.
++    PfnEntityUpdates = EntityUpdates;
++    // These stages have no BgLayout (their overlay publishes NULL).
++    g_pStObjLayoutHorizontal = NULL;
++    g_pStObjLayoutVertical = NULL;
++}
++
++void Psyz_ModuleStop(void) {}
+diff --git a/src/pc/stages/stage_rprs.c b/src/pc/stages/stage_rprs.c
+new file mode 100644
+index 0000000..a503f6e
+--- /dev/null
++++ b/src/pc/stages/stage_rprs.c
+@@ -0,0 +1,32 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++// Inverted Cursed Prison - mod-only stage,
++// statically linked on the 3DS.
++#include <psyz/module.h>
++#include <game.h>
++#include <string.h>
++#include "overlay.h"
++
++extern Overlay g_Overlay; // RPRS_g_Overlay after the per-stage renaming
++
++extern PfnEntityUpdate EntityUpdates[];
++extern PfnEntityUpdate* PfnEntityUpdates;
++struct LayoutEntity_;
++extern struct LayoutEntity_** g_pStObjLayoutHorizontal;
++extern struct LayoutEntity_** g_pStObjLayoutVertical;
++
++void Psyz_ModuleStart(void* param) {
++    Overlay* o = param;
++
++    memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay));
++    // The mod's sources are written against the *engine's* globals (on the PC
++    // build the overlay is a shared object that resolves them at load). In a
++    // static link they are renamed per stage, so the engine's copies have to
++    // be pointed at this stage's tables here - without this the engine keeps
++    // the previous stage's entity table and the stage renders black.
++    PfnEntityUpdates = EntityUpdates;
++    // These stages have no BgLayout (their overlay publishes NULL).
++    g_pStObjLayoutHorizontal = NULL;
++    g_pStObjLayoutVertical = NULL;
++}
++
++void Psyz_ModuleStop(void) {}

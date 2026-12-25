@@ -1,0 +1,28 @@
+--- a/psyz/src/platform/3ds/3ds_module.c
++++ b/psyz/src/platform/3ds/3ds_module.c
+@@ -112,6 +112,14 @@
+ extern void RBO3_ModuleStop(void) __attribute__((weak));
+ extern void RBO4_ModuleStart(void* param) __attribute__((weak));
+ extern void RBO4_ModuleStop(void) __attribute__((weak));
++extern void BO3_ModuleStart(void* param) __attribute__((weak));
++extern void BO3_ModuleStop(void) __attribute__((weak));
++extern void BO5_ModuleStart(void* param) __attribute__((weak));
++extern void BO5_ModuleStop(void) __attribute__((weak));
++extern void MAR_ModuleStart(void* param) __attribute__((weak));
++extern void MAR_ModuleStop(void) __attribute__((weak));
++extern void RBO7_ModuleStart(void* param) __attribute__((weak));
++extern void RBO7_ModuleStop(void) __attribute__((weak));
+ 
+ static const struct {
+     const char* name;
+@@ -176,6 +184,10 @@
+     {"rbo0", RBO0_ModuleStart, RBO0_ModuleStop},
+     {"rbo3", RBO3_ModuleStart, RBO3_ModuleStop},
+     {"rbo4", RBO4_ModuleStart, RBO4_ModuleStop},
++    {"bo3", BO3_ModuleStart, BO3_ModuleStop},
++    {"bo5", BO5_ModuleStart, BO5_ModuleStop},
++    {"mar", MAR_ModuleStart, MAR_ModuleStop},
++    {"rbo7", RBO7_ModuleStart, RBO7_ModuleStop},
+ #include "static_weapon_entries.inc"
+ };
+ #endif

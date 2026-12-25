@@ -1,0 +1,184 @@
+diff --git a/src/maria/ovl_load.c b/src/maria/ovl_load.c
+index c14c188..58208af 100644
+--- a/src/maria/ovl_load.c
++++ b/src/maria/ovl_load.c
+@@ -231,7 +231,12 @@ extern PlayerOvl MARIA_player;
+ void MARIA_Load(void) {
+ #if TARGET == TARGET_PSP || defined(PLATFORM_PSYZ)
+     memcpy(&g_PlOvl, &MARIA_player, sizeof(PlayerOvl));
+-    memcpy(&g_PlOvlSpritesheet, maria_sprites, sizeof(maria_sprites));
++    {
++        // the sheet is a pointer now: give PSP Maria her own writable copy
++        static u8* s_mariaSheet[LEN(maria_sprites)];
++        memcpy(s_mariaSheet, maria_sprites, sizeof(maria_sprites));
++        g_PlOvlSpritesheet = s_mariaSheet;
++    }
+ #endif
+     func_psp_091040A0(wpn_owl_img);
+     func_psp_091040A0(wpn_turtle_img);
+diff --git a/src/maria/pl_header.c b/src/maria/pl_header.c
+index cc218c2..8fd1be7 100644
+--- a/src/maria/pl_header.c
++++ b/src/maria/pl_header.c
+@@ -12,7 +12,20 @@ void MarSoundTest(void);
+ void MarInit(u16 initParam);
+ void MarUpdatePlayerEntities(void);
+ void MarGetPlayerSensor(Collider* col);
++#if defined(SOTN3DS)
++// The PSP Maria's static counterpart of mar2.c's MARIA_override (see
++// port/3ds/source/maria_psp_glue.c): installs her HUD icons, item frames
++// and two-subweapon slot layout around MarInit/MarMain/MarUpdatePlayerEntities.
++void MarPsxMain(void);
++void MarPsxInit(u16 initParam);
++void MarPsxUpdate(void);
++PlayerOvl MARIA_player = {
++    MarPsxMain,    MarPsxInit,    MarPsxUpdate, MarGetPlayerSensor,
++    maria_sprites, maria_sprites, maria_sprites, maria_sprites,
++};
++#else
+ PlayerOvl MARIA_player = {
+     MARIA_MAIN,    MarInit,       MarUpdatePlayerEntities, MarGetPlayerSensor,
+     maria_sprites, maria_sprites, maria_sprites,           maria_sprites,
+ };
++#endif
+diff --git a/src/pc/pl_arc.c b/src/pc/pl_arc.c
+index 34d303d..f284313 100644
+--- a/src/pc/pl_arc.c
++++ b/src/pc/pl_arc.c
+@@ -6,7 +6,8 @@
+ #include <string.h>
+ 
+ static const int BaseAddr = 0x8013C000;
+-u8* g_PlOvlSpritesheet[256];
++static u8* s_playerSheet[256];
++u8** g_PlOvlSpritesheet = s_playerSheet;
+ u8** g_PlOvlAluBatSpritesheet[1];
+ static u8* g_batSpritesheetData[256];
+ static u8* sprite_data = NULL;
+@@ -39,7 +40,13 @@ void InitPlayerArc(const struct FileUseContent* file) {
+     memcpy(sprite_data, file->content, file->length);
+ 
+     // clean-up previously allocated data, only useful for memory sanity checks
+-    memset(g_PlOvlSpritesheet, 0, sizeof(g_PlOvlSpritesheet));
++    memset(s_playerSheet, 0, sizeof(s_playerSheet));
++    // Maria's overlays set the sheet themselves (MARIA_Load for PSP, her own
++    // 346-entry table for Saturn) and this parse runs AFTER their init, so it
++    // must not undo it. Ric/Alucard use the table parsed here.
++    if (g_PlayableCharacter != PLAYER_MARIA) {
++        g_PlOvlSpritesheet = s_playerSheet;
++    }
+     memset(g_batSpritesheetData, 0, sizeof(g_batSpritesheetData));
+ 
+     u32* header = (u32*)sprite_data;
+@@ -50,6 +57,9 @@ void InitPlayerArc(const struct FileUseContent* file) {
+     }
+     g_PlOvlAluBatSpritesheet[0] = g_batSpritesheetData;
+ 
+-    ParseSpritesheetTable(8 * sizeof(u32), file->length, g_PlOvlSpritesheet,
+-                          LEN(g_PlOvlSpritesheet));
++    ParseSpritesheetTable(8 * sizeof(u32), file->length, s_playerSheet,
++                          (int)LEN(s_playerSheet));
++    if (g_PlayableCharacter != PLAYER_MARIA) {
++        g_PlOvlSpritesheet = s_playerSheet;
++    }
+ }
+diff --git a/src/pc/pl_maria.c b/src/pc/pl_maria.c
+index 5b292a8..940d558 100644
+--- a/src/pc/pl_maria.c
++++ b/src/pc/pl_maria.c
+@@ -5,15 +5,50 @@
+ // To use Maria as a playable character, add -DUSE_PLAYER_MARIA=1 in cmake
+ 
+ void MARIA_Load();
++
++#if defined(SOTN3DS_MARIA_SAT)
++// Saturn Maria: src/ric compiled a second time with -DMOD_MARIA_SAT
++// (mods/sotn-ultimate/tools/build_mar.sh) - its symbols are renamed so both
++// player modules live in one binary (port/3ds/ric_maria_rename.cmake).
++extern PlayerOvl MAR_RIC_player;
++// her overlay's sprite table (346 entries, LZSS images unpacked into it at
++// init). On PS1 SPRITESHEET_PTR is the overlay's own table (0x8013C020); the
++// port's renderer reads g_PlOvlSpritesheet, so point it here - otherwise it
++// reads the 256-entry file-parsed table (Ric's images, out-of-range indices
++// for her later frames).
++extern u8* MAR_richter_sprites[];
++#endif
++
+ void InitPlayerMaria(void) {
+     g_CurrentEntity = &PLAYER;
++#if defined(SOTN3DS_MARIA_SAT)
++    // the select screen's "Version" row: Saturn (default) or PSP
++    if (!MOD_MARIA_PSP()) {
++        // src/ric's static overlay (its OvlLoad is not part of the port: the
++        // spritesheet comes from MARIA.BIN through pl_arc.c, as for Ric)
++        memcpy(&g_PlOvl, &MAR_RIC_player, sizeof(PlayerOvl));
++        g_PlOvlSpritesheet = MAR_richter_sprites;
++        return;
++    }
++#endif
+     MARIA_Load();
++#if defined(SOTN3DS)
++    // The first MarPsxInit reloads MARIA_Load()'s gfx at Engine_Init, after
++    // the new-game tileset loads (F_GAME2 overwrites the weapon VRAM pages).
++    {
++        extern void Mar2MarkFresh(void);
++        Mar2MarkFresh();
++    }
++#endif
+ }
+ 
++#if !defined(SOTN3DS)
++// On 3DS the PSP Maria glue is port/3ds/source/maria_psp_glue.c.
+ int PadReadPSP() { return 0; }
+ int func_psp_090E4C58() { return 0; }
+ void func_psp_090E4C18() {}
+ void func_psp_090E4C68() {}
++#endif
+ 
+ void LoadPendingGfx();
+ void ResetPendingGfxLoad();
+diff --git a/src/pc/weapon_pc.c b/src/pc/weapon_pc.c
+index 838f163..44b6e9e 100644
+--- a/src/pc/weapon_pc.c
++++ b/src/pc/weapon_pc.c
+@@ -66,15 +66,23 @@ void HandleWeaponChr(unsigned handId, unsigned weaponId) {
+     const int PixLen = Width * Height / 2;
+     const int EntryLen = 0x3000 + PixLen;
+     char path[512];
++    unsigned slot = weaponId;
+ 
+-    snprintf(path, sizeof(path), SOTN_DATA_DIR "/BIN/WEAPON%d.BIN", handId);
++    // Saturn weapons 60-63 live in BIN/WEAPON2.BIN, two slots per weapon
++    // (hand 0 then hand 1), as on the modded PS1 disc (MOD_FIRST_WEAPON2).
++    if (weaponId >= 60 && weaponId <= 63) {
++        snprintf(path, sizeof(path), SOTN_DATA_DIR "/BIN/WEAPON2.BIN");
++        slot = (weaponId - 60) * 2 + handId;
++    } else {
++        snprintf(path, sizeof(path), SOTN_DATA_DIR "/BIN/WEAPON%d.BIN", handId);
++    }
+     switch (handId) {
+     case 0:
+-        FileReadToBuf(path, g_Pix[0], weaponId * EntryLen, PixLen);
++        FileReadToBuf(path, g_Pix[0], slot * EntryLen, PixLen);
+         LoadTPage(g_Pix[0], 0, 0, 0x240, 0x100, Width, Height);
+         break;
+     case 1:
+-        FileReadToBuf(path, g_Pix[2], weaponId * EntryLen, PixLen);
++        FileReadToBuf(path, g_Pix[2], slot * EntryLen, PixLen);
+         LoadTPage(g_Pix[2], 0, 0, 0x240, 0x180, Width, Height);
+         break;
+     default:
+diff --git a/src/servant/tt_003/demon.c b/src/servant/tt_003/demon.c
+index bdde934..a068876 100644
+--- a/src/servant/tt_003/demon.c
++++ b/src/servant/tt_003/demon.c
+@@ -21,7 +21,8 @@ extern s16 D_092F2810[];
+ static s16* EventsAsS16(void);
+ #define buggyPtr (EventsAsS16())
+ #else
+-extern ServantEvent g_Events[];
++static ServantEvent g_Events[];
++static s32 g_PlaySfxStep;
+ #define buggyPtr ((s16*)g_Events)
+ #endif
+ 

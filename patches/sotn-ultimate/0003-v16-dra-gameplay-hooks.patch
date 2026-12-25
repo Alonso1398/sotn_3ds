@@ -1,0 +1,1008 @@
+diff --git a/src/dra/42398.c b/src/dra/42398.c
+index 2f8426b..6d7f85a 100644
+--- a/src/dra/42398.c
++++ b/src/dra/42398.c
+@@ -31,12 +31,14 @@ static s32 g_DebugWaitInfoTimer;
+ // Saturn port: takes over the dropped video recorder's slot so DRA's BSS
+ // keeps its retail size
+ s32 g_GodspeedTapTimer;
+-#else
++#endif
++#if !defined(MOD_GODSPEED) || defined(VERSION_PC)
++// The PC/3DS target keeps the video recorder code; the disc build drops it.
+ static s32 g_DebugRecordVideoFid;
+ #endif
+ static s16 D_80136308[128];
+ #if IS_VER_INTL
+-static s32 g_softResetTimer;
++s32 g_softResetTimer;
+ #endif
+ 
+ void VSyncHandler(void);
+@@ -275,7 +277,7 @@ const u8 g_ModDraPad[MOD_DRA_PAD] = {1};
+ // and HBlank readouts further down, are only called from the HD/PC parts of
+ // DebugUpdate and MainGame. The mod drops them on US to make room (see
+ // g_ModDraPad and MOD_DATA_PAD).
+-#if !defined(MOD_ULTIMATE)
++#if !defined(MOD_ULTIMATE) || defined(VERSION_PC)
+ const char* D_800A0144[] = {
+     "normal", "dark", "light", "reverse", "pale",
+ };
+diff --git a/src/dra/4AEA4.c b/src/dra/4AEA4.c
+index bf9741d..2cf8f24 100644
+--- a/src/dra/4AEA4.c
++++ b/src/dra/4AEA4.c
+@@ -67,10 +67,14 @@ void LoadGfxAsync(s32 gfxId) {
+ #endif
+         gfxBank = g_GfxSharedBank[gfxId];
+     }
+-    if (gfxBank->kind == GFX_BANK_NONE) {
+-        return;
+-    }
+-    if (gfxBank->kind == -1) {
++    // GFX_BANK_NONE (0) and the GFX_TERMINATE() empty banks must not be
++    // queued. GfxBankKind is a *short* enum (one byte on ARM), so the original
++    // `kind == -1` test read the 0xFFFFFFFF terminator word as 0xFF and let
++    // the empty shared bank through with kind 255. LoadPendingGfx then never
++    // cleared it, func_800EB720() stayed true and MENU_STEP_EXIT_6 (pause
++    // resume) waited forever - in the rooms whose objGfxId is 0 (D_80097904
++    // == 0 -> LoadGfxAsync(0) on menu exit): save rooms, etc.
++    if ((u32)gfxBank->kind > (u32)GFX_BANK_COMPRESSED) {
+         return;
+     }
+     for (i = 0; i < LEN(g_GfxLoad); i++) {
+diff --git a/src/dra/4B758.c b/src/dra/4B758.c
+index ac1c516..cae2b70 100644
+--- a/src/dra/4B758.c
++++ b/src/dra/4B758.c
+@@ -342,6 +342,10 @@ void RenderEntities(void) {
+                     break;
+                 }
+                 animFrameFlags = animFrame[0];
++                // Animation frame flip (bit 1) flips only UV direction;
++                // geometry/pivot stay retail-convention except the narrow
++                // blue-flame frame correction below.
++                tempFlagCheck = (animFrameFlags & 2) ^ r->flipX;
+                 poly->tpage = animFrame[6];
+                 poly->tpage += entity->unk5A;
+                 r->unk0 = poly->tpage & 3;
+@@ -374,7 +378,17 @@ void RenderEntities(void) {
+                         r->yPivot++;
+                     }
+                 }
+-                if (entity->facingLeft) {
++                // SOTN3DS: the blue-flame wall candle frame (D_800D0F68_2)
++                // has its flipped xPivot authored 1px left of frame 1
++                // (-12 vs -11 for the same 24x24 box). Correct only that
++                // frame so UV-only flipping keeps the box stationary; other
++                // single-part flip frames (hearts, inverted candelabra,
++                // explosions, ...) keep their retail UV-only geometry.
++                if (r->animSet == 3 && pose == 2 && r->spriteSheetIdx == 1 &&
++                    (animFrameFlags & 2)) {
++                    r->xPivot++;
++                }
++                if (r->flipX) {
+                     polyX = r->x - r->xPivot;
+                 } else {
+                     polyX = r->x + r->xPivot;
+@@ -838,6 +852,10 @@ void RenderEntitiesPSP(void) {
+                     break;
+                 }
+                 animFrameFlags = animFrame[0];
++                // Animation frame flip (bit 1) flips only UV direction;
++                // geometry/pivot stay retail-convention except the narrow
++                // blue-flame frame correction below.
++                tempFlagCheck = (animFrameFlags & 2) ^ r->flipX;
+                 poly->tpage = animFrame[6];
+                 poly->tpage += entity->unk5A;
+                 r->unk0 = poly->tpage & 3;
+@@ -870,7 +888,17 @@ void RenderEntitiesPSP(void) {
+                         r->yPivot++;
+                     }
+                 }
+-                if (entity->facingLeft) {
++                // SOTN3DS: the blue-flame wall candle frame (D_800D0F68_2)
++                // has its flipped xPivot authored 1px left of frame 1
++                // (-12 vs -11 for the same 24x24 box). Correct only that
++                // frame so UV-only flipping keeps the box stationary; other
++                // single-part flip frames (hearts, inverted candelabra,
++                // explosions, ...) keep their retail UV-only geometry.
++                if (r->animSet == 3 && pose == 2 && r->spriteSheetIdx == 1 &&
++                    (animFrameFlags & 2)) {
++                    r->xPivot++;
++                }
++                if (r->flipX) {
+                     polyX = r->x - r->xPivot;
+                 } else {
+                     polyX = r->x + r->xPivot;
+diff --git a/src/dra/4CE2C.c b/src/dra/4CE2C.c
+index b8cb2b4..9427875 100644
+--- a/src/dra/4CE2C.c
++++ b/src/dra/4CE2C.c
+@@ -1,6 +1,16 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ //! PSPO=4,p
+ #include "dra.h"
++
++#if defined(SOTN3DS)
++// Register a tilemap/background layer's OT slot range with the C3D backend so
++// all page slots in that layer share one stereo depth (adjacent tiles must not
++// shift by different fractional parallax in the right eye). Weak so non-3DS
++// targets link unchanged.
++extern void Sotn3dsRegisterTilemapDepth(int first, int last, int depth_slot)
++    __attribute__((weak));
++extern void Sotn3dsClearTilemapDepths(void) __attribute__((weak));
++#endif
+ #include "dra_bss.h"
+ #include <scratchpad.h>
+ 
+@@ -37,6 +47,11 @@ typedef struct {
+ 
+ void RenderTilemap(void) {
+     s32 i, j;
++#if defined(SOTN3DS)
++    if (Sotn3dsClearTilemapDepths) {
++        Sotn3dsClearTilemapDepths();
++    }
++#endif
+     s32 l;
+     BgLayer* bg;
+     s32 subX, subY;
+@@ -85,6 +100,12 @@ void RenderTilemap(void) {
+             r->gfx = t->tileDef->gfxIndex;
+             r->clut = t->tileDef->clut;
+             r->order = t->order;
++#if defined(SOTN3DS)
++            if (Sotn3dsRegisterTilemapDepth) {
++                Sotn3dsRegisterTilemapDepth(r->order, r->order + 23,
++                                            r->order);
++            }
++#endif
+             r->roomTileWidth = t->hSize * 16;
+             r->roomTileHeight = t->vSize * 16;
+             subX = t->scrollX.i.hi & 0xF;
+@@ -176,6 +197,11 @@ void RenderTilemap(void) {
+         r->gfx = bg->tileDef->gfxIndex;
+         r->clut = bg->tileDef->clut;
+         r->order = bg->order;
++#if defined(SOTN3DS)
++        if (Sotn3dsRegisterTilemapDepth) {
++            Sotn3dsRegisterTilemapDepth(r->order, r->order + 23, r->order);
++        }
++#endif
+         r->roomTileWidth = bg->w * 16;
+         r->roomTileHeight = bg->h * 16;
+         subX = bg->scrollX.i.hi & 0xF;
+@@ -299,6 +325,20 @@ static void SetRoomForegroundLayer(LayerDef* layerDef) {
+     g_Tilemap.bottom = layerDef->rect.bottom;
+     g_Tilemap.hSize = g_Tilemap.right - g_Tilemap.left + 1;
+     g_Tilemap.vSize = g_Tilemap.bottom - g_Tilemap.top + 1;
++#if defined(SOTN3DS)
++    // The generated layer data is const (.rodata), but the game writes into
++    // the foreground layer at runtime (red doors paint their tiles, breakables
++    // erase theirs). Take a RAM copy of the room's layer - see
++    // port/3ds/source/fg_layer_ram.c.
++    {
++        extern u16* Sotn3dsFgWritable(const u16* src, u32 tiles);
++        u16* ram = Sotn3dsFgWritable(
++            layerDef->layout, g_Tilemap.hSize * g_Tilemap.vSize * 0x100);
++        if (ram) {
++            g_Tilemap.fg = ram;
++        }
++    }
++#endif
+     g_Tilemap.y = 0;
+     g_Tilemap.x = 0;
+     g_Tilemap.width = g_Tilemap.hSize << 8;
+diff --git a/src/dra/4DA70.c b/src/dra/4DA70.c
+index 2c3905a..650213f 100644
+--- a/src/dra/4DA70.c
++++ b/src/dra/4DA70.c
+@@ -159,7 +159,17 @@ s16 AllocPrimitives(u8 primType, s32 count) {
+             return i;
+         }
+     }
++#if defined(VERSION_PC) || defined(SOTN3DS)
++    // Never return -1 on native: several callers (notably SEL) index
++    // g_PrimBuf[-1], which aliases g_GpuUsage, and corrupt the GPU usage
++    // counters. Return a harmless dummy slot instead.
++    prim = &g_PrimBuf[MAX_PRIM_COUNT - 1];
++    prim->type = primType;
++    prim->next = NULL;
++    return MAX_PRIM_COUNT - 1;
++#else
+     return -1;
++#endif
+ }
+ #endif
+ 
+@@ -185,6 +195,13 @@ s16 AllocPrimitivesReverse(u8 type, s32 count) {
+     }
+ #if TARGET == TARGET_PSP
+     return 0;
++#elif defined(VERSION_PC) || defined(SOTN3DS)
++    prim = &g_PrimBuf[MAX_PRIM_COUNT - 1];
++    prim->type = type;
++    prim->next = NULL;
++    return MAX_PRIM_COUNT - 1;
++#else
++    return -1;
+ #endif
+ }
+ 
+diff --git a/src/dra/5087C.c b/src/dra/5087C.c
+index cc99418..f6ca76b 100644
+--- a/src/dra/5087C.c
++++ b/src/dra/5087C.c
+@@ -2,6 +2,7 @@
+ //! PSPO=4,p
+ #include "dra.h"
+ #include "dra_bss.h"
++#include <string.h> // memset (Sotn3dsMapBuild)
+ #include "menu.h"
+ #include "servant.h" // for InitializeMode enum
+ 
+@@ -28,7 +29,7 @@ extern s16* D_800D0F68[]; // ANIMSET_DRA(3), the item drops' frames
+ #endif
+ 
+ // BSS
+-static bool D_80137598;
++bool D_80137598;
+ static s32 D_8013759C;
+ static s32 D_801375A0;
+ static s32 D_801375A4;
+@@ -227,6 +228,11 @@ RoomTeleport D_800A245C[] = {
+ // the MOD_TP_* indices in include/game.h must match the table
+ typedef char ModTeleportCountCheck[LEN(D_800A245C) == MOD_TP_END ? 1 : -1];
+ #endif
++#if defined(SOTN3DS)
++// PS1 overlays get this alias from the linker --defsym in build_gdn.sh;
++// in the static 3DS build the mod stage's extern points at the same table.
++extern RoomTeleport g_ModTeleports[] __attribute__((alias("D_800A245C")));
++#endif
+ #if defined(PLATFORM_PSYZ) && defined(ENABLE_SATURN_STAGES)
+ _Static_assert(LEN(D_800A245C) == RETAIL_ROOM_TELEPORT_COUNT,
+                "stitched door triggers assume the retail teleport count");
+@@ -337,6 +343,18 @@ void func_800F0940(void) {
+     }
+ }
+ 
++// A warp ("teleport") room: a 1x1 stub whose tileLayoutId is an index
++// into D_800A245C, not a layer. The retail stage tables mark it with
++// tilesetId 1 and no object graphics/layout; the decomp and the Ultimate
++// mod's generated tables use tilesetId 0xFF for the same thing. Accept
++// both, otherwise every stage still on a retail table (NZ0 among them)
++// walks into the stub and loads a room of the *current* stage, because
++// the "layer index" is really a teleport index.
++static bool IsWarpRoom(RoomLoadDef* def) {
++    return def->tilesetId == 0xFF ||
++           (def->tilesetId == 1 && def->objGfxId == 0 && def->objLayoutId == 0);
++}
++
+ s32 SetNextRoomToLoad(u32 x, u32 y) {
+     s32 res;
+     RoomHeader* room;
+@@ -376,7 +394,7 @@ s32 SetNextRoomToLoad(u32 x, u32 y) {
+ 
+         // Don't know what this is testing for.
+         loader[0] = &room->load;
+-        if (loader[0]->tilesetId == 0xFF) {
++        if (IsWarpRoom(loader[0])) {
+             tele = ROOM_TELEPORT(loader[0]->tileLayoutId);
+             if (tele->stageId == STAGE_ST0) {
+                 return 0;
+@@ -961,6 +979,330 @@ void RevealSecretPassageOnMap(s32 playerTileX, s32 playerTileY, s32 flagId) {
+     }
+ }
+ 
++#if defined(SOTN3DS)
++// Bottom-screen minimap (port/3ds/source/c3d_rasterizer.c): the player's
++// position in map-tile units, the same computation that reveals the map.
++// The castle map is a fixed 64x64 grid of 4x4 px tiles shared by both
++// castles (the inverted one mirrors).
++int Sotn3dsMapCursor(int* tile_x, int* tile_y) {
++    s32 x;
++    s32 y;
++
++    // only while playing: the title/menus have no meaningful map state
++    if (g_GameState != Game_Play) {
++        return -1;
++    }
++    x = g_Tilemap.left + (g_PlayerX >> 8);
++    y = g_Tilemap.top + (g_PlayerY >> 8);
++
++    // No rotation: this returns the tile in DISPLAY space, which is where the
++    // room ends up. Proven by the reveal trace on hardware: in the inverted
++    // castle the player's raw room tile (x,y) has its reveal recorded at the
++    // rotated cell (63-x,63-y) - the inverted castle is the normal castle
++    // rotated 180 degrees - and the map image is rotated back when displayed,
++    // so the room (and therefore the marker and the window) belong at the raw
++    // tile.
++    if (x < 0 || x > 63 || y < 0 || y > 63) {
++        return -1;
++    }
++    *tile_x = (int)x;
++    *tile_y = (int)y;
++    return 0;
++}
++#endif
++
++#if defined(SOTN3DS)
++// ---------------------------------------------------------------------------
++// Bottom-screen minimap data hooks (port/3ds/source/c3d_rasterizer.c).
++//
++// The retail pipeline paints revealed rooms into a VRAM page and samples it
++// back through a palette that nothing on this port ever loads (the DRA
++// palette ops cover ids 0x000/0x100/0x1A1/0x1D0/0x1F0 only; clut 0x1C0 has
++// no loader). The 3DS minimap therefore renders the map itself, from data
++// that is known-good: the blueprint bitmap (F_MAP.BIN, loaded at init) and
++// the reveal flags, with its own palette. See
++// docs/BOTTOM_MAP_BLACK_DIAGNOSIS.md for how this was established.
++
++// The map's own palette: F_MAP.BIN uses indices 0 (background), 1 and 2
++// (room fills), 4 and 5 (marks). (r<<24)|(g<<16)|(b<<8)|a, matching the
++// rasterizer's RGBA8 byte order.
++static const u32 g_Sotn3dsMapPal[16] = {
++    0x00000000, // 0: background (transparent -> black over the clear)
++    0x304878FF, // 1: room fill (dark blue-grey)
++    0x304878FF, // 2: never appears (the reveal maps 2 -> 1, as retail does)
++    0x304878FF, // 3: partial-reveal fill (same blue; tunable)
++    0xC83830FF, // 4: save rooms (red)
++    0xC88410FF, // 5: teleport rooms (dark amber/orange, upper map is FF8400)
++    0x505868FF, 0x606878FF, 0x707888FF, 0x808898FF, // 6..: grey ramp
++    0x8890A0FF, 0x9098A8FF, 0xA0A8B0FF,
++    0xA8A8B4FF, // 13: the game's partial-reveal border
++    0xE8E8F0FF, // 14: the reveal BORDER (white) - the retail outline
++    0x00000000, // 15
++};
++// Each map tile is 5x5 pixels: 64 tiles = 320, exactly the bottom screen's
++// width, so the whole castle fits horizontally with no scaling. The 4x4
++// blueprint texels are nearest-scaled to 5x5 (tile-aligned, uniform across
++// the map), and the wall outline is applied at PIXEL level afterwards, so
++// outlines are exactly 1px everywhere.
++#define SOTN3DS_MAP_PX 5
++#define SOTN3DS_MAP_IMG 320 // 64 tiles * 5 px
++
++// The official map's wall outline: a light line around the EXPLORED
++// region - walls and corridor edges, never across passages into
++// unexplored areas (filled junctions have no adjacent black to outline).
++#define SOTN3DS_MAP_BORDER 0xE8E8F0FF
++
++// The reveal flags for the currently displayed castle (0x400 bytes).
++const u8* Sotn3dsMapFlags(void) {
++    return g_CastleMap +
++           ((g_StageId & STAGE_INVERTEDCASTLE_FLAG) ? 0x400 : 0);
++}
++
++// Bitmask of opened secret passages relevant to the displayed castle, so the
++// rasterizer's map cache rebuilds when a secret opens (the retail page is
++// modified in place by DrawSecretPassageOnMap, without changing g_CastleMap).
++u32 Sotn3dsMapSecretState(void) {
++    const u8* entry = D_800A2BC0;
++    u32 mask = 0;
++    u32 bit = 1;
++    int inverted = (g_StageId & STAGE_INVERTEDCASTLE_FLAG) != 0;
++    while (*entry) {
++        s32 flag;
++        entry += 3; // tileX, tileY, direction
++        if (inverted) {
++            entry++; // normal flag
++            flag = *entry++;
++        } else {
++            flag = *entry++;
++            entry++; // reverse flag
++        }
++        if (flag != 0xFF && g_CastleFlags[flag]) {
++            mask |= bit;
++        }
++        bit <<= 1;
++    }
++    return mask;
++}
++
++// Render the 256x256 map image, row-linear RGBA8, from the blueprint and
++// the reveal flags. The inverted castle mirrors the retail map view.
++void Sotn3dsMapBuild(u32* dst) {
++    // ------------------------------------------------------------------
++    // Faithful port of the retail map painter (func_800F1B08), applied to
++    // every revealed tile, then rendered at 5px per tile.
++    //
++    // The retail reveal works on a 5x5-TEXEL window at the tile's page
++    // origin (the 4x4 tile plus one texel right and one down - it
++    // overlaps the neighbours):
++    //   full reveal (the 0x55 flag bit):
++    //     spots whose current page index is 0/3/13 get the BLUEPRINT's
++    //     index (2 -> 1: corridors are drawn in the room colour, exactly
++    //     what retail does), and where the blueprint is EMPTY the reveal
++    //     writes 14 - the white border. The outline is DATA the reveal
++    //     writes into neighbouring tile space, not a detected edge: that
++    //     is what gives the official map its hard corners, real wall
++    //     widths and correct doors.
++    //   partial reveal (the 0xAA bit): black spots get 13 (border) or
++    //     3 (fill).
++    // The page is rebuilt from the flags in row-major order; the merge
++    // rules (only overwrite 0/3/13) make the result match the retail
++    // accumulation.
++    // ------------------------------------------------------------------
++    static u8 page[256 * 256]; // 4-bit indices, as the retail VRAM page
++    s32 x, y, px, py;
++    const u8* flags = Sotn3dsMapFlags();
++    int inverted = (g_StageId & STAGE_INVERTEDCASTLE_FLAG) != 0;
++
++    memset(page, 0, sizeof(page));
++    for (y = 0; y < 64; y++) {
++        for (x = 0; x < 64; x++) {
++            // Data space: the reveal flags of the inverted castle live in the
++            // SAME 64x64 grid as the normal one (func_800F2014 indexes them
++            // unmirrored, Sotn3dsMapFlags() already offsets by 0x400), and the
++            // blueprint is shared. Mirroring the *lookups* (as this code used
++            // to) mixed the two spaces: revealed-for-inverted tiles were read
++            // against the normal blueprint and came out as white borders.
++            // Only the displayed tile is rotated, in the render loop below.
++            s32 fx = x;
++            s32 fy = y;
++            // Flags are in this (unmirrored) space - mirroring the lookup
++            // emptied the map on hardware (everything read as unexplored).
++            u8 bits = flags[(fx >> 2) + fy * 16];
++            int shift = (3 - (fx & 3)) * 2;
++            int full = bits & (1 << shift);      // the 0x55 mask bit
++            int partial = bits & (2 << shift);   // the 0xAA mask bit
++            if (!full && !partial) {
++                continue;
++            }
++            // inverted reveal window overhangs left/top (-1 texel)
++            int ox = x * 4 - (inverted ? 1 : 0);
++            int oy = y * 4 - (inverted ? 1 : 0);
++
++            for (py = 0; py < 5; py++) {
++                int vy = oy + py;
++                if ((unsigned)vy > 255) continue;
++
++                for (px = 0; px < 5; px++) {
++                    int vx = ox + px;
++                    if ((unsigned)vx > 255) continue;
++
++                    u8 cur = page[vy * 256 + vx];
++                    // Blueprint texel. The blueprint is the NORMAL castle's
++                    // image while the reveal flags live in the player's
++                    // (inverted) space, so the shape must be read rotated 180
++                    // degrees: at the dumped flag cells (24,54)/(25,54)/(26,55)
++                    // the straight blueprint is EMPTY (0/16 texels) and the
++                    // rotated one is full (10..16/16), measured against the real
++                    // F_MAP.BIN.
++                    int btx = inverted ? 0xFF - vx : vx;
++                    int bty = inverted ? 0xFF - vy : vy;
++                    int b;
++                    // Whole-bitmap 180-degree sampling using the *destination*
++                    // page texel: with the -1 reveal window overhang, source
++                    // and destination must share vx/vy or the pattern shifts
++                    // one texel the opposite way and borders split.
++                    b = g_BmpCastleMap[bty * 128 + btx / 2];
++                    int bp = (btx & 1) ? (b >> 4) : (b & 15);
++                    if (full) {
++                        if (cur == 0 || cur == 3 || cur == 13) {
++                            int idx = bp == 2 ? 1 : bp;
++                            page[vy * 256 + vx] = idx ? idx : 14;
++                        }
++                    } else if (cur == 0) {
++                        page[vy * 256 + vx] = bp ? 3 : 13;
++                    }
++                }
++            }
++        }
++    }
++
++    // Opened secret passages: the retail page is modified in place by
++    // DrawSecretPassageOnMap() after a full-revealed tile is painted. It
++    // copies the texel just inside a wall onto the wall texel (the 5x5
++    // window's edge), which opens a gap in the outlined wall.
++    {
++        const u8* entry = D_800A2BC0;
++        while (*entry) {
++            s32 ex = *entry++;
++            s32 ey = *entry++;
++            s32 dir = *entry++;
++            s32 normalFlag = *entry++;
++            s32 reverseFlag = *entry++;
++            s32 flag = inverted ? reverseFlag : normalFlag;
++            s32 tx;
++            s32 ty;
++            int px, py, dx, dy, sx, sy;
++            if (flag == 0xFF || !g_CastleFlags[flag]) {
++                continue;
++            }
++            // The reveal call happens only for a FULL-revealed player tile.
++            // In the inverted castle the retail page coords are rotated 180
++            // relative to the flag/player space.
++            tx = inverted ? 63 - ex : ex;
++            ty = inverted ? 63 - ey : ey;
++            {
++                u8 bits = flags[(tx >> 2) + ty * 16];
++                int shift = (3 - (tx & 3)) * 2;
++                if (!(bits & (1 << shift))) {
++                    continue;
++                }
++            }
++            px = ex * 4;
++            py = ey * 4;
++            if (dir == WALL_TOP) {
++                dx = px + 2; dy = py + 0;
++                sx = px + 2; sy = py + 1;
++            } else if (dir == WALL_LEFT) {
++                dx = px + 0; dy = py + 2;
++                sx = px + 1; sy = py + 2;
++            } else if (dir == WALL_BOTTOM) {
++                dx = px + 2; dy = py + 4;
++                sx = px + 2; sy = py + 3;
++            } else if (dir == WALL_RIGHT) {
++                dx = px + 4; dy = py + 2;
++                sx = px + 3; sy = py + 2;
++            } else {
++                continue;
++            }
++            // Our page is unrotated display space: retail inverted page is
++            // the 180-degree mirror (Q = 255 - P) of it.
++            if (inverted) {
++                dx = 255 - dx;
++                dy = 255 - dy;
++                sx = 255 - sx;
++                sy = 255 - sy;
++            }
++            if (dx >= 0 && dx < 256 && dy >= 0 && dy < 256 &&
++                sx >= 0 && sx < 256 && sy >= 0 && sy < 256) {
++                page[dy * 256 + dx] = page[sy * 256 + sx];
++            }
++        }
++    }
++
++    // render: 5px per tile from the simulated page. Scaling 4 texels to
++    // 5 px necessarily duplicates one texel; put the duplicate on the
++    // LAST texel only when that texel is content (flat fill - invisible),
++    // and on an interior texel when the last one is a BORDER, so the
++    // retail 1-texel outline stays exactly 1px on every edge.
++    for (y = 0; y < 64; y++) {
++        for (x = 0; x < 64; x++) {
++            const u8* t[4];
++            int r, c;
++            for (r = 0; r < 4; r++) {
++                t[r] = &page[(y * 4 + r) * 256 + x * 4];
++            }
++            // horizontal px -> texel: borders keep 1px. Check the whole
++            // last column/row, not just one corner: an isolated corner
++            // border elsewhere in the tile must not be duplicated into a
++            // 2x2 square.
++            int hmap[5] = {0, 1, 2, 3, 3};
++            int vmap[5] = {0, 1, 2, 3, 3};
++            int right_border = 0;
++            int bottom_border = 0;
++            for (r = 0; r < 4; r++) {
++                if (t[r][3] == 13 || t[r][3] == 14) {
++                    right_border = 1;
++                }
++                if (t[3][r] == 13 || t[3][r] == 14) {
++                    bottom_border = 1;
++                }
++            }
++            if (right_border) {
++                hmap[3] = 2;
++                hmap[4] = 3;
++            }
++            if (bottom_border) {
++                vmap[3] = 2;
++                vmap[4] = 3;
++            }
++            // NO rotation. Proven by the on-console dump
++            // (sdmc:/3ds/sotn/mapdump.bin): the inverted castle's reveal flags
++            // are stored at the SAME tiles the player occupies - the dump held
++            // cells (24..32, 54..56) for a cursor at (24,54). Rotating the
++            // image moved them to y=7..9, i.e. away from the player, which is
++            // what made the minimap look like it drew "the other castle".
++            // (Retail's map screen does rotate its page 180 degrees - see
++            // SetMapOpacity - but its page is built from a page-space canon;
++            // with our data the unrotated image is the one that matches what
++            // the player sees, and it keeps the marker and the follow-the-
++            // marker window on the rooms.)
++            s32 dx = x;
++            s32 dy = y;
++            u32* out = &dst[(dy * SOTN3DS_MAP_PX) * SOTN3DS_MAP_IMG +
++                            dx * SOTN3DS_MAP_PX];
++            for (py = 0; py < SOTN3DS_MAP_PX; py++) {
++                const u8* row = t[vmap[py]];
++                for (px = 0; px < SOTN3DS_MAP_PX; px++) {
++                    out[px] = g_Sotn3dsMapPal[row[hmap[px]]];
++                }
++                out += SOTN3DS_MAP_IMG;
++            }
++        }
++    }
++}
++
++#endif
++
+ void RevealSecretPassageAtPlayerPositionOnMap(s32 castleFlagId) {
+     RevealSecretPassageOnMap(g_Tilemap.left + (g_PlayerX >> 8),
+                              g_Tilemap.top + (g_PlayerY >> 8), castleFlagId);
+@@ -1696,7 +2038,7 @@ void RunMainEngine(void) {
+                 g_GameStep = Play_PrepareNextStage;
+                 return;
+             }
+-            if (D_801375BC.def->tilesetId == 0xFF) {
++            if (IsWarpRoom(D_801375BC.def)) {
+                 D_8006C374 = D_801375BC.def->tileLayoutId;
+                 g_GameStep = Play_PrepareNextStage;
+                 return;
+diff --git a/src/dra/5D5BC.c b/src/dra/5D5BC.c
+index 4b59e5a..6911ea3 100644
+--- a/src/dra/5D5BC.c
++++ b/src/dra/5D5BC.c
+@@ -3,7 +3,7 @@
+ #include "dra_bss.h"
+ 
+ // BSS
+-static s32 D_80137960;
++s32 D_80137960;
+ static s32 D_80137964;
+ static s32 D_80137968;
+ 
+diff --git a/src/dra/5F60C.c b/src/dra/5F60C.c
+index 69d1d94..9ab8eea 100644
+--- a/src/dra/5F60C.c
++++ b/src/dra/5F60C.c
+@@ -1423,6 +1423,14 @@ void DrawHudSubweapon() {
+         DrawRichterHudSubweapon();
+         return;
+     }
++#if defined(SOTN3DS)
++    // Old saves (made by early test builds) can hold an out-of-range
++    // subWeapon, which read past the 11-entry table into icon pixel data
++    // and crashed. Clamp and log for diagnosis.
++    if ((u32)g_Status.subWeapon >= 11) {
++        g_Status.subWeapon = 0; // early-build saves can hold a bad index
++    }
++#endif
+     func_800EB4F8(D_800C52F8[g_Status.subWeapon], 0, 0x3C0, 0x120);
+     prim = &g_PrimBuf[g_PlayerHud.primIndex1];
+     if (g_Status.subWeapon != 0) {
+diff --git a/src/dra/62DEC.c b/src/dra/62DEC.c
+index 952affd..f8d7607 100644
+--- a/src/dra/62DEC.c
++++ b/src/dra/62DEC.c
+@@ -5,7 +5,7 @@
+ 
+ // BSS
+ static s32 D_801379B8;
+-static s32 D_801379BC;
++s32 D_801379BC;
+ static SVECTOR D_801379C0;
+ static SVECTOR D_801379C8;
+ static VECTOR D_801379D0;
+@@ -18,9 +18,9 @@ static MATRIX D_80137E20;
+ static s32 D_80137E40;
+ static s32 D_80137E44;
+ static s32 D_80137E48;
+-static s32 D_80137E4C;
++s32 D_80137E4C;
+ static u32 g_MemCardRetryCount;
+-static s32 D_80137E54;
++s32 D_80137E54;
+ static s32 D_80137E58;
+ static s32 D_80137E5C;
+ static s32 D_80137E60;
+diff --git a/src/dra/7E4BC.c b/src/dra/7E4BC.c
+index e9a8f9a..ef465d2 100644
+--- a/src/dra/7E4BC.c
++++ b/src/dra/7E4BC.c
+@@ -1414,7 +1414,7 @@ void EntityPlayerDissolves(Entity* self) {
+     func_8010DFF0(1, 1);
+ }
+ 
+-static Unkstruct_800AE180 D_800AE180[] = {
++Unkstruct_800AE180 D_800AE180[] = {
+     {PAL_UNK_19F, 0x0030},
+     {PAL_UNK_19F, 0x0018},
+     {PAL_UNK_19F, 0x0000},
+diff --git a/src/dra/game_handlers.c b/src/dra/game_handlers.c
+index 011551a..7542497 100644
+--- a/src/dra/game_handlers.c
++++ b/src/dra/game_handlers.c
+@@ -25,6 +25,7 @@ void SetGameState(GameState gameState) {
+     g_cameraOffsetY = 0;
+ }
+ 
++
+ void func_800E414C(void) {
+     RoomTeleport* tele;
+ 
+@@ -501,6 +502,16 @@ void HandlePlay(void) {
+         func_800FDE00();
+         ClearStatBuffs();
+         ApplyJosephsCloakPalette();
++#if defined(SOTN3DS)
++        // The character select starts the game at Play_Reset, which skips
++        // Play_PrepareNextStage -> Play_WaitStagePrg, the only other caller of
++        // InitStatsAndGear: a new game would otherwise start with zeroed stats
++        // (0 HP, no hearts, zero base stats -> zero defence -> 1-hit deaths,
++        // and saves written from that state stay broken).
++        if (D_8003C730 == 0 && g_Status.hpMax == 0) {
++            InitStatsAndGear(false);
++        }
++#endif
+         func_800EAD0C();
+         g_GameStep++;
+         break;
+@@ -1352,7 +1363,7 @@ void AnimateNowLoading(NowLoadingModel* self, s16 x, s16 y, bool isDone) {
+ }
+ 
+ void InitializeServant(InitializeMode mode) {
+-    if (g_Servant != 0) {
++    if (g_Servant != 0 && g_ServantDesc.Init != NULL) {
+         g_ServantDesc.Init(mode);
+     }
+ }
+@@ -1582,7 +1593,15 @@ void HandleNowLoading(void) {
+                     if (LOADFILESIM_PSPALT(0x8003, SimFileType_Vb) < 0) {
+                         break;
+                     }
+-                    if (g_StageId == STAGE_ST0) {
++                    // Retail loads the SD_MAR bank (vab 2) only in the
++                    // prologue, where it is the prologue Maria's. The mod
++                    // puts the *Saturn Maria player's* voices and specials in
++                    // vab 2 (src/dra/cd.c loads both of her banks), so for a
++                    // Maria game it must load here too - otherwise her
++                    // specials play whatever stale bank sits in vab 2 (the
++                    // Alucard familiars' lines, in the sim path).
++                    if (g_StageId == STAGE_ST0 ||
++                        g_PlayableCharacter == PLAYER_MARIA) {
+ #if TARGET == TARGET_PSP
+                         // BUGS: wrong signature
+                         if (LoadFileSim(0x8004, SimFileType_Vh, true) < 0) {
+diff --git a/src/dra/lba_stage.c b/src/dra/lba_stage.c
+index 0f32efa..9e84a59 100644
+--- a/src/dra/lba_stage.c
++++ b/src/dra/lba_stage.c
+@@ -4,7 +4,7 @@
+ #include "lba.h"
+ #include "mod_xa_music.h" // Saturn port: the Garden's Saturn track
+ 
+-#if defined(MOD_ULTIMATE)
++#if defined(MOD_ULTIMATE) && !defined(VERSION_PC) && !defined(SOTN3DS)
+ // Saturn port: the gfx/overlay/name strings are only read by the dev-kit
+ // ("sim:") loader, which the mod drops (47BB8.c), and by FntPrint, which
+ // prints nothing on US: left out for room in DRA. The name field holds the
+diff --git a/src/dra/menu.c b/src/dra/menu.c
+index 9c6f74c..995d7cd 100644
+--- a/src/dra/menu.c
++++ b/src/dra/menu.c
+@@ -12,6 +12,18 @@
+ 
+ u16* func_80106A28(u32 arg0, u16 kind);
+ 
++// The Richter/Maria pause menu (mods/sotn-ultimate/src/menu/charmenu.c) is a
++// PS1 overlay on the mod's builds: the engine drops it in next to these
++// symbols, so it reaches them without an export. The 3DS compiles the same C
++// into its binary instead (port/3ds/source/charmenu_native.c) and must drive
++// the engine's own menu state - the real g_Menus, the same MenuShow - rather
++// than copies, so what it uses is given external linkage there.
++#if defined(SOTN3DS)
++#define MOD_CHARMENU_EXPORT
++#else
++#define MOD_CHARMENU_EXPORT static
++#endif
++
+ // BSS
+ static s32 D_801375CC;
+ static s32 D_801375D0;
+@@ -26,11 +38,11 @@ static s32 g_IsSelectingEquipment;
+ static s32 g_EquipmentCursor;
+ static s32 D_80137614;
+ static s32 g_EquipOrderType;
+-static MenuContext g_Menus[NUM_MENU];
++MOD_CHARMENU_EXPORT MenuContext g_Menus[NUM_MENU];
+ static s32 D_801377FC[NUM_MENU + 2];
+ static s32 D_80137844[2];
+ #if IS_VER_INTL
+-static s32 D_8013784C;
++MOD_CHARMENU_EXPORT s32 D_8013784C;
+ #endif
+ static s16 g_RelicMenuFadeTimer;
+ STATIC_PAD_BSS(2);
+@@ -44,7 +56,7 @@ static s32 D_80137948;
+ static s8* D_8013794C; // Pointer to texture pattern
+ static s32 D_80137950;
+ static s32 D_80137954;
+-static s32 prevMusicId;
++s32 prevMusicId;
+ static s32 g_ServantPrevious;
+ 
+ extern s32 g_PrevEquippedWeapons[2];
+@@ -99,7 +111,7 @@ const char* D_800A2D48[] = {
+ #if REGION != REGION_JP
+ static const char* D_800A2D64 = "ＡＴＤＥＦ";
+ 
+-static const char* D_800A2D68[] = {
++MOD_CHARMENU_EXPORT const char* D_800A2D68[] = {
+ #ifndef PLATFORM_PSYZ
+     _S2("ＡＴＴ"),
+     _S2("ＤＥＦ"),
+@@ -627,6 +639,24 @@ void MenuDrawImg(MenuContext* ctx, s32 x, s32 y, s32 w, u32 h, s32 u, s32 v,
+     OT_TYPE* ot;
+ 
+     ot = g_CurrentBuffer->ot;
++#if defined(VERSION_PC) || defined(SOTN3DS)
++    // The sprite pool is 0x200 (MAX_SPRT_COUNT) and DRA's menu does not check
++    // it, unlike SEL's drawers (src/st/sel/318CC.c, 4DA70.c). When a menu frame
++    // asks for more, the cursor runs into the *next* GpuBuffer's header, and
++    // AddPrim() links that header into the OT: psyz reads it as a DR_ENV with
++    // garbage lengths and the packet walk runs off into unmapped memory (black
++    // screen, game stops updating). Drop the overflow instead - the alternative
++    // is corrupting the buffer.
++    if (g_GpuUsage.sp >= MAX_SPRT_COUNT) {
++#if defined(SOTN3DS)
++        // (port/3ds/source/menu_sprite_guard.c; a strong reference - a weak one
++        // lets --gc-sections drop the definition)
++        extern void Sotn3dsMenuSpriteOverflow(s32 sp);
++        Sotn3dsMenuSpriteOverflow(g_GpuUsage.sp);
++#endif
++        return;
++    }
++#endif
+     sp = &g_CurrentBuffer->sprite[g_GpuUsage.sp];
+ #if IS_VER_INTL
+     if (D_8013784C == 1) {
+@@ -2480,6 +2510,9 @@ void func_800F98AC(const char* str, u32 y) {
+     s32 i;
+     u8* bitmap;
+     u32 ch16;
++#ifdef SOTN3DS
++    char norm[512];
++#endif
+ 
+     x = 0;
+     if (y & 0x100) {
+@@ -2487,6 +2520,13 @@ void func_800F98AC(const char* str, u32 y) {
+     }
+     y = func_800F548C(y);
+ 
++#ifdef SOTN3DS
++    {
++        extern int Sotn3dsText12Normalize(const char*, char*, int, int);
++        Sotn3dsText12Normalize(str, norm, sizeof(norm), 1);
++        str = norm;
++    }
++#endif
+     while (*str != 0) {
+         // Loads a big-endian u16 from str.
+         // This is connected to shift-jis.
+@@ -2521,6 +2561,9 @@ void func_800F99B8(const char* str, u32 y, bool arg2) {
+     s32 x;
+     s32 i, j;
+     u8* dest_addr;
++#ifdef SOTN3DS
++    char norm[512];
++#endif
+ 
+     if (arg2 == 0) {
+         var_s4 = 0x90;
+@@ -2540,6 +2583,13 @@ void func_800F99B8(const char* str, u32 y, bool arg2) {
+         y &= ~0x200;
+     }
+     y = func_800F548C(y);
++#ifdef SOTN3DS
++    {
++        extern int Sotn3dsText12Normalize(const char*, char*, int, int);
++        Sotn3dsText12Normalize(str, norm, sizeof(norm), 0);
++        str = norm;
++    }
++#endif
+     while (*str != 0) {
+         var_s2 = 0;
+         ch = *str++;
+@@ -3142,7 +3192,7 @@ void MenuHide(s32 menuDialogue) {
+     g_Menus[menuDialogue].unk1D = 0;
+ }
+ 
+-static void MenuShow(s32 menuDialogue) {
++MOD_CHARMENU_EXPORT void MenuShow(s32 menuDialogue) {
+     g_Menus[menuDialogue].unk1C = 3;
+     g_Menus[menuDialogue].unk1D = 0;
+ }
+diff --git a/src/dra/sound.c b/src/dra/sound.c
+index faa9086..0dff9b9 100644
+--- a/src/dra/sound.c
++++ b/src/dra/sound.c
+@@ -21,6 +21,10 @@ u8 aPbav_1[] = {
+ #define XA_CONFIG(i) g_XaMusicConfigs[i]
+ #endif
+ 
++#ifdef SOTN3DS
++void Psyz_CdSetXaLoop(unsigned int sector);
++#endif
++
+ // files included as headers as data should not be aligned by 4
+ #ifndef PLATFORM_PSYZ
+ __asm__(".pushsection .data\n"
+@@ -342,12 +346,21 @@ void SetMonoStereo(u8 soundMode) {
+ }
+ 
+ void SoundInit(void) {
++#if defined(SOTN3DS)
++    printf("SoundInit: start\n");
++#endif
+     g_SoundInitialized = 1;
+     SsInitHot();
++#if defined(SOTN3DS)
++    printf("SoundInit: SsInitHot done\n");
++#endif
+     SsSetTickMode(SS_TICK60);
+     SetMonoStereo(STEREO_SOUND);
+     SsSetReservedVoice(0x10);
+     SsStart();
++#if defined(SOTN3DS)
++    printf("SoundInit: SsStart done\n");
++#endif
+     SsSetTableSize(g_SeqTable, SEQ_TABLE_S_MAX, SEQ_TABLE_T_MAX);
+     SsUtSetReverbType(SS_REV_TYPE_STUDIO_B);
+     SpuClearReverbWorkArea(SS_REV_TYPE_STUDIO_B);
+@@ -357,13 +370,22 @@ void SoundInit(void) {
+     SsSetSerialAttr(SS_SERIAL_A, SS_MIX, SS_SON);
+     SetCdVolume(0, g_CdVolume, g_CdVolume);
+     g_CdParam[0] = CdlModeSpeed | CdlModeRT | CdlModeSF;
++#if defined(SOTN3DS)
++    printf("SoundInit: before DoCdCommand\n");
++#endif
+     DoCdCommand(CdlSetmode, g_CdParam, 0);
++#if defined(SOTN3DS)
++    printf("SoundInit: DoCdCommand done\n");
++#endif
+     InitSoundVars1();
+     SetReverbDepth(10);
+     SpuSetTransferMode(0);
+     SpuSetIRQCallback(NULL);
+     CdReadyCallback(NULL);
+     SpuMallocWithStartAddr(0x1010, 0x10000);
++#if defined(SOTN3DS)
++    printf("SoundInit: done\n");
++#endif
+ }
+ 
+ u8 func_801326D8(void) {
+@@ -494,7 +516,7 @@ static void AddCdSoundCommand(s16 arg0) {
+     }
+ }
+ 
+-static void AdvanceCdSoundCommandQueue(void) {
++void AdvanceCdSoundCommandQueue(void) {
+     s32 i;
+ 
+     for (i = 0; i < MAX_SND_COUNT - 1; i++) {
+@@ -560,6 +582,20 @@ void CdSoundCommand4(void) {
+             D_8013AE90 = XA_CONFIG(g_CurrentXaConfigId).unk228;
+         }
+         address += g_CurCdPos;
++#ifdef SOTN3DS
++        // Only looping music (mode 1) has a paired loop region next;
++        // one-shot streams (mode 2: voices/SFX) must stop at their end.
++        if (XA_CONFIG(g_CurrentXaConfigId).unk230 == 1) {
++            unsigned int loop = XA_CONFIG(g_CurrentXaConfigId + 1).filter_channel_id +
++                                XA_CONFIG(g_CurrentXaConfigId + 1).cd_addr + 150 +
++                                g_CurCdPos;
++            // The config address includes the 150-sector pregap that
++            // MakeCdLoc/CdPosToInt strip; the stream cursor is in LBAs.
++            Psyz_CdSetXaLoop(loop - 150);
++        } else {
++            Psyz_CdSetXaLoop(0);
++        }
++#endif
+         MakeCdLoc(address, &D_8013B640);
+         g_CdSoundCommandStep++;
+         /* fallthrough */
+@@ -634,6 +670,9 @@ void CdSoundCommand6(void) {
+         cd_pos = XA_CONFIG(g_QueuedXaBgmId + 1).filter_channel_id +
+                  XA_CONFIG(g_QueuedXaBgmId + 1).cd_addr;
+         cd_pos += CD_PREGAP_BLOCKS + g_CurCdPos;
++#ifdef SOTN3DS
++        Psyz_CdSetXaLoop(cd_pos - 150);
++#endif
+         MakeCdLoc(cd_pos, &D_8013B640);
+         g_CdSoundCommandStep++;
+         /* fallthrough */

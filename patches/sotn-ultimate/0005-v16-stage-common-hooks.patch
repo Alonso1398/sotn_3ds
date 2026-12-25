@@ -1,0 +1,315 @@
+diff --git a/src/st/e_red_door.h b/src/st/e_red_door.h
+index 4d9cb1e..abfe2de 100644
+--- a/src/st/e_red_door.h
++++ b/src/st/e_red_door.h
+@@ -50,6 +50,7 @@ void EntityRedDoor(Entity* self) {
+     u8* uv;
+     s16 x, y;
+     u8 params;
++    s32 maxTile;
+     s16 endX;
+     s16 scrollX, scrollY;
+     s32 tileIdx;
+@@ -363,23 +364,53 @@ void EntityRedDoor(Entity* self) {
+     }
+ 
+     params = self->params & 0xFF;
+-    if (self->animCurFrame) {
+-        for (i = 0; i < 4; i++) {
+-            x = self->posX.i.hi;
+-            y = self->posY.i.hi - 24 + i * 0x10;
+-            scrollX = x + g_Tilemap.scrollX.i.hi;
+-            scrollY = y + g_Tilemap.scrollY.i.hi;
+-            tileIdx = (scrollX >> 4) + (scrollY >> 4) * g_Tilemap.hSize * 0x10;
+-            g_Tilemap.fg[tileIdx] = g_RedDoorTiles[params][i];
++#if defined(SOTN3DS) || defined(VERSION_PC)
++    // Mod shaft doors (e.g. the Entrance -> Underground Garden shaft,
++    // src/st/no3/mod_layout2.h) carry a marker in the low byte (0x90) instead
++    // of a tile-set index, and no retail table has more than 6 rows (NO1,
++    // RNO1). Indexing g_RedDoorTiles[0x90] read far out of bounds and then
++    // wrote garbage tile ids into the tilemap - the crash on approaching the
++    // Garden door. Clamp to a valid row; the door then draws its default
++    // tiles instead of the shaft's (a cosmetic follow-up, not a crash).
++    if (params >= 6) {
++        extern void Sotn3dsTrace(const char* fmt, ...)
++            __attribute__((weak));
++        static u8 traced;
++        if (Sotn3dsTrace && !traced) {
++            // Once, not per frame: a per-frame fflush to the SD card is what
++            // made every red door drop the game below 10 fps.
++            traced = 1;
++            Sotn3dsTrace("REDDOOR params=%d clamped", params);
+         }
+-    } else {
++        params = 0;
++    }
++#endif
++    // A room with no foreground layer has g_Tilemap.fg == NULL, and a room
++    // whose layer def carries no layout leaves the *previous* room's pointer
++    // in place - writing door tiles through either is a crash. The mod's
++    // Entrance/NP3 -> Underground Garden shaft room is the former; this was
++    // the crash on approaching the Garden door (after the params clamp).
++    if (!g_Tilemap.fg) {
++        return;
++    }
++    maxTile = (s32)(g_Tilemap.hSize * 0x10) * (s32)(g_Tilemap.vSize * 0x10);
++    if (maxTile <= 0) {
++        return;
++    }
++    {
++        // [0..3] closed tiles, [4..7] open ones (unchanged semantics: only the
++        // out-of-range writes are skipped now)
++        s32 base = self->animCurFrame ? 0 : 4;
+         for (i = 0; i < 4; i++) {
+             x = self->posX.i.hi;
+             y = self->posY.i.hi - 24 + i * 0x10;
+             scrollX = x + g_Tilemap.scrollX.i.hi;
+             scrollY = y + g_Tilemap.scrollY.i.hi;
+             tileIdx = (scrollX >> 4) + (scrollY >> 4) * g_Tilemap.hSize * 0x10;
+-            g_Tilemap.fg[tileIdx] = g_RedDoorTiles[params][i + 4];
++            if (tileIdx < 0 || tileIdx >= maxTile) {
++                continue;
++            }
++            g_Tilemap.fg[tileIdx] = g_RedDoorTiles[params][base + i];
+         }
+     }
+ }
+diff --git a/src/st/popup.h b/src/st/popup.h
+index 37866fa..f56d3d7 100644
+--- a/src/st/popup.h
++++ b/src/st/popup.h
+@@ -22,8 +22,13 @@ void BottomCornerText(u8* str, u8 leftAlign) {
+     chIdx = (u8*)&toPrint;
+ 
+     while (true) {
+-        // Copy values from the incoming arg0 array to the local array, until we
+-        // get a 0xFF followed by a 0
++        // Hard bound: the local buffer is 64 bytes, never walk past it.
++        // (The strings are sotn_str-encoded: 0x00 is the space glyph, the
++        // terminator is 0xFF followed by 0 - do NOT break on ch == 0, that
++        // truncated every multi-word enemy/item popup at its first space.)
++        if (chIdx >= toPrint + 63) {
++            break;
++        }
+         ch = *str++;
+         if (ch == 0xFF) {
+             ch = *str++;
+@@ -68,6 +73,7 @@ void BottomCornerText(u8* str, u8 leftAlign) {
+ #endif
+     }
+ 
++    *chIdx = 0;
+     g_unkGraphicsStruct.BottomCornerTextPrims =
+         g_api.AllocPrimitives(PRIM_SPRT, xPos + 4);
+ 
+diff --git a/src/st/cutscene_actor_name.h b/src/st/cutscene_actor_name.h
+index 7b95fc6..f253845 100644
+--- a/src/st/cutscene_actor_name.h
++++ b/src/st/cutscene_actor_name.h
+@@ -7,7 +7,7 @@
+ // Creates primitives for the actor name at the head of the dialogue.
+ // Function is drastically different than JP 1.1 and above.
+ // SEL always uses this old version in JP 1.1 and JP 1.2
+-void DrawCutsceneActorName(u16 actorIndex, Entity* self) {
++static void DrawCutsceneActorName(u16 actorIndex, Entity* self) {
+     Primitive* prim;
+     u16 ch;
+     u16 i;
+diff --git a/src/st/cutscene_actor_name_psp.h b/src/st/cutscene_actor_name_psp.h
+index 1ab0309..b6bc3da 100644
+--- a/src/st/cutscene_actor_name_psp.h
++++ b/src/st/cutscene_actor_name_psp.h
+@@ -12,7 +12,7 @@ extern u16 actor_names_ge[];
+ extern u16 actor_names_it[];
+ 
+ // Creates primitives for the actor name at the head of the dialogue
+-void DrawCutsceneActorName(u16 actorIndex, Entity* self, u16* actorNames,
++static void DrawCutsceneActorName(u16 actorIndex, Entity* self, u16* actorNames,
+                            u8* arg3, u8* arg4, s32 nActors) {
+     Primitive* prim;
+     u16 ch;
+diff --git a/src/st/cutscene_script_text.h b/src/st/cutscene_script_text.h
+index 6c20c41..c446f4a 100644
+--- a/src/st/cutscene_script_text.h
++++ b/src/st/cutscene_script_text.h
+@@ -3,7 +3,7 @@
+ // must be set in ovl.h
+ 
+ // pspeu needs this to not be static
+-void CutsceneUnk1(void) {
++static void CutsceneUnk1(void) {
+     g_Dialogue.nextLineY = g_Dialogue.startY + 20;
+     g_Dialogue.nextCharX = g_Dialogue.nextLineX = CUTSCENE_UNK1_NEXT_X;
+     g_Dialogue.nextCharY = 0;
+diff --git a/src/st/cutscene_skip.h b/src/st/cutscene_skip.h
+index fe7b080..8db6bcf 100644
+--- a/src/st/cutscene_skip.h
++++ b/src/st/cutscene_skip.h
+@@ -2,7 +2,7 @@
+ extern Dialogue g_Dialogue;
+ extern s32 g_SkipCutscene;
+ 
+-void CutsceneSkip(Entity* self) {
++static void CutsceneSkip(Entity* self) {
+     if (g_pads[0].tapped == PAD_START) {
+         g_SkipCutscene = true;
+         g_api.FreePrimitives(self->primIndex);
+diff --git a/src/st/cutscene_unk1.h b/src/st/cutscene_unk1.h
+index 473537a..381f862 100644
+--- a/src/st/cutscene_unk1.h
++++ b/src/st/cutscene_unk1.h
+@@ -7,7 +7,7 @@
+ #define CUTSCENE_UNK1_UNK17 8
+ #endif
+ 
+-void CutsceneUnk1(void) {
++static void CutsceneUnk1(void) {
+     g_Dialogue.nextLineY = g_Dialogue.startY + 0x14;
+     g_Dialogue.nextCharX = g_Dialogue.nextLineX = CUTSCENE_UNK1_NEXT_X;
+     g_Dialogue.nextCharY = 0;
+diff --git a/src/st/cutscene_unk4.h b/src/st/cutscene_unk4.h
+index cfdea5b..182473b 100644
+--- a/src/st/cutscene_unk4.h
++++ b/src/st/cutscene_unk4.h
+@@ -7,7 +7,7 @@
+ #define CUTSCENE_UNK4_V_OFFSET 128
+ #endif
+ 
+-void CutsceneUnk4(void) {
++static void CutsceneUnk4(void) {
+     Primitive* prim;
+ 
+     CutsceneUnk3(g_Dialogue.nextCharY);
+diff --git a/src/st/sel/cutscene.c b/src/st/sel/cutscene.c
+index 9280fe8..41ccd20 100644
+--- a/src/st/sel/cutscene.c
++++ b/src/st/sel/cutscene.c
+@@ -518,7 +518,7 @@ void EntityCutscene(Entity* self) {
+         rect->w = 2;
+         rect->h = 8;
+         y = g_Dialogue.nextCharY * 12 + 0x180;
+-        MoveImage(rect, g_Dialogue.nextCharX, y);
++        MoveImage(&rect, g_Dialogue.nextCharX, y);
+         g_Dialogue.nextCharX += 2;
+ #endif
+         break;
+diff --git a/src/st/sel/select.c b/src/st/sel/select.c
+index 87ef73b..baaebda 100644
+--- a/src/st/sel/select.c
++++ b/src/st/sel/select.c
+@@ -1,5 +1,9 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ #include "sel.h"
++#include <string.h>
++#if defined(VERSION_PC) || defined(SOTN3DS)
++extern void DestroyAllPrimitives(void);
++#endif
+ 
+ extern u8* ending_sprites[];
+ extern char g_AsciiSet[];
+@@ -1395,6 +1399,13 @@ void Update(void) {
+     s32 temp_s1;
+     s32 var_s4;
+ 
++#if defined(VERSION_PC) || defined(SOTN3DS)
++    // The intro/logo shares the primitive and GPU-usage globals. SEL is
++    // entered without going through DRA's per-frame reset, so start from a
++    // clean slate here as well.
++    memset(&g_GpuUsage, 0, sizeof(g_GpuUsage));
++#endif
++
+ #if defined(MOD_PTBR)
+     if (MOD_PTBR_BLOB[1] == MOD_PTBR_MAGIC) {
+         MOD_PTBR_FRAME(0);
+@@ -1421,6 +1432,13 @@ void Update(void) {
+ #else
+     case Upd_Eng_Init:
+ #endif
++#if defined(VERSION_PC) || defined(SOTN3DS)
++        // The logo/intro stage can leave primitives allocated; the
++        // AllocPrimitives() pool is only 0x400 entries and SEL does not
++        // check for -1. Clear it before the menu allocates its own.
++        memset(&g_GpuUsage, 0, sizeof(g_GpuUsage));
++        DestroyAllPrimitives();
++#endif
+ #if defined(MOD_PTBR)
+         if (ModPtbrLoad(MOD_PTBR_BLOCK_MENU)) {
+             break;
+diff --git a/src/st/sel/utils.c b/src/st/sel/utils.c
+index 3d2acad..650d2a7 100644
+--- a/src/st/sel/utils.c
++++ b/src/st/sel/utils.c
+@@ -226,7 +226,17 @@ void func_801B1FD8(char* str, s32 y) {
+     s32 i;
+     s32 x;
+     u8* chPix;
++#ifdef SOTN3DS
++    char norm[512];
++#endif
+ 
++#ifdef SOTN3DS
++    {
++        extern int Sotn3dsText12Normalize(const char*, char*, int, int);
++        Sotn3dsText12Normalize(str, norm, sizeof(norm), 1);
++        str = norm;
++    }
++#endif
+     y = func_801B1EF4(y);
+     x = 0;
+     while (*str) {
+@@ -268,6 +278,9 @@ void func_801B2108(const char* str, s32 arg1) {
+     s32 i;
+     s32 j;
+     u8* dest_addr;
++#ifdef SOTN3DS
++    char norm[512];
++#endif
+ 
+     var_s4 = 0x90;
+     for (i = 0; i < var_s4 * FontHeight; i++) {
+@@ -279,6 +292,13 @@ void func_801B2108(const char* str, s32 arg1) {
+         var_s6 += 0x20;
+         arg1 &= ~0x200;
+     }
++#ifdef SOTN3DS
++    {
++        extern int Sotn3dsText12Normalize(const char*, char*, int, int);
++        Sotn3dsText12Normalize(str, norm, sizeof(norm), 0);
++        str = norm;
++    }
++#endif
+     arg1 = func_801B1EF4(arg1);
+     while (*str) {
+         var_s2 = 0;
+@@ -423,7 +443,14 @@ void func_801B263C(char* str, s32 id) {
+ 
+ void func_801B2700(s32 tpage, s32 otIdx) {
+     OT_TYPE* ot = g_CurrentBuffer->ot;
+-    DR_MODE* drawMode = &g_CurrentBuffer->drawModes[g_GpuUsage.drawModes];
++    DR_MODE* drawMode;
++
++#if defined(VERSION_PC) || defined(SOTN3DS)
++    if (g_GpuUsage.drawModes >= MAX_DRAW_MODES) {
++        return;
++    }
++#endif
++    drawMode = &g_CurrentBuffer->drawModes[g_GpuUsage.drawModes];
+ 
+     SetDrawMode(drawMode, 0, 0, tpage, &D_80182584);
+     AddPrim(&ot[otIdx], drawMode);
+@@ -433,7 +460,14 @@ void func_801B2700(s32 tpage, s32 otIdx) {
+ void DrawGlyph(s32 x, s32 y, s32 w, s32 h, s32 u, s32 v, s32 clut, s32 tpage,
+                s32 tge, s32 c) {
+     OT_TYPE* ot = g_CurrentBuffer->ot;
+-    SPRT* sprite = &g_CurrentBuffer->sprite[g_GpuUsage.sp];
++    SPRT* sprite;
++
++#if defined(VERSION_PC) || defined(SOTN3DS)
++    if (g_GpuUsage.sp >= MAX_SPRT_COUNT) {
++        return;
++    }
++#endif
++    sprite = &g_CurrentBuffer->sprite[g_GpuUsage.sp];
+     s32 otIdx = 0x20;
+ 
+     SetSemiTrans(sprite, 0);
