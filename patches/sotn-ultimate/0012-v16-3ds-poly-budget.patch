@@ -1,0 +1,17 @@
+diff --git a/include/game.h b/include/game.h
+--- a/include/game.h
++++ b/include/game.h
+@@ -134,9 +134,12 @@
+ #define OTSIZE 0x200
+ #define MAX_ENV_COUNT 0x10
+ #define MAX_DRAW_MODES 0x400
+-#ifdef PLATFORM_PSYZ
++#if defined(PLATFORM_PSYZ) && !defined(SOTN3DS)
+ #define MAX_POLY_GT4_COUNT 0x1400
+ #else
++// Keep the PS1-stage budget on 3DS: 0x1400 quads grow each GpuBuffer by
++// ~510 KiB and let busy scenes feed the C3D renderer far more than v1.5;
++// the 3DS vertex buffer holds at most 0x1000 quads anyway.
+ #define MAX_POLY_GT4_COUNT 0x300
+ #endif
+ #define MAX_POLY_G4_COUNT 0x100

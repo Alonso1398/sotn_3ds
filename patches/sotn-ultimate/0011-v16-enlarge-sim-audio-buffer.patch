@@ -1,0 +1,16 @@
+diff --git a/src/pc/sim_pc.c b/src/pc/sim_pc.c
+--- a/src/pc/sim_pc.c
++++ b/src/pc/sim_pc.c
+@@ -31,7 +31,11 @@
+ };
+ 
+ // need a place for the data loaded to hardcoded offset
+-u8 D_80280000[110000] = {0};
++// PS1 D_80280000: scratch for VAB bodies and the Go/End bitmaps. v1.6 stage
++// sound banks grew past the old 110000-byte buffer (NO3/NP3/CEN VB is
++// 0x1F5B0), so the old size overflowed into BSS and corrupted globals such
++// as g_NowLoadingModel when loading a saved game.
++u8 D_80280000[0x40000] = {0};
+ 
+ SimFile D_800A036C[] = {
+     {

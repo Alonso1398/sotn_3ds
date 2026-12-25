@@ -424,8 +424,27 @@ regressions on a real New 3DS:
   `CMakeLists.txt`), and point at the upstream tree instead of a
   `build/upstream/` convenience link. All 126 hand wrappers now link.
 
+- **PSP Maria save-load crash (`crash_dump_00000001.dmp`).** `AnimateNowLoading`
+  faulted writing to `g_PrimBuf[huge]`; the cause was the 110000-byte
+  `D_80280000` sim buffer overflowing into BSS. v1.6 stage VAB bodies grew
+  past it (NO3/NP3/CEN VB is 0x1F5B0, six stages > 110000), so loading a save
+  copied the stage VB past the buffer and overwrote `D_801374...`,
+  `g_NowLoadingModel`, etc. Enlarged `D_80280000` to 0x40000
+  (`patches/sotn-ultimate/0011-v16-enlarge-sim-audio-buffer.patch`).
+- **Performance regressions identified from v1.5→v1.6.**
+  `MAX_POLY_GT4_COUNT` was raised from 0x300 to 0x1400 for
+  `PLATFORM_PSYZ`, growing both `GpuBuffer`s by ~510 KiB and allowing up to
+  5120 quads (beyond the C3D 4096-vertex limit); 3DS now keeps the 0x300
+  stage budget (`0012-v16-3ds-poly-budget.patch`). `ModPadRead2` also ran all
+  per-frame mod work twice per frame (DRA reads two PS1 pad ports mapped to
+  controller 0) and ran DualShock rumble simulation despite the 3DS having no
+  rumble motor; 3DS now runs the mod pad work once and skips `RumbleUpdate`
+  (`0013-v16-3ds-pad-frame-work-once.patch`). Still untested on hardware:
+  v1.6's new upper-screen minimap (default on in Ultimate) and the heavier
+  v1.6 SPU reverb/audio-thread cost are remaining suspects if lag persists.
+
 Clean-tree test build: `dist/v16-test/SOTN3DS.3dsx` (md5
-`923abb8b1674eb2b178d316e0f4e61c5`, 14,323,728 bytes).
+`38971d2e0a9b2fca7633c4f6ac0d2e62`, 14,254,152 bytes).
 
 **Open issue — boss-room freeze:** v1.6's `LoadStagePrg` returns false and
 `Play_LoadStagePrg` retries forever when a requested overlay is not statically
