@@ -1,2 +1,2 @@
 // The Saturn Maria build of src/ric (pl_header.c) - see docs/MARIA_RESEARCH.md
-#include "../../../build/upstream/src/ric/pl_header.c"
+#include "../../../src/ric/pl_header.c"

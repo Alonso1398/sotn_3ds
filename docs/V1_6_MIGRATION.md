@@ -208,11 +208,28 @@ must be forward-ported onto PsyZ `35c673ec...`, preserving:
       - Full-screen PS1 patch tables, JP banner area table and DualShock rumble
         tables are currently compile-time stubs/empty for the 3DS build; these
         features still need proper 3DS handling or pipeline-generated tables.
-- [ ] Still to do: hardware runtime boot/tests, clean-tree asset generation
-      from the v1.6 disc/tools for the remaining generated headers, review stale
-      3DS feature patches (save/dialog/menu/font hooks not yet semantically
-      retested), split the consolidated patch series, and verify v1.6
-      stages/bosses/saves/audio on hardware.
+- [x] Host-only clean-tree header generation: `tools/v16_3ds_headers.sh`
+      regenerates the disc-derived v1.6 headers for the 3DS target from a
+      freshly bootstrapped tree (retail US + Saturn + PSP disc trees present,
+      mod `.venv`, Node, Go). It runs the host generators from
+      `mods/sotn-ultimate/tools/build_disc.sh`, the mod-stage asset generators
+      (GDN/PRS/RGDN/RPRS/SLB), the PSP Maria and Saturn Maria assets, and
+      creates the 3DS stubs for the tables that need the PS1 MIPS build only
+      when those are absent.
+      Verified 2026-12-24 in an isolated fresh bootstrap:
+      `tools/bootstrap.py --clean` -> v1.6 + consolidated patch -> headers ->
+      CMake/devkitARM build -> boot smoke test (title/SEL, 60 fps); the clean
+      build's `.3dsx` md5 was `ff2b32ec008eda95447e3b2f4194a1c0`.
+      (A host run that reuses an already-built `build/us` object tree needs
+      `mipsel-linux-gnu-objdump` for `gen_prs_links.py`; a fresh clean tree has
+      no objects there and does not need it.)
+- [x] Fixed `port/3ds/ric_maria/*.c` wrappers to include `../../../src/ric/...`
+      (the bootstrapped upstream root) instead of `../../../build/upstream/...`
+      which only worked when a convenience `build/upstream` symlink existed.
+- [ ] Still to do: hardware runtime boot/tests, review stale 3DS feature
+      patches (save/dialog/menu/font hooks not yet semantically retested),
+      split the consolidated patch series, make the builder install v1.6, and
+      verify v1.6 stages/bosses/saves/audio on hardware.
 
 ## Migration checklist
 
