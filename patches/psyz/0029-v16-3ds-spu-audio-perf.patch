@@ -1,0 +1,84 @@
+diff --git a/psyz/src/psyz/psyz_spu.c b/psyz/src/psyz/psyz_spu.c
+--- a/psyz/src/psyz/psyz_spu.c
++++ b/psyz/src/psyz/psyz_spu.c
+@@ -390,8 +390,12 @@
+             // A one-shot VAG that ended naturally must release its slot:
+             // SOTN polls SpuGetAllKeysStatus() and otherwise treats these
+             // voices as permanently busy (player SFX stop after a while).
+-            rxx->voice[v].volumex = 0;
+-            _spu_keystat &= ~(1 << v);
++            // Only touch the registers when they still hold a non-zero value:
++            // the original cleared all 24 voices on every sample.
++            if (rxx->voice[v].volumex != 0 || (_spu_keystat & (1 << v))) {
++                rxx->voice[v].volumex = 0;
++                _spu_keystat &= ~(1 << v);
++            }
+             continue;
+         }
+         if (spu.voice[v].key_off_wait && !--spu.voice[v].key_off_wait) {
+@@ -427,10 +431,12 @@
+         reverb_input_left = reverb_input_right = 0;
+     }
+ 
+-    reverb_tick(clamp16(reverb_input_left >> 1),
+-                clamp16(reverb_input_right >> 1), reverb_output);
+-    left_sum += (reverb_output[0] * spu_s16(rxx->rev_vol.left)) >> 14;
+-    right_sum += (reverb_output[1] * spu_s16(rxx->rev_vol.right)) >> 14;
++    if (spucnt & SPU_CTRL_MASK_REVERB_MASTER_ENABLE) {
++        reverb_tick(clamp16(reverb_input_left >> 1),
++                    clamp16(reverb_input_right >> 1), reverb_output);
++        left_sum += (reverb_output[0] * spu_s16(rxx->rev_vol.left)) >> 14;
++        right_sum += (reverb_output[1] * spu_s16(rxx->rev_vol.right)) >> 14;
++    }
+ 
+     // Mix CD audio per SPUCNT and cd_vol registers.
+     if (spucnt & SPU_CTRL_MASK_CD_AUDIO_ENABLE) {
+@@ -466,9 +472,20 @@
+         return;
+     }
+     spu_cd_refill();
+-    for (int i = 0; i < num_frames; i++) {
++    // Batch the SPU lock over short chunks: the game thread writes SPU
++    // registers from the main loop, and a per-sample lock/unlock pair is
++    // ~88k LightLock calls/s on 3DS. 16 frames (~0.36 ms) keeps main-thread
++    // latency low while removing almost all lock traffic.
++#define SPU_LOCK_CHUNK 16
++    for (int i = 0; i < num_frames; i += SPU_LOCK_CHUNK) {
++        int n = num_frames - i;
++        if (n > SPU_LOCK_CHUNK) {
++            n = SPU_LOCK_CHUNK;
++        }
+         SPU_LOCK();
+-        spu_tick(&out[i * 2]);
+-        SPU_UNLOCK();
+-    }
+-}
++        for (int j = 0; j < n; j++) {
++            spu_tick(&out[(i + j) * 2]);
++        }
++        SPU_UNLOCK();
++    }
++}
+diff --git a/psyz/src/platform/3ds/3ds_audio.c b/psyz/src/platform/3ds/3ds_audio.c
+--- a/psyz/src/platform/3ds/3ds_audio.c
++++ b/psyz/src/platform/3ds/3ds_audio.c
+@@ -30,7 +30,10 @@
+                 wave[i].status != NDSP_WBUF_FREE) {
+                 continue;
+             }
+-            RecursiveLock_Lock(&lock);
++            // Mix outside the audio lock: Psyz_CdPullSamples takes it only
++            // around CD file I/O itself, and SPU state has its own lock. This
++            // keeps main-thread CD/audio commands from waiting for a whole
++            // 1024-frame mix when the mixer is busy.
+             if (paused) {
+                 memset(pcm[i], 0, BUF_FRAMES * N_CHANNELS * sizeof(s16));
+             } else {
+@@ -39,6 +42,7 @@
+             // Keep NDSP calls inside the critical section: during shutdown
+             // the main thread parks this thread at the lock, guaranteeing
+             // no NDSP service call happens after ndspExit.
++            RecursiveLock_Lock(&lock);
+             DSP_FlushDataCache(pcm[i], BUF_FRAMES * N_CHANNELS * sizeof(s16));
+             ndspChnWaveBufAdd(0, &wave[i]);
+             RecursiveLock_Unlock(&lock);

@@ -455,15 +455,22 @@ regressions on a real New 3DS:
   always-on per-push/per-LoadImage/per-present timing and once-per-second
   calibration loop behind `perf.txt` (`g_perf_trace`); `perf.txt` still
   enables the full PERF trace as before.
-  Remaining suspects if lag persists: v1.6's heavier 44.1 kHz SPU reverb
-  network (and per-sample SPU lock), the new PsyZ 120 Hz IRQ/timer thread
-  (priority 0x2C on core 1, above audio's 0x34), the Ultimate minimap
-  (default on only in Ultimate balance), and `MAX_POLY_GT4_COUNT=0x1400`
-  (BSS +~487 KiB). Isolate with `sdmc:/3ds/SOTN3DS/noaudio` and
-  Pause → System → Minimap → Off before changing those.
+  Hardware test of that build: smoother, and with
+  `sdmc:/3ds/SOTN3DS/noaudio` it was **super smooth** — the remaining lag is
+  in the audio thread/SPU path. Added
+  `0029-v16-3ds-spu-audio-perf.patch`: skip the entire v1.6 44.1 kHz reverb
+  network when the SPU reverb master is disabled (Ultimate's `ModXaReverb`
+  turns it off in cached stages, but v1.6 still ran the full FIR/reverb math);
+  batch the per-sample SPU LightLock into 16-frame chunks; avoid rewriting
+  inactive voices' `volumex`/`_spu_keystat` every sample; and stop holding the
+  audio/card recursive lock while the mixer pulls 1024 frames (CD I/O still
+  takes it internally, NDSP calls stay under it). Remaining suspects if lag
+  persists: the enabled-reverb v1.6 reverb cost itself (v1.5 used a cheaper
+  half-rate reverb path), the new PsyZ 120 Hz IRQ thread, and non-audio items
+  (Ultimate minimap, `MAX_POLY_GT4_COUNT=0x1400`).
 
 Clean-tree test build: `dist/v16-test/SOTN3DS.3dsx` (md5
-`07dc670fe99af7a7208412054ac99ccc`, 14,525,712 bytes).
+`688d2e7b4aba6daa010d5b255ce746a5`, 14,525,684 bytes).
 
 **Open issue — boss-room freeze:** v1.6's `LoadStagePrg` returns false and
 `Play_LoadStagePrg` retries forever when a requested overlay is not statically
