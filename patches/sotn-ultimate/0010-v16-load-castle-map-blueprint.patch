@@ -1,0 +1,23 @@
+diff --git a/src/pc/sotn.c b/src/pc/sotn.c
+--- a/src/pc/sotn.c
++++ b/src/pc/sotn.c
+@@ -131,6 +131,19 @@
+     g_GameParams = *params;
+     Replay_Init(params);
+     SpawnPoint_Init(params);
++    {
++        // The PS1 boot code reads F_MAP.BIN (the castle blueprint bitmap,
++        // 0x8000 bytes) into CASTLE_MAP_PTR (src/main/main.c). Without it
++        // g_BmpCastleMap stays a zero-filled buffer, so the map screen, the
++        // Ultimate minimap and the bottom-screen map all render blank/white
++        // squares. The file is the mod's painted blueprint, so the new areas
++        // (Cursed Prison / Underground Garden) are included.
++        extern int FileReadToBuf(const char*, void*, int, size_t);
++        if (FileReadToBuf("disks/us/F_MAP.BIN", g_BmpCastleMap, 0, 0x8000) <=
++            0) {
++            WARNF("F_MAP.BIN not loaded: the map screen will be blank");
++        }
++    }
+     Psyz_SetVSyncCb(GameLoopCallback);
+     if (params->diskPath) {
+         if (Psyz_CdSetDiskPath(params->diskPath) < 0) {

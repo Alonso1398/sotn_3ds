@@ -403,8 +403,19 @@ regressions on a real New 3DS:
 - Removed the temporary `SoundInit` printf traces that had been left in
   `0003-v16-dra-gameplay-hooks.patch`.
 
+- **Blank/white maps.** All three map views (in-game map, Ultimate minimap,
+  bottom-screen map) read `g_BmpCastleMap`, which was never filled because the
+  old v1.5 `F_MAP.BIN` loader patch was lost in the v1.6 split. `InitGame` now
+  reads `disks/us/F_MAP.BIN` (0x8000 bytes) into `g_BmpCastleMap`
+  (`patches/sotn-ultimate/0010-v16-load-castle-map-blueprint.patch`).
+- **Inverted castle music (not a port bug).** SOTN Ultimate v1.6's **Reverse
+  OST** option defaults to **Reordered**: the seven inverted areas (RNO0,
+  RNO1, RLIB, RNO2, RNO4, RNZ0, RNZ1) play their normal-castle counterparts.
+  Switch pause menu → System → Music → **Reverse OST** to **Original** to use
+  the retail inverted tracks.
+
 Clean-tree test build: `dist/v16-test/SOTN3DS.3dsx` (md5
-`08f6badc322c554adc78c09118908c77`, 13,451,244 bytes). Azahar checks confirmed music
+`9b654d0f81a36792dffb50ec91efdf20`, 13,451,436 bytes). Azahar checks confirmed music
 plays at the main menu, existing-save file loading advances through all cards
 and slots, and the patch series still applies cleanly to pristine v1.6.
 
