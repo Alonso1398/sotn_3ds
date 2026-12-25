@@ -442,7 +442,7 @@ regressions on a real New 3DS:
   src/garden/slb` as `SLB`/`slb`/`te5` in PsyZ
   (`patches/psyz/0027-v16-register-slb-overlay.patch`). Verified in Azahar:
   direct boot `stage=0x4A` loads `MODULE open=te5` and weapons.
-- **Performance investigation (open).** A first pass tested restoring the
+- **Performance regression (fixed, hardware-confirmed 2026-12-25).** A first pass tested restoring the
   v1.5 `MAX_POLY_GT4_COUNT=0x300` cap and de-duplicating `ModPadRead2` per
   frame, but the user still reported lag on hardware; those two changes were
   reverted so the baseline stays close to upstream. Deep audit found the
@@ -476,9 +476,10 @@ regressions on a real New 3DS:
   touching mixer-owned `VoiceState`/RAM (`key_on`/`key_off` with non-zero
   bits, `rev_work_addr`, `trans_fifo`, MemRead/Write, Reset) take `spu_lock`.
   Chunk size reduced to 8 frames (~0.18 ms) for rare key-on/key-off waits.
-  Remaining suspects if SFX lag persists: enabled-reverb v1.6 network cost
-  itself (v1.5 used a cheaper half-rate reverb path) and v1.6 voice-mixing
-  CPU. Non-audio items (minimap, `MAX_POLY_GT4_COUNT`) are now lower priority.
+  Hardware-confirmed after 0030: gameplay with audio/SFX is smooth again,
+  comparable to the v1.5 release. No further performance work needed for
+  this regression; the earlier suspects (enabled-reverb cost, IRQ thread,
+  minimap, `MAX_POLY_GT4_COUNT`) were not the cause of the user-visible lag.
 
 Clean-tree test build: `dist/v16-test/SOTN3DS.3dsx` (md5
 `2a88459083f168b1b846fc6c599b5a75`, 14,522,060 bytes).
