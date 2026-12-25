@@ -26,7 +26,7 @@ def _parser() -> argparse.ArgumentParser:
             "uploaded or modified."
         ),
     )
-    p.add_argument("--bin", type=Path, required=True, help="Track 1 .bin (Ultimate v1.5)")
+    p.add_argument("--bin", type=Path, required=True, help="Track 1 .bin (Ultimate v1.6)")
     target = p.add_mutually_exclusive_group()
     target.add_argument("--sd", type=Path, help="mounted SD card root")
     target.add_argument(

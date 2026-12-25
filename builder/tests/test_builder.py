@@ -87,22 +87,23 @@ class DiscTests(unittest.TestCase):
 
 
 class KnownDiscTests(unittest.TestCase):
-    def test_v15_supported(self) -> None:
-        info = lookup("bff57a70f92e84b0812b57a85450c35c")
-        self.assertIsNotNone(info)
-        assert info is not None
-        self.assertEqual(info.key, "ultimate-v1.5")
-        self.assertTrue(info.installable)
-
-    def test_v16_recognised_not_installable(self) -> None:
+    def test_v16_supported(self) -> None:
         info = lookup("bb540de60ee3b245ae793847ffef39ab")
         self.assertIsNotNone(info)
         assert info is not None
         self.assertEqual(info.key, "ultimate-v1.6")
         self.assertEqual(info.size, 677667648)
+        self.assertTrue(info.installable)
+        self.assertIn("v1.6", info.note)
+
+    def test_v15_recognised_not_installable(self) -> None:
+        info = lookup("bff57a70f92e84b0812b57a85450c35c")
+        self.assertIsNotNone(info)
+        assert info is not None
+        self.assertEqual(info.key, "ultimate-v1.5")
         self.assertFalse(info.installable)
-        self.assertIn("not installable", info.note)
-        self.assertIn("bb540de60ee3b245ae793847ffef39ab", KNOWN_DISCS)
+        self.assertIn("v1.6", info.note)
+        self.assertIn("bff57a70f92e84b0812b57a85450c35c", KNOWN_DISCS)
 
 
 class InstallTests(unittest.TestCase):

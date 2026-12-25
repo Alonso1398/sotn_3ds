@@ -6,7 +6,7 @@ The layout is intentionally small and stable:
     <sd>/3ds/SOTN3DS/
         SOTN3DS.3dsx      Homebrew Launcher application (matching folder name)
         SOTN3DS.smdh      optional external metadata copy
-        game.bin          the user's Ultimate v1.5 Track 1 image
+        game.bin          the user's Ultimate v1.6 Track 1 image
         game.cue          generated single-track cue (optional at runtime)
         sotn3ds.cfg       JSON metadata for the runtime
         bu00/ bu10/       PS1 memory-card save files (preserved)

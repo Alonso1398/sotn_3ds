@@ -28,12 +28,13 @@ KNOWN_DISCS: dict[str, DiscInfo] = {
         md5="bb540de60ee3b245ae793847ffef39ab",
         size=677667648,
         kind="ps1-track1",
-        installable=False,
+        installable=True,
         note=(
-            "Latest upstream Ultimate release, recognised but not installable "
-            "yet: the current 0.0.1-beta port targets the v1.5 LBA layout. "
-            "v1.6 support is in progress (spike/v1.6); use the official v1.5 "
-            "builder and v1.5 Track 1 .bin for the current release."
+            "Self-contained single-track Ultimate disc (XA music in Track 1). "
+            "v1.6 is the layout this port targets: every LBA in include/lba_us.h "
+            "moved against v1.5, with the new stages/bosses and mod data. "
+            "A v1.5 or v1.4 disc is misread by v1.6 code - identification is "
+            "this hash."
         ),
     ),
     "901d74656aedbd8da3050d6a3716f32f": DiscInfo(
@@ -44,7 +45,7 @@ KNOWN_DISCS: dict[str, DiscInfo] = {
         kind="ps1-track1",
         installable=False,
         note=(
-            "Superseded: this 0.0.1 build targets Ultimate v1.5. "
+            "Superseded: this v1.6 port targets the v1.6 LBA layout. "
             "v1.4 has different LBAs and is rejected."
         ),
     ),
@@ -54,14 +55,12 @@ KNOWN_DISCS: dict[str, DiscInfo] = {
         md5="bff57a70f92e84b0812b57a85450c35c",
         size=715485456,
         kind="ps1-track1",
-        installable=True,
+        installable=False,
         note=(
-            "Self-contained single-track Ultimate disc (XA music in Track 1). "
-            "v1.5 is the layout the port targets: every LBA in include/lba_us.h "
-            "moved against v1.4, LEN_BIN_RIC and the pause-menu overlay "
-            "(OFF_BIN_CHARMENU, after ARC_F2.BIN) are new. A v1.4 disc is "
-            "silently misread by v1.5 code - there is no version string on the "
-            "disc, identification is this hash."
+            "Superseded: this v1.6 port targets the v1.6 LBA layout. "
+            "v1.5 moved LBAs against v1.4 and has no v1.6 stages/data; a v1.5 "
+            "disc is silently misread by v1.6 code. Use an official v1.6 "
+            "Track 1 image."
         ),
     ),
     "acbb3a2e4a8f865f363dc06df147afa2": DiscInfo(

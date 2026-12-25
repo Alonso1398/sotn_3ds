@@ -241,11 +241,11 @@ must be forward-ported onto PsyZ `35c673ec...`, preserving:
       `v1.6` when implementation starts).
 
 ### 1. Builder and disc layout
-- [ ] During migration, mark v1.6 `installable=True`; update CLI help/default
-      message, `tools/ultimate_pipeline.sh` `EXPECTED_MD5`, and docs from v1.5
-      to v1.6.
-- [ ] Keep v1.5 recognised-but-rejected (or explicitly supported) with a clear
-      message; do not let it silently pass v1.6 code.
+- [x] Builder marks v1.6 `installable=True`; CLI help/unsupported-disc
+      message and `builder/README.md` now target v1.6;
+      `tools/ultimate_pipeline.sh` `EXPECTED_MD5` was already v1.6.
+- [x] v1.5 is recognised but rejected with a clear v1.6-LBA message; v1.4
+      remains recognised/rejected; builder tests cover both.
 - [ ] Obtain a v1.6 Track 1 `.bin` via the official v1.6 builder and verify
       MD5 `bb540de60ee3b245ae793847ffef39ab` / size 677,667,648.
 - [ ] Regenerate `build/upstream/include/lba_us.h` from the v1.6 disc and check
