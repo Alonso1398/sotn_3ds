@@ -464,13 +464,24 @@ regressions on a real New 3DS:
   batch the per-sample SPU LightLock into 16-frame chunks; avoid rewriting
   inactive voices' `volumex`/`_spu_keystat` every sample; and stop holding the
   audio/card recursive lock while the mixer pulls 1024 frames (CD I/O still
-  takes it internally, NDSP calls stay under it). Remaining suspects if lag
-  persists: the enabled-reverb v1.6 reverb cost itself (v1.5 used a cheaper
-  half-rate reverb path), the new PsyZ 120 Hz IRQ thread, and non-audio items
-  (Ultimate minimap, `MAX_POLY_GT4_COUNT=0x1400`).
+  takes it internally, NDSP calls stay under it). Hardware test: no
+  improvement, but lag was consistently tied to SFX playback. Root cause of
+  that pattern: SOTN polls `SpuGetAllKeysStatus()` (24 voice registers) every
+  frame via `func_80136010()`, and an SFX trigger writes ~16 voice attribute
+  registers via `_SpuRSetVoiceAttr`; every one of those `Psyz_SpuRead/Write`
+  calls took `spu_lock`, so each SFX made the main thread wait behind the
+  audio thread's mix chunks (v1.6's heavier per-tick work amplifies it).
+  Added `0030-v16-3ds-spu-lockless-regs.patch`: single aligned 16-bit SPU
+  register reads/writes are now lock-free (atomic on 3DS); only operations
+  touching mixer-owned `VoiceState`/RAM (`key_on`/`key_off` with non-zero
+  bits, `rev_work_addr`, `trans_fifo`, MemRead/Write, Reset) take `spu_lock`.
+  Chunk size reduced to 8 frames (~0.18 ms) for rare key-on/key-off waits.
+  Remaining suspects if SFX lag persists: enabled-reverb v1.6 network cost
+  itself (v1.5 used a cheaper half-rate reverb path) and v1.6 voice-mixing
+  CPU. Non-audio items (minimap, `MAX_POLY_GT4_COUNT`) are now lower priority.
 
 Clean-tree test build: `dist/v16-test/SOTN3DS.3dsx` (md5
-`688d2e7b4aba6daa010d5b255ce746a5`, 14,525,684 bytes).
+`2a88459083f168b1b846fc6c599b5a75`, 14,522,060 bytes).
 
 **Open issue — boss-room freeze:** v1.6's `LoadStagePrg` returns false and
 `Play_LoadStagePrg` retries forever when a requested overlay is not statically

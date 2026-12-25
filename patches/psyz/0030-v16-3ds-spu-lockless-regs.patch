@@ -1,0 +1,139 @@
+diff --git a/psyz/src/psyz/psyz_spu.c b/psyz/src/psyz/psyz_spu.c
+--- a/psyz/src/psyz/psyz_spu.c
++++ b/psyz/src/psyz/psyz_spu.c
+@@ -163,73 +163,87 @@
+ }
+ 
+ void Psyz_SpuWrite(unsigned int reg_offset, unsigned short value) {
+-    SPU_LOCK();
+     if (reg_offset >= sizeof(SPU_RXX) || (reg_offset & 1)) {
+         WARNF("Psyz_SpuWrite: bad offset 0x%X", reg_offset);
+-        SPU_UNLOCK();
+         return;
+     }
+     if (reg_offset == offsetof(SPU_RXX, spustat)) { // read-only
+-        SPU_UNLOCK();
+         return;
+     }
++    // A 16-bit aligned register write is atomic on the 3DS cores. Only the
++    // operations that mutate mixer-owned VoiceState/RAM need spu_lock: the
++    // main thread writes voice attributes and key_on/key_off registers on
++    // every SFX, and taking the lock for each raw register made it wait
++    // behind the audio thread's 16-frame mix chunks.
+     _spu_RXX->raw[reg_offset >> 1] = value;
+     if (reg_offset == offsetof(SPU_RXX, key_on[0])) { // voices 0..15
+-        for (int v = 0; v < 16; v++) {
+-            if (value & (1u << v))
+-                spu_key_on_voice(v);
++        if (value) {
++            SPU_LOCK();
++            for (int v = 0; v < 16; v++) {
++                if (value & (1u << v))
++                    spu_key_on_voice(v);
++            }
++            SPU_UNLOCK();
+         }
+     } else if (reg_offset == offsetof(SPU_RXX, key_on[1])) { // voices 16..23
+-        for (int v = 0; v < 8; v++) {
+-            if (value & (1u << v))
+-                spu_key_on_voice(16 + v);
++        if (value) {
++            SPU_LOCK();
++            for (int v = 0; v < 8; v++) {
++                if (value & (1u << v))
++                    spu_key_on_voice(16 + v);
++            }
++            SPU_UNLOCK();
+         }
+     } else if (reg_offset == offsetof(SPU_RXX, key_off[0])) { // voices 0..15
+-        for (int v = 0; v < 16; v++) {
+-            if (value & (1u << v))
+-                spu_key_off_voice(v);
++        if (value) {
++            SPU_LOCK();
++            for (int v = 0; v < 16; v++) {
++                if (value & (1u << v))
++                    spu_key_off_voice(v);
++            }
++            SPU_UNLOCK();
+         }
+     } else if (reg_offset == offsetof(SPU_RXX, key_off[1])) { // voices 16..23
+-        for (int v = 0; v < 8; v++) {
+-            if (value & (1u << v))
+-                spu_key_off_voice(16 + v);
++        if (value) {
++            SPU_LOCK();
++            for (int v = 0; v < 8; v++) {
++                if (value & (1u << v))
++                    spu_key_off_voice(16 + v);
++            }
++            SPU_UNLOCK();
+         }
+     } else if (reg_offset == offsetof(SPU_RXX, trans_addr)) {
+         Psyz_SpuSetTransferAddr((unsigned)value << 3);
+     } else if (reg_offset == offsetof(SPU_RXX, rev_work_addr)) {
++        SPU_LOCK();
+         spu.reverb_cur = ((unsigned)value << 3) & 0x7FFFF;
++        SPU_UNLOCK();
+     } else if (reg_offset == offsetof(SPU_RXX, trans_fifo)) {
++        SPU_LOCK();
+         Psyz_SpuFifoWrite(value);
+-    }
+-    SPU_UNLOCK();
++        SPU_UNLOCK();
++    }
+ }
+ 
+ unsigned short Psyz_SpuRead(unsigned int reg_offset) {
+-    SPU_LOCK();
++    // Reads are single 16-bit aligned volatile loads: SOTN polls
++    // SpuGetAllKeysStatus() (24 voice regs) every frame, and locking each
++    // read made that poll wait behind the audio thread's mix chunk.
+     if (reg_offset >= sizeof(SPU_RXX) || (reg_offset & 1)) {
+         WARNF("Psyz_SpuRead: bad offset 0x%X", reg_offset);
+-        SPU_UNLOCK();
+         return 0;
+     }
+     // offsetof is not an ICE under MSVC C mode, so it cannot be a case label.
+     if (reg_offset == offsetof(SPU_RXX, trans_addr)) {
+-        unsigned short v = (unsigned short)((spu.transfer_addr >> 3) & 0xFFFF);
+-        SPU_UNLOCK();
+-        return v;
++        return (unsigned short)((spu.transfer_addr >> 3) & 0xFFFF);
+     }
+     if (reg_offset == offsetof(SPU_RXX, spustat)) {
+         // lower 6 bits mirror SPUCNT's low bits
+         // bit 11, capture-buffer half-pointer, flipped by spu_tick.
+-        unsigned short v = (_spu_RXX->rxx.spucnt & 0x3F) |
+-                           (_spu_RXX->rxx.spustat & (1u << 11));
+-        SPU_UNLOCK();
+-        return v;
+-    }
+-    {
+-        unsigned short v = _spu_RXX->raw[reg_offset >> 1];
+-        SPU_UNLOCK();
+-        return v;
+-    }
++        return (_spu_RXX->rxx.spucnt & 0x3F) |
++               (_spu_RXX->rxx.spustat & (1u << 11));
++    }
++    return _spu_RXX->raw[reg_offset >> 1];
+ }
+ 
+ static void write_capture(unsigned int idx, short val) {
+@@ -472,11 +486,10 @@
+         return;
+     }
+     spu_cd_refill();
+-    // Batch the SPU lock over short chunks: the game thread writes SPU
+-    // registers from the main loop, and a per-sample lock/unlock pair is
+-    // ~88k LightLock calls/s on 3DS. 16 frames (~0.36 ms) keeps main-thread
+-    // latency low while removing almost all lock traffic.
+-#define SPU_LOCK_CHUNK 16
++    // Batch the SPU lock over short chunks: a per-sample lock/unlock pair is
++    // ~88k LightLock calls/s on 3DS. 8 frames (~0.18 ms) keeps the rare
++    // key_on/key_off waits short while removing almost all lock traffic.
++#define SPU_LOCK_CHUNK 8
+     for (int i = 0; i < num_frames; i += SPU_LOCK_CHUNK) {
+         int n = num_frames - i;
+         if (n > SPU_LOCK_CHUNK) {
