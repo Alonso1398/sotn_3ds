@@ -1,0 +1,52 @@
+diff --git a/psyz/src/platform/3ds/3ds_file.c b/psyz/src/platform/3ds/3ds_file.c
+--- a/psyz/src/platform/3ds/3ds_file.c
++++ b/psyz/src/platform/3ds/3ds_file.c
+@@ -12,6 +12,7 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include "../../internal.h"
+ 
+ #define MAX_FDS 32
+ static FILE* fds[MAX_FDS];
+@@ -61,8 +62,9 @@
+     int fd = alloc_fd(f);
+     if (fd < 0) {
+         fclose(f);
++        return fd;
+     }
+-    return fd;
++    return open_card_fd(fd, devname, flag);
+ }
+ 
+ int psyz_close(int fd) {
+@@ -70,6 +72,7 @@
+     if (!f) {
+         return -1;
+     }
++    close_card_fd(fd);
+     fclose(f);
+     fds[fd] = NULL;
+     return 0;
+@@ -92,7 +95,9 @@
+     if (!f) {
+         return -1;
+     }
+-    return (long)fread(buf, 1, (size_t)n, f);
++    long ret = (long)fread(buf, 1, (size_t)n, f);
++    raise_card_io_end((int)fd);
++    return ret;
+ }
+ 
+ int psyz_write(int fd, char* buf, int n) {
+@@ -100,7 +105,9 @@
+     if (!f) {
+         return -1;
+     }
+-    return (int)fwrite(buf, 1, (size_t)n, f);
++    int ret = (int)fwrite(buf, 1, (size_t)n, f);
++    raise_card_io_end(fd);
++    return ret;
+ }
+ 
+ long psyz_ioctl(int fd, int com, int arg) {

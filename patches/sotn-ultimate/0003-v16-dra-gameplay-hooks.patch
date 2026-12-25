@@ -943,7 +943,7 @@ index 9c6f74c..995d7cd 100644
      g_Menus[menuDialogue].unk1D = 0;
  }
 diff --git a/src/dra/sound.c b/src/dra/sound.c
-index faa9086..0dff9b9 100644
+index faa9086..66b82b3 100644
 --- a/src/dra/sound.c
 +++ b/src/dra/sound.c
 @@ -21,6 +21,10 @@ u8 aPbav_1[] = {
@@ -957,52 +957,7 @@ index faa9086..0dff9b9 100644
  // files included as headers as data should not be aligned by 4
  #ifndef PLATFORM_PSYZ
  __asm__(".pushsection .data\n"
-@@ -342,12 +346,21 @@ void SetMonoStereo(u8 soundMode) {
- }
- 
- void SoundInit(void) {
-+#if defined(SOTN3DS)
-+    printf("SoundInit: start\n");
-+#endif
-     g_SoundInitialized = 1;
-     SsInitHot();
-+#if defined(SOTN3DS)
-+    printf("SoundInit: SsInitHot done\n");
-+#endif
-     SsSetTickMode(SS_TICK60);
-     SetMonoStereo(STEREO_SOUND);
-     SsSetReservedVoice(0x10);
-     SsStart();
-+#if defined(SOTN3DS)
-+    printf("SoundInit: SsStart done\n");
-+#endif
-     SsSetTableSize(g_SeqTable, SEQ_TABLE_S_MAX, SEQ_TABLE_T_MAX);
-     SsUtSetReverbType(SS_REV_TYPE_STUDIO_B);
-     SpuClearReverbWorkArea(SS_REV_TYPE_STUDIO_B);
-@@ -357,13 +370,22 @@ void SoundInit(void) {
-     SsSetSerialAttr(SS_SERIAL_A, SS_MIX, SS_SON);
-     SetCdVolume(0, g_CdVolume, g_CdVolume);
-     g_CdParam[0] = CdlModeSpeed | CdlModeRT | CdlModeSF;
-+#if defined(SOTN3DS)
-+    printf("SoundInit: before DoCdCommand\n");
-+#endif
-     DoCdCommand(CdlSetmode, g_CdParam, 0);
-+#if defined(SOTN3DS)
-+    printf("SoundInit: DoCdCommand done\n");
-+#endif
-     InitSoundVars1();
-     SetReverbDepth(10);
-     SpuSetTransferMode(0);
-     SpuSetIRQCallback(NULL);
-     CdReadyCallback(NULL);
-     SpuMallocWithStartAddr(0x1010, 0x10000);
-+#if defined(SOTN3DS)
-+    printf("SoundInit: done\n");
-+#endif
- }
- 
- u8 func_801326D8(void) {
-@@ -494,7 +516,7 @@ static void AddCdSoundCommand(s16 arg0) {
+@@ -494,7 +498,7 @@ static void AddCdSoundCommand(s16 arg0) {
      }
  }
  
@@ -1011,7 +966,7 @@ index faa9086..0dff9b9 100644
      s32 i;
  
      for (i = 0; i < MAX_SND_COUNT - 1; i++) {
-@@ -560,6 +582,20 @@ void CdSoundCommand4(void) {
+@@ -560,6 +564,20 @@ void CdSoundCommand4(void) {
              D_8013AE90 = XA_CONFIG(g_CurrentXaConfigId).unk228;
          }
          address += g_CurCdPos;
@@ -1032,7 +987,7 @@ index faa9086..0dff9b9 100644
          MakeCdLoc(address, &D_8013B640);
          g_CdSoundCommandStep++;
          /* fallthrough */
-@@ -634,6 +670,9 @@ void CdSoundCommand6(void) {
+@@ -634,6 +652,9 @@ void CdSoundCommand6(void) {
          cd_pos = XA_CONFIG(g_QueuedXaBgmId + 1).filter_channel_id +
                   XA_CONFIG(g_QueuedXaBgmId + 1).cd_addr;
          cd_pos += CD_PREGAP_BLOCKS + g_CurCdPos;

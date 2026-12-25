@@ -102,5 +102,6 @@ placement.
 
 The 0.0.1 beta uses the name-matched Homebrew Launcher folder
 `/3ds/SOTN3DS/` with `SOTN3DS.3dsx` inside; `game.bin` and saves
-(`bu00`/`bu10`) live in the same folder. `game.cue` is optional because PsyZ
-falls back to a single-track `game.bin` layout.
+(`bu00`/`bu10`) live in the same folder. The runtime uses `game.bin` directly
+as a single-track disc; `game.cue` is optional and only a fallback, so a stale
+cue naming the original `.bin` no longer disables CD/XA audio.

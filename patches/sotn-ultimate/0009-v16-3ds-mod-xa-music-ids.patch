@@ -1,0 +1,14 @@
+diff --git a/src/dra/sound.c b/src/dra/sound.c
+--- a/src/dra/sound.c
++++ b/src/dra/sound.c
+@@ -1440,7 +1440,9 @@
+             continue;
+         }
+ 
+-#ifdef PLATFORM_PSYZ
++#if defined(SOTN3DS) && defined(MOD_ULTIMATE)
++        if (id > 0x300 && id < 0x300 + MOD_XA_RETAIL_CONFIGS + MOD_XA_CONFIGS) {
++#elif defined(PLATFORM_PSYZ)
+         if (id > 0x300 && id < 0x535) {
+ #elif REGION == REGION_JP
+         if (id > 0x300 && id < 0x531) {

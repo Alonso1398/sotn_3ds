@@ -377,6 +377,37 @@ must be forward-ported onto PsyZ `35c673ec...`, preserving:
 - [ ] Update docs, release notes, checksums, and `tools/release.py` flow for
       the next release; keep 0.0.1-beta assets untouched.
 
+## Hardware validation fixes (2026-12-24)
+
+First v1.6 hardware run (`dist/v16-test/SOTN3DS.3dsx` from commit `38280e0`,
+md5 `82571c52bf08be549f42b0770d61a8bb`) booted and played SFX, but exposed two
+regressions on a real New 3DS:
+
+- **Saved-games list freeze.** Opening the file list with existing
+  `bu00`/`bu10` saves stopped at `MemcardReadFile`/`MemcardClose` forever.
+  The 3DS file backend lacked the memory-card async hooks (`open_card_fd`,
+  `close_card_fd`, `raise_card_io_end`) that the Unix/PSP backends call around
+  `open`/`read`/`write`/`close`; with no `SwCARD` completion event,
+  `_peek_event()` never returned and `func_801B3164` never advanced past the
+  save read. Added `patches/psyz/0026-3ds-card-async-events.patch`.
+- **Silent CD/XA music.** The emulated SD and hardware setup had a `game.cue`
+  that still named the original `.bin` next to `game.bin`. `game_main.c` tried
+  the cue first, and `Psyz_CdSetDiskPath` accepted it even though its referenced
+  file did not exist, so CD setup succeeded but every XA file open failed
+  (SFX still played). `game_main.c` now uses the already-mounted single-track
+  `game.bin` first and keeps `game.cue` only as a fallback. Also fixed the
+  v1.6 mod-track range check on 3DS: `ExecSoundCommands` took the
+  `PLATFORM_PSYZ` retail limit (`< 0x535`) before the `MOD_ULTIMATE` table, so
+  new Saturn/mod tracks past the retail table were ignored
+  (`patches/sotn-ultimate/0009-v16-3ds-mod-xa-music-ids.patch`).
+- Removed the temporary `SoundInit` printf traces that had been left in
+  `0003-v16-dra-gameplay-hooks.patch`.
+
+Clean-tree test build: `dist/v16-test/SOTN3DS.3dsx` (md5
+`08f6badc322c554adc78c09118908c77`, 13,451,244 bytes). Azahar checks confirmed music
+plays at the main menu, existing-save file loading advances through all cards
+and slots, and the patch series still applies cleanly to pristine v1.6.
+
 ## Explicit non-goals for the first v1.6 migration
 - Do not port RNO4's remaining 4 ASM files or remaining ASM bosses in the same
   pass; get v1.6 booting and the newly decompiled stages/bosses linked first.

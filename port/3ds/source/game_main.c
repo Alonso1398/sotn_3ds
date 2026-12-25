@@ -156,13 +156,15 @@ int main(int argc, char** argv) {
 
 
     struct InitGameParams params = {0};
-    params.diskPath = "sdmc:/3ds/SOTN3DS/game.cue";
-    // game.cue is optional: if it is missing, fall back to the raw single-track
-    // Ultimate Track 1 image (PsyZ's CD layer accepts a .bin directly).
+    // The ISO9660 loader above already mounted game.bin, so use it directly as
+    // the single-track disc. This also avoids a stale game.cue (for example one
+    // still naming the original .bin) silently breaking CD/XA audio; a cue is
+    // only a fallback for unusual layouts.
+    params.diskPath = "sdmc:/3ds/SOTN3DS/game.bin";
     if (Psyz_CdSetDiskPath(params.diskPath) < 0) {
-        params.diskPath = "sdmc:/3ds/SOTN3DS/game.bin";
+        params.diskPath = "sdmc:/3ds/SOTN3DS/game.cue";
         if (Psyz_CdSetDiskPath(params.diskPath) < 0) {
-            printf("warning: could not load game.cue or game.bin; audio disabled\n");
+            printf("warning: could not load game.bin or game.cue; audio disabled\n");
         }
     }
     params.stage = -1;

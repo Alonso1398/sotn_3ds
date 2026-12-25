@@ -88,9 +88,11 @@ sdmc:/3ds/SOTN3DS/
   a small path → (LBA, size) table. `src/pc/io.c` maps the game's
   `disks/us/...` paths to that reader for `FileReadToBuf`, `FileAsString`,
   `FileUseContent` and `FileOpenRead` (via `fmemopen`).
-- The CD layer tries `sdmc:/3ds/SOTN3DS/game.cue`; if absent it reads
-  `game.bin` directly as a single-track MODE2/2352 disc and reads raw
-  2352-byte sectors for XA music, voices and FMV/MDEC streams.
+- The CD layer reads `sdmc:/3ds/SOTN3DS/game.bin` directly as a single-track
+  MODE2/2352 disc and reads raw 2352-byte sectors for XA music, voices and
+  FMV/MDEC streams. `game.cue` is only a fallback; using `game.bin` first also
+  prevents a stale cue (for example one still naming the original `.bin`) from
+  silently disabling CD audio.
 - `--extract` (`tools/extract_disc.py`) is a developer/debug option that also
   writes a `disks/us` tree; the current runtime does **not** use it. Players do
   not need it and should not keep it on the SD (it duplicates ~586 MB).
