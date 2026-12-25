@@ -189,7 +189,9 @@ must be forward-ported onto PsyZ `35c673ec...`, preserving:
       `0005-v16-stage-common-hooks`, `0006-v16-character-and-servant-hooks`,
       `0007-v16-stage-data-and-layouts`, `0008-v16-pc-stage-wrappers`.
       The split series applies cleanly in order to pristine v1.6 and its
-      resulting files are byte-identical to the former consolidated patch.
+      resulting files are byte-identical to the former consolidated patch;
+      `tools/verify_patches.sh` reports PARITY OK: 8 patches reproduce v1.6
+      `ff61d7e216b4` (5348 source paths).
 - [x] Runtime boot / menu smoke test in Azahar (2026-12-24):
       - boot/title at 60 fps; title -> main menu -> New Game -> name entry ->
         Player Select (Richter/Alucard/Maria) -> Alucard version panel ->
@@ -221,9 +223,10 @@ must be forward-ported onto PsyZ `35c673ec...`, preserving:
       creates the 3DS stubs for the tables that need the PS1 MIPS build only
       when those are absent.
       Verified 2026-12-24 in an isolated fresh bootstrap:
-      `tools/bootstrap.py --clean` -> v1.6 + consolidated patch -> headers ->
-      CMake/devkitARM build -> boot smoke test (title/SEL, 60 fps); the clean
-      build's `.3dsx` md5 was `ff2b32ec008eda95447e3b2f4194a1c0`.
+      `tools/bootstrap.py --clean` -> v1.6 + split patch series -> headers ->
+      CMake/devkitARM build -> boot smoke test (title/SEL, 60 fps); after the
+      boss-registry fix the clean build's `.3dsx` md5 was
+      `67dc3647301337d50748ffb36f48bad5`.
       (A host run that reuses an already-built `build/us` object tree needs
       `mipsel-linux-gnu-objdump` for `gen_prs_links.py`; a fresh clean tree has
       no objects there and does not need it.)
@@ -235,7 +238,12 @@ must be forward-ported onto PsyZ `35c673ec...`, preserving:
       `3ds_module.c` had no registry entries for them. PsyZ patch
       `0025-v16-link-new-boss-overlays.patch` adds the weak declarations and
       `bo3`/`bo5`/`mar`/`rbo7` entries; the rebuilt ELF now exports all four
-      `*_ModuleStart`/`*_ModuleStop` symbols. PsyZ series is now 23 patches.
+      `*_ModuleStart`/`*_ModuleStop` symbols. PsyZ series is now 23 patches,
+      verified to apply cleanly in order to the v1.6 PsyZ pin
+      `35c673ecf1c4ba799a812d701918c2c52935475b`. Azahar boot checks of the new
+      stages/bosses (5 s each, no crash) loaded the expected modules:
+      `rdai` (`stage=0x26`), `rlib` (`0x22`), `mar` (`0x17`), `bo3` (`0x1B`),
+      `bo5` (`0x19`), `rbo7` (`0x37`), each followed by `w0_037`.
 - [ ] Still to do: hardware runtime boot/tests, review stale 3DS feature
       patches (save/dialog/menu/font hooks not yet semantically retested), and
       verify v1.6 stages/bosses/saves/audio on hardware.
