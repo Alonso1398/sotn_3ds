@@ -34,6 +34,8 @@ void CmBtnStep(void);
 s32 CmPopDraw(MenuContext* ctx);
 void CmCmdDraw(MenuContext* ctx);
 void CmCmdStep(void);
+void ModExitAskDraw(void* ctx, ModExitAsk* s);
+u32 ModExitAskPad(u32 v, u32 tap, u32 now, ModExitAsk* s);
 
 ModCharMenuBlob g_Sotn3dsCharMenuBlob = {
     MOD_CHARMENU_MAGIC,
@@ -46,4 +48,6 @@ ModCharMenuBlob g_Sotn3dsCharMenuBlob = {
     CmPopDraw,
     CmCmdDraw,
     CmCmdStep,
+    ModExitAskDraw,
+    ModExitAskPad,
 };

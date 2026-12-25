@@ -214,6 +214,12 @@ must be forward-ported onto PsyZ `35c673ec...`, preserving:
       - Full-screen PS1 patch tables, JP banner area table and DualShock rumble
         tables are currently compile-time stubs/empty for the 3DS build; these
         features still need proper 3DS handling or pipeline-generated tables.
+      - Other PS1-overlay features temporarily guarded/disabled on 3DS: the JP
+        area banner loader, subtitle scanning, added staff-roll overlay, the
+        Bestiary row, and the JP retranslation text pack. Dub-row string
+        updates now use writable native mirrors instead of writing .rodata.
+        (The Bestiary and credits remain fallback/disabled until native loaders
+        replace their PS1 demo-key-buffer use.)
 - [x] Host-only clean-tree header generation: `tools/v16_3ds_headers.sh`
       regenerates the disc-derived v1.6 headers for the 3DS target from a
       freshly bootstrapped tree (retail US + Saturn + PSP disc trees present,
@@ -225,11 +231,37 @@ must be forward-ported onto PsyZ `35c673ec...`, preserving:
       Verified 2026-12-24 in an isolated fresh bootstrap:
       `tools/bootstrap.py --clean` -> v1.6 + split patch series -> headers ->
       CMake/devkitARM build -> boot smoke test (title/SEL, 60 fps); after the
-      boss-registry fix the clean build's `.3dsx` md5 was
-      `67dc3647301337d50748ffb36f48bad5`.
+      boss-registry fix the clean build's `.3dsx` was
+      `67dc3647301337d50748ffb36f48bad5`, and after the hardware PS1-address
+      fixes `82571c52bf08be549f42b0770d61a8bb`.
       (A host run that reuses an already-built `build/us` object tree needs
       `mipsel-linux-gnu-objdump` for `gen_prs_links.py`; a fresh clean tree has
       no objects there and does not need it.)
+- [x] Hardware crash on the first v1.6 test build (`crash_dump_00000000.dmp`,
+      2026-12-24) — data abort read at FAR `0x801E8000`, pc `0x11ABCC`
+      (`ModPadRead`/`ModJpBanner`, `jp_banner_load.c:58`):
+      `ModJpBanner` dereferenced the PS1 demo-key buffer (`MOD_JPB_HEAD`) on
+      every frame. Azahar did not reproduce it (its address-space emulation
+      tolerates this read); the dump identified the hardware fault. Fixed by
+      returning early from `ModJpBanner` on SOTN3DS and auditing other PS1
+      absolute accesses in resident/compiled v1.6 code:
+      - `char_banks.h` (`MOD_STAGES_LBA` -> native `g_StagesLba`),
+      - `options.h` (`MOD_PS1_WEAPONS`/stage music/OVL/GFX -> native
+        `g_CastleFlags`/`g_StagesLba`),
+      - `pl_setstep_mod_stairs.h` (`RIC_ENGINE_STEP` -> `g_GameEngineStep`),
+      - `dub_text.c` JP text pack (`MOD_LANG_AREA`) skipped on 3DS and
+        Dub-row destinations mirrored to writable native buffers,
+      - `subtitles_scan.c` disabled (PS1 language area),
+      - `credits.c` added-roll overlay returns 0 (PS1 demo-key buffer),
+      - `exit.c` Bestiary hidden and Alucard sysopt address guarded; native
+        `exit_ask` wired into the 3DS charmenu blob for the exit prompt,
+      - `alucard_menu.h` info-bar string native on 3DS,
+      - NO1 Ghost `GHOST_GFX_LOAD` -> native `g_GfxLoad`,
+      - debug capture/PS1 framebuffer and SIM_1 raw PS1 buffer accesses guarded.
+      Clean rebuild after these fixes: `.3dsx` md5
+      `82571c52bf08be549f42b0770d61a8bb`; Azahar boot smoke test still reaches
+      title/SEL and the new stage/boss module checks still load. Hardware
+      retest pending.
 - [x] Fixed `port/3ds/ric_maria/*.c` wrappers to include `../../../src/ric/...`
       (the bootstrapped upstream root) instead of `../../../build/upstream/...`
       which only worked when a convenience `build/upstream` symlink existed.

@@ -1,5 +1,5 @@
 diff --git a/src/dra/42398.c b/src/dra/42398.c
-index 2f8426b..6d7f85a 100644
+index 2f8426b..250f78c 100644
 --- a/src/dra/42398.c
 +++ b/src/dra/42398.c
 @@ -31,12 +31,14 @@ static s32 g_DebugWaitInfoTimer;
@@ -19,7 +19,29 @@ index 2f8426b..6d7f85a 100644
  #endif
  
  void VSyncHandler(void);
-@@ -275,7 +277,7 @@ const u8 g_ModDraPad[MOD_DRA_PAD] = {1};
+@@ -80,6 +82,11 @@ void DebugInputWait(const char* msg) {
+ // BSS (see g_ModDraPad below).
+ #if !defined(MOD_DRA_STRIP)
+ void DebugCaptureScreen(void) {
++#if defined(SOTN3DS)
++    // Screenshot capture writes the PS1 framebuffer at 0x80200000; the 3DS
++    // uses its own renderer.
++    return;
++#endif
+     const int BmpHeaderLen = 0x36;
+     const int MaxScreenshotCount = 1000;
+     const int BytesPerPixel = 3;
+@@ -181,6 +188,9 @@ void DebugCaptureScreen(void) {
+ }
+ 
+ void DebugCaptureVideo(void) {
++#if defined(SOTN3DS)
++    return;
++#endif
+     const int MaxVideoFramesCount = 1000;
+     char fileName[0x100];
+     u8 bmp[0x100];
+@@ -275,7 +285,7 @@ const u8 g_ModDraPad[MOD_DRA_PAD] = {1};
  // and HBlank readouts further down, are only called from the HD/PC parts of
  // DebugUpdate and MainGame. The mod drops them on US to make room (see
  // g_ModDraPad and MOD_DATA_PAD).
@@ -702,7 +724,7 @@ index e9a8f9a..ef465d2 100644
      {PAL_UNK_19F, 0x0018},
      {PAL_UNK_19F, 0x0000},
 diff --git a/src/dra/game_handlers.c b/src/dra/game_handlers.c
-index 011551a..7542497 100644
+index 011551a..e5feea1 100644
 --- a/src/dra/game_handlers.c
 +++ b/src/dra/game_handlers.c
 @@ -25,6 +25,7 @@ void SetGameState(GameState gameState) {
@@ -713,7 +735,21 @@ index 011551a..7542497 100644
  void func_800E414C(void) {
      RoomTeleport* tele;
  
-@@ -501,6 +502,16 @@ void HandlePlay(void) {
+@@ -168,11 +169,13 @@ void HandleTitle(void) {
+             rect.y = 0;
+             rect.w = 0x280;
+             rect.h = 0x100;
++#if !defined(SOTN3DS)
+             LoadImage(&rect, (u_long*)0x80180014);
+ 
+             rect.x = 0;
+             rect.y = 0x100;
+             LoadImage(&rect, (u_long*)0x80180014);
++#endif
+ 
+             SetDefDrawEnv(&g_GpuBuffers[0].draw, 0, 0, 0x280, 0x100);
+             SetDefDrawEnv(&g_GpuBuffers[1].draw, 0, 0x100, 0x280, 0x100);
+@@ -501,6 +504,16 @@ void HandlePlay(void) {
          func_800FDE00();
          ClearStatBuffs();
          ApplyJosephsCloakPalette();
@@ -730,7 +766,7 @@ index 011551a..7542497 100644
          func_800EAD0C();
          g_GameStep++;
          break;
-@@ -1352,7 +1363,7 @@ void AnimateNowLoading(NowLoadingModel* self, s16 x, s16 y, bool isDone) {
+@@ -1352,7 +1365,7 @@ void AnimateNowLoading(NowLoadingModel* self, s16 x, s16 y, bool isDone) {
  }
  
  void InitializeServant(InitializeMode mode) {
@@ -739,7 +775,7 @@ index 011551a..7542497 100644
          g_ServantDesc.Init(mode);
      }
  }
-@@ -1582,7 +1593,15 @@ void HandleNowLoading(void) {
+@@ -1582,7 +1595,15 @@ void HandleNowLoading(void) {
                      if (LOADFILESIM_PSPALT(0x8003, SimFileType_Vb) < 0) {
                          break;
                      }
