@@ -445,14 +445,25 @@ regressions on a real New 3DS:
 - **Performance investigation (open).** A first pass tested restoring the
   v1.5 `MAX_POLY_GT4_COUNT=0x300` cap and de-duplicating `ModPadRead2` per
   frame, but the user still reported lag on hardware; those two changes were
-  reverted so the baseline stays close to upstream. Remaining suspects from
-  the subagent audit: v1.6's new upper-screen minimap (default on in Ultimate),
-  the heavier v1.6 SPU reverb/audio-thread work, and the per-push timing
-  wrappers (`patches/psyz/0016-draw-push-perf-timing.patch`). Isolate with
-  minimap off and/or `sdmc:/3ds/SOTN3DS/noaudio` before changing code.
+  reverted so the baseline stays close to upstream. Deep audit found the
+  clearest v1.5→v1.6 regression: `0016-draw-push-perf-timing.patch` was
+  inert in v1.5 (the PsyZ target did not define `SOTN3DS`), but v1.6 defines
+  it, so every `Draw_PushPrim` (~430/frame) called `osGetTime()` twice
+  (seqlock + CP15 cache maintenance + 64-bit divide). Removed that patch and
+  added `0028-v16-3ds-gate-present-timing.patch` to skip the unused
+  `osGetTime()` on the GPU present path. Also gated `c3d_rasterizer.c`'s
+  always-on per-push/per-LoadImage/per-present timing and once-per-second
+  calibration loop behind `perf.txt` (`g_perf_trace`); `perf.txt` still
+  enables the full PERF trace as before.
+  Remaining suspects if lag persists: v1.6's heavier 44.1 kHz SPU reverb
+  network (and per-sample SPU lock), the new PsyZ 120 Hz IRQ/timer thread
+  (priority 0x2C on core 1, above audio's 0x34), the Ultimate minimap
+  (default on only in Ultimate balance), and `MAX_POLY_GT4_COUNT=0x1400`
+  (BSS +~487 KiB). Isolate with `sdmc:/3ds/SOTN3DS/noaudio` and
+  Pause → System → Minimap → Off before changing those.
 
 Clean-tree test build: `dist/v16-test/SOTN3DS.3dsx` (md5
-`f0146a2b187f2c610da0ef2ed880c7b2`, 14,525,316 bytes).
+`07dc670fe99af7a7208412054ac99ccc`, 14,525,712 bytes).
 
 **Open issue — boss-room freeze:** v1.6's `LoadStagePrg` returns false and
 `Play_LoadStagePrg` retries forever when a requested overlay is not statically

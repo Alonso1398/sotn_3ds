@@ -744,9 +744,13 @@ static void maybe_decode_for_prim(int id, int umin, int vmin, int umax,
     if (id < 0) return;
     TexCache* t = &textures[id];
     if (t->tile_pending || t->dirty || !t->initialized) {
-        unsigned long long t0 = osGetTime();
-        decode_texture_needed(t, umin, vmin, umax, vmax);
-        bud_dec += osGetTime() - t0;
+        if (g_perf_trace) {
+            unsigned long long t0 = osGetTime();
+            decode_texture_needed(t, umin, vmin, umax, vmax);
+            bud_dec += osGetTime() - t0;
+        } else {
+            decode_texture_needed(t, umin, vmin, umax, vmax);
+        }
     }
 }
 
@@ -1325,6 +1329,9 @@ static int C3D_PushPrimImpl(u_long* words, int max_len);
 static unsigned long long pust_ticks;
 
 static int C3D_PushPrim(u_long* words, int max_len) {
+    if (!g_perf_trace) {
+        return C3D_PushPrimImpl(words, max_len);
+    }
     // ARM11 system tick: a cheap register read, unlike osGetTime(). The
     // instrumentation must not dominate what it measures (430 calls/frame).
     s64 t0 = svcGetSystemTick();
@@ -1513,8 +1520,8 @@ static void mark_textures_dirty(PS1_RECT* rect, const u64* changed_cols) {
 }
 
 static void C3D_ClearImage(PS1_RECT* rect, u_char r, u_char g, u_char b) {
+    unsigned long long ld_t0 = g_perf_trace ? osGetTime() : 0;
     off_clut_invalidate();
-    unsigned long long ld_t0 = osGetTime();
     bud_ldcalls++;
     u16 color = PackColor(r >> 3, g >> 3, b >> 3);
     int x0 = CLAMP(rect->x, 0, VRAM_W);
@@ -1533,13 +1540,13 @@ static void C3D_ClearImage(PS1_RECT* rect, u_char r, u_char g, u_char b) {
                     changed_cols[x >> 6] |= 1ULL << (x & 63);
             }
         }
-    bud_ld += osGetTime() - ld_t0;
+    if (g_perf_trace) bud_ld += osGetTime() - ld_t0;
     if (changed) mark_textures_dirty(rect, changed_cols);
 }
 
 static void C3D_LoadImage(PS1_RECT* rect, u_long* data) {
+    unsigned long long ld_t0 = g_perf_trace ? osGetTime() : 0;
     off_clut_invalidate();
-    unsigned long long ld_t0 = osGetTime();
     bud_ldcalls++;
     const u16* src = (const u16*)data;
     // Fast path for page/sprite writes: row memcmp + memcpy instead of a
@@ -1566,13 +1573,13 @@ static void C3D_LoadImage(PS1_RECT* rect, u_long* data) {
             }
         }
         if (changed) {
-            bud_ld += osGetTime() - ld_t0;
+            if (g_perf_trace) bud_ld += osGetTime() - ld_t0;
             // Passing the column mask keeps CLUT-only writes on the partial
             // (tile-precise) path instead of a full page re-decode.
             mark_textures_dirty(rect, changed_cols);
             return;
         }
-        bud_ld += osGetTime() - ld_t0;
+        if (g_perf_trace) bud_ld += osGetTime() - ld_t0;
         return;
     }
     int changed = 0;
@@ -1590,7 +1597,7 @@ static void C3D_LoadImage(PS1_RECT* rect, u_long* data) {
                 }
             }
         }
-    bud_ld += osGetTime() - ld_t0;
+    if (g_perf_trace) bud_ld += osGetTime() - ld_t0;
     if (changed) mark_textures_dirty(rect, changed_cols);
 }
 static void C3D_StoreImage(PS1_RECT* rect, u_long* data) {
@@ -2832,9 +2839,13 @@ static void draw_top_scene(C3D_RenderTarget* tgt, C3D_BufInfo* info,
     for (int i = 0; i < texture_count; i++) {
         TexCache* t = &textures[i];
         if (t->used && t->needs_flush && t->last_used_frame == gpu_frame) {
-            unsigned long long ft0 = osGetTime();
-            flush_texture(t);
-            bud_flush += osGetTime() - ft0;
+            if (g_perf_trace) {
+                unsigned long long ft0 = osGetTime();
+                flush_texture(t);
+                bud_flush += osGetTime() - ft0;
+            } else {
+                flush_texture(t);
+            }
         }
     }
     for (int i = 0; i < ccount; i++) {
@@ -2887,7 +2898,7 @@ static void draw_top_scene(C3D_RenderTarget* tgt, C3D_BufInfo* info,
 }
 
 void Sotn3dsGpuPresent(void) {
-    unsigned long long fr_t0 = osGetTime();
+    unsigned long long fr_t0 = g_perf_trace ? osGetTime() : 0;
     {
         // Minimal debug toggle: tap the small bottom-right aspect button.
         if (hidKeysDown() & KEY_TOUCH) {
@@ -2904,14 +2915,16 @@ void Sotn3dsGpuPresent(void) {
         extern void Sotn3dsMenuStuckProbe(void) __attribute__((weak));
         if (Sotn3dsMenuStuckProbe) Sotn3dsMenuStuckProbe();
     }
-    if (bud_last_present) bud_loop += fr_t0 - bud_last_present;
-    bud_last_present = fr_t0;
-    bud_frames++;
+    if (g_perf_trace) {
+        if (bud_last_present) bud_loop += fr_t0 - bud_last_present;
+        bud_last_present = fr_t0;
+        bud_frames++;
+    }
     static unsigned fps_frames;
     static unsigned long long fps_last;
     static unsigned fps_last_fps;
     fps_frames++;
-    unsigned long long now_ms = osGetTime();
+    unsigned long long now_ms = g_perf_trace ? fr_t0 : osGetTime();
     if (fps_last == 0) {
         fps_last = now_ms;
     } else if (now_ms - fps_last >= 1000) {
@@ -2924,7 +2937,7 @@ void Sotn3dsGpuPresent(void) {
                 Sotn3dsGpuPoolCensus();
             }
         }
-        {
+        if (g_perf_trace) {
             // Clock calibration: cost of one svcGetSystemTick() call, in us.
             // If this is not ~0.1 us, any timing that brackets work with it is
             // dominated by the clock itself.
@@ -2939,7 +2952,7 @@ void Sotn3dsGpuPresent(void) {
             {
                 extern void Sotn3dsTrace(const char* fmt, ...)
                     __attribute__((weak));
-                if (g_perf_trace && Sotn3dsTrace) {
+                if (Sotn3dsTrace) {
                     Sotn3dsTrace("PERF5 tick_us=%.4f", tick_us);
                 }
             }
@@ -3158,7 +3171,7 @@ void Sotn3dsGpuPresent(void) {
     // Drain parked texture handles at the start as well as the end: a present
     // that returns early (FrameBegin failure) must not let them accumulate.
     process_pending_deletes();
-    unsigned long long sync_t0 = osGetTime();
+    unsigned long long sync_t0 = g_perf_trace ? osGetTime() : 0;
     // CPU/GPU overlap: loop becomes max(CPU, GPU) instead of the sum. The
     // fallback keeps correctness if the GPU is still busy.
     if (!C3D_FrameBegin(C3D_FRAME_NONBLOCK)) {
@@ -3167,7 +3180,7 @@ void Sotn3dsGpuPresent(void) {
             return;
         }
     }
-    bud_sync += osGetTime() - sync_t0;
+    if (g_perf_trace) bud_sync += osGetTime() - sync_t0;
     C3D_ProcessFbCaptures();
     if (top) {
         prev_frame_map.valid = 1;
@@ -3326,11 +3339,11 @@ void Sotn3dsGpuPresent(void) {
     // pacing. Wait for the display's next VBlank so the game runs at its
     // intended 60 Hz instead of 120.
     {
-        unsigned long long vt0 = osGetTime();
+        unsigned long long vt0 = g_perf_trace ? osGetTime() : 0;
         gspWaitForVBlank();
-        bud_vblank += osGetTime() - vt0;
+        if (g_perf_trace) bud_vblank += osGetTime() - vt0;
     }
-    bud_frame += osGetTime() - fr_t0;
+    if (g_perf_trace) bud_frame += osGetTime() - fr_t0;
     gpu_frame++;
     // All queued commands have been consumed. The next frame may upload
     // different sprite pages, so do not keep stale page textures.

@@ -1,0 +1,20 @@
+diff --git a/psyz/src/platform/3ds/3ds_gpu.c b/psyz/src/platform/3ds/3ds_gpu.c
+--- a/psyz/src/platform/3ds/3ds_gpu.c
++++ b/psyz/src/platform/3ds/3ds_gpu.c
+@@ -135,7 +135,7 @@
+     static u64 fps_last;
+     static unsigned present_frames;
+     static u64 present_total;
+-    u64 present_start = osGetTime();
++    u64 present_start;
+     if (!aptMainLoop()) {
+         // The HOME menu asked the app to close. The game loop does not poll
+         // Psyz_QuitRequested, so shut the process down right here instead
+@@ -149,6 +149,7 @@
+         Sotn3dsGpuPresent();
+         return;
+     }
++    present_start = osGetTime();
+     fps_frames++;
+     {
+         u64 now = osGetTime();
