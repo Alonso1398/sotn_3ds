@@ -124,3 +124,10 @@ SD layout:
   sequentially to pristine v1.6 (`ff61d7e`).
 - Hardware findings / open items are recorded in `docs/V1_6_MIGRATION.md`
   and `docs/CURRENT_STATE.md`.
+- 2026-12-26 hardware follow-up: fresh save persisted across boot after the
+  one-off empty `bu00`/`bu10` report (no save-code changes; treated as SD or
+  transfer corruption). RBO6 loads in Azahar (`MODULE open=rbo6`, Dracula
+  rendered) but the 3D chamber background is stubbed; long-play hardware
+  test of Shaft → Dracula → ending is still pending. Credits glyph fix and
+  restored v1.5 crash guards are compiled into `dd764b32`, hardware test
+  pending.

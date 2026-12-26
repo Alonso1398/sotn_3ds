@@ -569,6 +569,22 @@ done
   `?`. Patch `0019-v16-fix-3ds-credits-glyphs.patch` restores the old
   private-ASCII mapping (`0x8700 | ch`, space returns NULL). Hardware test
   pending.
+- **RBO6 / Dracula linked (`0020`, psyz `0031`)** — the Ultimate-balance
+  Shaft path auto-warps into the unlinked RBO6 final boss, causing the
+  `Play_LoadStagePrg` retry freeze (black screen). RBO6 C sources, wrapper,
+  rooms/cutscene script extraction and module registration are now linked.
+  The two remaining GTE background routines (`EntityBackgroundVortex`,
+  `func_us_801B1738`) are stubbed on 3DS, so the fight is reachable but the
+  3D chamber background is currently black. Azahar direct boot confirms
+  `MODULE open=rbo6` and Dracula/Maria rendered; the Shaft → Dracula →
+  ending hardware path is still pending (would take hours of gameplay).
+- **Hardware save disappearance (unreproduced)** — after the first boot of
+  `dd764b3272cb49f2979f8012d18ed860`, `bu00/` and `bu10/` appeared empty.
+  No save/card/file-backend code differs from the previous build; Azahar
+  boot with dummy files preserves them, and the user's follow-up test with
+  a fresh save persisted across boot. Treated as SD/transfer corruption, not
+  a code regression. Diagnostic trace build: `dist/v16-savetrace/`
+  (md5 `10b6800ab677597e006b50a6a3b2a981`, not for release).
 
 - **v1.5 fixes lost in the v1.6 merge (`0021`)** — audited with
   `tools/audit_v15_patches.py` (searches v1.5 patch added lines in the v1.6
@@ -600,23 +616,19 @@ done
   (`SysOptBanks` / `CharBanks`) are skipped on 3DS. Result: voice audio
   remains English PS1 regardless of the Dub setting. Needs native sim VAB
   selection/reload for Alucard/Richter and their stage banks.
-- **Shaft -> Ultimate black screen (RBO6)**: after Shaft, Classic balance
-  sets `Game_Ending` directly (verified in Azahar: `func_us_8019F5F0` step 5
-  -> ending sim files 14-17 -> SEL cutscene). With **Ultimate balance**,
-  `player->posX -= 0x200` enters the RCEN warp room, which auto-warps to
-  **RBO6 = the Dracula final boss fight**. RBO6 was not statically linked on
-  3DS, so v1.6 retried `Play_LoadStagePrg` forever (black screen).
-  **Fixed in `0020-v16-link-rbo6-boss.patch` + psyz `0031`**: RBO6 C sources
-  and `boss_rbo6.c` wrapper are linked, the rooms table and two cutscene
-  scripts/events are extracted from `RBO6.BIN` at build time, and the module
-  is registered. The two handwritten GTE background routines
-  (`EntityBackgroundVortex`, `func_us_801B1738`) are stubbed on 3DS, so the
-  fight is reachable but Dracula's 3D chamber background is currently missing
-  (black); all combat/cutscene/ending C logic is native.
+- **RBO6 / Dracula visual gap**: combat/cutscene/ending C logic is native,
+  but the two handwritten GTE background routines are stubbed, so the 3D
+  chamber background is missing (black) until ported/decompiled.
+  Hardware Shaft → RBO6 → ending path needs a long-play test; Classic
+  ending path already verified in Azahar.
 - **PSP Maria <-> Saturn Maria voice/SFX carryover** remains open.
 - **Unlinked decompilation gaps**: RNO4 (4 ASM files / 22 unmatched
-  functions) and boss overlays BO0/BO2/BO4/BO6/BO7, RBO1/RBO2/RBO5/RBO6/RBO8.
-  BO6/RBO6 affect the Castle Keep/Reverse Keep boss/final paths.
+  functions) and boss overlays BO0/BO2/BO4/BO6/BO7, RBO1/RBO2/RBO5/RBO8.
+  BO6/RBO6 affect the Castle Keep/Reverse Keep boss/final paths; RBO6 is
+  now linked with visual stubs, BO6 (Richter) remains unlinked. Unlike RBO6
+  (only 2 visual ASM functions), the other bosses still have gameplay
+  ASM (e.g. BO0 36, BO2 7, BO4 8, BO6 73, BO7 21, RBO1 19, RBO2 25,
+  RBO5 12, RBO8 9 `INCLUDE_ASM` functions in v1.6).
   (`t`/`r` paths may hit the existing missing-overlay retry freeze.)
 - `.cia` remains broken/deferred; retail US Track 1 not installable; Old
   3DS unsupported.
