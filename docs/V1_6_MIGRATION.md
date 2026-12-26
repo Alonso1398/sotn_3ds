@@ -562,7 +562,13 @@ done
   enemy-id field (changed interactables from `ENEMY_INTERACTABLE` to
   `ENEMY_BREAKABLE`/`ENEMY_OBTAINABLE`). `stage_rcen.c` now exposes
   `D_us_801817A8` and `cutscene.c` writes that directly on native targets.
-  Hardware retest still needed for the Shaft fight (see open issues).
+  Hardware: the Shaft fight now starts and can be completed.
+- **3DS credits `?` glyphs (`0019`)** — v1.6 moved credits into
+  `src/st/sel/credits.c`, where `func_801B78BC()` reverted to
+  `jCh = 'A'` under `PLATFORM_PSYZ`; `text12` then rendered every glyph as
+  `?`. Patch `0019-v16-fix-3ds-credits-glyphs.patch` restores the old
+  private-ASCII mapping (`0x8700 | ch`, space returns NULL). Hardware test
+  pending.
 
 **Hardware-confirmed working**
 - v1.5 saves load correctly for all tested characters.
@@ -582,11 +588,15 @@ done
   (`SysOptBanks` / `CharBanks`) are skipped on 3DS. Result: voice audio
   remains English PS1 regardless of the Dub setting. Needs native sim VAB
   selection/reload for Alucard/Richter and their stage banks.
-- **Shaft fight in RCEN**: reported as Shaft entering his sphere but the
-  fight not starting. The RCEN flag corruption above is fixed; if it still
-  hangs, inspect `EntityShaft` SETUP case 2, which waits for
-  `func_80131F68() == 0` after the pre-fight script's `SCRIPT_UNKNOWN_20(0x91)`
-  / XA stop command. A diagnostic trace build is the next step.
+- **Shaft -> Ultimate black screen (RBO6)**: after Shaft, Classic balance
+  sets `Game_Ending` directly (verified in Azahar: `func_us_8019F5F0` step 5
+  -> ending sim files 14-17 -> SEL cutscene). With **Ultimate balance**,
+  `player->posX -= 0x200` enters the RCEN warp room, which auto-warps to
+  **RBO6 = the Dracula final boss fight**. RBO6 is not statically linked on
+  3DS, so v1.6 retries `Play_LoadStagePrg` forever (black screen). Fix is to
+  link RBO6 natively (it is almost all C; two large GTE/3D background
+  routines remain ASM; rooms table and two cutscene scripts need extraction
+  from the disc).
 - **PSP Maria <-> Saturn Maria voice/SFX carryover** remains open.
 - **Unlinked decompilation gaps**: RNO4 (4 ASM files / 22 unmatched
   functions) and boss overlays BO0/BO2/BO4/BO6/BO7, RBO1/RBO2/RBO5/RBO6/RBO8.

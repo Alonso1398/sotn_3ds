@@ -1,0 +1,22 @@
+diff --git a/src/st/sel/credits.c b/src/st/sel/credits.c
+index ec8181d..5fbcb01 100644
+--- a/src/st/sel/credits.c
++++ b/src/st/sel/credits.c
+@@ -115,8 +115,17 @@ u16* func_801B78BC(char ch) {
+             ++jCh;
+         }
+     }
++#else
++#if defined(SOTN3DS)
++    // text12's Krom2RawAdd uses the private 0x87xx form for printable ASCII.
++    // The old jCh = 'A' made every credits glyph resolve to '?'.
++    if (ch == ' ') {
++        return NULL;
++    }
++    jCh = 0x8700 | (u8)ch;
+ #else
+     jCh = 'A';
++#endif
+ #endif
+ 
+     return g_api.func_80106A28(jCh, 0);

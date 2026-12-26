@@ -118,7 +118,8 @@ SD layout:
   `8d3b5aba98b29d190974323b593e6984`); matching ELF
   `dist/v16-test/SOTN3DS.elf`; SD copy under `dist/sd/3ds/SOTN3DS/`.
 - SOTN patch series on this branch now includes 0016 (native sysopt),
-  0017 (character popup guard / CharBanks skip) and 0018 (RCEN cutscene
-  flag), all verified to apply sequentially to pristine v1.6 (`ff61d7e`).
+  0017 (character popup guard / CharBanks skip), 0018 (RCEN cutscene
+  flag) and 0019 (3DS credits glyph mapping), all verified to apply
+  sequentially to pristine v1.6 (`ff61d7e`).
 - Hardware findings / open items are recorded in `docs/V1_6_MIGRATION.md`
   and `docs/CURRENT_STATE.md`.
