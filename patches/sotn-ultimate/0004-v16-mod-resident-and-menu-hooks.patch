@@ -398,7 +398,7 @@ index ce56696..8317571 100644
  static void ModDubTextCopy(void) {
      ModDubText* t = &MOD_DUB_STATE->text;
      u8* fixed = MOD_DUB_STATE->fixedText;
-@@ -245,7 +266,23 @@ static void ModDubTextCopy(void) {
+@@ -245,7 +266,30 @@ static void ModDubTextCopy(void) {
      }
      for (i = 0, pos = 0; i < MOD_DUB_TEXT_COUNT; i++) {
          e = &g_ModDubTextSrc[i];
@@ -410,11 +410,18 @@ index ce56696..8317571 100644
 +            u8* dst = g_ModDubMirror[i];
 +            s32 k = 0;
 +
-+            while (k < MOD_DUB_MIRROR_LEN - 1 && orig[k]) {
-+                dst[k] = orig[k++];
++            if (*slot != dst) {
++                while (k < MOD_DUB_MIRROR_LEN - 1) {
++                    u8 c = orig[k];
++                    if (!c) {
++                        break;
++                    }
++                    dst[k] = c;
++                    k++;
++                }
++                dst[k] = 0;
++                *slot = dst;
 +            }
-+            dst[k] = 0;
-+            *slot = dst;
 +            t->e[i].dst = dst + (e->table >> 3);
 +        }
 +#else
