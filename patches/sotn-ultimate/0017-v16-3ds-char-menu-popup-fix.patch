@@ -1,0 +1,35 @@
+diff --git a/mods/sotn-ultimate/src/pause_menu/charmenu.c b/mods/sotn-ultimate/src/pause_menu/charmenu.c
+index 05e5812..f2c4bad 100644
+--- a/mods/sotn-ultimate/src/pause_menu/charmenu.c
++++ b/mods/sotn-ultimate/src/pause_menu/charmenu.c
+@@ -818,6 +818,11 @@ static void PopInput(MenuContext* pop) {
+ // with g_LoadOvlIdx = the stage; cd.c's pre-hook picks the dub's bank and
+ // ModCharSdLocs clears the link at the next load). Voices keyed off first
+ static void CharBanks(void) {
++#if defined(SOTN3DS)
++    // The 3DS sim loader owns the voice banks; the PS1 CD descriptor chain
++    // here has no UpdateCd driver on this target and would leave g_CdStep set.
++    return;
++#endif
+     s32 b = MOD_STATUS_FLAGS & DUB_BITS;
+ 
+     if (g_DubLoaded < 0 || g_DubLoaded == b) {
+diff --git a/mods/sotn-ultimate/src/pause_menu/sysopt.c b/mods/sotn-ultimate/src/pause_menu/sysopt.c
+index 1e6ca7f..8402ac5 100644
+--- a/mods/sotn-ultimate/src/pause_menu/sysopt.c
++++ b/mods/sotn-ultimate/src/pause_menu/sysopt.c
+@@ -392,6 +392,14 @@ void ModSysOptBox(MenuContext* ctx, s32 cursorIdx, s32 x, s32 y, s32 w, s32 h,
+ 
+ void ModSysOptSound(MenuContext* ctx) {
+     s32 x = ctx->cursorX + 4;
++#if defined(SOTN3DS)
++    // Richter / the Marias have their own Extra settings popup
++    // (charmenu.c CmPopDraw, called from MenuSoundConfigDraw).
++    if (MOD_IN_CHAR_MENU()) {
++        MenuSoundConfigDraw(ctx);
++        return;
++    }
++#endif
+     s32 y = ctx->cursorY + 4;
+ 
+     if (ctx->cursorW != POP_W) {
