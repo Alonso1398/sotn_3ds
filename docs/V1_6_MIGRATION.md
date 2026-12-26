@@ -626,11 +626,16 @@ done
   solid again before the secret-flag entity restored it, pushed the player down
   and bounced them back to the lower room. Replaced the single-buffer copy
   with a stage-scoped cache of mutable layer copies, cleared by
-  `Sotn3dsFgReset()` in `Engine_Init` (`0024`). Azahar trace confirms the hole
+  `Sotn3dsFgReset()` in `Engine_Init` (`0024`). Azahar trace confirmed the hole
   is open in `pre-init` and the player stays in the upper room with upward
-  motion; hardware test pending.
+  motion. **Promoted 2026-12-26:** Alchemy Lab confirmed on hardware; the
+  Underground Caverns/Frozen Shade path is assumed working from the Azahar
+  validation per user direction.
 
 **Hardware-confirmed working**
+- Broken secret-floor return transitions (`0024`): Alchemy Lab hardware-
+  confirmed; Underground Caverns/Frozen Shade assumed working from Azahar
+  validation per user direction (2026-12-26).
 - v1.5 saves load correctly for all tested characters.
 - New v1.6 areas/bosses reachable/tested: Scylla (BO3), Hippogryph (BO5),
   Anti-Chapel/Medusa (RDAI/BO3 path) and Forbidden Library (RLIB).

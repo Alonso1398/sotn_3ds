@@ -141,10 +141,11 @@ SD layout:
   rendered) but the 3D chamber background is stubbed; long-play hardware
   test of Shaft → Dracula → ending is still pending. Credits glyph fix and
   restored v1.5 crash guards are compiled into `2176cb3e`, hardware test
-  pending. Foreground-layer persistence fix (`0024`) is also in this build
-  (Azahar-validated, hardware test pending). Native char-menu portrait
-  re-upload fix (`0023`) hardware-confirmed on Richter, Saturn Maria and PSP
-  Maria across repeated pause opens.
+  pending. Foreground-layer persistence fix (`0024`) is promoted in this
+  build: Alchemy Lab hardware-confirmed; Underground Caverns/Frozen Shade
+  assumed working from Azahar validation per user direction (2026-12-26).
+  Native char-menu portrait re-upload fix (`0023`) hardware-confirmed on
+  Richter, Saturn Maria and PSP Maria across repeated pause opens.
 
 
 ## Working rules summary (2026-12-26)
