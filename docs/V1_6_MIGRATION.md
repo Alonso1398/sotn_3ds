@@ -570,6 +570,18 @@ done
   private-ASCII mapping (`0x8700 | ch`, space returns NULL). Hardware test
   pending.
 
+- **v1.5 fixes lost in the v1.6 merge (`0021`)** — audited with
+  `tools/audit_v15_patches.py` (searches v1.5 patch added lines in the v1.6
+  tree/patches/port). Restored the crash guards that had been left on the
+  v1.5 branch: `0072` LIB Lesser Demon projectile and `0073` RNZ0 Lesser Demon
+  fireball (`uninitializedPrim` -> `prim->x0`), `0084` Toadstool NULL attacker
+  guard, `0060` RNZ1 thrown-bomb NULL `other` write, `0023` missing-weapon
+  fallback instead of `abort()`, and `0009` `fclose(f->file)`. The audit also
+  confirmed the other old fixes are present (e.g. `0047`/`0048`/`0049`/
+  `0057`/`0064`/`0071`/`0075`/`0085`/`0086`/`0087`/`0088`) or obsolete
+  upstream/rewritten (`0010`/`0021`/`0052` diagnostics, `0032` replaced by the
+  native dub-text mirror, `0045`/`0059` upstream fixes).
+
 **Hardware-confirmed working**
 - v1.5 saves load correctly for all tested characters.
 - New v1.6 areas/bosses reachable/tested: Scylla (BO3), Hippogryph (BO5),
