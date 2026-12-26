@@ -11,6 +11,7 @@
 #include "vshader_shbin.h"
 #include "ps1_tile.h"
 #include "prim_trace.h"
+#include "3ds_settings.h"
 
 #ifndef CLAMP
 #define CLAMP(v, lo, hi) ((v) < (lo) ? (lo) : ((v) > (hi) ? (hi) : (v)))
@@ -206,9 +207,45 @@ static C3D_Tex perf_tex;
 static int perf_tex_ready;
 
 static int draw_offset_x, draw_offset_y;
-// Debug/user aspect toggle (bottom-screen button): 1 = pixel-perfect 1:1 for
-// 256x240-ish stage content, 0 = current 320-wide stretched fit.
-static int aspect_1to1;
+// 3DS display scaling mode. Loaded from sotn3ds.cfg and changed from the
+// bottom-screen Settings tab. 4:3 is the historical centered 320x240 fit;
+// no-stretch centers the native game frame 1:1 inside the 400x240 top screen.
+#define TOP_CANVAS_W 400
+#define TOP_CANVAS_H 240
+static int display_no_stretch;
+
+static int no_stretch_fits(int src_w, int src_h) {
+    return display_no_stretch && src_w <= TOP_CANVAS_W &&
+           src_h <= TOP_CANVAS_H;
+}
+
+static float display_map_x(float sx, int src_w, int src_h) {
+    if (no_stretch_fits(src_w, src_h)) {
+        return (float)(TOP_CANVAS_W - src_w) * 0.5f + sx;
+    }
+    return 40.0f + sx * 320.0f / (float)src_w;
+}
+
+static float display_map_y(float sy, int src_w, int src_h) {
+    if (no_stretch_fits(src_w, src_h)) {
+        return (float)(TOP_CANVAS_H - src_h) * 0.5f + sy;
+    }
+    return sy * 240.0f / (float)src_h;
+}
+
+static int display_map_x_int(int sx, int src_w, int src_h) {
+    if (no_stretch_fits(src_w, src_h)) {
+        return (TOP_CANVAS_W - src_w) / 2 + sx;
+    }
+    return 40 + sx * 320 / src_w;
+}
+
+static int display_map_y_int(int sy, int src_w, int src_h) {
+    if (no_stretch_fits(src_w, src_h)) {
+        return (TOP_CANVAS_H - src_h) / 2 + sy;
+    }
+    return sy * 240 / src_h;
+}
 // Tilemap sprites are added to OT slots order..order+23 (one per texture page);
 // stereo depth must use the layer's base order, not the per-page slot, or
 // adjacent tiles get different parallax shifts in the right eye.
@@ -244,7 +281,7 @@ typedef struct {
     int area_y0;
     int src_w, src_h;
     unsigned grid_source, grid_target;
-    int aspect_1to1;
+    int display_no_stretch;
 } PrevFrameMap;
 static PrevFrameMap prev_frame_map;
 
@@ -1007,8 +1044,10 @@ static int get_texture(u16 tpage, u16 clut, int raw, int variant, int umin,
 // yields an all-zero palette (a black map).
 #define MAP_CLUT 0x1C0
 #define MAP_BOTTOM_W 320
-#define MAP_BOTTOM_H 240
+#define BOTTOM_TAB_H 24
+#define MAP_BOTTOM_H 216 // 240 - BOTTOM_TAB_H
 #define MAP_TEX_SIZE 256
+#define BOTTOM_MAX_VERTS 8192
 
 static C3D_RenderTarget* bottom;
 // linearAlloc'd: citro3d hands vertex buffers to the GPU by physical address,
@@ -1032,7 +1071,7 @@ static int bcount;
 extern int Sotn3dsMapCursor(int* tile_x, int* tile_y) __attribute__((weak));
 
 static void bvert(float x, float y, float u, float v, u32 rgba) {
-    if (!bverts || bcount >= 512) {
+    if (!bverts || bcount >= BOTTOM_MAX_VERTS) {
         return;
     }
     GpuVertex* o = &bverts[bcount++];
@@ -1099,18 +1138,57 @@ static void bdigit(int d, float x, float y, float px, u32 rgba) {
     }
 }
 
+static const u8 letter3x5[26][5] = {
+    {2, 5, 7, 5, 5}, // A
+    {6, 5, 6, 5, 6}, // B
+    {7, 4, 4, 4, 7}, // C
+    {6, 5, 5, 5, 6}, // D
+    {7, 4, 6, 4, 7}, // E
+    {7, 4, 6, 4, 4}, // F
+    {7, 4, 5, 5, 7}, // G
+    {5, 5, 7, 5, 5}, // H
+    {7, 2, 2, 2, 7}, // I
+    {1, 1, 1, 5, 2}, // J
+    {5, 5, 6, 5, 5}, // K
+    {4, 4, 4, 4, 7}, // L
+    {5, 7, 7, 5, 5}, // M
+    {5, 7, 5, 5, 5}, // N
+    {7, 5, 5, 5, 7}, // O
+    {7, 5, 7, 4, 4}, // P
+    {7, 5, 5, 7, 1}, // Q
+    {7, 5, 7, 6, 5}, // R
+    {7, 4, 7, 1, 7}, // S
+    {7, 2, 2, 2, 2}, // T
+    {5, 5, 5, 5, 7}, // U
+    {5, 5, 5, 5, 2}, // V
+    {5, 5, 7, 7, 5}, // W
+    {5, 5, 2, 5, 5}, // X
+    {5, 5, 2, 2, 2}, // Y
+    {7, 1, 2, 4, 7}, // Z
+};
+static const u8 glyph_colon[5] = {0, 2, 0, 2, 0};
+static const u8 glyph_slash[5] = {1, 1, 2, 4, 4};
+static const u8 glyph_dash[5] = {0, 0, 7, 0, 0};
+static const u8 glyph_dot[5] = {0, 0, 0, 0, 2};
+
 static void bchar(char c, float x, float y, float px, u32 rgba) {
-    static const u8 one[5] = {2, 6, 2, 2, 7};
-    static const u8 colon[5] = {0, 2, 0, 2, 0};
-    static const u8 f[5] = {7, 4, 6, 4, 4};
-    static const u8 i[5] = {7, 2, 2, 2, 7};
-    static const u8 t[5] = {7, 2, 2, 2, 2};
     const u8* g = NULL;
-    if (c == '1') g = one;
-    else if (c == ':') g = colon;
-    else if (c == 'F') g = f;
-    else if (c == 'I') g = i;
-    else if (c == 'T') g = t;
+    if (c >= 'a' && c <= 'z') {
+        c = (char)(c - 'a' + 'A');
+    }
+    if (c >= '0' && c <= '9') {
+        g = digit3x5[c - '0'];
+    } else if (c >= 'A' && c <= 'Z') {
+        g = letter3x5[c - 'A'];
+    } else if (c == ':') {
+        g = glyph_colon;
+    } else if (c == '/') {
+        g = glyph_slash;
+    } else if (c == '-') {
+        g = glyph_dash;
+    } else if (c == '.') {
+        g = glyph_dot;
+    }
     if (!g) return;
     for (int row = 0; row < 5; row++) {
         for (int col = 0; col < 3; col++) {
@@ -1119,6 +1197,150 @@ static void bchar(char c, float x, float y, float px, u32 rgba) {
                       0);
             }
         }
+    }
+}
+
+static float btext_width(const char* s, float px) {
+    size_t n = strlen(s);
+    return n ? (float)(n * 4 - 1) * px : 0.0f;
+}
+
+static void btext(const char* s, float x, float y, float px, u32 rgba) {
+    for (; *s; s++, x += 4.0f * px) {
+        if (*s != ' ') {
+            bchar(*s, x, y, px, rgba);
+        }
+    }
+}
+
+static void btext_center(const char* s, float cx, float y, float px,
+                         u32 rgba) {
+    btext(s, cx - btext_width(s, px) * 0.5f, y, px, rgba);
+}
+
+// ---------------------------------------------------------------------------
+// Bottom-screen tabs and 3DS Settings.
+//
+// Keep tabs data-driven so more can be appended later (Map | Settings | ...).
+// Each tab's draw/touch logic is selected by bottom_tab; touch regions match
+// the drawn layout below.
+// ---------------------------------------------------------------------------
+enum BottomTab {
+    BOTTOM_TAB_MAP = 0,
+    BOTTOM_TAB_SETTINGS,
+    BOTTOM_TAB_COUNT,
+};
+
+static const char* const bottom_tab_labels[BOTTOM_TAB_COUNT] = {
+    "MAP",
+    "SETTINGS",
+};
+static int bottom_tab = BOTTOM_TAB_MAP;
+
+static int bottom_tab_width(int i) {
+    return 14 + (int)strlen(bottom_tab_labels[i]) * 8;
+}
+
+static int bottom_tab_at(int x) {
+    int cx = 4;
+    int i;
+
+    for (i = 0; i < BOTTOM_TAB_COUNT; i++) {
+        int w = bottom_tab_width(i);
+        if (x >= cx && x < cx + w) {
+            return i;
+        }
+        cx += w + 4;
+    }
+    return -1;
+}
+
+static void draw_bottom_tabs(void) {
+    int x = 4;
+    int i;
+
+    bquad(0.0f, 0.0f, 320.0f, (float)BOTTOM_TAB_H, 0, 0, 8, 8,
+          0x0B1018FFu, 0);
+    bquad(0.0f, (float)BOTTOM_TAB_H - 1.0f, 320.0f, 1.0f, 0, 0, 8, 8,
+          0x34404EFFu, 0);
+    for (i = 0; i < BOTTOM_TAB_COUNT; i++) {
+        int w = bottom_tab_width(i);
+        int active = i == bottom_tab;
+        bquad((float)x, 2.0f, (float)w, (float)(BOTTOM_TAB_H - 4), 0, 0, 8, 8,
+              active ? 0x2E5F92FFu : 0x1B222CFFu, 0);
+        if (active) {
+            bquad((float)x, (float)(BOTTOM_TAB_H - 4), (float)w, 2.0f, 0, 0,
+                  8, 8, 0x7AB8F0FFu, 0);
+        }
+        btext(bottom_tab_labels[i], (float)(x + 7), 7.0f, 2.0f,
+              active ? 0xFFFFFFFFu : 0x9FB0C4FFu);
+        x += w + 4;
+    }
+}
+
+static void settings_button_rect(int i, float* x, float* y, float* w,
+                                 float* h) {
+    *x = i == 0 ? 12.0f : 164.0f;
+    *y = 98.0f;
+    *w = 144.0f;
+    *h = 36.0f;
+}
+
+static void draw_bottom_settings(void) {
+    static const char* const labels[2] = {"4:3", "NO STRETCH"};
+    u32 title = 0xFFFFFFFFu;
+    u32 label = 0x9FB4C8FFu;
+    u32 hint = 0x7F8FA3FFu;
+    int selected = display_no_stretch ? 1 : 0;
+    int i;
+
+    bquad(0.0f, (float)BOTTOM_TAB_H, 320.0f,
+          (float)(240 - BOTTOM_TAB_H), 0, 0, 8, 8, 0x141B24FFu, 0);
+    btext("3DS SETTINGS", 12.0f, 34.0f, 2.0f, title);
+    bquad(12.0f, 50.0f, 296.0f, 1.0f, 0, 0, 8, 8, 0x34404EFFu, 0);
+    btext("DISPLAY", 12.0f, 60.0f, 2.0f, 0x7AB8F0FFu);
+    btext("ASPECT", 12.0f, 78.0f, 2.0f, label);
+    for (i = 0; i < 2; i++) {
+        float bx, by, bw, bh;
+        int active = i == selected;
+        settings_button_rect(i, &bx, &by, &bw, &bh);
+        bquad(bx, by, bw, bh, 0, 0, 8, 8,
+              active ? 0x7AB8F0FFu : 0x3A4656FFu, 0);
+        bquad(bx + 2.0f, by + 2.0f, bw - 4.0f, bh - 4.0f, 0, 0, 8, 8,
+              active ? 0x2E5F92FFu : 0x202731FFu, 0);
+        btext_center(labels[i], bx + bw * 0.5f, by + 13.0f, 2.0f,
+                     active ? 0xFFFFFFFFu : 0xC0CCD8FFu);
+    }
+    btext("4:3: 320X240 CENTERED", 12.0f, 146.0f, 2.0f,
+          selected == 0 ? title : hint);
+    btext("NO STRETCH: 256X240 1:1", 12.0f, 162.0f, 2.0f,
+          selected == 1 ? title : hint);
+    btext("MORE SETTINGS CAN BE ADDED HERE", 12.0f, 212.0f, 2.0f, hint);
+}
+
+static void bottom_ui_touch(int x, int y) {
+    Sotn3dsDisplayMode mode;
+
+    if (y < BOTTOM_TAB_H) {
+        int tab = bottom_tab_at(x);
+        if (tab >= 0) {
+            bottom_tab = tab;
+        }
+        return;
+    }
+    if (bottom_tab != BOTTOM_TAB_SETTINGS || y < 98 || y >= 134) {
+        return;
+    }
+    if (x >= 12 && x < 156) {
+        mode = SOTN3DS_DISPLAY_4_3;
+    } else if (x >= 164 && x < 308) {
+        mode = SOTN3DS_DISPLAY_NO_STRETCH;
+    } else {
+        return;
+    }
+    if (mode != Sotn3dsSettingsDisplayMode()) {
+        Sotn3dsSettingsSetDisplayMode(mode);
+        display_no_stretch = mode == SOTN3DS_DISPLAY_NO_STRETCH;
     }
 }
 
@@ -1164,16 +1386,8 @@ static void add_vertex(const SwVertex* v, int tex, float u, float vv, int r,
     if (grid_source != grid_target) {
         sx = (sx * (int)grid_target) / (int)grid_source;
     }
-    float px, py;
-    if (aspect_1to1 && src_w <= 320 && src_h <= 240) {
-        // Pixel-perfect 1:1 centered in the 320x240 content window (black
-        // bars on the sides/top-bottom) for debugging seams/aspect.
-        px = 40.0f + (float)((320 - src_w) / 2) + (float)sx;
-        py = (float)((240 - src_h) / 2) + (float)sy;
-    } else {
-        px = 40.0f + (float)sx * 320.0f / (float)src_w;
-        py = (float)sy * 240.0f / (float)src_h;
-    }
+    float px = display_map_x((float)sx, src_w, src_h);
+    float py = display_map_y((float)sy, src_w, src_h);
     int tw = top ? top->frameBuf.width : 240;
     int th = top ? top->frameBuf.height : 400;
     GpuVertex* out = &vertices[gpu_frame & 1][vcount++];
@@ -1692,9 +1906,9 @@ static void C3D_ProcessFbCaptures(void) {
             int ps1_y = c->sy + row;
             float sy_n = (float)(ps1_y - prev_frame_map.area_y0) + 0.5f;
             int tpy;
-            if (prev_frame_map.aspect_1to1 && src_w <= 320 &&
-                src_h <= 240) {
-                tpy = (240 - src_h) / 2 + (int)sy_n;
+            if (prev_frame_map.display_no_stretch && src_w <= TOP_CANVAS_W &&
+                src_h <= TOP_CANVAS_H) {
+                tpy = (TOP_CANVAS_H - src_h) / 2 + (int)sy_n;
             } else {
                 tpy = (int)(sy_n * 240.0f / (float)src_h);
             }
@@ -1706,9 +1920,9 @@ static void C3D_ProcessFbCaptures(void) {
                            (float)prev_frame_map.grid_source;
                 }
                 int tpx;
-                if (prev_frame_map.aspect_1to1 && src_w <= 320 &&
-                    src_h <= 240) {
-                    tpx = 40 + (320 - src_w) / 2 + (int)sx_n;
+                if (prev_frame_map.display_no_stretch && src_w <= TOP_CANVAS_W &&
+                    src_h <= TOP_CANVAS_H) {
+                    tpx = (TOP_CANVAS_W - src_w) / 2 + (int)sx_n;
                 } else {
                     tpx = 40 + (int)(sx_n * 320.0f / (float)src_w);
                 }
@@ -2709,6 +2923,9 @@ void Sotn3dsGpuInit(void) {
     printf("renderer: C3D GPU\n");
     LoadPrimSkip();
     LoadPerfTrace();
+    Sotn3dsSettingsLoad();
+    display_no_stretch =
+        Sotn3dsSettingsDisplayMode() == SOTN3DS_DISPLAY_NO_STRETCH;
     C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
     C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
     top = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
@@ -2742,7 +2959,7 @@ void Sotn3dsGpuInit(void) {
     if (!have_right) {
         printf("renderer: stereo disabled (no memory for the eye buffers)\n");
     }
-    bverts = linearAlloc(512 * sizeof(GpuVertex));
+    bverts = linearAlloc(BOTTOM_MAX_VERTS * sizeof(GpuVertex));
     BufInfo_Init(&bbuf);
     BufInfo_Add(&bbuf, bverts, sizeof(GpuVertex), 3, 0x210);
     memset(&map_cache, 0, sizeof(map_cache));
@@ -2824,10 +3041,10 @@ static void draw_top_scene(C3D_RenderTarget* tgt, C3D_BufInfo* info,
         if (ax0 <= ax1 && ay0 <= ay1) {
             int tw = tgt->frameBuf.width;
             int th = tgt->frameBuf.height;
-            int px0 = 40 + ax0 * 320 / src_w;
-            int px1 = 40 + ax1 * 320 / src_w;
-            int py0 = ay0 * 240 / src_h;
-            int py1 = ay1 * 240 / src_h;
+            int px0 = display_map_x_int(ax0, src_w, src_h);
+            int px1 = display_map_x_int(ax1, src_w, src_h);
+            int py0 = display_map_y_int(ay0, src_w, src_h);
+            int py1 = display_map_y_int(ay1, src_w, src_h);
             // Portrait target: screen x maps to framebuffer -y, screen y to -x.
             int left = CLAMP(tw - py1, 0, tw);
             int right = CLAMP(tw - py0, 0, tw);
@@ -2899,15 +3116,10 @@ static void draw_top_scene(C3D_RenderTarget* tgt, C3D_BufInfo* info,
 
 void Sotn3dsGpuPresent(void) {
     unsigned long long fr_t0 = g_perf_trace ? osGetTime() : 0;
-    {
-        // Minimal debug toggle: tap the small bottom-right aspect button.
-        if (hidKeysDown() & KEY_TOUCH) {
-            touchPosition tp;
-            hidTouchRead(&tp);
-            if (tp.px >= 284 && tp.py <= 26) {
-                aspect_1to1 ^= 1;
-            }
-        }
+    if (hidKeysDown() & KEY_TOUCH) {
+        touchPosition tp;
+        hidTouchRead(&tp);
+        bottom_ui_touch(tp.px, tp.py);
     }
     if (g_perf_trace) {
         extern void Sotn3dsGpuTraceState(void) __attribute__((weak));
@@ -3189,7 +3401,7 @@ void Sotn3dsGpuPresent(void) {
         prev_frame_map.src_h = content_h();
         prev_frame_map.grid_source = grid_source;
         prev_frame_map.grid_target = grid_target;
-        prev_frame_map.aspect_1to1 = aspect_1to1;
+        prev_frame_map.display_no_stretch = display_no_stretch;
     }
     {
         static int traced;
@@ -3214,7 +3426,7 @@ void Sotn3dsGpuPresent(void) {
         draw_top_scene(top_right, &vbuf_r[gpu_frame & 1],
                        vertices_r[gpu_frame & 1]);
     }
-    // ---- bottom screen: minimap + FPS ----
+    // ---- bottom screen: Map | Settings tabs ----
     {
         int tile_x = -1, tile_y = -1;
         int have_marker = Sotn3dsMapCursor &&
@@ -3231,7 +3443,7 @@ void Sotn3dsGpuPresent(void) {
         C3D_TexEnvInit(env2);
         C3D_TexEnvSrc(env2, C3D_Both, GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
         C3D_TexEnvFunc(env2, C3D_Both, GPU_MODULATE);
-        // opaque: the map is a solid image, the marker/digits are drawn over
+        // opaque: the map is a solid image, the UI/marker/digits are drawn over
         C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_ONE, GPU_ZERO,
                        GPU_ONE, GPU_ZERO);
         C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
@@ -3240,9 +3452,9 @@ void Sotn3dsGpuPresent(void) {
         // bottom screen.
         C3D_SetScissor(GPU_SCISSOR_DISABLE, 0, 0, 0, 0);
 
-        // The screen is a 320x240 window into the 320x320 image: the full
-        // castle width is visible, the vertical window (48 of the 64 tile
-        // rows) is scrolled to keep the player in view.
+        // The Map tab is a 320x216 window below the tab strip into the
+        // 320x320 blueprint: the full castle width is visible, the vertical
+        // window (43 of the 64 tile rows) scrolls to keep the player in view.
         float win_x = 0.0f;
         float win_y = 0.0f;
         if (have_marker) {
@@ -3259,67 +3471,58 @@ void Sotn3dsGpuPresent(void) {
         // main pass's cmds[].
         bcount = 0;
         int s_map = -1, n_map = 0;
-        if (have_marker && map_cache.initialized) {
+        if (bottom_tab == BOTTOM_TAB_MAP && have_marker &&
+            map_cache.initialized) {
             u32 white = 0xFFFFFFFF;
             s_map = bcount;
             {
                 // image px of the 512-wide texture, into the 256-space
                 // bquad divides by (bquad is shared with the 8x8
                 // white_tex quads): 256/512 = 0.5
-                bquad(0.0f, 0.0f, MAP_BOTTOM_W, MAP_BOTTOM_H, win_x * 0.5f,
-                      win_y * 0.5f, (win_x + MAP_BOTTOM_W) * 0.5f,
+                bquad(0.0f, (float)BOTTOM_TAB_H, MAP_BOTTOM_W, MAP_BOTTOM_H,
+                      win_x * 0.5f, win_y * 0.5f,
+                      (win_x + MAP_BOTTOM_W) * 0.5f,
                       (win_y + MAP_BOTTOM_H) * 0.5f, white, 1);
             }
             n_map = bcount - s_map;
         }
-        // player marker: 4x4 tile outline + centre dot, in a colour the map
-        // palette does not use (red)
-        int s_mark = bcount;
-        u32 red = 0xFF3020FFu;
-        if (have_marker) {
-            // marker: one map tile is 5px, so a 1px ring around it is 7x7 and
-            // starts one pixel out on every side. The old 8px ring reached one
-            // pixel further right/bottom than left/top, which reads as the whole
-            // tile being 1px low and right.
-            float mx = (float)tile_x * MAP_TILE_PX;
-            float my = (float)tile_y * MAP_TILE_PX - win_y;
-            if (my > -MAP_TILE_PX && my < MAP_BOTTOM_H) {
-                bquad(mx - 1.0f, my - 1.0f, 7.0f, 1.0f, 0, 0, 8, 8, red, 0);
-                bquad(mx - 1.0f, my + 5.0f, 7.0f, 1.0f, 0, 0, 8, 8, red, 0);
-                bquad(mx - 1.0f, my, 1.0f, 5.0f, 0, 0, 8, 8, red, 0);
-                bquad(mx + 5.0f, my, 1.0f, 5.0f, 0, 0, 8, 8, red, 0);
+        int s_white = bcount;
+        if (bottom_tab == BOTTOM_TAB_MAP) {
+            // player marker: 4x4 tile outline + centre dot, in a colour the
+            // map palette does not use (red)
+            u32 red = 0xFF3020FFu;
+            if (have_marker) {
+                // marker: one map tile is 5px, so a 1px ring around it is 7x7
+                // and starts one pixel out on every side.
+                float mx = (float)tile_x * MAP_TILE_PX;
+                float my = (float)BOTTOM_TAB_H +
+                           (float)tile_y * MAP_TILE_PX - win_y;
+                if (my >= (float)BOTTOM_TAB_H - MAP_TILE_PX &&
+                    my < (float)(BOTTOM_TAB_H + MAP_BOTTOM_H)) {
+                    bquad(mx - 1.0f, my - 1.0f, 7.0f, 1.0f, 0, 0, 8, 8, red,
+                          0);
+                    bquad(mx - 1.0f, my + 5.0f, 7.0f, 1.0f, 0, 0, 8, 8, red,
+                          0);
+                    bquad(mx - 1.0f, my, 1.0f, 5.0f, 0, 0, 8, 8, red, 0);
+                    bquad(mx + 5.0f, my, 1.0f, 5.0f, 0, 0, 8, 8, red, 0);
+                }
             }
-        }
-        // FPS, bottom-left (replaces the console print): 2 digits, 2x scale.
-        {
-            unsigned fps = fps_last_fps;
-            int d0 = (int)((fps / 10) % 10);
-            int d1 = (int)(fps % 10);
-            float px = 2.0f;
-            float x = 2.0f, y = MAP_BOTTOM_H - 12.0f;
-            u32 grey = 0xB0B0B0FFu;
-            bdigit(fps >= 100 ? 9 : d0, x, y, px, grey);
-            bdigit(d1, x + 8.0f, y, px, grey);
-        }
-        // Small tappable aspect toggle, bottom-right: green "1:1" = pixel
-        // perfect, amber "FIT" = current 320-wide stretch.
-        {
-            float bx = (float)(MAP_BOTTOM_W - 32);
-            float by = 4.0f;
-            u32 bg = 0x202020FFu;
-            u32 fg = aspect_1to1 ? 0x40E060FFu : 0xE0A020FFu;
-            bquad(bx, by, 28.0f, 16.0f, 0, 0, 8, 8, bg, 0);
-            if (aspect_1to1) {
-                bchar('1', bx + 3.0f, by + 3.0f, 2.0f, fg);
-                bchar(':', bx + 11.0f, by + 3.0f, 2.0f, fg);
-                bchar('1', bx + 17.0f, by + 3.0f, 2.0f, fg);
-            } else {
-                bchar('F', bx + 3.0f, by + 3.0f, 2.0f, fg);
-                bchar('I', bx + 11.0f, by + 3.0f, 2.0f, fg);
-                bchar('T', bx + 17.0f, by + 3.0f, 2.0f, fg);
+            // FPS, bottom-left, only with perf.txt (debug aid).
+            if (g_perf_trace) {
+                unsigned fps = fps_last_fps;
+                int d0 = (int)((fps / 10) % 10);
+                int d1 = (int)(fps % 10);
+                float px = 2.0f;
+                float x = 2.0f, y = 228.0f;
+                u32 grey = 0xB0B0B0FFu;
+                bdigit(fps >= 100 ? 9 : d0, x, y, px, grey);
+                bdigit(d1, x + 8.0f, y, px, grey);
             }
+        } else {
+            draw_bottom_settings();
         }
-        int n_mark = bcount - s_mark;
+        draw_bottom_tabs();
+        int n_white = bcount - s_white;
         if (bcount > 0) {
             DSP_FlushDataCache(bverts, bcount * sizeof(GpuVertex));
         }
@@ -3327,9 +3530,9 @@ void Sotn3dsGpuPresent(void) {
             C3D_TexBind(0, &map_cache.tex);
             C3D_DrawArrays(GPU_TRIANGLES, s_map, n_map);
         }
-        if (n_mark > 0) {
+        if (n_white > 0) {
             C3D_TexBind(0, &white_tex);
-            C3D_DrawArrays(GPU_TRIANGLES, s_mark, n_mark);
+            C3D_DrawArrays(GPU_TRIANGLES, s_white, n_white);
         }
     }
     C3D_FrameEnd(0);

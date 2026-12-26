@@ -27,6 +27,10 @@ Project-specific working agreement for `Alonso1398/sotn_3ds`.
   `port/3ds/source/fg_layer_ram.c` and reset it only from `Engine_Init`
   (`Sotn3dsFgReset()`, patch `0024`). Do not revert to a per-room copy;
   breakable-floor return transitions depend on it.
+- 3DS-local UI/settings live in the bottom-screen tabs and `sotn3ds.cfg`
+  (`port/3ds/source/3ds_settings.c`); keep `sotn3ds.cfg` builder metadata intact
+  when writing settings, and keep the tab table extensible. See
+  `docs/3DS_SETTINGS.md`.
 - Renderer/engine work: do not change decode timing; never raise
   `MAX_SPRT_COUNT` (`0x200`); no stage-transition guard; never reintroduce GPU
   offscreen render targets.

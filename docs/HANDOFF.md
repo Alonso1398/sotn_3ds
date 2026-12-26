@@ -5,12 +5,16 @@ exact commit).
 
 ## Current state
 
-- **Current develop build (v1.6 base):** `dist/SOTN3DS.3dsx` (md5
-  `2176cb3e51482a9e8bd349bb05a68c48`, 14,899,616 bytes), matching
-  `dist/SOTN3DS.elf` and `dist/SOTN3DS.smdh`; SD staging copy under
-  `dist/sd/3ds/SOTN3DS/`. This is the active v1.6/develop build (RBO6, credits,
-  v1.5 crash guards, Werewolf fix, native char-menu portrait fix and the
-  stage-scoped foreground-layer persistence fix).
+- **Active test build (`feature/3ds-settings-wide`):** `dist/SOTN3DS.3dsx`
+  (md5 `ef27d4135e1392247dba1f3d2bc7733a`, 14,906,252 bytes), matching `dist/SOTN3DS.elf` and
+  `dist/SOTN3DS.smdh`; SD staging copy under `dist/sd/3ds/SOTN3DS/`. Adds the
+  Phase 0 bottom-screen `Map | Settings` tabs, `4:3` / `No stretch` display
+  modes and persistent `sotn3ds.cfg` settings. Hardware test pending; branch
+  not yet merged into `develop`. Last `develop` build before this feature was
+  md5 `2176cb3e51482a9e8bd349bb05a68c48` (14,899,616 bytes), which includes
+  RBO6, credits, v1.5 crash guards, Werewolf fix, native char-menu portrait
+  fix and the stage-scoped foreground-layer persistence fix. See
+  `docs/3DS_SETTINGS.md`.
 - **0.0.1 beta release build (main/v1.5, archived):** the release ZIP is kept
   at `dist/archive/SOTN3DS-v0.0.1-beta.zip` (md5
   `42e64b6e22f7bd3cb5dc964d342a0947`, SHA-256
@@ -121,12 +125,12 @@ SD layout:
 - Current focus includes 3DS-specific bugs/features on top of v1.6; keep
   `docs/EMULATOR_TESTING.md` and `AGENTS.md` in sync with the working rules
   (boot hooks, no synthetic keyboard input, Azahar functional-only tests).
-- Current build: `dist/SOTN3DS.3dsx` (md5
-  `2176cb3e51482a9e8bd349bb05a68c48`, 14,899,616 bytes); matching
-  `dist/SOTN3DS.elf` and `dist/SOTN3DS.smdh`; SD copy under
-  `dist/sd/3ds/SOTN3DS/`. Canonical `dist/` layout: current build at root,
-  previous release archives under `dist/archive/`, temporary diagnostics only
-  in `dist/diag/` and removed after use.
+- Current build on `feature/3ds-settings-wide`: `dist/SOTN3DS.3dsx` (md5
+  `ef27d4135e1392247dba1f3d2bc7733a`, 14,906,252 bytes); matching `dist/SOTN3DS.elf` and
+  `dist/SOTN3DS.smdh`; SD copy under `dist/sd/3ds/SOTN3DS/`. Canonical
+  `dist/` layout: current build at root, previous release archives under
+  `dist/archive/`, temporary diagnostics only in `dist/diag/` and removed
+  after use.
 - SOTN patch series on this branch now includes 0016 (native sysopt),
   0017 (character popup guard / CharBanks skip), 0018 (RCEN cutscene
   flag), 0019 (3DS credits glyph mapping), 0020 (link RBO6 Dracula),
