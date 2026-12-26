@@ -1,0 +1,34 @@
+--- a/mods/sotn-ultimate/src/pause_menu/charmenu.c
++++ b/mods/sotn-ultimate/src/pause_menu/charmenu.c
+@@ -144,6 +144,15 @@
+ static s32 g_PorUp = 0;
+ static u32 g_PorRow[POR_W / 4] = {1}; // (words: LoadImage's DMA)
+ 
++#if defined(SOTN3DS)
++// On PS1 the menu overlay is reloaded for every menu open, which resets
++// g_PorUp.  On 3DS the native menu is not reloaded, and ModPortraitVram()
++// restores the stage's VRAM rows over the portrait when the menu closes;
++// without this reset a later open draws the restored stage graphics as the
++// portrait.  Called from ModCharMenuInit().
++void CmPortraitReset(void) { g_PorUp = 0; }
++#endif
++
+ static void PorUpload(void) {
+     s32 maria = g_PlayableCharacter == PLAYER_MARIA;
+     const u8* s = maria ? g_CmPorMaria : g_CmPorRichter;
+--- a/mods/sotn-ultimate/src/pause_menu/menu_mod_charmenu.h
++++ b/mods/sotn-ultimate/src/pause_menu/menu_mod_charmenu.h
+@@ -24,6 +24,13 @@
+     // set the magic - and MENU_STEP_EXIT_5 clears it when the menu closes, so
+     // it must be restored here every time the menu opens, or MOD_CHARMENU_OK()
+     // stays false for the rest of the session (the menu then draws nothing).
++    // Also re-upload the portrait: the overlay reload on PS1 resets its
++    // g_PorUp, while the native menu otherwise keeps the previous attempt's
++    // flag after ModPortraitVram restored the stage rows into its VRAM area.
++    {
++        extern void CmPortraitReset(void);
++        CmPortraitReset();
++    }
+     MOD_CHARMENU_BLOB->magic = MOD_CHARMENU_MAGIC;
+ #else
+     MOD_CHARMENU_BLOB->magic = 0;

@@ -587,6 +587,14 @@ done
   a code regression. Diagnostic trace build: `dist/v16-savetrace/`
   (md5 `10b6800ab677597e006b50a6a3b2a981`, not for release).
 
+- **Non-Alucard pause-menu portrait corruption (`0023`)** — on 3DS the
+  native Richter/Maria charmenu is never reloaded, so its static `g_PorUp`
+  stayed set after `ModPortraitVram()` restored stage texture rows over the
+  portrait VRAM area when the menu closed; the next pause open skipped
+  `PorUpload()` and drew stage graphics as the portrait. `ModCharMenuInit()`
+  now calls `CmPortraitReset()` under `SOTN3DS`, re-uploading the portrait on
+  every menu open (also fixes returning to the title / changing characters).
+  Hardware test pending.
 - **Werewolf death flames crash (`0022`, crash_dump_00000004)** — killing
   Werewolves in RARE (Inverted Colosseum) spawned `EntityWerewolfDeathFlames`,
   whose `gte_stszotz(otz)` under `VERSION == VER_US` passed the `long` value
@@ -643,8 +651,9 @@ done
   slightly light and Hell Garden parallax quirks remain accepted/known.
 
 Latest v1.6 test build: `dist/v16-test/SOTN3DS.3dsx` (md5
-`ff34e32eee66b614a85b21a4c6ab1dfb`, 14,899,404 bytes), matching ELF at
+`e124ba9cc962ebc9c1ec6722f3f8e47b`, 14,899,400 bytes), matching ELF at
 `dist/v16-test/SOTN3DS.elf` — adds native RBO6 Dracula, the credits glyph fix,
-the restored v1.5 crash guards and the Werewolf death-flame crash fix. Suggestion: keep `main` as the stable
+the restored v1.5 crash guards, the Werewolf death-flame crash fix and the
+native char-menu portrait re-upload fix. Suggestion: keep `main` as the stable
 v1.5/0.0.1 release line and promote this branch to `develop`; merge to
 `main`/tag `0.0.2-beta` only after the remaining hardware checks.
