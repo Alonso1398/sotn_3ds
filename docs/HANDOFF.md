@@ -5,18 +5,17 @@ exact commit).
 
 ## Current state
 
-- **Active test build (`feature/3ds-settings-wide`):** `dist/SOTN3DS.3dsx`
-  (md5 `c361444c7511ad1520b1c559b9eee86d`, 14,911,568 bytes), matching `dist/SOTN3DS.elf` and
-  `dist/SOTN3DS.smdh`; SD staging copy under `dist/sd/3ds/SOTN3DS/`. Adds the
-  Phase 0 bottom-screen `Map | Settings` tabs, `4:3` / `No stretch` display
-  modes, persistent `sotn3ds.cfg` settings and always-native 384-wide menus
-  (full 240 rows via patch `0025`). Tabs/touch and `No stretch` + `Full`
-  menus are hardware-confirmed by the user; the automatic menu override needs
-  hardware confirmation. Branch not yet merged into `develop`. Last `develop` build before this feature was
-  md5 `2176cb3e51482a9e8bd349bb05a68c48` (14,899,616 bytes), which includes
-  RBO6, credits, v1.5 crash guards, Werewolf fix, native char-menu portrait
-  fix and the stage-scoped foreground-layer persistence fix. See
-  `docs/3DS_SETTINGS.md`.
+- **Current develop build (v1.6 base + 3DS settings/menus):**
+  `dist/SOTN3DS.3dsx` (md5 `c361444c7511ad1520b1c559b9eee86d`, 14,911,568 bytes), matching
+  `dist/SOTN3DS.elf` and `dist/SOTN3DS.smdh`; SD staging copy under
+  `dist/sd/3ds/SOTN3DS/`. Includes the Phase 0 bottom-screen
+  `Map | Settings` tabs, `4:3` / `No stretch` display modes, persistent
+  `sotn3ds.cfg` settings and always-native 384-wide menus (full 240 rows via
+  patch `0025`). Hardware-confirmed 2026-12-26: tabs/touch, `No stretch` +
+  Ultimate `Full` menus, automatic native menus, and Classic Screen +
+  No-stretch background-tile alignment. See `docs/3DS_SETTINGS.md`. The
+  merged feature branch is `feature/3ds-settings-wide`; next work is the
+  native 400x240 wide view.
 - **0.0.1 beta release build (main/v1.5, archived):** the release ZIP is kept
   at `dist/archive/SOTN3DS-v0.0.1-beta.zip` (md5
   `42e64b6e22f7bd3cb5dc964d342a0947`, SHA-256
@@ -127,9 +126,10 @@ SD layout:
 - Current focus includes 3DS-specific bugs/features on top of v1.6; keep
   `docs/EMULATOR_TESTING.md` and `AGENTS.md` in sync with the working rules
   (boot hooks, no synthetic keyboard input, Azahar functional-only tests).
-- Current build on `feature/3ds-settings-wide`: `dist/SOTN3DS.3dsx` (md5
-  `c361444c7511ad1520b1c559b9eee86d`, 14,911,568 bytes); matching `dist/SOTN3DS.elf` and
-  `dist/SOTN3DS.smdh`; SD copy under `dist/sd/3ds/SOTN3DS/`. Canonical
+- Current build on `develop`: `dist/SOTN3DS.3dsx` (md5
+  `c361444c7511ad1520b1c559b9eee86d`, 14,911,568 bytes); matching
+  `dist/SOTN3DS.elf` and `dist/SOTN3DS.smdh`; SD copy under
+  `dist/sd/3ds/SOTN3DS/`. Canonical
   `dist/` layout: current build at root, previous release archives under
   `dist/archive/`, temporary diagnostics only in `dist/diag/` and removed
   after use.

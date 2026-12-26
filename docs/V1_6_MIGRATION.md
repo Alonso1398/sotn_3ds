@@ -350,6 +350,14 @@ must be forward-ported onto PsyZ `35c673ec...`, preserving:
       (`bu00`/`bu10`), and that v1.5 saves load in v1.6 on 3DS.
 
 ### 5. 3DS-specific feature work
+- [x] **3DS settings tabs and display modes** (2026-12-26, hardware-
+      confirmed): bottom-screen `Map | Settings` tabs, `4:3` / `No stretch`
+      display modes, persistent `sotn3ds.cfg` settings, always-native 384-wide
+      menus and Classic Screen + No-stretch alignment. Details in
+      `docs/3DS_SETTINGS.md`.
+- [ ] **Native 400x240 wide view** (next): gameplay-only wide canvas with
+      `g_WideX=72` (camera/tile/entity/HUD/background support); see
+      `docs/3DS_WIDESCREEN_400.md`.
 - [ ] **Full screen (240-line) mode**: verify C3D viewport/scissor, HUD/map/
       cutscene layout and 60 fps; v1.6 warns full-screen draws ~16% more per
       frame and can slow busy rooms. Check C3D performance and fallback policy.

@@ -104,7 +104,6 @@ The runtime code is `port/3ds/source/3ds_settings.c` / `.h`:
 - Host test of `3ds_settings.c`: update-in-place, initial insert, missing file
   and `{}` cases all produced valid JSON.
 - Hardware: bottom tabs/touch, the `No stretch` + Ultimate `Full` menu
-  rendering and always-native 384-wide menus were confirmed by the user
-  (2026-12-26). The Classic Screen + No stretch background-tile fix (integer
-  native-fit centering) is in the latest feature build; hardware confirmation
-  pending. Branch not merged to `develop`.
+  rendering, always-native 384-wide menus, and the Classic Screen + No stretch
+  background-tile fix (integer native-fit centering) were all confirmed by the
+  user on 2026-12-26. Promoted and merged into `develop`.
