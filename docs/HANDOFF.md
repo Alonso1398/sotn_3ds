@@ -6,10 +6,11 @@ exact commit).
 ## Current state
 
 - **Current develop build (v1.6 base):** `dist/SOTN3DS.3dsx` (md5
-  `e124ba9cc962ebc9c1ec6722f3f8e47b`, 14,899,400 bytes), matching
+  `2176cb3e51482a9e8bd349bb05a68c48`, 14,899,616 bytes), matching
   `dist/SOTN3DS.elf` and `dist/SOTN3DS.smdh`; SD staging copy under
   `dist/sd/3ds/SOTN3DS/`. This is the active v1.6/develop build (RBO6, credits,
-  v1.5 crash guards, Werewolf fix and native char-menu portrait fix).
+  v1.5 crash guards, Werewolf fix, native char-menu portrait fix and the
+  stage-scoped foreground-layer persistence fix).
 - **0.0.1 beta release build (main/v1.5, archived):** the release ZIP is kept
   at `dist/archive/SOTN3DS-v0.0.1-beta.zip` (md5
   `42e64b6e22f7bd3cb5dc964d342a0947`, SHA-256
@@ -121,7 +122,7 @@ SD layout:
   `docs/EMULATOR_TESTING.md` and `AGENTS.md` in sync with the working rules
   (boot hooks, no synthetic keyboard input, Azahar functional-only tests).
 - Current build: `dist/SOTN3DS.3dsx` (md5
-  `e124ba9cc962ebc9c1ec6722f3f8e47b`, 14,899,400 bytes); matching
+  `2176cb3e51482a9e8bd349bb05a68c48`, 14,899,616 bytes); matching
   `dist/SOTN3DS.elf` and `dist/SOTN3DS.smdh`; SD copy under
   `dist/sd/3ds/SOTN3DS/`. Canonical `dist/` layout: current build at root,
   previous release archives under `dist/archive/`, temporary diagnostics only
@@ -139,9 +140,11 @@ SD layout:
   transfer corruption). RBO6 loads in Azahar (`MODULE open=rbo6`, Dracula
   rendered) but the 3D chamber background is stubbed; long-play hardware
   test of Shaft → Dracula → ending is still pending. Credits glyph fix and
-  restored v1.5 crash guards are compiled into `e124ba9c`, hardware test
-  pending. Native char-menu portrait re-upload fix (`0023`) hardware-confirmed
-  on Richter, Saturn Maria and PSP Maria across repeated pause opens.
+  restored v1.5 crash guards are compiled into `2176cb3e`, hardware test
+  pending. Foreground-layer persistence fix (`0024`) is also in this build
+  (Azahar-validated, hardware test pending). Native char-menu portrait
+  re-upload fix (`0023`) hardware-confirmed on Richter, Saturn Maria and PSP
+  Maria across repeated pause opens.
 
 
 ## Working rules summary (2026-12-26)

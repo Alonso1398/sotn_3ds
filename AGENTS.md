@@ -22,6 +22,11 @@ Project-specific working agreement for `Alonso1398/sotn_3ds`.
   `BlackLabelHQ/SymphonyRecomp`; reference behaviour only.
 - Keep `sotn_str` as the compiler launcher for `sotn3ds-game` (missing
   terminator breaks text and performance).
+- Foreground tile layers must keep their tile edits across room loads within a
+  stage (PS1 mutable-overlay semantics): use the stage-scoped cache in
+  `port/3ds/source/fg_layer_ram.c` and reset it only from `Engine_Init`
+  (`Sotn3dsFgReset()`, patch `0024`). Do not revert to a per-room copy;
+  breakable-floor return transitions depend on it.
 - Renderer/engine work: do not change decode timing; never raise
   `MAX_SPRT_COUNT` (`0x200`); no stage-transition guard; never reintroduce GPU
   offscreen render targets.

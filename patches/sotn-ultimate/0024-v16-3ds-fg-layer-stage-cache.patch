@@ -1,0 +1,18 @@
+From: Alonso1398 <luis_al_1398@hotmail.com>
+Subject: [PATCH] v1.6: reset 3DS foreground layer cache on stage init
+
+--- a/src/dra/5087C.c
++++ b/src/dra/5087C.c
+@@ -1743,6 +1743,12 @@
+         if (g_IsUsingCd) {
+             return;
+         }
++#if defined(SOTN3DS)
++        {
++            extern void Sotn3dsFgReset(void);
++            Sotn3dsFgReset();
++        }
++#endif
+         D_8006BB00 = 0;
+         D_801375C8 = 0;
+         g_PauseAllowed = true;

@@ -617,6 +617,19 @@ done
   upstream/rewritten (`0010`/`0021`/`0052` diagnostics, `0032` replaced by the
   native dub-text mirror, `0045`/`0059` upstream fixes).
 
+- **Broken secret-floor return transitions (`0024`)** — the PS1 keeps the
+  stage overlay's tile layers in mutable RAM, so a broken floor/ceiling stays
+  open across room loads. The 3DS port was copying the room layer into one RAM
+  buffer on every room load (`Sotn3dsFgWritable`), losing all tile edits; when
+  returning from the room below a broken floor (Underground Caverns/Frozen
+  Shade, Alchemy Lab), the load-time collision/transition checks saw the floor
+  solid again before the secret-flag entity restored it, pushed the player down
+  and bounced them back to the lower room. Replaced the single-buffer copy
+  with a stage-scoped cache of mutable layer copies, cleared by
+  `Sotn3dsFgReset()` in `Engine_Init` (`0024`). Azahar trace confirms the hole
+  is open in `pre-init` and the player stays in the upper room with upward
+  motion; hardware test pending.
+
 **Hardware-confirmed working**
 - v1.5 saves load correctly for all tested characters.
 - New v1.6 areas/bosses reachable/tested: Scylla (BO3), Hippogryph (BO5),
@@ -655,10 +668,11 @@ done
   slightly light and Hell Garden parallax quirks remain accepted/known.
 
 Latest develop build: `dist/SOTN3DS.3dsx` (md5
-`e124ba9cc962ebc9c1ec6722f3f8e47b`, 14,899,400 bytes), matching ELF at
+`2176cb3e51482a9e8bd349bb05a68c48`, 14,899,616 bytes), matching ELF at
 `dist/SOTN3DS.elf` — adds native RBO6 Dracula, the credits glyph fix, the
-restored v1.5 crash guards, the Werewolf death-flame crash fix and the native
-char-menu portrait re-upload fix. `dist/sd/3ds/SOTN3DS/` holds the SD staging
+restored v1.5 crash guards, the Werewolf death-flame crash fix, the native
+char-menu portrait re-upload fix and the stage-scoped foreground-layer
+persistence fix. `dist/sd/3ds/SOTN3DS/` holds the SD staging
 copy; `dist/archive/SOTN3DS-v0.0.1-beta.zip` preserves the v1.5 release. Suggestion: keep `main` as the stable
 v1.5/0.0.1 release line and promote this branch to `develop`; merge to
 `main`/tag `0.0.2-beta` only after the remaining hardware checks.
