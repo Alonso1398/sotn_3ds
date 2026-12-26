@@ -131,5 +131,6 @@ SD layout:
   transfer corruption). RBO6 loads in Azahar (`MODULE open=rbo6`, Dracula
   rendered) but the 3D chamber background is stubbed; long-play hardware
   test of Shaft → Dracula → ending is still pending. Credits glyph fix and
-  restored v1.5 crash guards are compiled into `dd764b32`, hardware test
-  pending.
+  restored v1.5 crash guards are compiled into `e124ba9c`, hardware test
+  pending. Native char-menu portrait re-upload fix (`0023`) hardware-confirmed
+  on Richter, Saturn Maria and PSP Maria across repeated pause opens.

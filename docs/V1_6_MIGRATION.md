@@ -594,7 +594,8 @@ done
   `PorUpload()` and drew stage graphics as the portrait. `ModCharMenuInit()`
   now calls `CmPortraitReset()` under `SOTN3DS`, re-uploading the portrait on
   every menu open (also fixes returning to the title / changing characters).
-  Hardware test pending.
+  Hardware-confirmed on Richter, Saturn Maria and PSP Maria: portrait
+  re-uploads cleanly on repeated opens.
 - **Werewolf death flames crash (`0022`, crash_dump_00000004)** — killing
   Werewolves in RARE (Inverted Colosseum) spawned `EntityWerewolfDeathFlames`,
   whose `gte_stszotz(otz)` under `VERSION == VER_US` passed the `long` value
