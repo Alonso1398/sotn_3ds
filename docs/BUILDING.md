@@ -402,11 +402,13 @@ before starting the game. Each line is one `key=value`:
 stage=0x41      # stage id to start in (default: the normal title path)
 player=0        # 0 Alucard, 1 Richter, 2 Maria
 demo=-1
+spawn=top-big   # optional dev spawn point (src/pc/spawn_point.c)
 ```
 
-Absent or empty file = the normal boot. It exists so the emulator (whose
-synthetic input cannot drive SEL's file select) can be dropped straight into a
-room, and it is inert in normal play.
+Absent or empty file = the normal boot. It exists so the emulator can be
+dropped straight into a room without synthetic input, and it is inert in
+normal play. See `docs/EMULATOR_TESTING.md` for the complete Azahar workflow and
+the no-keyboard-injection policy.
 
 ### include/lba_us.h must match the disc image
 

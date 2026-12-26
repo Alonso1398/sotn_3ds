@@ -114,7 +114,11 @@ SD layout:
 - The **v1.6 migration is complete** and has been promoted to the
   `develop` branch. Continue integration/polish work on `develop`; merge
   into `main` and tag `0.0.2-beta` only after the remaining hardware
-  checklist in `docs/V1_6_MIGRATION.md` is complete.
+  checklist in `docs/V1_6_MIGRATION.md` is complete. Do not backport v1.6
+  changes to `main` unless explicitly requested.
+- Current focus includes 3DS-specific bugs/features on top of v1.6; keep
+  `docs/EMULATOR_TESTING.md` and `AGENTS.md` in sync with the working rules
+  (boot hooks, no synthetic keyboard input, Azahar functional-only tests).
 - Latest test build: `dist/v16-test/SOTN3DS.3dsx` (md5
   `e124ba9cc962ebc9c1ec6722f3f8e47b`, 14,899,400 bytes); matching ELF
   `dist/v16-test/SOTN3DS.elf`; SD copy under `dist/sd/3ds/SOTN3DS/`.
@@ -134,3 +138,20 @@ SD layout:
   restored v1.5 crash guards are compiled into `e124ba9c`, hardware test
   pending. Native char-menu portrait re-upload fix (`0023`) hardware-confirmed
   on Richter, Saturn Maria and PSP Maria across repeated pause opens.
+
+
+## Working rules summary (2026-12-26)
+
+- Build v1.6 from the prepared tree `/tmp/sotn-clean-v16` with
+  `/home/luis/Workspace/3ds/sotn-clean-build`; sync `port/3ds` before builds;
+  put test outputs under `dist/`.
+- Patch upstream source/config through numbered patches under
+  `patches/sotn-ultimate/` (pristine v1.6) or `patches/psyz/` (PsyZ pin);
+  port-only code lives in `port/3ds/`.
+- Azahar tests use `boot.txt` (`stage=`, `player=`, `demo=`, `spawn=`) and
+  `trace.log`; never use Python/Xlib/xdotool keyboard/button injection; close
+  with `pkill -9 -x azahar`, clean test files, keep emulated and hardware SDs
+  separate. Hardware confirmation is required before documenting a fix as
+  hardware-confirmed; decode crash dumps with `tools/parse_crash_dump.sh`
+  against the matching ELF.
+- See `AGENTS.md` and `docs/EMULATOR_TESTING.md` for the detailed rules.

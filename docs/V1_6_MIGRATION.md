@@ -9,7 +9,9 @@ prologue, stereoscopic 3D, and HOME/sleep behavior. Release promotion to
 known limitations documented below.
 
 This document records the compatibility findings from the initial spike and
-the ordered checklist for a future `0.0.2-beta` (or later) migration.
+the ordered checklist for a future `0.0.2-beta` (or later) migration. Current
+development conventions and Azahar testing rules are in `AGENTS.md` and
+`docs/EMULATOR_TESTING.md`.
 
 ## Upstream facts
 

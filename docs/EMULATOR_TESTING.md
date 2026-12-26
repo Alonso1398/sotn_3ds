@@ -1,107 +1,146 @@
 # Testing with an emulator (Azahar)
 
-Installed and working as of 2026-12:
+Azahar is used for **functional and correctness checks only**. It is never
+representative for framerate or frame-time work: the CPU runs through a JIT,
+the GPU through host shaders, and `APT_SetAppCpuTimeLimit`,
+`osSetSpeedupEnable`, `gspWaitForVBlank` and `C3D_FRAME_NONBLOCK` behave
+differently from hardware. Performance and hardware-only faults must be tested
+on a New 3DS / New 2DS XL.
+
+## Current setup
+
+Azahar (Flatpak) uses the emulated SD card at:
+
+```text
+$HOME/.var/app/org.azahar_emu.Azahar/data/azahar-emu/sdmc/
+  3ds/SOTN3DS/
+    SOTN3DS.3dsx        <- build under test (e.g. dist/v16-test/SOTN3DS.3dsx)
+    game.bin            <- the user's v1.6 Track 1 image
+    game.cue            <- optional fallback only
+    bu00/ bu10/         <- saves (do not use real saves unless backed up)
+    trace.log           <- Sotn3dsTrace output
+    boot.txt            <- optional dev boot hook (see below)
+  3ds/dspfirm.cdc       <- required for NDSP audio
+```
+
+Keep the emulated SD separate from the hardware SD. For the current v1.6
+build, `dist/v16-test/SOTN3DS.3dsx` is the normal test build and
+`dist/v16-savetrace/SOTN3DS.3dsx` is a separate diagnostic trace build; do not
+mix them with hardware saves.
+
+## Launching and stopping
 
 ```sh
-flatpak install -y flathub org.azahar_emu.Azahar
+SM="$HOME/.var/app/org.azahar_emu.Azahar/data/azahar-emu/sdmc/3ds/SOTN3DS"
+
+flatpak run --socket=x11 --env=DISPLAY=:0 --env=QT_QPA_PLATFORM=xcb \
+    org.azahar_emu.Azahar --windowed "$SM/SOTN3DS.3dsx" \
+    >/tmp/azahar.log 2>&1 &
 ```
 
-## What it gives us
-
-- **Runs this port.** Our own `trace.log` appears in the emulated SD, so the
-  harness works end to end:
-  `~/.var/app/org.azahar_emu.Azahar/data/azahar-emu/sdmc/3ds/SOTN3DS/trace.log`
-  (boot -> `data sdmc:/3ds/SOTN3DS/game.bin` -> `MODULE open=sel`).
-- **No SD copying and no phone photos** for logic/crash checks: boot a build,
-  read the trace, see whether a stage module opened, whether a transition
-  happened, whether it crashed.
-- TAS movie record/playback (`-r` / `-p`) exists in the CLI, and
-  `-d/--dump-video` is documented, though the flatpak build did not produce a
-  file here (likely needs a graceful exit / a build with the dumper enabled).
-
-## Setup (already done)
-
-```
-~/.var/app/org.azahar_emu.Azahar/data/azahar-emu/sdmc/
-    3ds/SOTN3DS/game.bin      <- the user's US Track 1 image (514 MB)
-    sotn.3dsx              <- the build under test
-```
-
-Run it with:
+Stop it cleanly with:
 
 ```sh
-flatpak run org.azahar_emu.Azahar --windowed \
-    ~/.var/app/org.azahar_emu.Azahar/data/azahar-emu/sdmc/sotn.3dsx
+pkill -9 -x azahar
 ```
 
-## What it is NOT for
+Avoid broad `pkill -f azahar` patterns (they can match/abort the invoking
+shell). After the test, remove `boot.txt`, `perf.txt`, `primskip.txt`,
+`noaudio`, `autopad.txt` and any temporary files from the emulated SD, and
+restore it to the normal state.
 
-**Performance.** The CPU runs through a JIT, the GPU through host shaders, and
-`APT_SetAppCpuTimeLimit`, `osSetSpeedupEnable`, `gspWaitForVBlank` and
-`C3D_FRAME_NONBLOCK` do not behave like the PICA200. The water room can read
-200 fps there and 20 fps on hardware. Framerate and frame-time work stays on
-hardware; the emulator is for *correctness*.
+## Boot hooks (`boot.txt`)
 
-## Limitations found
+Normal boot goes through SEL/title. `boot.txt` in the emulated
+`/3ds/SOTN3DS/` skips the menus and starts directly in a stage. It is read by
+`port/3ds/source/game_main.c`; absent or empty = normal boot. Supported keys:
 
-- Without input we stop at the character select (`MODULE open=sel`). Reaching
-  gameplay in the emulator needs either an autostart hook in the port (a file
-  that makes it skip the menus) or TAS movie playback.
-- No `xdotool`/`xte` on this machine, so synthetic key input is not available
-  yet; the TAS movie format could be recorded once with a GUI session.
+| Key | Meaning |
+|---|---|
+| `stage=0xNN` | Direct stage boot (e.g. `0x28` RCEN, `0x41` NO3, `0x38` RBO6) |
+| `player=0\|1\|2` | Alucard, Richter, Maria |
+| `demo=0xNN` | Demo/attract boot |
+| `spawn=<name>` | Dev spawn point from `src/pc/spawn_point.c` (e.g. `top-big`, `rtop-big`, `nz1-big`, `rnz1-big`) |
 
-## Spawning directly in a stage/room (boot.txt `spawn=`)
+Example (`RCEN` Shaft arena test):
 
-`boot.txt` supports a spawn-point name in addition to `stage=` / `player=` /
-`demo=`. `src/pc/spawn_point.c` (patch `0061`) has dev spawn points for the big
-rooms used in performance investigations:
-
-| name | stage | room |
-|---|---|---|
-| `top-big` / `rtop-big` | TOP / RTOP (Castle Keep, 0x0B / 0x2B) | room 2 (8x8 tiles) |
-| `nz1-big` / `rnz1-big` | NZ1 / RNZ1 (Clock Tower, 0x0D / 0x2D) | room 10 (6x5 tiles) |
-
-Example `sdmc:/3ds/SOTN3DS/boot.txt` for the inverted Clock Tower big room:
-
-```
-stage=0x2D
-player=0
-spawn=rnz1-big
+```text
+stage=0x28
+player=2
+spawn=rcen-shaft
 ```
 
-With `sdmc:/3ds/SOTN3DS/perf.txt` present the game writes the `PERF*` lines to
-`sdmc:/3ds/SOTN3DS/trace.log` (remove `perf.txt` to disable all tracing).
+`spawn=` points are only for diagnostic/perf work; `D_8003C730` is cleared
+after placement (patch `0087`) so later transitions work normally. Remove
+`boot.txt` after use.
 
-## RNO0 crash repro/verify (2026-12-18)
+## No synthetic keyboard/button input
 
-The Black Marble Gallery crash (`crash_dump_00000003.dmp`) is a CPU-side
-null `TileDefinition->collision` in `ModCastleAccess`, so Azahar reproduces it.
-Boot with:
+**Do not drive Azahar gameplay with Python/Xlib, `xdotool`, `xte` or other
+synthetic keyboard/button injection.** Use one of:
 
+- `boot.txt` hooks to reach a stage/room directly,
+- a temporary injected pad hook / test file in a local test build (removed
+  before committing or releasing), or
+- let the user play the Azahar or hardware session.
+
+Python Xlib is acceptable only for **window discovery for screenshots**, not
+for sending input. Example (screenshot only):
+
+```python
+from Xlib import display
+import subprocess
+
+d = display.Display(':0')
+for w in d.screen().root.query_tree().children:
+    try:
+        name = w.get_wm_name()
+    except Exception:
+        continue
+    if name and 'Castlevania' in str(name):
+        subprocess.run(['import', '-display', ':0',
+                        '-window', hex(w.id), '/tmp/azahar_shot.png'])
 ```
-stage=0x20
-player=1
-spawn=reverse-marble-soul
+
+## Trace and diagnostic files
+
+- `trace.log`: written by `Sotn3dsTrace` (boot messages, module opens, stage
+  state, etc.). It is truncated once per boot.
+- `perf.txt`: enables extra `PERF*` timing output. Normal builds must not run
+  per-present/per-push timing or calibration loops without this file.
+- `primskip.txt`: primitive-skip diagnostics controlled by the renderer.
+- `noaudio`: disables audio for isolating audio-thread effects.
+
+All of these are test aids, not release files. Remove them from the SD after
+testing; never leave `autopad`/injected-pad code in a committed build.
+
+## Save-testing safety
+
+Saves live in `bu00/` and `bu10/` (PS1 memory-card files, 8 KB each). Back them
+up before running destructive tests; prefer dummy files or a backed-up copy in
+the emulated SD. The one-off hardware report of empty save directories after
+booting a build was not reproduced: no save/file-backend code changed, Azahar
+dummy-file boots preserved files, and a fresh save persisted across boot.
+Treat such a report as a possible SD/transfer issue until reproducible with a
+trace build.
+
+## Hardware crash dumps
+
+`dumps/crash_dump_*.dmp` files come from hardware (Luma3DS). Decode them with
+the exact matching ELF for the build that produced them:
+
+```sh
+tools/parse_crash_dump.sh dumps/crash_dump_00000004.dmp
 ```
 
-`dist/SOTN3DSGPU-v15-RNO0Fix.3dsx` (md5 `31325da5eb14`) ran 15 s in Azahar at
-60 emulated fps with continuous `PERF*` lines and no crash; the old
-`a6b355b38cf8`/`503a04c35d9e` builds hit the crash.
+The parser prints PC/LR/FAR/registers/code/stack; use
+`arm-none-eabi-addr2line -e <matching ELF> -f -C <pc>` and disassembly to map
+it to source. Never diagnose a hardware fault only from Azahar.
 
+## Historical notes
 
-## Spawn hook caveat (fixed by patch 0087)
-
-Boot spawn points set `D_8003C730` so `func_800F14CC` selects the requested
-room. Before patch `0087`, that flag was never cleared after placing the
-player, so later stage transitions stayed in the current stage and the player
-was re-placed at the special spawn position. The hook now clears it after
-placement.
-
-
-## Bundle layout note (2026-12-23)
-
-The 0.0.1 beta uses the name-matched Homebrew Launcher folder
-`/3ds/SOTN3DS/` with `SOTN3DS.3dsx` inside; `game.bin` and saves
-(`bu00`/`bu10`) live in the same folder. The runtime uses `game.bin` directly
-as a single-track disc; `game.cue` is optional and only a fallback, so a stale
-cue naming the original `.bin` no longer disables CD/XA audio.
+- The RNO0/RCEN freeze fix and the old zero-copy direct Azure tests are
+  documented in `docs/RNO0_RCEN_FREEZE_RESEARCH.md` and the old sections of
+  `docs/CURRENT_STATE.md`.
+- Boot spawn points remain useful for bringing up large rooms (`top-big`,
+  `rtop-big`, `nz1-big`, `rnz1-big`).
