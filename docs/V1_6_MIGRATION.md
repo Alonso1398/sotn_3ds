@@ -592,11 +592,15 @@ done
   sets `Game_Ending` directly (verified in Azahar: `func_us_8019F5F0` step 5
   -> ending sim files 14-17 -> SEL cutscene). With **Ultimate balance**,
   `player->posX -= 0x200` enters the RCEN warp room, which auto-warps to
-  **RBO6 = the Dracula final boss fight**. RBO6 is not statically linked on
-  3DS, so v1.6 retries `Play_LoadStagePrg` forever (black screen). Fix is to
-  link RBO6 natively (it is almost all C; two large GTE/3D background
-  routines remain ASM; rooms table and two cutscene scripts need extraction
-  from the disc).
+  **RBO6 = the Dracula final boss fight**. RBO6 was not statically linked on
+  3DS, so v1.6 retried `Play_LoadStagePrg` forever (black screen).
+  **Fixed in `0020-v16-link-rbo6-boss.patch` + psyz `0031`**: RBO6 C sources
+  and `boss_rbo6.c` wrapper are linked, the rooms table and two cutscene
+  scripts/events are extracted from `RBO6.BIN` at build time, and the module
+  is registered. The two handwritten GTE background routines
+  (`EntityBackgroundVortex`, `func_us_801B1738`) are stubbed on 3DS, so the
+  fight is reachable but Dracula's 3D chamber background is currently missing
+  (black); all combat/cutscene/ending C logic is native.
 - **PSP Maria <-> Saturn Maria voice/SFX carryover** remains open.
 - **Unlinked decompilation gaps**: RNO4 (4 ASM files / 22 unmatched
   functions) and boss overlays BO0/BO2/BO4/BO6/BO7, RBO1/RBO2/RBO5/RBO6/RBO8.

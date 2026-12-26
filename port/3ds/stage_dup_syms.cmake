@@ -9,6 +9,10 @@ set(STAGE_DUP_SYMS
     g_IsCutsceneDone
     gfxBanks
     g_CutsceneFlags
+    gfx_portrait_dracula
+    func_us_8019D260_from_rcen
+    EntityBackgroundVortex
+    unused
     EntityPersistentItemDrop
     cutscene_data
     cluts

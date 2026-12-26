@@ -488,6 +488,47 @@ set(GAME_SOURCE_FILES_BOSS_RBO5
     ${REPO}/src/boss/rbo5/bss.c
 )
 
+set(GAME_SOURCE_FILES_BOSS_RBO6
+    ${REPO}/src/pc/bosses/boss_rbo6.c
+    ${REPO}/src/boss/rbo6/header.c
+    ${REPO}/src/boss/rbo6/sprite_banks.c
+    ${REPO}/src/boss/rbo6/palette_def.c
+    ${REPO}/src/boss/rbo6/layers.c
+    ${REPO}/src/boss/rbo6/graphics_banks.c
+    ${REPO}/src/boss/rbo6/gen/e_laydef.c
+    ${REPO}/src/boss/rbo6/e_init.c
+    ${REPO}/src/boss/rbo6/e_red_door_tiles.c
+    ${REPO}/src/boss/rbo6/e_lock_camera.c
+    ${REPO}/src/boss/rbo6/e_breakable.c
+    ${REPO}/src/boss/rbo6/d_prize_drops.c
+    ${REPO}/src/boss/rbo6/unk_1D7C4.c
+    ${REPO}/src/boss/rbo6/e_dracula.c
+    ${REPO}/src/boss/rbo6/e_cutscene_dialogue.c
+    ${REPO}/src/boss/rbo6/e_cutscene_faders.c
+    ${REPO}/src/boss/rbo6/e_conclude_fight.c
+    ${REPO}/src/boss/rbo6/st_update.c
+    ${REPO}/src/boss/rbo6/collision.c
+    ${REPO}/src/boss/rbo6/create_entity.c
+    ${REPO}/src/boss/rbo6/e_red_door.c
+    ${REPO}/src/boss/rbo6/st_common.c
+    ${REPO}/src/boss/rbo6/e_collect.c
+    ${REPO}/src/boss/rbo6/e_misc.c
+    ${REPO}/src/boss/rbo6/e_stage_name.c
+    ${REPO}/src/boss/rbo6/e_particles.c
+    ${REPO}/src/boss/rbo6/e_room_fg.c
+    ${REPO}/src/boss/rbo6/e_room_bg.c
+    ${REPO}/src/boss/rbo6/popup.c
+    ${REPO}/src/boss/rbo6/prim_helpers.c
+    ${REPO}/src/boss/rbo6/unk_30D68.c
+    ${REPO}/src/boss/rbo6/unk_31738.c
+    ${REPO}/src/boss/rbo6/bss.c
+    ${REPO}/src/boss/rbo6/gen/rooms.c
+    ${REPO}/src/boss/rbo6/gen/e_layout.c
+    ${REPO}/src/boss/rbo6/stage_data.c
+    ${REPO}/src/boss/rbo6/tilemaps.c
+    ${REPO}/src/boss/rbo6/gen/us/sprites.c
+)
+
 set(GAME_SOURCE_FILES_BOSS_RBO7
     ${REPO}/src/pc/bosses/boss_rbo7.c
     ${REPO}/src/boss/rbo7/header.c

@@ -137,6 +137,7 @@ set(SOTN3DS_LINKED_BOSSES
     RBO0
     RBO3
     RBO4
+    RBO6
     RBO7
 )
 

@@ -1,0 +1,234 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index f783c2b..fe8d2d2 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -2061,6 +2061,47 @@ set(SOURCE_FILES_STAGE_RWRP
+     src/st/rwrp/bss.c
+ )
+ 
++SET(SOURCE_FILES_BOSS_RBO6
++    src/pc/bosses/boss_rbo6.c
++    src/boss/rbo6/header.c
++    src/boss/rbo6/sprite_banks.c
++    src/boss/rbo6/palette_def.c
++    src/boss/rbo6/layers.c
++    src/boss/rbo6/graphics_banks.c
++    src/boss/rbo6/gen/e_laydef.c
++    src/boss/rbo6/e_init.c
++    src/boss/rbo6/e_red_door_tiles.c
++    src/boss/rbo6/e_lock_camera.c
++    src/boss/rbo6/e_breakable.c
++    src/boss/rbo6/d_prize_drops.c
++    src/boss/rbo6/unk_1D7C4.c
++    src/boss/rbo6/e_dracula.c
++    src/boss/rbo6/e_cutscene_dialogue.c
++    src/boss/rbo6/e_cutscene_faders.c
++    src/boss/rbo6/e_conclude_fight.c
++    src/boss/rbo6/st_update.c
++    src/boss/rbo6/collision.c
++    src/boss/rbo6/create_entity.c
++    src/boss/rbo6/e_red_door.c
++    src/boss/rbo6/st_common.c
++    src/boss/rbo6/e_collect.c
++    src/boss/rbo6/e_misc.c
++    src/boss/rbo6/e_stage_name.c
++    src/boss/rbo6/e_particles.c
++    src/boss/rbo6/e_room_fg.c
++    src/boss/rbo6/e_room_bg.c
++    src/boss/rbo6/popup.c
++    src/boss/rbo6/prim_helpers.c
++    src/boss/rbo6/unk_30D68.c
++    src/boss/rbo6/unk_31738.c
++    src/boss/rbo6/bss.c
++    src/boss/rbo6/gen/rooms.c
++    src/boss/rbo6/gen/e_layout.c
++    src/boss/rbo6/stage_data.c
++    src/boss/rbo6/tilemaps.c
++    src/boss/rbo6/gen/us/sprites.c
++)
++
+ SET(SOURCE_FILES_BOSS_RBO7
+     src/pc/bosses/boss_rbo7.c
+     src/boss/rbo7/header.c
+@@ -2498,6 +2539,7 @@ add_overlay(rtop ${SOURCE_FILES_STAGE_RTOP})
+ add_overlay(rnz0 ${SOURCE_FILES_STAGE_RNZ0})
+ add_overlay(rnz1 ${SOURCE_FILES_STAGE_RNZ1})
+ add_overlay(rwrp ${SOURCE_FILES_STAGE_RWRP})
++add_overlay(rbo6 ${SOURCE_FILES_BOSS_RBO6})
+ add_overlay(rbo7 ${SOURCE_FILES_BOSS_RBO7})
+ add_overlay(rbo5 ${SOURCE_FILES_BOSS_RBO5})
+ add_overlay(rbo4 ${SOURCE_FILES_BOSS_RBO4})
+diff --git a/config/assets.us.yaml b/config/assets.us.yaml
+index 69ad238..a46c95c 100644
+--- a/config/assets.us.yaml
++++ b/config/assets.us.yaml
+@@ -2338,6 +2338,13 @@ files:
+           - [0x134, gfx_banks, us/graphics_banks]
+           - [0x258, layout, entity_layouts]
+           - [0x400, skip]
++          - [0x1460, rooms, rooms]
++          - [0x1484, skip]
++          - [0x1720, cutscene, cutscene_1]
++          - [0x19E7, cutscene, cutscene_3]
++          - [0x1D13, cutscene_events, cutscene_1_events]
++          - [0x1D27, cutscene_events, cutscene_3_events]
++          - [0x1D32, skip]
+           - [0x45B0, cmpgfx, D_801845B0, 128, 128, 4]
+           - [0x552C, cmpgfx, D_8018552C, 128, 128, 4]
+           - [0x6364, cmpgfx, D_80186364, 128, 128, 4]
+diff --git a/config/splat.us.borbo6.yaml b/config/splat.us.borbo6.yaml
+index 3f6ad67..bd24c78 100644
+--- a/config/splat.us.borbo6.yaml
++++ b/config/splat.us.borbo6.yaml
+@@ -65,7 +65,8 @@ segments:
+       - [0x1354, data]
+       - [0x1354, .data, e_particles]
+       - [0x13D4, .data, e_room_fg]
+-      - [0x1460, data]
++      - [0x1460, .data, gen/rooms]
++      - [0x1484, data]
+       - [0x1664, .data, gen/e_layout]
+       - [0x171C, data]
+       - [0x45B0, .data, stage_data]
+diff --git a/src/boss/rbo6/bss.c b/src/boss/rbo6/bss.c
+new file mode 100644
+index 0000000..01cb146
+--- /dev/null
++++ b/src/boss/rbo6/bss.c
+@@ -0,0 +1,18 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include "rbo6.h"
++#include <cutscene.h>
++
++// Cutscene/dialogue state shared with e_cutscene_dialogue.c. On PS1 these
++// live in the overlay BSS; the 3DS static link renames them per module.
++Dialogue g_Dialogue;
++s32 g_SkipCutscene;
++u32 g_CutsceneFlags;
++s32 g_IsCutsceneDone;
++
++// Tiny data table used by func_us_801B2864; the rest of the raw data block is
++// only used by the two stubbed GTE background routines.
++s32 D_us_80181488 = 0;
++u8 D_us_80181648[] = {
++    2, 1, 2, 2, 2, 3, 2, 4, 2, 5, 2, 6, 2, 7,
++    2, 8, 2, 9, 2, 10, 2, 11, 2, 12, 2, 13, 0xFF, 0,
++};
+diff --git a/src/boss/rbo6/e_cutscene_dialogue.c b/src/boss/rbo6/e_cutscene_dialogue.c
+index 0b53f52..19efb46 100644
+--- a/src/boss/rbo6/e_cutscene_dialogue.c
++++ b/src/boss/rbo6/e_cutscene_dialogue.c
+@@ -3,6 +3,9 @@
+ #include "mod_psp_script.h" // the PSP dub toggle's script copies
+ #include <cutscene.h>
+ 
++// Declared before cutscene_actor_name.h instantiates its extern reference.
++static const char* actor_names[] = {_S("Alucard"), _S("Dracula")};
++
+ extern Dialogue g_Dialogue;
+ 
+ #define CUTSCENE_UNK1_NEXT_X 0
+@@ -46,8 +49,6 @@ static s16 D_us_8018087C[] = {
+     0x001D, 0x000A, 0x0035, 0x0010, 0x001B, 0x003D, 0x0017, 0x002E, 0x000B,
+     0x0049, 0x0042, 0x003D, 0x002A, 0x0001, 0x000C, 0x001B, 0x0034, 0x0041,
+     0x0035, 0x0008, 0x000E, 0x004D, 0x0011, 0x0034, 0x0041, 0x0029, 0x0048};
+-static const char* actor_names[] = {_S("Alucard"), _S("Dracula")};
+-
+ // Externs
+ extern u8* cutscene_1;
+ extern u8* cutscene_2;
+diff --git a/src/boss/rbo6/unk_30D68.c b/src/boss/rbo6/unk_30D68.c
+index c77ea83..844730b 100644
+--- a/src/boss/rbo6/unk_30D68.c
++++ b/src/boss/rbo6/unk_30D68.c
+@@ -1,4 +1,11 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ #include "rbo6.h"
+ 
++#if defined(SOTN3DS)
++// Dracula's 3D background vortex effect is a handwritten GTE routine; the
++// fight logic and cutscenes are all C, so stub the visual for the static 3DS
++// build until the ASM is decompiled.
++void EntityBackgroundVortex(Entity* self) { (void)self; }
++#else
+ INCLUDE_ASM("boss/rbo6/nonmatchings/unk_30D68", EntityBackgroundVortex);
++#endif
+diff --git a/src/boss/rbo6/unk_31738.c b/src/boss/rbo6/unk_31738.c
+index 2ea1416..59f19ff 100644
+--- a/src/boss/rbo6/unk_31738.c
++++ b/src/boss/rbo6/unk_31738.c
+@@ -1,7 +1,13 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ #include "rbo6.h"
+ 
++#if defined(SOTN3DS)
++// Dracula's GTE-rendered chamber background; stub the visual on the static
++// 3DS build (the boss and ending logic are C).
++void func_us_801B1738(Entity* self) { (void)self; }
++#else
+ INCLUDE_ASM("boss/rbo6/nonmatchings/unk_31738", func_us_801B1738);
++#endif
+ 
+ void func_us_801B2864(Entity* self) {
+     extern u16 g_EInitInteractable;
+diff --git a/src/pc/bosses/boss_rbo6.c b/src/pc/bosses/boss_rbo6.c
+new file mode 100644
+index 0000000..afc7c2a
+--- /dev/null
++++ b/src/pc/bosses/boss_rbo6.c
+@@ -0,0 +1,55 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include <psyz/module.h>
++#include <game.h>
++#include <cutscene.h>
++#include <string.h>
++#include "../pc.h"
++#include "../stages/overlay.h"
++#include "../boss/rbo6/rbo6.h"
++
++extern Overlay g_BossOverlay;
++extern PfnEntityUpdate EntityUpdates[];
++extern LayoutEntity* entityLayoutHorizontal[];
++extern LayoutEntity* entityLayoutVertical[];
++extern PfnEntityUpdate* PfnEntityUpdates;
++extern LayoutEntity** g_pStObjLayoutHorizontal;
++extern LayoutEntity** g_pStObjLayoutVertical;
++extern u8 gfx_portrait_alucard[];
++extern u8 gfx_portrait_dracula[];
++
++u8 cutscene_1[] = {
++#include "gen/cutscene_1.h"
++};
++u8 cutscene_3[] = {
++#include "gen/cutscene_3.h"
++};
++u8 cutscene_1_events[] = {
++#include "gen/cutscene_1_events.h"
++};
++u8 cutscene_3_events[] = {
++#include "gen/cutscene_3_events.h"
++};
++
++static void InitCutscenePc(void) {
++    static const CutsceneSymbolRange symbols[] = {
++        {cutscene_1, 0x80181720, 0x2C7},
++        {cutscene_3, 0x801819E7, 0x32C},
++        {cutscene_1_events, 0x80181D13, 0x14},
++        {cutscene_3_events, 0x80181D27, 0x0B},
++        {gfx_portrait_alucard, 0x8019113C, 0xD80},
++        {gfx_portrait_dracula, 0x80191EBC, 0xD80},
++    };
++    CutscenePcAlloc(symbols, LEN(symbols));
++}
++
++void Psyz_ModuleStart(void* param) {
++    Overlay* o = param;
++
++    memcpy(o, &g_BossOverlay, sizeof(Overlay));
++    PfnEntityUpdates = EntityUpdates;
++    g_pStObjLayoutHorizontal = entityLayoutHorizontal;
++    g_pStObjLayoutVertical = entityLayoutVertical;
++    InitCutscenePc();
++}
++
++void Psyz_ModuleStop(void) {}
