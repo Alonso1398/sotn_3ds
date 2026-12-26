@@ -165,6 +165,11 @@ add_executable(sotn3ds-game
     # The Richter/Maria pause menu's drawing (see charmenu_native.c): compiled
     # in because the mod ships it as a PS1 overlay only to save PS1 RAM.
     "${UPSTREAM_DIR}/mods/sotn-ultimate/src/pause_menu/charmenu.c"
+    # Alucard's Extra settings / Voices / Minimap / Music rows and popups
+    # (sysopt.c): on PS1 this is the code appended to ARC_F2.BIN after
+    # Alucard's sprites; 3DS compiles it natively instead of using the
+    # retail Passthrough stubs in src/pc/stubs.c.
+    "${UPSTREAM_DIR}/mods/sotn-ultimate/src/pause_menu/sysopt.c"
     # Saturn third-hand ("Holder") use/food code: on PS1 it rides in
     # ARC_F2.BIN and is reached through MOD_HOLDER_TBL; 3DS links it directly
     # (patch 0086 avoids dereferencing the PS1 RAM table address).
@@ -276,6 +281,7 @@ endif()
 # headers through dra.h, so it is in the same boat.
 set_property(SOURCE
     "${UPSTREAM_DIR}/mods/sotn-ultimate/src/pause_menu/charmenu.c"
+    "${UPSTREAM_DIR}/mods/sotn-ultimate/src/pause_menu/sysopt.c"
     "source/lba_char_sd.c"
     APPEND PROPERTY COMPILE_OPTIONS -fno-lto)
 

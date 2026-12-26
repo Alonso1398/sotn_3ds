@@ -1,0 +1,106 @@
+diff --git a/mods/sotn-ultimate/include/mod/alucard_menu.h b/mods/sotn-ultimate/include/mod/alucard_menu.h
+index 4628c15..595d325 100644
+--- a/mods/sotn-ultimate/include/mod/alucard_menu.h
++++ b/mods/sotn-ultimate/include/mod/alucard_menu.h
+@@ -28,9 +28,10 @@
+ #define MOD_SYSOPT_MAGIC_STR "0x80170000"
+ #if defined(SOTN3DS)
+ // The PS1 overlay's info-bar string lives at MOD_SYSOPT_ADDR + 16, which is
+-// unmapped on 3DS; use the same text natively (the Extra settings overlay is
+-// not statically linked yet).
+-#define MOD_SYSOPT_BAR_TEXT _S("Game balance and boss versions")
++// unmapped on 3DS; the Extra settings overlay is compiled natively and its
++// info bar text lives in this writable raw-ASCII buffer.
++extern char g_Sotn3dsSysOptBar[40];
++#define MOD_SYSOPT_BAR_TEXT g_Sotn3dsSysOptBar
+ #else
+ #define MOD_SYSOPT_BAR_TEXT (MOD_SYSOPT_ADDR + 16)
+ #endif
+diff --git a/mods/sotn-ultimate/src/pause_menu/sysopt.c b/mods/sotn-ultimate/src/pause_menu/sysopt.c
+index 5b4dcca..1e6ca7f 100644
+--- a/mods/sotn-ultimate/src/pause_menu/sysopt.c
++++ b/mods/sotn-ultimate/src/pause_menu/sysopt.c
+@@ -83,6 +83,7 @@ void ModSysOptSound(MenuContext* ctx);
+ // magic, the three entries, then the info bar text (MOD_SYSOPT_BAR_TEXT;
+ // the info bar reads an ASCII comma as a Shift-JIS lead byte: the
+ // full-width comma 81 43 instead)
++#if !defined(SOTN3DS)
+ __asm__(".text\n"
+         ".word " MOD_SYSOPT_MAGIC_STR "\n"
+         ".word ModSysOptBox\n"
+@@ -96,9 +97,12 @@ __asm__(".text\n"
+         // MOD_SYSOPT_EXIT: the Exit row's question (exit_ask.h)
+         ".word ModExitAskDraw\n"
+         ".word ModExitAskPad\n");
++#endif
+ 
+ // (after the header: it must stay first in the file)
+-#include "exit_ask.h" // (the Exit row's question)
++#if !defined(SOTN3DS)
++#include "exit_ask.h" // (the Exit row's question; charmenu.c supplies it on 3DS)
++#endif
+ 
+ #define ROW 6             // the row, after the retail six (16 px apart: y 0x90)
+ #define VOI_ROW (ROW + 1) // Voices (Dub, Missing lines, Subtitles)
+@@ -224,6 +228,7 @@ static void PopReset(MenuContext* pop) {
+ // from vab 1 / 3 while it is open. Castle Center keeps its bank until the
+ // next area load (its bank goes with the CEN / CENP overlay loaded, which
+ // Boss Maria may have changed since)
++#if !defined(SOTN3DS)
+ static void SysOptBanks(void) {
+     s32 off = MOD_JP_DUB_ON() && OFF_BIN_JP_SD ? OFF_BIN_JP_SD - 0x610D
+               : MOD_PSP_DUB_ON()               ? OFF_BIN_ALK_PSP - 0x610D
+@@ -259,6 +264,7 @@ static void SysOptBanks(void) {
+     g_StageDubOld = 0;
+     g_CdStep = CdStep_LoadInit;
+ }
++#endif
+ 
+ #if defined(MOD_PTBR)
+ static void SysOptLang(void) {
+@@ -368,7 +374,9 @@ void ModSysOptBox(MenuContext* ctx, s32 cursorIdx, s32 x, s32 y, s32 w, s32 h,
+         }
+         // the choice is final (the box closed, or the System screen or the
+         // menu is closing, Start included): the banks follow
++#if !defined(SOTN3DS)
+         SysOptBanks();
++#endif
+     }
+     // (the box 2 px above the first row)
+     func_800F5E68(
+diff --git a/src/dra/5087C.c b/src/dra/5087C.c
+index f6ca76b..2f19925 100644
+--- a/src/dra/5087C.c
++++ b/src/dra/5087C.c
+@@ -42,7 +42,11 @@ static RoomLoadDefHolder D_801375BC;
+ #if TARGET == TARGET_PSP
+ bool g_canRevealMap;
+ #endif
++#if defined(SOTN3DS)
++s32 D_801375C8;
++#else
+ static s32 D_801375C8;
++#endif
+ 
+ RoomTeleport D_800A245C[] = {
+     {496, 392, 0x00A0, STAGE_NO0, STAGE_NZ0},
+diff --git a/src/pc/stubs.c b/src/pc/stubs.c
+index d50e1ae..d4680ae 100644
+--- a/src/pc/stubs.c
++++ b/src/pc/stubs.c
+@@ -15,6 +15,7 @@ void func_800F5E68(MenuContext* ctx, s32 cursorIdx, s32 x, s32 y, s32 w,
+                    s32 h, s32 yGap, s32 bColorMode);
+ void MenuHandleCursorInput(s32* nav, u8 nOptions, u32 type);
+ void MenuSoundConfigDraw(MenuContext* ctx);
++#if !defined(SOTN3DS)
+ void ModSysOptBox(MenuContext* ctx, s32 cursorIdx, s32 x, s32 y, s32 w, s32 h,
+                   s32 yGap, s32 bColorMode) {
+     func_800F5E68(ctx, cursorIdx, x, y, w, h, yGap, bColorMode);
+@@ -23,6 +24,7 @@ void ModSysOptInput(s32* nav, u8 nOptions, u32 type) {
+     MenuHandleCursorInput(nav, nOptions, type);
+ }
+ void ModSysOptSound(MenuContext* ctx) { MenuSoundConfigDraw(ctx); }
++#endif
+ 
+ GameApi g_api;
+ u32 g_GameStep;

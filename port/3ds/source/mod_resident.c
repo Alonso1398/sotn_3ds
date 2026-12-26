@@ -28,6 +28,8 @@ extern s32 ModOptInput(s32 kind, s32 row, u32 locks);
 extern void ModCharBanksApply(void);
 extern u32 ModMoviePad(u32 bios);
 
+char g_Sotn3dsSysOptBar[40] = "Game balance and boss versions";
+
 ModResHeader g_Sotn3dsModRes = {
     .magic = MOD_RES_MAGIC,
     .frame = ModResFrame,
