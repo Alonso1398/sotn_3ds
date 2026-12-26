@@ -107,12 +107,13 @@ SD layout:
 - [`PROVENANCE.md`](PROVENANCE.md) — licences, assets and upstream pins.
 
 
-## v1.6 branch / develop handoff (2026-12-25)
+## v1.6 / develop handoff (2026-12-26)
 
 - `main` remains the stable **v1.5 / v0.0.1-beta** release line; keep
   `v0.0.1-beta` untouched.
-- `v1.6` is the integration branch. Promote it to `develop` for ongoing
-  work; merge into `main` and tag `0.0.2-beta` only after the hardware
+- The **v1.6 migration is complete** and has been promoted to the
+  `develop` branch. Continue integration/polish work on `develop`; merge
+  into `main` and tag `0.0.2-beta` only after the remaining hardware
   checklist in `docs/V1_6_MIGRATION.md` is complete.
 - Latest test build: `dist/v16-test/SOTN3DS.3dsx` (md5
   `ff34e32eee66b614a85b21a4c6ab1dfb`, 14,899,404 bytes); matching ELF

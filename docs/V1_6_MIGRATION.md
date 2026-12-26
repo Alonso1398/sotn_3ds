@@ -1,11 +1,12 @@
 # SOTN Ultimate v1.6 migration spike
 
-Status: **in progress on branch `v1.6`** (branched from the `spike/v1.6`
-investigation). `main` and tag `v0.0.1-beta` remain on the v1.5 pin.
-Azahar runtime validation has started: the 3DS build boots to the title
-screen, reaches New Game/Player Select with correct text, starts ST0, and
-direct-boots NO3 (`MODULE open=no3`, weapon `w0_043`); hardware validation is
-still pending.
+Status: **v1.6 migration complete — promoted to `develop` on 2026-12-26**
+(from branch `v1.6`). `main` and tag `v0.0.1-beta` remain on the stable v1.5
+pin. Azahar and hardware validation confirmed boot, menus, saves, new
+stages/bosses (including native RBO6 Dracula loading), credits, music/SFX,
+prologue, stereoscopic 3D, and HOME/sleep behavior. Release promotion to
+`main` / `0.0.2-beta` remains pending the remaining hardware gates and
+known limitations documented below.
 
 This document records the compatibility findings from the initial spike and
 the ordered checklist for a future `0.0.2-beta` (or later) migration.
