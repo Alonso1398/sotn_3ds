@@ -586,6 +586,12 @@ done
   a code regression. Diagnostic trace build: `dist/v16-savetrace/`
   (md5 `10b6800ab677597e006b50a6a3b2a981`, not for release).
 
+- **Werewolf death flames crash (`0022`, crash_dump_00000004)** — killing
+  Werewolves in RARE (Inverted Colosseum) spawned `EntityWerewolfDeathFlames`,
+  whose `gte_stszotz(otz)` under `VERSION == VER_US` passed the `long` value
+  instead of `&otz`; PsyZ inlined `Psyz_GteStszotz` and wrote to address 0
+  (data abort, FAR 0). Fixed to `gte_stszotz(&otz)` on all targets.
+  Hardware test pending.
 - **v1.5 fixes lost in the v1.6 merge (`0021`)** — audited with
   `tools/audit_v15_patches.py` (searches v1.5 patch added lines in the v1.6
   tree/patches/port). Restored the crash guards that had been left on the
@@ -636,8 +642,8 @@ done
   slightly light and Hell Garden parallax quirks remain accepted/known.
 
 Latest v1.6 test build: `dist/v16-test/SOTN3DS.3dsx` (md5
-`dd764b3272cb49f2979f8012d18ed860`, 14,899,412 bytes), matching ELF at
-`dist/v16-test/SOTN3DS.elf` — adds native RBO6 Dracula, the credits glyph fix
-and the restored v1.5 crash guards. Suggestion: keep `main` as the stable
+`ff34e32eee66b614a85b21a4c6ab1dfb`, 14,899,404 bytes), matching ELF at
+`dist/v16-test/SOTN3DS.elf` — adds native RBO6 Dracula, the credits glyph fix,
+the restored v1.5 crash guards and the Werewolf death-flame crash fix. Suggestion: keep `main` as the stable
 v1.5/0.0.1 release line and promote this branch to `develop`; merge to
 `main`/tag `0.0.2-beta` only after the remaining hardware checks.

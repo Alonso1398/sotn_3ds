@@ -1,0 +1,16 @@
+diff --git a/src/st/rare/e_werewolf.c b/src/st/rare/e_werewolf.c
+index bd9636a..da4cb08 100644
+--- a/src/st/rare/e_werewolf.c
++++ b/src/st/rare/e_werewolf.c
+@@ -731,11 +731,7 @@ void EntityWerewolfDeathFlames(Entity* self) {
+                 gte_rtps();
+                 gte_stsxy((long*)&prim->x3);
+                 gte_avsz4();
+-#if VERSION == VER_US
+-                gte_stszotz(otz);
+-#else
+                 gte_stszotz(&otz);
+-#endif
+ 
+                 if (otz > 0x80) {
+                     prim->priority = self->zPriority - 1;
