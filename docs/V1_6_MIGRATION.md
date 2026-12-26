@@ -431,6 +431,19 @@ regressions on a real New 3DS:
   copied the stage VB past the buffer and overwrote `D_801374...`,
   `g_NowLoadingModel`, etc. Enlarged `D_80280000` to 0x40000
   (`patches/sotn-ultimate/0011-v16-enlarge-sim-audio-buffer.patch`).
+- **NO3/RNO3 stage-load crash (dumps `crash_dump_00000002.dmp`).** Loading a
+  save in NO3 (or RNO3) after exiting Saturn Maria crashed at
+  `LoadGfxAsync(ANIMSET_OVL(0))` (`src/dra/4AEA4.c:77`) dereferencing a NULL
+  `g_api.o.gfxBanks[0]`. v1.6 renamed the castle mod macro from
+  `MOD_SATURN_CASTLE` to `MOD_ULTIMATE_CASTLE`; the 3DS guard in
+  `src/st/no3/header.c`, `src/st/rno3/header.c`, and
+  `src/pc/stages/stage_no3.c` was left on the old name, so
+  `ModGfxBanksNativeInit()` was never compiled/called and the native
+  `g_ModGfxBanksNative[]` stayed BSS-zero. Updated the guards and added the
+  missing init call to `stage_rno3.c`
+  (`patches/sotn-ultimate/0015-v16-fix-3ds-castle-native-gfx-init.patch`).
+  Verified in Azahar: direct boot `stage=0x41` (NO3) and `stage=0x27` (RNO3)
+  load their modules and weapon overlays without crashing.
 - **Skeleton Leader boss crash (Underground Garden room 2).** The Saturn
   port's Skeleton Leader stage lives in the TE5 slot (`STAGE_TE5`, overlay
   name `TE5`), but `SLB` was not in `SOTN3DS_LINKED_STAGES` or the PsyZ
@@ -482,7 +495,7 @@ regressions on a real New 3DS:
   minimap, `MAX_POLY_GT4_COUNT`) were not the cause of the user-visible lag.
 
 Clean-tree test build: `dist/v16-test/SOTN3DS.3dsx` (md5
-`2a88459083f168b1b846fc6c599b5a75`, 14,522,060 bytes).
+`dbe0d54b0ba97c331da52c3d951f674d`, 14,719,028 bytes).
 
 **Open issue — boss-room freeze:** v1.6's `LoadStagePrg` returns false and
 `Play_LoadStagePrg` retries forever when a requested overlay is not statically

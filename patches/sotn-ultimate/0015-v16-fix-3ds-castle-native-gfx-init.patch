@@ -1,0 +1,54 @@
+diff --git a/src/st/no3/header.c b/src/st/no3/header.c
+--- a/src/st/no3/header.c
++++ b/src/st/no3/header.c
+@@ -32,7 +32,7 @@
+     .UpdateStageEntities = UpdateStageEntities,
+ };
+ 
+-#if defined(SOTN3DS) && defined(MOD_SATURN_CASTLE)
++#if defined(SOTN3DS) && defined(MOD_ULTIMATE_CASTLE)
+ void ModGfxBanksNativeInit(void) {
+     int i;
+     for (i = 0; i < 20; i++) {
+diff --git a/src/st/rno3/header.c b/src/st/rno3/header.c
+--- a/src/st/rno3/header.c
++++ b/src/st/rno3/header.c
+@@ -33,7 +33,7 @@
+     .UpdateStageEntities = UpdateStageEntities,
+ };
+ 
+-#if defined(MOD_SATURN_CASTLE) && defined(SOTN3DS)
++#if defined(SOTN3DS) && defined(MOD_ULTIMATE_CASTLE)
+ void ModGfxBanksNativeInit(void) {
+     int i;
+     for (i = 0; i < 20; i++) {
+diff --git a/src/pc/stages/stage_no3.c b/src/pc/stages/stage_no3.c
+--- a/src/pc/stages/stage_no3.c
++++ b/src/pc/stages/stage_no3.c
+@@ -34,7 +34,7 @@
+ 
+ void Psyz_ModuleStart(void* param) {
+     Overlay* o = param;
+-#if defined(MOD_SATURN_CASTLE)
++#if defined(SOTN3DS) && defined(MOD_ULTIMATE_CASTLE)
+     // Fill the native mod gfx bank table before the overlay is copied:
+     // g_Overlay.gfxBanks points at it (the PS1-pointer mod table cannot
+     // be dereferenced on native targets).
+diff --git a/src/pc/stages/stage_rno3.c b/src/pc/stages/stage_rno3.c
+--- a/src/pc/stages/stage_rno3.c
++++ b/src/pc/stages/stage_rno3.c
+@@ -16,6 +16,14 @@
+ void Psyz_ModuleStart(void* param) {
+     Overlay* o = param;
+ 
++#if defined(SOTN3DS) && defined(MOD_ULTIMATE_CASTLE)
++    // Fill the native mod gfx bank table before the overlay is copied, as
++    // stage_no3.c does.
++    {
++        extern void ModGfxBanksNativeInit(void);
++        ModGfxBanksNativeInit();
++    }
++#endif
+     memcpy(o, &g_Overlay, sizeof(AbbreviatedOverlay));
+     PfnEntityUpdates = EntityUpdates;
+     g_pStObjLayoutHorizontal = entityLayoutHorizontal;
