@@ -62,17 +62,18 @@ Normal boot goes through SEL/title. `boot.txt` in the emulated
 | `demo=0xNN` | Demo/attract boot |
 | `spawn=<name>` | Dev spawn point from `src/pc/spawn_point.c` (e.g. `top-big`, `rtop-big`, `nz1-big`, `rnz1-big`) |
 
-Example (`RCEN` Shaft arena test):
+Example (inverted Castle Keep big room):
 
 ```text
-stage=0x28
-player=2
-spawn=rcen-shaft
+stage=0x2B
+player=0
+spawn=rtop-big
 ```
 
 `spawn=` points are only for diagnostic/perf work; `D_8003C730` is cleared
-after placement (patch `0087`) so later transitions work normally. Remove
-`boot.txt` after use.
+after placement (patch `0087`) so later transitions work normally. Temporary
+spawn entries added for a specific test (for example an RCEN Shaft-arena spawn)
+must be removed before committing. Remove `boot.txt` after use.
 
 ## No synthetic keyboard/button input
 
