@@ -105,3 +105,20 @@ SD layout:
 - [`ALL_WEAPONS_LINK_RESEARCH.md`](ALL_WEAPONS_LINK_RESEARCH.md) — weapon
   overlay linkage and Saturn weapons.
 - [`PROVENANCE.md`](PROVENANCE.md) — licences, assets and upstream pins.
+
+
+## v1.6 branch / develop handoff (2026-12-25)
+
+- `main` remains the stable **v1.5 / v0.0.1-beta** release line; keep
+  `v0.0.1-beta` untouched.
+- `v1.6` is the integration branch. Promote it to `develop` for ongoing
+  work; merge into `main` and tag `0.0.2-beta` only after the hardware
+  checklist in `docs/V1_6_MIGRATION.md` is complete.
+- Latest test build: `dist/v16-test/SOTN3DS.3dsx` (md5
+  `8d3b5aba98b29d190974323b593e6984`); matching ELF
+  `dist/v16-test/SOTN3DS.elf`; SD copy under `dist/sd/3ds/SOTN3DS/`.
+- SOTN patch series on this branch now includes 0016 (native sysopt),
+  0017 (character popup guard / CharBanks skip) and 0018 (RCEN cutscene
+  flag), all verified to apply sequentially to pristine v1.6 (`ff61d7e`).
+- Hardware findings / open items are recorded in `docs/V1_6_MIGRATION.md`
+  and `docs/CURRENT_STATE.md`.

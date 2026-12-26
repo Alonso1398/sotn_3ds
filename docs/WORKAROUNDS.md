@@ -8,6 +8,13 @@ they are the things to revisit when there is room.
 
 ---
 
+
+> **v1.6 branch update (2026-12-25):** #1 is superseded on the v1.6 branch by
+> the native writable mirror (`g_ModDubMirror`); its copy loop UB was fixed
+> in `ebcf8a9`, and menu text switches with the Dub flag. Voice-bank Dub
+> switching remains a separate 3DS sim-loader limitation (see
+> `docs/V1_6_MIGRATION.md`).
+
 ## 1. Dub text: per-frame menu-string patch skipped on 3DS (early return)
 
 **Where**: `mods/sotn-ultimate/src/menu/game_handlers_mod_balance.h`,

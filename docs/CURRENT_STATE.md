@@ -686,3 +686,25 @@ semi-transparency work — no longer open.
   (~1.5 MB).
 - **Packaging**: `.cia` broken (`.3dsx` is the working dev path); Konami FMV
   stub accepted.
+
+
+---
+
+## v1.6 branch update (2026-12-25)
+
+The `v1.6` migration branch is now feature-complete for playtesting on New
+3DS. Hardware-confirmed on the latest test builds:
+- v1.5 saves load; prologue, HOME close/sleep-resume, 3D, minimap, music
+  options and new areas Scylla/Hippogryph/Anti-Chapel/Medusa/Forbidden
+  Library work.
+- Alucard/Richter/Maria System menus now have the native Extra settings,
+  Voices, Minimap and Music options; Alucard's cursor alignment is fixed.
+- Dub menu text mirrors and Relics menu / N Demon Card / N Demon familiar /
+  relic descriptions are fixed (`ebcf8a9`, `4c19734`, `15d57a9`).
+
+Still open on this branch: voice-bank Dub switching on 3DS (always retail
+PS1 English; menu/cutscene text does switch), Shaft RCEN fight start (RCEN
+cutscene script flag corruption fixed; retest needed, otherwise diagnose
+`EntityShaft` waiting on `func_80131F68`), PSP<->Saturn Maria voice
+carryover, unlinked RNO4/boss overlays (BO6/RBO6 included), `.cia`, retail
+US, Old 3DS. Full details in `docs/V1_6_MIGRATION.md`.

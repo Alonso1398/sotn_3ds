@@ -531,3 +531,74 @@ for p in "$ROOT"/patches/sotn-ultimate/*.patch; do
         && echo OK || echo FAIL
 done
 ```
+
+
+## 2026-12-25 hardware findings and fixes (v1.6 branch)
+
+**Fixed / hardware-verified**
+- **Dub mirror copy UB (`ebcf8a9`)** — `ModDubTextCopy`'s `dst[k] =
+  orig[k++]` was undefined behavior; under LTO it shifted strings and could
+  corrupt the mirror. The log showed `N Demon Card`, `N Demon` and the
+  relic descriptions starting with a NUL. Replaced with a defined copy loop
+  and skip recopying once the slot already points at its mirror. Hardware:
+  Alucard `Unarmed`, `Faerie`/`Fairy`, `N Demon Card`, `N Demon`, relic
+  descriptions and the Relics menu all work.
+- **Alucard System menu options (`4c19734`)** — the 3DS build was still using
+  the `src/pc/stubs.c` placeholders for `ModSysOptBox/Input/Sound`, so the
+  cursor used `y=46` instead of `MOD_SYS_Y-2=30` (one row low) and the
+  Extra settings / Voices / Minimap / Music rows were never drawn. Linked
+  the real `mods/sotn-ultimate/src/pause_menu/sysopt.c` natively, gave the
+  info bar a writable raw-ASCII buffer (`g_Sotn3dsSysOptBar`), exposed
+  `D_801375C8`, and skipped the PS1-only CD bank-reload chain in `sysopt.c`.
+  Hardware: Alucard's options now show and align correctly.
+- **Richter / Maria settings popups (`15d57a9`)** — after the native sysopt
+  link, `ModSysOptSound` could intercept their wider Minimap/Music popups
+  and draw Alucard's row state; guarded it to `MenuSoundConfigDraw` when
+  `MOD_IN_CHAR_MENU()`. Their `CharBanks()` CD descriptor reload is also
+  skipped on 3DS (there is no `UpdateCd` driver there), so changing Dub
+  cannot leave `g_CdStep` set while leaving the popup.
+- **RCEN cutscene flag write (`15d57a9`)** — `cutscene_script[-4]` wrote
+  one byte before the array, which on 3DS hit `RCEN_g_EInitInteractable`'s
+  enemy-id field (changed interactables from `ENEMY_INTERACTABLE` to
+  `ENEMY_BREAKABLE`/`ENEMY_OBTAINABLE`). `stage_rcen.c` now exposes
+  `D_us_801817A8` and `cutscene.c` writes that directly on native targets.
+  Hardware retest still needed for the Shaft fight (see open issues).
+
+**Hardware-confirmed working**
+- v1.5 saves load correctly for all tested characters.
+- New v1.6 areas/bosses reachable/tested: Scylla (BO3), Hippogryph (BO5),
+  Anti-Chapel/Medusa (RDAI/BO3 path) and Forbidden Library (RLIB).
+- On-screen minimap works; Music/Minimap options worked (Maria).
+- HOME close and sleep/resume audio work.
+- Prologue works; stereoscopic 3D works; no new crash dumps after the
+  earlier ones.
+- No new crash dumps in this test cycle.
+
+**Still open / known limitations on the v1.6 branch**
+- **Voice dub selection on 3DS (old limitation)**: the Dub option changes
+  `MOD_STATUS_FLAGS` (menu text, cutscene scripts, subtitles), but the 3DS
+  `sim_pc.c` VAB loader still loads the retail PS1 voice banks
+  (`VAB/SD_ALK`, `VAB/SD_RIH`, etc.); the PS1 CD-chain reloads
+  (`SysOptBanks` / `CharBanks`) are skipped on 3DS. Result: voice audio
+  remains English PS1 regardless of the Dub setting. Needs native sim VAB
+  selection/reload for Alucard/Richter and their stage banks.
+- **Shaft fight in RCEN**: reported as Shaft entering his sphere but the
+  fight not starting. The RCEN flag corruption above is fixed; if it still
+  hangs, inspect `EntityShaft` SETUP case 2, which waits for
+  `func_80131F68() == 0` after the pre-fight script's `SCRIPT_UNKNOWN_20(0x91)`
+  / XA stop command. A diagnostic trace build is the next step.
+- **PSP Maria <-> Saturn Maria voice/SFX carryover** remains open.
+- **Unlinked decompilation gaps**: RNO4 (4 ASM files / 22 unmatched
+  functions) and boss overlays BO0/BO2/BO4/BO6/BO7, RBO1/RBO2/RBO5/RBO6/RBO8.
+  BO6/RBO6 affect the Castle Keep/Reverse Keep boss/final paths.
+  (`t`/`r` paths may hit the existing missing-overlay retry freeze.)
+- `.cia` remains broken/deferred; retail US Track 1 not installable; Old
+  3DS unsupported.
+- Cthulhu death residual ~55 fps, rare XA micro-stutters, Frozen Shade ice
+  slightly light and Hell Garden parallax quirks remain accepted/known.
+
+Latest v1.6 test build: `dist/v16-test/SOTN3DS.3dsx` (md5
+`8d3b5aba98b29d190974323b593e6984`, 14,720,116 bytes), matching ELF at
+`dist/v16-test/SOTN3DS.elf`. Suggestion: keep `main` as the stable
+v1.5/0.0.1 release line and promote this branch to `develop`; merge to
+`main`/tag `0.0.2-beta` only after the remaining hardware checks.
