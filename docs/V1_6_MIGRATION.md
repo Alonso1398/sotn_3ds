@@ -624,7 +624,8 @@ done
   slightly light and Hell Garden parallax quirks remain accepted/known.
 
 Latest v1.6 test build: `dist/v16-test/SOTN3DS.3dsx` (md5
-`8d3b5aba98b29d190974323b593e6984`, 14,720,116 bytes), matching ELF at
-`dist/v16-test/SOTN3DS.elf`. Suggestion: keep `main` as the stable
+`dd764b3272cb49f2979f8012d18ed860`, 14,899,412 bytes), matching ELF at
+`dist/v16-test/SOTN3DS.elf` — adds native RBO6 Dracula, the credits glyph fix
+and the restored v1.5 crash guards. Suggestion: keep `main` as the stable
 v1.5/0.0.1 release line and promote this branch to `develop`; merge to
 `main`/tag `0.0.2-beta` only after the remaining hardware checks.

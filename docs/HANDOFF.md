@@ -115,7 +115,7 @@ SD layout:
   work; merge into `main` and tag `0.0.2-beta` only after the hardware
   checklist in `docs/V1_6_MIGRATION.md` is complete.
 - Latest test build: `dist/v16-test/SOTN3DS.3dsx` (md5
-  `8d3b5aba98b29d190974323b593e6984`); matching ELF
+  `dd764b3272cb49f2979f8012d18ed860`, 14,899,412 bytes); matching ELF
   `dist/v16-test/SOTN3DS.elf`; SD copy under `dist/sd/3ds/SOTN3DS/`.
 - SOTN patch series on this branch now includes 0016 (native sysopt),
   0017 (character popup guard / CharBanks skip), 0018 (RCEN cutscene
