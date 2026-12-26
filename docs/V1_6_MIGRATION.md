@@ -586,8 +586,9 @@ done
   No save/card/file-backend code differs from the previous build; Azahar
   boot with dummy files preserves them, and the user's follow-up test with
   a fresh save persisted across boot. Treated as SD/transfer corruption, not
-  a code regression. Diagnostic trace build: `dist/v16-savetrace/`
-  (md5 `10b6800ab677597e006b50a6a3b2a981`, not for release).
+  a code regression. Temporary diagnostic trace builds belong in `dist/diag/`
+  and are removed after use (the old `v16-savetrace` artifact was removed in the
+  dist cleanup).
 
 - **Non-Alucard pause-menu portrait corruption (`0023`)** — on 3DS the
   native Richter/Maria charmenu is never reloaded, so its static `g_PorUp`
@@ -653,10 +654,11 @@ done
 - Cthulhu death residual ~55 fps, rare XA micro-stutters, Frozen Shade ice
   slightly light and Hell Garden parallax quirks remain accepted/known.
 
-Latest v1.6 test build: `dist/v16-test/SOTN3DS.3dsx` (md5
+Latest develop build: `dist/SOTN3DS.3dsx` (md5
 `e124ba9cc962ebc9c1ec6722f3f8e47b`, 14,899,400 bytes), matching ELF at
-`dist/v16-test/SOTN3DS.elf` — adds native RBO6 Dracula, the credits glyph fix,
-the restored v1.5 crash guards, the Werewolf death-flame crash fix and the
-native char-menu portrait re-upload fix. Suggestion: keep `main` as the stable
+`dist/SOTN3DS.elf` — adds native RBO6 Dracula, the credits glyph fix, the
+restored v1.5 crash guards, the Werewolf death-flame crash fix and the native
+char-menu portrait re-upload fix. `dist/sd/3ds/SOTN3DS/` holds the SD staging
+copy; `dist/archive/SOTN3DS-v0.0.1-beta.zip` preserves the v1.5 release. Suggestion: keep `main` as the stable
 v1.5/0.0.1 release line and promote this branch to `develop`; merge to
 `main`/tag `0.0.2-beta` only after the remaining hardware checks.

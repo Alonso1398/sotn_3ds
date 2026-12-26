@@ -33,8 +33,16 @@ Project-specific working agreement for `Alonso1398/sotn_3ds`.
   replacement without asserting the old block exists.
 - Preserve `SMDH` author `Lualcala`, app name `Castlevania: SotN 3DS`,
   description `Symphony of the Night on New 3DS`.
-- All locally built outputs go under `dist/` (e.g. `dist/v16-test/`,
-  `dist/v16-savetrace/`), never as stray files in the repo root.
+- All locally built outputs go under `dist/`, never as stray files in the repo
+  root. Canonical layout:
+  ```text
+  dist/SOTN3DS.3dsx        current develop build
+  dist/SOTN3DS.elf         matching ELF (debug symbols / crash dumps)
+  dist/SOTN3DS.smdh        app metadata
+  dist/sd/3ds/SOTN3DS/     SD staging copy (3dsx + smdh, no data/saves)
+  dist/archive/            previous release archives (v0.0.1-beta ZIP)
+  dist/diag/               only temporary diagnostic builds; remove after use
+  ```
 
 ## Build workflow (v1.6 / develop)
 - Repo: `/home/luis/Workspace/3ds/sotn_3ds`.
@@ -55,9 +63,9 @@ Project-specific working agreement for `Alonso1398/sotn_3ds`.
   PATH=/tmp/v16-tools-bin:$PATH NODE=$(command -v node) \
       make -j$(nproc) sotn3ds-game_3dsx
   ```
-  Outputs: `sotn3ds-game.3dsx` and `sotn3ds-game.elf`. Copy the test build to
-  `dist/v16-test/SOTN3DS.3dsx` + `dist/v16-test/SOTN3DS.elf` (and
-  `dist/sd/3ds/SOTN3DS/SOTN3DS.3dsx` for SD layout).
+  Outputs: `sotn3ds-game.3dsx` and `sotn3ds-game.elf`. Copy the build to the
+  canonical `dist/SOTN3DS.3dsx` + `dist/SOTN3DS.elf` (and
+  `dist/sd/3ds/SOTN3DS/SOTN3DS.3dsx` for SD layout; copy the SMDH too).
 - Temporary test hooks/traces must be removed from tracked sources and the
   clean tree before final builds. Rebuild from restored sources (do not leave
   a trace/test build as the normal test artifact).

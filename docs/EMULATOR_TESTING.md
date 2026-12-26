@@ -14,7 +14,7 @@ Azahar (Flatpak) uses the emulated SD card at:
 ```text
 $HOME/.var/app/org.azahar_emu.Azahar/data/azahar-emu/sdmc/
   3ds/SOTN3DS/
-    SOTN3DS.3dsx        <- build under test (e.g. dist/v16-test/SOTN3DS.3dsx)
+    SOTN3DS.3dsx        <- current develop build (copy from dist/SOTN3DS.3dsx)
     game.bin            <- the user's v1.6 Track 1 image
     game.cue            <- optional fallback only
     bu00/ bu10/         <- saves (do not use real saves unless backed up)
@@ -23,10 +23,11 @@ $HOME/.var/app/org.azahar_emu.Azahar/data/azahar-emu/sdmc/
   3ds/dspfirm.cdc       <- required for NDSP audio
 ```
 
-Keep the emulated SD separate from the hardware SD. For the current v1.6
-build, `dist/v16-test/SOTN3DS.3dsx` is the normal test build and
-`dist/v16-savetrace/SOTN3DS.3dsx` is a separate diagnostic trace build; do not
-mix them with hardware saves.
+Keep the emulated SD separate from the hardware SD. The current develop build
+is `dist/SOTN3DS.3dsx` (with `dist/SOTN3DS.elf` and `dist/SOTN3DS.smdh`; SD
+staging copy in `dist/sd/3ds/SOTN3DS/`). Temporary diagnostic/trace builds, if
+needed, go in `dist/diag/` and are removed after the test; do not mix them with
+hardware saves.
 
 ## Launching and stopping
 
