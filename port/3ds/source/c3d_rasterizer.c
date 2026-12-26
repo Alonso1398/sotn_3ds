@@ -229,14 +229,17 @@ static int native_fit(int src_w, int src_h) {
 
 static float display_map_x(float sx, int src_w, int src_h) {
     if (native_fit(src_w, src_h)) {
-        return (float)(TOP_CANVAS_W - src_w) * 0.5f + sx;
+        // Integer offsets: odd source heights (Classic Screen stage clip is
+        // 207 rows) must not land vertices on half-pixel boundaries, or
+        // abutting background tiles sample across seams.
+        return (float)((TOP_CANVAS_W - src_w) / 2) + sx;
     }
     return 40.0f + sx * 320.0f / (float)src_w;
 }
 
 static float display_map_y(float sy, int src_w, int src_h) {
     if (native_fit(src_w, src_h)) {
-        return (float)(TOP_CANVAS_H - src_h) * 0.5f + sy;
+        return (float)((TOP_CANVAS_H - src_h) / 2) + sy;
     }
     return sy * 240.0f / (float)src_h;
 }

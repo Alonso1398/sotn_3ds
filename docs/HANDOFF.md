@@ -6,7 +6,7 @@ exact commit).
 ## Current state
 
 - **Active test build (`feature/3ds-settings-wide`):** `dist/SOTN3DS.3dsx`
-  (md5 `26fba64c8ce036d4dc65be8f038c7fa3`, 14,911,560 bytes), matching `dist/SOTN3DS.elf` and
+  (md5 `c361444c7511ad1520b1c559b9eee86d`, 14,911,568 bytes), matching `dist/SOTN3DS.elf` and
   `dist/SOTN3DS.smdh`; SD staging copy under `dist/sd/3ds/SOTN3DS/`. Adds the
   Phase 0 bottom-screen `Map | Settings` tabs, `4:3` / `No stretch` display
   modes, persistent `sotn3ds.cfg` settings and always-native 384-wide menus
@@ -128,7 +128,7 @@ SD layout:
   `docs/EMULATOR_TESTING.md` and `AGENTS.md` in sync with the working rules
   (boot hooks, no synthetic keyboard input, Azahar functional-only tests).
 - Current build on `feature/3ds-settings-wide`: `dist/SOTN3DS.3dsx` (md5
-  `26fba64c8ce036d4dc65be8f038c7fa3`, 14,911,560 bytes); matching `dist/SOTN3DS.elf` and
+  `c361444c7511ad1520b1c559b9eee86d`, 14,911,568 bytes); matching `dist/SOTN3DS.elf` and
   `dist/SOTN3DS.smdh`; SD copy under `dist/sd/3ds/SOTN3DS/`. Canonical
   `dist/` layout: current build at root, previous release archives under
   `dist/archive/`, temporary diagnostics only in `dist/diag/` and removed

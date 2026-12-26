@@ -44,6 +44,11 @@ touch. Planned later modes: `Stretch` and the real `Wide (400x240)` native
 wide view (extra 72 game pixels each side with camera/culling/HUD support),
 which will need a safe room reload or next-room application.
 
+Native-fit offsets are always integer pixels. Classic Screen clips gameplay to
+207 rows (`y=20..226`); centering an odd height with a 0.5 px offset put
+abutting background tiles on half-pixel boundaries, causing tile seams/glitches
+under No stretch. Integer centering keeps the tilemap pixel-aligned.
+
 ### Menus always render natively
 
 384-wide menu frames (`DISP_MENU_W`: pause menu, file/player select, options,
@@ -98,7 +103,8 @@ The runtime code is `port/3ds/source/3ds_settings.c` / `.h`:
   `sotn3ds.cfg` while preserving all builder metadata.
 - Host test of `3ds_settings.c`: update-in-place, initial insert, missing file
   and `{}` cases all produced valid JSON.
-- Hardware: bottom tabs/touch and the `No stretch` + Ultimate `Full` menu
-  rendering were confirmed by the user (2026-12-26). The always-native menu
-  override (independent of settings) is in the latest feature build; hardware
-  confirmation pending. Branch not merged to `develop`.
+- Hardware: bottom tabs/touch, the `No stretch` + Ultimate `Full` menu
+  rendering and always-native 384-wide menus were confirmed by the user
+  (2026-12-26). The Classic Screen + No stretch background-tile fix (integer
+  native-fit centering) is in the latest feature build; hardware confirmation
+  pending. Branch not merged to `develop`.
