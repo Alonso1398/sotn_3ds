@@ -1,0 +1,20 @@
+From: Alonso1398 <luis_al_1398@hotmail.com>
+Subject: [PATCH] v1.6: 3DS menus use the full 240-row clip
+
+--- a/src/dra/42398.c
++++ b/src/dra/42398.c
+@@ -766,6 +766,14 @@
+     SetDefDispEnv(&g_GpuBuffers[0].disp, 128, 256, DISP_MENU_W, DISP_MENU_H);
+     SetDefDispEnv(&g_GpuBuffers[1].disp, 0, 0, DISP_MENU_W, DISP_MENU_H);
+     func_800E34DC(1);
++#if defined(SOTN3DS)
++    // 3DS: menus always use the full 240-row frame (independent of the mod
++    // Screen Classic/Full choice; the renderer presents 384x240 1:1).
++    g_GpuBuffers[0].draw.clip.y = 0;
++    g_GpuBuffers[0].draw.clip.h = 0xF0;
++    g_GpuBuffers[1].draw.clip.y = 0x100;
++    g_GpuBuffers[1].draw.clip.h = 0xF0;
++#endif
+ }
+ 
+ #if !defined(MOD_DRA_STRIP) // no caller anywhere (static, never referenced)

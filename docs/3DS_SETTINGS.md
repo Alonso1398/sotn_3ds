@@ -27,6 +27,8 @@ The bottom screen has a tab strip at the top:
   enum/label entry and add its drawing + touch branch.
 - The old debug `FIT / 1:1` bottom-right touch target is gone. The FPS digits
   are now drawn only when `perf.txt` enables perf tracing.
+- No placeholder footer text is drawn on the Settings page. The blank area is
+  reserved for future options/tabs.
 
 ## Display modes (Phase 0)
 
@@ -35,12 +37,27 @@ The `Settings -> Display -> Aspect` row currently offers:
 | Mode | Mapping |
 |---|---|
 | `4:3` (default) | `256x240` stage frame -> `320x240` centered in the `400x240` top screen (40 px black pillars each side). This is the previous `FIT` behavior. |
-| `No stretch` | `256x240` stage frame centered 1:1 in the `400x240` top screen (72 px pillars each side). Menus up to 400 px (e.g. 384-wide menus) are centered 1:1 too; 512-wide title screens still fall back to the 4:3 fit for now. |
+| `No stretch` | `256x240` stage frame centered 1:1 in the `400x240` top screen (72 px pillars each side). |
 
 These two modes are renderer-only scaling changes and apply immediately on
 touch. Planned later modes: `Stretch` and the real `Wide (400x240)` native
 wide view (extra 72 game pixels each side with camera/culling/HUD support),
 which will need a safe room reload or next-room application.
+
+### Menus always render natively
+
+384-wide menu frames (`DISP_MENU_W`: pause menu, file/player select, options,
+endings/credits) are **always** rendered centered 1:1 at `384x240` in the
+`400x240` top screen (8 px side pillars, full height), independent of the
+selected gameplay display mode. The old 4:3 scaling squeezed 384 px menus into
+320 px horizontally, which made them look wrong.
+
+The 384x240 menu clip is also always the full 240 rows, independent of the
+Ultimate `Screen: Classic/Full` option:
+`patches/sotn-ultimate/0025-v16-3ds-menu-full-clip.patch` sets the DRA
+`SetMenuDisplayBuffer` clip to `y=0, h=0xF0` (and `y=0x100` for the second
+buffer) under `SOTN3DS`. File/player-select already uses a 240-row clip.
+512-wide title frames do not fit 1:1 and keep the 4:3 fit fallback for now.
 
 Stereo 3D is not a settings row: it remains controlled by the hardware 3D
 slider.
@@ -74,8 +91,14 @@ The runtime code is `port/3ds/source/3ds_settings.c` / `.h`:
 
 - Azahar: `Map` tab with 4:3 stage; `Settings` tab with `No stretch` selected
   and the pixel-perfect top-screen mapping; normal boot reaches SEL.
+- Azahar pause-menu test with default 4:3 display and default Classic Screen:
+  the 384x240 pause menu uses the full top-screen area centered 1:1 with full
+  240-row clip.
 - Simulated touch on the `4:3` button switched the running mode and rewrote
   `sotn3ds.cfg` while preserving all builder metadata.
 - Host test of `3ds_settings.c`: update-in-place, initial insert, missing file
   and `{}` cases all produced valid JSON.
-- Hardware confirmation pending (feature branch; not merged to `develop`).
+- Hardware: bottom tabs/touch and the `No stretch` + Ultimate `Full` menu
+  rendering were confirmed by the user (2026-12-26). The always-native menu
+  override (independent of settings) is in the latest feature build; hardware
+  confirmation pending. Branch not merged to `develop`.

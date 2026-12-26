@@ -212,36 +212,44 @@ static int draw_offset_x, draw_offset_y;
 // no-stretch centers the native game frame 1:1 inside the 400x240 top screen.
 #define TOP_CANVAS_W 400
 #define TOP_CANVAS_H 240
+#define MENU_CANVAS_W 384 // DISP_MENU_W: pause, file/player select, endings...
 static int display_no_stretch;
 
-static int no_stretch_fits(int src_w, int src_h) {
+// Menu frames are always presented natively on 3DS: 384x240 centered 1:1
+// (8 px side pillars) with full height, independent of the gameplay display
+// mode and of the Ultimate Screen Classic/Full option. 512-wide title frames
+// do not fit 1:1 and keep the 4:3 fit fallback until reviewed separately.
+static int native_fit(int src_w, int src_h) {
+    if (src_w == MENU_CANVAS_W && src_h <= TOP_CANVAS_H) {
+        return 1;
+    }
     return display_no_stretch && src_w <= TOP_CANVAS_W &&
            src_h <= TOP_CANVAS_H;
 }
 
 static float display_map_x(float sx, int src_w, int src_h) {
-    if (no_stretch_fits(src_w, src_h)) {
+    if (native_fit(src_w, src_h)) {
         return (float)(TOP_CANVAS_W - src_w) * 0.5f + sx;
     }
     return 40.0f + sx * 320.0f / (float)src_w;
 }
 
 static float display_map_y(float sy, int src_w, int src_h) {
-    if (no_stretch_fits(src_w, src_h)) {
+    if (native_fit(src_w, src_h)) {
         return (float)(TOP_CANVAS_H - src_h) * 0.5f + sy;
     }
     return sy * 240.0f / (float)src_h;
 }
 
 static int display_map_x_int(int sx, int src_w, int src_h) {
-    if (no_stretch_fits(src_w, src_h)) {
+    if (native_fit(src_w, src_h)) {
         return (TOP_CANVAS_W - src_w) / 2 + sx;
     }
     return 40 + sx * 320 / src_w;
 }
 
 static int display_map_y_int(int sy, int src_w, int src_h) {
-    if (no_stretch_fits(src_w, src_h)) {
+    if (native_fit(src_w, src_h)) {
         return (TOP_CANVAS_H - src_h) / 2 + sy;
     }
     return sy * 240 / src_h;
@@ -281,7 +289,7 @@ typedef struct {
     int area_y0;
     int src_w, src_h;
     unsigned grid_source, grid_target;
-    int display_no_stretch;
+    int native_fit;
 } PrevFrameMap;
 static PrevFrameMap prev_frame_map;
 
@@ -1315,7 +1323,6 @@ static void draw_bottom_settings(void) {
           selected == 0 ? title : hint);
     btext("NO STRETCH: 256X240 1:1", 12.0f, 162.0f, 2.0f,
           selected == 1 ? title : hint);
-    btext("MORE SETTINGS CAN BE ADDED HERE", 12.0f, 212.0f, 2.0f, hint);
 }
 
 static void bottom_ui_touch(int x, int y) {
@@ -1906,8 +1913,7 @@ static void C3D_ProcessFbCaptures(void) {
             int ps1_y = c->sy + row;
             float sy_n = (float)(ps1_y - prev_frame_map.area_y0) + 0.5f;
             int tpy;
-            if (prev_frame_map.display_no_stretch && src_w <= TOP_CANVAS_W &&
-                src_h <= TOP_CANVAS_H) {
+            if (prev_frame_map.native_fit) {
                 tpy = (TOP_CANVAS_H - src_h) / 2 + (int)sy_n;
             } else {
                 tpy = (int)(sy_n * 240.0f / (float)src_h);
@@ -1920,8 +1926,7 @@ static void C3D_ProcessFbCaptures(void) {
                            (float)prev_frame_map.grid_source;
                 }
                 int tpx;
-                if (prev_frame_map.display_no_stretch && src_w <= TOP_CANVAS_W &&
-                    src_h <= TOP_CANVAS_H) {
+                if (prev_frame_map.native_fit) {
                     tpx = (TOP_CANVAS_W - src_w) / 2 + (int)sx_n;
                 } else {
                     tpx = 40 + (int)(sx_n * 320.0f / (float)src_w);
@@ -3401,7 +3406,8 @@ void Sotn3dsGpuPresent(void) {
         prev_frame_map.src_h = content_h();
         prev_frame_map.grid_source = grid_source;
         prev_frame_map.grid_target = grid_target;
-        prev_frame_map.display_no_stretch = display_no_stretch;
+        prev_frame_map.native_fit = native_fit(prev_frame_map.src_w,
+                                               prev_frame_map.src_h);
     }
     {
         static int traced;
