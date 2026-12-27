@@ -1,0 +1,76 @@
+# CIA packaging
+
+Status: **working on `feature/wide-400`** (Azahar-tested 2026-12-26,
+hardware test pending). The stable 0.0.1-beta release on `main` remains
+3DSX-only; this document covers the current v1.6/wide branch.
+
+## Tools
+
+Not committed to the repository (they go under gitignored `build/tools/`):
+
+- **makerom v0.19.0** — `3DSGuy/Project_CTR`, release
+  `makerom-v0.19.0-ubuntu_x86_64.zip`, binary `build/tools/makerom`.
+- **bannertool v1.2.3** — `carstene1ns/3ds-bannertool`, release
+  `bannertool-1.2.3-linux.tar.gz`, binary `build/tools/bannertool`.
+
+`build_3ds.sh` searches `build/tools/`, its common platform subdirectories,
+and `PATH`, or accepts `MAKEROM=` / `BANNERTOOL=`.
+
+## Build
+
+From the repo with the v1.6/current ELF and SMDH built:
+
+```sh
+build/tools/bannertool makebanner \
+  -i /tmp/sotn-clean-v16/port/3ds/assets/banner.png \
+  -a /tmp/sotn-clean-v16/port/3ds/assets/banner.wav \
+  -o /tmp/sotn_banner.bnr
+
+build/tools/makerom -f cia -o dist/SOTN3DS.cia -target t -exefslogo \
+  -rsf port/3ds/cia/app.rsf \
+  -elf /home/luis/Workspace/3ds/sotn-clean-build/sotn3ds-game.elf \
+  -banner /tmp/sotn_banner.bnr \
+  -icon /home/luis/Workspace/3ds/sotn-clean-build/SOTN3DS.smdh \
+  -ver 2          # packed major<<10 | minor<<4 | micro: 0.0.2 -> 2
+```
+
+`build_3ds.sh --cia` also works on a bootstrapped v1.5 tree; it converts
+`$VERSION` (`0.0.2`) to the packed `-ver` value. makerom's BLZ compression of
+the large v1.6 ELF takes about 70 seconds, so don't mistake it for a hang.
+
+The generated artifact is `dist/SOTN3DS.cia` (install with FBI/Luma on
+hardware; Azahar accepts it with `azahar -i <cia>` and can launch the installed
+`.app`).
+
+## RSF changes that fixed the CIA
+
+`port/3ds/cia/app.rsf` now configures the New 3DS target and all process
+permissions/mappings the game actually uses:
+
+- **New 3DS mode:** `SystemModeExt: 124MB`, `CpuSpeed: 804MHz`,
+  `EnableL2Cache: true`, `CanAccessCore2: true`, `SpecialMemoryArrange: true`,
+  `MaxCpu: 0x9E`.
+- **DSP I/O mapping:** `IORegisterMapping: 1ff00000-1ff7ffff` — without this,
+  libctru NDSP accessed unmapped `0x1FF...` addresses (about 70,000
+  `UnmappedAccess` errors per Azahar boot; no audio).
+- **VRAM mapping:** `MemoryMapping: 1f000000-1f5fffff:r` — for citro3d/GSP.
+- **Filesystem:** `DirectSdmc` + `DirectSdmcWrite` so `sotn3ds.cfg`, traces and
+  PS1 memory-card files can be written under `/3ds/SOTN3DS/`.
+- **Services:** added `ptm:sysm`, used by `osSetSpeedupEnable` for
+  `ConfigureNew3DSCPU`; without it the New 3DS speedup request fails on
+  hardware.
+- **Version:** makerom `-ver` expects a packed integer (`major<<10 |
+  minor<<4 | micro`), not a dotted string; `0.0.2` is `2`.
+
+## Validation
+
+- `ctrtool` reports exheader: New3DS `snake prod` 124MB, 804MHz, L2 YES,
+  core 2 YES, I/O mapping `0x1FF00000-0x1FFFFF`, static mapping
+  `0x1F000000-0x1F5FFFFF:r`, `ptm:sysm`, Direct SDMC read/write.
+- Azahar install (`azahar -i`) and launch of the installed `.app`: title
+  screen and NO3 stage boot; trace shows `boot: ...`, `MODULE open=sel/no3`;
+  zero `UnmappedAccess` log lines (previously ~70k from NDSP).
+- Hardware test pending: install `dist/SOTN3DS.cia` with FBI/Luma on New 3DS /
+  New 2DS XL, check title, gameplay, audio, saves under
+  `/3ds/SOTN3DS/bu00|bu10`, settings persistence in `sotn3ds.cfg`, and
+  suspend/resume.

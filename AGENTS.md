@@ -10,7 +10,9 @@ Project-specific working agreement for `Alonso1398/sotn_3ds`.
   to `main`/v1.5 unless explicitly asked.
 - Merge `develop` into `main` and cut a new release only after the hardware
   checklist in `docs/V1_6_MIGRATION.md` is complete.
-- Release policy: `.3dsx` + `.smdh` only (no `.cia`); no game data or saves in
+- Release policy for the stable v0.0.1-beta line remains `.3dsx` + `.smdh`
+  only; the current v1.6 branch now also has a working CIA build
+  (`docs/CIA_PACKAGING.md`, hardware test pending). No game data or saves in
   the repo, releases, or CI. User supplies their own disc image.
 
 ## Hard constraints
@@ -48,6 +50,7 @@ Project-specific working agreement for `Alonso1398/sotn_3ds`.
   dist/SOTN3DS.3dsx        current develop build
   dist/SOTN3DS.elf         matching ELF (debug symbols / crash dumps)
   dist/SOTN3DS.smdh        app metadata
+  dist/SOTN3DS.cia         current CIA build (optional; hardware test pending)
   dist/sd/3ds/SOTN3DS/     SD staging copy (3dsx + smdh, no data/saves)
   dist/archive/            previous release archives (v0.0.1-beta ZIP)
   dist/diag/               only temporary diagnostic builds; remove after use
@@ -60,6 +63,9 @@ Project-specific working agreement for `Alonso1398/sotn_3ds`.
 - After editing `port/3ds/...` in the repo, sync it into the prepared v1.6
   source tree (`cp -a port/3ds/. /tmp/sotn-clean-v16/port/3ds/` and touch
   `/tmp/sotn-clean-v16/port/3ds/CMakeLists.txt`) before building.
+- CIA tools (makerom 0.19.0, bannertool 1.2.3) are kept in gitignored
+  `build/tools/`; see `docs/CIA_PACKAGING.md`. `build_3ds.sh --cia` and the
+  manual makerom command must pass the packed `-ver` value (0.0.2 -> 2).
 - Upstream source/config edits are made in `/tmp/sotn-clean-v16`, then captured
   as isolated `patches/sotn-ultimate/002N-...patch` files (diff against the
   current pre-change file when earlier patches already touch it). Update

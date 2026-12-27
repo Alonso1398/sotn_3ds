@@ -5,20 +5,22 @@ exact commit).
 
 ## Current state
 
-- **Current branch build (`feature/wide-400` Phase 1A proof):**
+- **Current branch build (`feature/wide-400` Phase 1A core):**
   `dist/SOTN3DS.3dsx` (md5 `956c82d5e72ebee066c5d46c1b24aada`, 14,923,116 bytes), matching
   `dist/SOTN3DS.elf` and `dist/SOTN3DS.smdh`; SD staging copy under
-  `dist/sd/3ds/SOTN3DS/`. Adds the experimental `Settings -> Display -> WIDE`
-  mode (400x240 gameplay, `g_WideX=72`), with renderer wide clip/mapping,
-  widened camera scroll, extra tilemap columns and widened entity
-  spawn/cull ranges (patch `0026`). Basic wide gameplay was confirmed on
-  hardware by the user; horizontal room arrival was fixed in `func_800F0CD8`
-  (player screen X derived from world position after wide camera clamp). HUD
-  edge anchoring, narrow-room side fill and transition re-check are still
-  pending.
-  See `docs/3DS_WIDESCREEN_400.md`. `develop` remains at the hardware-confirmed
-  settings/menu build md5 `c361444c7511ad1520b1c559b9eee86d` (14,911,568
-  bytes), docs `docs/3DS_SETTINGS.md`.
+  `dist/sd/3ds/SOTN3DS/`. Adds the `Settings -> Display -> WIDE` mode
+  (400x240 gameplay, `g_WideX=72`), with renderer wide clip/mapping, widened
+  camera scroll, extra tilemap columns and widened entity spawn/cull ranges
+  (patch `0026`). Core wide gameplay and the horizontal room-arrival fix
+  (`func_800F0CD8` keeps `PLAYER.posX = g_PlayerX - scrollX` in wide mode)
+  are hardware-confirmed. Still pending: HUD edge anchoring, narrow-room side
+  fill/fog, wide fade/cutscene coverage. See `docs/3DS_WIDESCREEN_400.md`.
+  **CIA build:** `dist/SOTN3DS.cia` (md5 `a17843ba2c299a774ea195fa19b074d2`,
+  8,867,264 bytes, version 0.0.2) now works in Azahar with New3DS 124MB/804MHz
+  exheader, core 2/L2, DirectSdmcWrite, `ptm:sysm`, and DSP/VRAM mappings;
+  hardware test pending. See `docs/CIA_PACKAGING.md`. `develop` remains at
+  the hardware-confirmed settings/menu build md5
+  `c361444c7511ad1520b1c559b9eee86d` (14,911,568 bytes).
 - **0.0.1 beta release build (main/v1.5, archived):** the release ZIP is kept
   at `dist/archive/SOTN3DS-v0.0.1-beta.zip` (md5
   `42e64b6e22f7bd3cb5dc964d342a0947`, SHA-256
@@ -42,7 +44,9 @@ exact commit).
   is unused.
 - **Runtime data:** single-copy `game.bin`; ISO reader and CD/XA/FMV all read
   directly from it. `game.cue` is optional; `sotn3ds.cfg` is optional metadata.
-- **CIA:** deferred/broken; not part of the 0.0.1 beta.
+- **CIA:** 0.0.1 beta remains 3DSX-only; the current v1.6/wide branch has a
+  working CIA build (`dist/SOTN3DS.cia`, Azahar-tested, hardware pending). See
+  `docs/CIA_PACKAGING.md`.
 
 ## Build and run
 

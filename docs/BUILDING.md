@@ -275,7 +275,7 @@ Outputs are collected in `dist/`:
 ```
 dist/SOTN3DS.3dsx
 dist/SOTN3DS.smdh
-dist/SOTN3DS.cia        (only with --cia; not part of the 0.0.1 beta)
+dist/SOTN3DS.cia        (only with --cia; current branch works, hardware test pending)
 ```
 
 ### Requirements
@@ -342,9 +342,11 @@ resulting `dspfirm.cdc` to `sdmc:/3ds/`.
   `tools/gen_3ds_assets.py`, which no longer overwrites the authored icon and
   banner.
 - `port/3ds/cia/app.rsf` is the makerom spec. Its structure is based on the
-  MIT-licensed Emerald 3Ds Dual Screen forwarder RSF; the title and IDs are
-  this project's own. The current RSF uses conservative 64 MB / 268 MHz
-  settings for bring-up; the game target will raise them for New 3DS.
+  MIT-licensed Emerald 3Ds Dual Screen forwarder RSF; the title, IDs and
+  New3DS configuration are this project's own. It targets New 3DS/New 2DS XL
+  with 124MB extended memory, 804MHz CPU, L2 cache, core 2 access, the
+  DSP/VRAM I/O mappings required by NDSP/citro3d, DirectSdmcWrite and
+  `ptm:sysm`. See `docs/CIA_PACKAGING.md`.
 
 ### What the current target does
 
@@ -361,8 +363,10 @@ from it. Use `--test` for the M2 bring-up harness.
   model New 3DS CPU speed exactly, so always confirm performance on hardware.
 - For deterministic debugging, use the PC PsyZ build first; it is faster to
   iterate and has the replay/spawn-point tools.
-- The release CIA should be tested on a real New 3DS with Luma3DS, including
-  suspend/resume and SD removal/reinsertion.
+- A CIA built from the current v1.6/wide branch boots in Azahar (title and
+  NO3 stage, zero unmapped accesses) with the corrected New3DS/DSP/VRAM RSF;
+  hardware testing with Luma3DS (title, gameplay, audio, saves/settings,
+  suspend/resume) is still pending. See `docs/CIA_PACKAGING.md`.
 
 ## E. Troubleshooting
 
@@ -372,7 +376,7 @@ from it. Use `--test` for the M2 bring-up harness.
 | Game starts but music is silent | `game.bin` missing/renamed; XA reader or audio FIFO underrun |
 | Save menu fails | `bu00/`/`bu10/` in `/3ds/SOTN3DS/` not writable or SD full |
 | Crash when entering a stage | Overlay not linked/registered, or duplicate-symbol renaming missed |
-| 3DSX out of memory | Close background apps; 0.0.1 beta is 3DSX-only (CIA deferred) |
+| 3DSX out of memory | Close background apps; 0.0.1 beta is 3DSX-only (current branch has a CIA build) |
 
 ### Disc/version verification that is not just a hash
 

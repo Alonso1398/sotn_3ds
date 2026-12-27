@@ -153,9 +153,10 @@ echo "== building CIA"
 "$MAKEROM" -f cia -o "$DIST/$APP_NAME.cia" -target t -exefslogo \
     -rsf "$CIA_DIR/app.rsf" -elf "$ELF" \
     -banner "$BANNER" -icon "$ICON" \
-    -major "$(echo "$VERSION" | cut -d. -f1)" \
-    -minor "$(echo "$VERSION" | cut -d. -f2)" \
-    -micro "$(echo "$VERSION" | cut -d. -f3)"
+    -ver "$(VER_MAJOR=$(echo "$VERSION" | cut -d. -f1); \
+            VER_MINOR=$(echo "$VERSION" | cut -d. -f2); \
+            VER_MICRO=$(echo "$VERSION" | cut -d. -f3); \
+            echo $(( (VER_MAJOR << 10) | (VER_MINOR << 4) | VER_MICRO )))"
 
 echo
 echo "output:"

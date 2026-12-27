@@ -1,8 +1,8 @@
 # makerom spec for the SOTN 3DS application CIA.
 # Structure based on the MIT-licensed Emerald 3Ds Dual Screen forwarder RSF
-# (ZallaxDev); the title/IDs are this project's own. The New 3DS extended
-# memory/speed settings are left conservative for the bring-up build and will
-# be raised when the game is linked.
+# (ZallaxDev); the title/IDs and New 3DS configuration are this project's own.
+# Targets New 3DS/New 2DS XL: 124MB extended memory, 804MHz CPU, L2 cache,
+# core 2 access, and the DSP/VRAM mappings required by NDSP and citro3d.
 BasicInfo:
   Title                   : "Castlevania: SotN 3DS"
   ProductCode             : "CTR-H-SOTN3"
@@ -27,12 +27,13 @@ AccessControlInfo:
   UseExtSaveData                : false
   FileSystemAccess:
    - DirectSdmc
+   - DirectSdmcWrite
   MemoryType                    : Application
   SystemMode                    : 64MB
   IdealProcessor                : 0
   AffinityMask                  : 1
   Priority                      : 16
-  MaxCpu                        : 0
+  MaxCpu                        : 0x9E
   HandleTableSize               : 0x200
   DisableDebug                  : false
   EnableForceDebug              : false
@@ -42,11 +43,15 @@ AccessControlInfo:
   PermitMainFunctionArgument    : true
   CanShareDeviceMemory          : true
   RunnableOnSleep               : false
-  SpecialMemoryArrange          : false
-  SystemModeExt                 : Legacy
-  CpuSpeed                      : 268MHz
-  EnableL2Cache                 : false
-  CanAccessCore2                : false
+  SpecialMemoryArrange          : true
+  SystemModeExt                 : 124MB
+  CpuSpeed                      : 804MHz
+  EnableL2Cache                 : true
+  CanAccessCore2                : true
+  IORegisterMapping:
+   - 1ff00000-1ff7ffff   # DSP memory (NDSP)
+  MemoryMapping:
+   - 1f000000-1f5fffff:r # VRAM (citro3d / display)
   SystemCallAccess:
     ControlMemory: 1
     QueryMemory: 2
@@ -179,6 +184,7 @@ AccessControlInfo:
    - news:s
    - nwm::UDS
    - ptm:u
+   - ptm:sysm
    - pxi:dev
    - soc:U
    - gsp::Lcd
