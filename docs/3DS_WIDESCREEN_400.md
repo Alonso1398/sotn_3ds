@@ -1,14 +1,18 @@
 # 3DS native 400x240 wide view (Phase 1 plan)
 
-Status: **Phase 1A core and HUD edge anchoring implemented (2026-12-26)**
-on `feature/wide-400`: basic wide gameplay and the horizontal room-arrival
-fix are hardware-confirmed; HUD edge anchoring is Azahar-validated and
-awaiting hardware confirmation. Refinements still pending: narrow-room side
-fill/fog, full-screen fade/cutscene width coverage, and broad transition
-testing. Target: gameplay stage `400x240` at 1:1 game pixels (PS1 256x240
-frame centered at x=72 with 72 extra game pixels on each side), selectable
-from the bottom-screen Settings tab. Default remains `4:3`; wide mode is
-opt-in.
+Status: **wide core, horizontal room arrivals and HUD edge anchoring promoted
+to `develop` (`277fec6`, hardware-confirmed); polish batch on
+`feature/wide-polish` (Azahar-tested, hardware pending)**. Implemented
+2026-12-26: phase 1A core + HUD edge anchoring; and a broad polish pass
+(`0028`) for full-screen fade/tile margin coverage, narrow-room side fill and
+edge ramp, DRE wall bounds, expanded hit/update/cull/entity/familiar/subweapon
+bounds, and several background/parallax elements reaching into the 72px side
+margins. Still pending: other background effects (NO3 outdoor parallax,
+Cavern effects, Long Library strips, weather/rain/fog), shop UI widening,
+room stitching/fog, and broad transition testing. Target: gameplay stage
+`400x240` at 1:1 game pixels (PS1 256x240 frame centered at x=72 with 72 extra
+game pixels on each side), selectable from the bottom-screen Settings tab.
+Default remains `4:3`; wide mode is opt-in.
 
 Implemented in the initial proof (`patches/sotn-ultimate/0026-v16-wide-view-core.patch`
 plus `port/3ds/source/wide_3ds.c/.h` and the C3D renderer):
@@ -48,15 +52,54 @@ plus `port/3ds/source/wide_3ds.c/.h` and the C3D renderer):
   Azahar-validated in WIDE for Alucard, Richter and Saturn Maria, and 4:3
   regression-checked for Alucard/Richter.
 
-Known gaps after this pass: narrow rooms still show black side margins (no
-edge/fog fill yet); full-screen fade/transition quads are not yet widened;
-cutscene/fade and broad transition validation are pending. Horizontal room
-arrival was wrong because the wide camera clamp left `PLAYER.posX` stale;
+## Phase 1 polish (`0028-v16-3ds-wide-polish.patch` + port help)
+
+Researched against the PC port (`sotn-native`: `src/pc/wide.c`,
+`wide_decide.c`, `room_stitch.c`, `room_fog.*`, `edge_fill_table.h`, and the
+`WIDE_X` hooks throughout `src/`). For the fixed 400x240 3DS screen the
+vertical/scale/stitch features of the PC port are not needed; the following
+horizontal-safe pieces were adapted:
+
+- **Full-screen fades and effects (renderer, `c3d_rasterizer.c`)**:
+  - large `TILE` fades (>=128x120 touching the 256 frame edges) expand into
+    both wide margins like `Wide_Tile`;
+  - full-width axis-aligned stage `G4`/`GT4` quads covering the stage rows
+    expand both sides like `Wide_StageFade`;
+  - additive edge-gradient quads (e.g. RBO6's white flash after Dracula) keep
+    their bright edge at the 400-wide screen edge; `e_conclude_fight`'s G4s
+    are also authored at `-wide..256+wide`.
+- **Narrow rooms / camera locks (`4CE2C.c`)**: opaque black outside the room
+  art (or lock x range) and an 8px stacked dark ramp at the room edge; real
+  room bounds use `hSize*256` across scroll, with interior camera-lock edges
+  using an outward vignette. (PC's full `RoomFog`/room stitch remain out of
+  scope.)
+- **Entity/behaviour bounds (`SOTN3DS_WIDE_X`)**:
+  - hit detection loops (`collision.h`, `hit_detection_beta.h`), entity
+    update/cull (`st_update.h`, `7879C.c`, `4B758.c`), layout spawn window and
+    `0xA000` spare-slot choice (`create_entity.h`);
+  - subweapons/player effects (`84B88.c`, `ric/2F8E8.c`,
+    `ric/pl_blueprints.c`, `ric/pl_subweapon_cross.c`,
+    `maria/pl_blueprints.c`, `maria/pl_subweapons.c`);
+  - familiar validity/offscreen bounds (`servant/*`);
+  - enemy spawn/update bounds (`e_medusa_head.h`, `e_skeleton.h`,
+    `e_slinger.h`);
+  - DRE wall clamps via `Sotn3dsWideDreWallX()` (room/canvas edge with the
+    original 8px inset; BO6/RBO6 keep stock).
+- **Background/parallax margins**: sky-land row, background house cull,
+  purple brick scrolling background, clock-tower gears, transparent water
+  strip, room-decor arches, cloud cull bounds (`e_clouds.h`,
+  `e_clouds_keep.h`, RBO3 clouds), DRE background clouds, bushes/trees rows,
+  and stained-glass recursion margin.
+
+Known gaps after this pass: other background/effect systems still authored for
+256px (NO3 outdoor parallax, Caverns background effects, Long Library strip
+backgrounds, weather/rain/fog, some stage-specific effects), shop/UI widening,
+room stitching/room-edge fog, and broad transition validation remain. HUD
+anchoring was hardware-confirmed by the user; the `0028` polish batch is
+Azahar-smoke-tested (WIDE and 4:3) and awaits hardware confirmation. Horizontal
+room arrival was wrong because the wide camera clamp left `PLAYER.posX` stale;
 `func_800F0CD8` now sets `PLAYER.posX = g_PlayerX - scrollX` in wide mode, so
 arriving through a wide room's side stays at the door (hardware-confirmed).
-Next: wide fade/cutscene coverage, narrow-room side fill/fog, and Royal
-Chapel/Anti-Chapel transition tests, then hardware confirmation of the HUD
-anchoring.
 
 ## Reference model
 

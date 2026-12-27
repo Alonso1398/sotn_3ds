@@ -1,8 +1,10 @@
 # CIA packaging
 
-Status: **working on `feature/wide-400`**, hardware-confirmed by the user
-(2026-12-26) after Azahar validation. The stable 0.0.1-beta release on `main`
-remains 3DSX-only; this document covers the current v1.6/wide branch.
+Status: **working**, hardware-confirmed by the user (2026-12-26) after Azahar
+validation; the packaging was promoted with wide/HUD to `develop` (`277fec6`).
+The current `feature/wide-polish` branch has a rebuilt CIA pending hardware
+confirmation. The stable 0.0.1-beta release on `main` remains 3DSX-only; this
+document covers the current v1.6/wide branch.
 
 ## Tools
 
@@ -68,8 +70,8 @@ permissions/mappings the game actually uses:
   core 2 YES, I/O mapping `0x1FF00000-0x1FFFFF`, static mapping
   `0x1F000000-0x1F5FFFFF:r`, `ptm:sysm`, Direct SDMC read/write.
 - Current artifact: `dist/SOTN3DS.cia`, md5
-  `2c6625c0caf2f07bb0f25f90527815e8`, 8,872,896 bytes, version `0.0.2`
-  (rebuilt with the wide HUD patch; version stays 0.0.2).
+  `7fde68e6aaaa6e0417c3cb47c5584d71`, 8,940,992 bytes, version `0.0.2`
+  (rebuilt with patch `0028`, wide polish; version stays 0.0.2).
 - Azahar install (`azahar -i`) and launch of the installed `.app`: title
   screen and NO3 stage boot; trace shows `boot: ...`, `MODULE open=sel/no3`;
   zero `UnmappedAccess` log lines (previously ~70k from NDSP).

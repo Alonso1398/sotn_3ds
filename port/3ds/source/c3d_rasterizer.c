@@ -2579,6 +2579,69 @@ static void off_raster_sprite(SwVertex origin, int w, int src_w, int h, int u,
     }
 }
 
+// Wide view: full-screen fade/transition primitives are authored for the
+// 256x240 stage frame. Expand them into the 72px side margins, mirroring the
+// PC port's Wide_StageFade / Wide_Tile rules:
+//  - full-width axis-aligned quads covering the stage rows grow both sides;
+//  - additive edge gradients anchored at x=0 or x=256 grow that edge;
+//  - large TILE fades (>=128x120) touching a frame side grow that side.
+static void wide_expand_stage_polygon(SwVertex* v, int count, int textured,
+                                      int semi) {
+    if (count != 4 || !g_WideX ||
+        !wide_stage_active(content_w(), content_h())) {
+        return;
+    }
+    if (v[0].x != v[2].x || v[1].x != v[3].x || v[0].y != v[1].y ||
+        v[2].y != v[3].y) {
+        return;
+    }
+    if (!((v[0].y <= 20 && v[2].y >= 224) ||
+          (v[2].y <= 20 && v[0].y >= 224))) {
+        return;
+    }
+    {
+        int wide = g_WideX;
+        int x0 = v[0].x;
+        int x1 = v[1].x;
+        int left = x0 < x1 ? x0 : x1;
+        int right = x0 < x1 ? x1 : x0;
+        if (left <= 0 && right >= 255) {
+            if (x0 < x1) {
+                v[0].x = v[2].x = -wide;
+                v[1].x = v[3].x = 256 + wide;
+            } else {
+                v[1].x = v[3].x = -wide;
+                v[0].x = v[2].x = 256 + wide;
+            }
+            return;
+        }
+        // Additive bright-at-the-edge gradients (RBO6's white flash after
+        // Dracula): keep the bright edge at the real screen edge.
+        if (textured && semi && x0 > 0 && x0 < 256 &&
+            v[1].r >= v[0].r && v[3].r >= v[2].r) {
+            if (x1 == 0) {
+                v[1].x = v[3].x = -wide;
+            } else if (x1 == 256) {
+                v[1].x = v[3].x = 256 + wide;
+            }
+        }
+    }
+}
+
+static void wide_expand_stage_tile(int* x, int* w, int h) {
+    if (!g_WideX || !wide_stage_active(content_w(), content_h()) ||
+        *w < 128 || h < 120) {
+        return;
+    }
+    if (*x <= 0) {
+        *w += *x + g_WideX;
+        *x = -g_WideX;
+    }
+    if (*x + *w >= 256) {
+        *w += g_WideX;
+    }
+}
+
 static int bounds_intersects_area(int min_x, int min_y, int max_x,
                                   int max_y) {
     int margin = wide_stage_active(content_w(), content_h()) ? g_WideX : 0;
@@ -2645,6 +2708,7 @@ static int C3D_PushPrimImpl(u_long* words, int max_len) {
             }
             if (gouraud && i + 1 < count && at < max_len) color = words[at++];
         }
+        wide_expand_stage_polygon(v, count, textured, semi);
         int min_x = v[0].x, max_x = v[0].x;
         int min_y = v[0].y, max_y = v[0].y;
         for (int i = 1; i < count; i++) {
@@ -2833,6 +2897,9 @@ static int C3D_PushPrimImpl(u_long* words, int max_len) {
         default:
             w = h = 16;
             break;
+        }
+        if ((code & ~3) == 0x60) {
+            wide_expand_stage_tile(&origin.x, &w, h);
         }
         if (offscreen_area_active()) {
             int src_w = w;

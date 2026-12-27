@@ -355,13 +355,17 @@ must be forward-ported onto PsyZ `35c673ec...`, preserving:
       display modes, persistent `sotn3ds.cfg` settings, always-native 384-wide
       menus and Classic Screen + No-stretch alignment. Details in
       `docs/3DS_SETTINGS.md`.
-- [ ] **Native 400x240 wide view** (in progress, `feature/wide-400` Phase 1A
-      core hardware-confirmed including horizontal room arrivals): gameplay-only
+- [ ] **Native 400x240 wide view** (in progress; wide core, horizontal room
+      arrivals and HUD edge anchoring promoted to `develop`): gameplay-only
       wide canvas with `g_WideX=72`, renderer wide clip/mapping, widened camera,
       extra tilemap columns and entity spawn/cull ranges; HUD edge anchoring
-      implemented (patch `0027`, Azahar-validated, hardware pending);
-      narrow-room side fill/fog and wide fade/cutscene coverage pending. See
-      `docs/3DS_WIDESCREEN_400.md`.
+      (patch `0027`). Wide polish patch `0028` adds full-screen fade/tile
+      margin coverage, narrow-room side fill/edge ramp, DRE wall bounds,
+      expanded hit/update/cull/entity/familiar/subweapon bounds, and wide
+      background margins for sky land/bushes/clouds/gears/bricks/water/arches/
+      stained glass; Azahar-tested, hardware pending. Still pending: other
+      background effects/weather, shop UI, room stitch/fog, broad transition
+      validation. See `docs/3DS_WIDESCREEN_400.md`.
 - [x] **CIA packaging (current branch; hardware-confirmed 2026-12-26)**:
       makerom 0.19 / bannertool 1.2.3 build, New3DS 124MB/804MHz/L2/core2
       exheader, DSP/VRAM mappings, DirectSdmcWrite and `ptm:sysm`; harness

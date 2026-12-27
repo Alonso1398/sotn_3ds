@@ -1,0 +1,1333 @@
+From: Alonso1398 <luis_al_1398@hotmail.com>
+Subject: [PATCH] v1.6: 3DS wide-view polish (effects, bounds, backgrounds)
+
+---
+--- a/include/game.h
++++ b/include/game.h
+@@ -2368,8 +2368,11 @@
+ // 3DS wide view extra game pixels each side (0 in classic/no-stretch modes).
+ extern s32 g_WideX;
+ s32 Sotn3dsWideGameplayOffset(void);
++s32 Sotn3dsWideDreWallX(s32 stock, int right);
++#define SOTN3DS_WIDE_X Sotn3dsWideGameplayOffset()
+ #else
+ #define g_WideX 0
++#define SOTN3DS_WIDE_X 0
+ #endif
+ extern u32 g_randomNext;
+ extern s32 D_80096ED8[];
+--- a/src/dra/4CE2C.c
++++ b/src/dra/4CE2C.c
+@@ -45,6 +45,73 @@
+     /* 0x30 */ RECT rect;
+ } TilemapRenderer;
+ 
++#if defined(SOTN3DS)
++// Wide view: beyond the room art or a camera-lock x range the screen shows
++// black; ramp the last/first 8px of the room edge down to black so the cut
++// does not look like a torn picture. Stacked 50% black quads approximate the
++// PC port's edge-fade ramp (PS1 semi-transparency only has 50% blending).
++static void WideRectG4(OT_TYPE* ot, s32 x0, s32 x1, s32 y0, s32 y1,
++                       s32 semi) {
++    POLY_G4* p;
++
++    if (x1 <= x0 || y1 <= y0 || g_GpuUsage.g4 >= MAX_POLY_G4_COUNT) {
++        return;
++    }
++    p = &g_CurrentBuffer->polyG4[g_GpuUsage.g4++];
++    setPolyG4(p);
++    setSemiTrans(p, semi);
++    setXY4(p, x0, y0, x1, y0, x0, y1, x1, y1);
++    setRGB0(p, 0, 0, 0);
++    setRGB1(p, 0, 0, 0);
++    setRGB2(p, 0, 0, 0);
++    setRGB3(p, 0, 0, 0);
++    AddPrim(ot, p);
++}
++
++static void WideRoomEdges(TilemapRenderer* r, s32 wide) {
++    Tilemap* t = &g_Tilemap;
++    OT_TYPE* ot = &r->ot[0x1ED];
++    s32 visL = -wide, visR = 256 + wide;
++    s32 scroll = t->scrollX.i.hi;
++    s32 artL = -scroll + r->x;
++    s32 artR = t->hSize * 256 - scroll + r->x;
++    s32 roomL = (t->x > 0 ? t->x : 0) - scroll + r->x;
++    s32 roomR = (t->width < t->hSize * 256 ? t->width : t->hSize * 256) -
++                scroll + r->x;
++    s32 y0 = -16, y1 = 256;
++    s32 before = g_GpuUsage.g4;
++    s32 i;
++
++    // Real art edge: opaque black outside, 8px dark ramp inside the room.
++    if (artL > visL) {
++        WideRectG4(ot, visL, artL, y0, y1, 0);
++        for (i = 1; i <= 4; i++) {
++            WideRectG4(ot, artL, artL + i * 2, y0, y1, 1);
++        }
++    } else if (roomL > visL) {
++        // Interior camera lock: art continues past the lock, darken outward.
++        for (i = 0; i < 6; i++) {
++            WideRectG4(ot, visL, roomL - i * 8, y0, y1, 1);
++        }
++    }
++    if (artR < visR) {
++        WideRectG4(ot, artR, visR, y0, y1, 0);
++        for (i = 1; i <= 4; i++) {
++            WideRectG4(ot, artR - i * 2, artR, y0, y1, 1);
++        }
++    } else if (roomR < visR) {
++        for (i = 0; i < 6; i++) {
++            WideRectG4(ot, roomR + i * 8, visR, y0, y1, 1);
++        }
++    }
++    if (g_GpuUsage.g4 != before && g_GpuUsage.drawModes < MAX_DRAW_MODES) {
++        DR_MODE* dr = &g_CurrentBuffer->drawModes[g_GpuUsage.drawModes++];
++        SetDrawMode(dr, 0, 0, 0, NULL);
++        AddPrim(ot, dr);
++    }
++}
++#endif
++
+ void RenderTilemap(void) {
+     s32 i, j;
+ #if defined(SOTN3DS)
+@@ -305,6 +372,11 @@
+             g_GpuUsage.drawModes++;
+         }
+     }
++#if defined(SOTN3DS)
++    if (wide) {
++        WideRoomEdges(r, wide);
++    }
++#endif
+ }
+ 
+ static void SetRoomForegroundLayer(LayerDef* layerDef) {
+--- a/src/dra/6BF64.c
++++ b/src/dra/6BF64.c
+@@ -514,6 +514,18 @@
+     s16* xPosPtr = &PLAYER.posX.i.hi;
+     s32* vram_ptr = &g_Player.vram_flag;
+ 
++#if defined(SOTN3DS)
++    {
++        const s32 limit = Sotn3dsWideDreWallX(0xF8, 1);
++        if (((g_StageId == STAGE_BO6) || (g_StageId == STAGE_RBO6) ||
++             (g_StageId == STAGE_DRE)) &&
++            (*xPosPtr >= limit)) {
++            *xPosPtr = limit;
++            *vram_ptr |= 4;
++            return;
++        }
++    }
++#else
+     if (((g_StageId == STAGE_BO6) || (g_StageId == STAGE_RBO6) ||
+          (g_StageId == STAGE_DRE)) &&
+         (*xPosPtr >= 0xF8)) {
+@@ -521,6 +533,7 @@
+         *vram_ptr |= 4;
+         return;
+     }
++#endif
+ 
+     if (g_unkGraphicsStruct.unk20) {
+         return;
+@@ -594,6 +607,18 @@
+     s16* xPosPtr = &PLAYER.posX.i.hi;
+     s32* vram_ptr = &g_Player.vram_flag;
+ 
++#if defined(SOTN3DS)
++    {
++        const s32 limit = Sotn3dsWideDreWallX(8, 0);
++        if (((g_StageId == STAGE_BO6) || (g_StageId == STAGE_RBO6) ||
++             (g_StageId == STAGE_DRE)) &&
++            (*xPosPtr <= limit)) {
++            *xPosPtr = limit;
++            *vram_ptr |= 8;
++            return;
++        }
++    }
++#else
+     if (((g_StageId == STAGE_BO6) || (g_StageId == STAGE_RBO6) ||
+          (g_StageId == STAGE_DRE)) &&
+         (*xPosPtr <= 8)) {
+@@ -601,6 +626,7 @@
+         *vram_ptr |= 8;
+         return;
+     }
++#endif
+ 
+     if (g_unkGraphicsStruct.unk20) {
+         return;
+--- a/src/dra/7879C.c
++++ b/src/dra/7879C.c
+@@ -78,10 +78,10 @@
+         if (ent->flags & FLAG_UNK_00200000) {
+             continue;
+         }
+-        if (ent->posX.i.hi < -0x10) {
++        if (ent->posX.i.hi < -0x10 - SOTN3DS_WIDE_X) {
+             continue;
+         }
+-        if (ent->posX.i.hi > 0x110) {
++        if (ent->posX.i.hi > 0x110 + SOTN3DS_WIDE_X) {
+             continue;
+         }
+         if (ent->posY.i.hi > 0xF0) {
+@@ -153,11 +153,11 @@
+             var_a1 = 0x3000;
+         }
+     }
+-    if (ent1->posX.i.hi > 288) {
++    if (ent1->posX.i.hi > 288 + SOTN3DS_WIDE_X) {
+         var_a1 = 0x4000;
+     }
+ 
+-    if (ent1->posX.i.hi < -32) {
++    if (ent1->posX.i.hi < -32 - SOTN3DS_WIDE_X) {
+         var_a1 = 0x5000;
+     }
+     if (ent1->posY.i.hi > 240) {
+@@ -1187,9 +1187,9 @@
+             self->ext.guardText.halfHeight--;
+         }
+         self->ext.guardText.halfWidth += 5;
+-        if (self->ext.guardText.str_x > FIX(0x180)) {
++        if (self->ext.guardText.str_x > FIX(0x180 + SOTN3DS_WIDE_X)) {
+             self->ext.guardText.str_y = FIX(0x20);
+-            self->ext.guardText.str_x = FIX(0x180);
++            self->ext.guardText.str_x = FIX(0x180 + SOTN3DS_WIDE_X);
+             self->velocityX = FIX(-10);
+             self->ext.guardText.halfWidth = 0x1E;
+             self->step++;
+@@ -1242,7 +1242,7 @@
+ 
+         self->ext.guardText.halfWidth += 5;
+ 
+-        if (self->ext.guardText.str_x < FIX(-128)) {
++        if (self->ext.guardText.str_x < FIX(-128 - SOTN3DS_WIDE_X)) {
+             DestroyEntity(self);
+             return;
+         }
+@@ -1686,7 +1686,8 @@
+             entity = g_CurrentEntity;
+             if (entity->entityId != 0) {
+                 if (!(entity->flags & FLAG_KEEP_ALIVE_OFFCAMERA) &&
+-                    (entity->posX.i.hi > 288 || entity->posX.i.hi < -32 ||
++                    (entity->posX.i.hi > 288 + SOTN3DS_WIDE_X ||
++                     entity->posX.i.hi < -32 - SOTN3DS_WIDE_X ||
+                      entity->posY.i.hi > 256 || entity->posY.i.hi < -16)) {
+                     DestroyEntity(g_CurrentEntity);
+                 } else {
+--- a/src/dra/84B88.c
++++ b/src/dra/84B88.c
+@@ -1687,7 +1687,8 @@
+             CreateEntFactoryFromEntity(self, 10, 0);
+             PlaySfx(SFX_UI_SUBWEAPON_TINK);
+         }
+-        if (self->posX.i.hi < -0x40 || self->posX.i.hi > 0x140 ||
++        if (self->posX.i.hi < -0x40 - SOTN3DS_WIDE_X ||
++            self->posX.i.hi > 0x140 + SOTN3DS_WIDE_X ||
+             self->posY.i.hi < -0x40 || self->posY.i.hi > 0x140 ||
+             self->ext.reboundStone.unk80 == 15) {
+             self->step = 2;
+@@ -1956,7 +1957,8 @@
+         break;
+     case 1:
+         self->posX.val += self->velocityX;
+-        if (self->posX.i.hi < -0x40 || self->posX.i.hi > 0x140 ||
++        if (self->posX.i.hi < -0x40 - SOTN3DS_WIDE_X ||
++            self->posX.i.hi > 0x140 + SOTN3DS_WIDE_X ||
+             self->posY.i.hi < -0x20 || self->posY.i.hi > 0x120) {
+             self->step = 2;
+         }
+--- a/src/dra/4B758.c
++++ b/src/dra/4B758.c
+@@ -182,7 +182,8 @@
+         r->flipX = entity->facingLeft << 1;
+         r->x = entity->posX.i.hi + g_cameraOffsetX;
+         r->y = entity->posY.i.hi + g_cameraOffsetY;
+-        if (r->x < -512 || r->x > 512 || r->y < -512 || r->y > 512) {
++        if (r->x < -512 - SOTN3DS_WIDE_X ||
++            r->x > 512 + SOTN3DS_WIDE_X || r->y < -512 || r->y > 512) {
+             continue;
+         }
+         pose = r->animCurFrame & 0x7FFF;
+@@ -692,7 +693,8 @@
+         r->flipX = entity->facingLeft << 1;
+         r->x = entity->posX.i.hi + g_cameraOffsetX;
+         r->y = entity->posY.i.hi + g_cameraOffsetY;
+-        if (r->x < -512 || r->x > 512 || r->y < -512 || r->y > 512) {
++        if (r->x < -512 - SOTN3DS_WIDE_X ||
++            r->x > 512 + SOTN3DS_WIDE_X || r->y < -512 || r->y > 512) {
+             continue;
+         }
+         pose = r->animCurFrame & 0x7FFF;
+--- a/src/boss/rbo6/e_conclude_fight.c
++++ b/src/boss/rbo6/e_conclude_fight.c
+@@ -51,6 +51,7 @@
+     s32 primIndex;
+     s32 temp;
+     s32 tempBool;
++    s32 wide = SOTN3DS_WIDE_X;
+ 
+     FntPrint("end_step %x\n", self->step);
+     g_Player.padSim = PAD_NONE;
+@@ -110,8 +111,8 @@
+ 
+         self->ext.concludeFight.prim2 = prim;
+         prim->type = PRIM_G4;
+-        prim->x0 = prim->x2 = 0;
+-        prim->x1 = prim->x3 = 0x100;
++        prim->x0 = prim->x2 = -wide;
++        prim->x1 = prim->x3 = 0x100 + wide;
+         prim->y0 = prim->y1 = 0x10;
+         prim->y2 = prim->y3 = 0xF0;
+         prim->priority = 0x50;
+@@ -121,7 +122,7 @@
+         self->ext.concludeFight.prim3 = prim;
+         prim->type = PRIM_G4;
+         prim->x0 = prim->x2 = 0x40;
+-        prim->x1 = prim->x3 = 0;
++        prim->x1 = prim->x3 = -wide;
+         prim->y0 = prim->y1 = 0x10;
+         prim->y2 = prim->y3 = 0xF0;
+         prim->priority = 0x90;
+@@ -130,7 +131,7 @@
+ 
+         prim->type = PRIM_G4;
+         prim->x0 = prim->x2 = 0xC0;
+-        prim->x1 = prim->x3 = 0x100;
++        prim->x1 = prim->x3 = 0x100 + wide;
+         prim->y0 = prim->y1 = 0x10;
+         prim->y2 = prim->y3 = 0xF0;
+         prim->priority = 0x90;
+@@ -139,8 +140,8 @@
+ 
+         self->ext.concludeFight.prim4 = prim;
+         prim->type = PRIM_G4;
+-        prim->x0 = prim->x2 = 0;
+-        prim->x1 = prim->x3 = 0x100;
++        prim->x0 = prim->x2 = -wide;
++        prim->x1 = prim->x3 = 0x100 + wide;
+         prim->y0 = prim->y1 = 0x10;
+         prim->y2 = prim->y3 = 0xF0;
+         prim->priority = 0x1FF;
+--- a/src/st/collision.h
++++ b/src/st/collision.h
+@@ -246,7 +246,8 @@
+                 *spHitbox += entity->hitboxOffX;
+             }
+             hitboxHeight = entity->posY.i.hi + entity->hitboxOffY;
+-            if ((*spHitbox < -32) || (*spHitbox > 288) ||
++            if ((*spHitbox < -32 - SOTN3DS_WIDE_X) ||
++                (*spHitbox > 288 + SOTN3DS_WIDE_X) ||
+                 (hitboxHeight < -32) || (hitboxHeight > 256) ||
+                 !entity->hitboxWidth || !entity->hitboxHeight) {
+                 *spHitboxState = 0;
+@@ -279,7 +280,8 @@
+             x += entity->hitboxOffX;
+         }
+         y = entity->posY.i.hi + entity->hitboxOffY;
+-        if (x <= -32 || x >= 288 || y <= -32 || y >= 256) {
++        if (x <= -32 - SOTN3DS_WIDE_X || x >= 288 + SOTN3DS_WIDE_X ||
++            y <= -32 || y >= 256) {
+             continue;
+         }
+         miscVar2 = 0;
+--- a/src/st/hit_detection_beta.h
++++ b/src/st/hit_detection_beta.h
+@@ -133,7 +133,8 @@
+                 *spHitbox += entity->hitboxOffX;
+             }
+             yCoord1 = entity->posY.i.hi + entity->hitboxOffY;
+-            if ((*spHitbox < -32) || (*spHitbox > 288) || (yCoord1 < -32) ||
++            if ((*spHitbox < -32 - SOTN3DS_WIDE_X) ||
++                (*spHitbox > 288 + SOTN3DS_WIDE_X) || (yCoord1 < -32) ||
+                 (yCoord1 > 256) || !entity->hitboxWidth ||
+                 !entity->hitboxHeight) {
+                 *spHitboxState = 0;
+@@ -166,7 +167,8 @@
+             x += entity->hitboxOffX;
+         }
+         y = entity->posY.i.hi + entity->hitboxOffY;
+-        if (x <= -32 || x >= 288 || y <= -32 || y >= 256) {
++        if (x <= -32 - SOTN3DS_WIDE_X || x >= 288 + SOTN3DS_WIDE_X ||
++            y <= -32 || y >= 256) {
+             continue;
+         }
+         miscVar2 = 0;
+--- a/src/st/st_update.h
++++ b/src/st/st_update.h
+@@ -81,12 +81,14 @@
+                 x = e->posX.i.hi;
+                 y = e->posY.i.hi;
+                 if (UPDATE_FLAGS & FLAG_DESTROY_IF_BARELY_OUT_OF_CAMERA) {
+-                    if (x < -64 || x > 320 || y < -64 || y > 288) {
++                    if (x < -64 - SOTN3DS_WIDE_X ||
++                        x > 320 + SOTN3DS_WIDE_X || y < -64 || y > 288) {
+                         DestroyEntity(e);
+                         continue;
+                     }
+                 } else {
+-                    if (x < -128 || x > 384 || y < -128 || y > 352) {
++                    if (x < -128 - SOTN3DS_WIDE_X ||
++                        x > 384 + SOTN3DS_WIDE_X || y < -128 || y > 352) {
+                         DestroyEntity(e);
+                         continue;
+                     }
+@@ -116,7 +118,8 @@
+ #if VERSION < VER_BETA_MAD
+             if (e->flags & FLAG_UNK_20000000) {
+                 if (!(e->flags & FLAG_UNK_10000000)) {
+-                    if (e->posX.i.hi < -64 || e->posX.i.hi > 320 ||
++                    if (e->posX.i.hi < -64 - SOTN3DS_WIDE_X ||
++                        e->posX.i.hi > 320 + SOTN3DS_WIDE_X ||
+                         e->posY.i.hi < -64 || e->posY.i.hi > 288) {
+                         continue;
+                     }
+@@ -124,7 +127,8 @@
+             }
+ #else
+             if ((flags & FLAG_UNK_20000000) && !(flags & FLAG_UNK_10000000)) {
+-                if (e->posX.i.hi < -64 || e->posX.i.hi > 320 ||
++                if (e->posX.i.hi < -64 - SOTN3DS_WIDE_X ||
++                    e->posX.i.hi > 320 + SOTN3DS_WIDE_X ||
+                     e->posY.i.hi < -64 || e->posY.i.hi > 288) {
+                     continue;
+                 }
+--- a/src/st/create_entity.h
++++ b/src/st/create_entity.h
+@@ -23,6 +23,44 @@
+ #define LAYOUT_OBJ_POSITION_FORWARD 0
+ #define LAYOUT_OBJ_POSITION_BACKWARD 1
+ 
++#if defined(SOTN3DS)
++// World position of the layout entry that created each entity. In the wide
++// spawn window the 0xA000 ("always") slot can be overwritten by another entry
++// of the same slot while its entity is still visible (the left clock glint);
++// put that entity in a free spare slot instead.
++static u16 g_LayoutOriginX[TOTAL_ENTITY_COUNT];
++static u16 g_LayoutOriginY[TOTAL_ENTITY_COUNT];
++
++static Entity* LayoutSlotAlways(Entity* slot, LayoutEntity* obj) {
++    Entity* e;
++    s32 i = slot - g_Entities;
++    s32 sx = slot->posX.i.hi;
++    s32 sy = slot->posY.i.hi;
++    s32 wide = SOTN3DS_WIDE_X;
++
++    for (e = &g_Entities[191]; e >= &g_Entities[160]; e--) {
++        if (e->entityId == (obj->entityId & 0x3FF) &&
++            g_LayoutOriginX[e - g_Entities] == obj->posX &&
++            g_LayoutOriginY[e - g_Entities] == obj->posY) {
++            return e;
++        }
++    }
++    if (slot->entityId && sx > -wide - 32 && sx < 256 + wide + 32 &&
++        sy > -32 && sy < 240 + 32 &&
++        (g_LayoutOriginX[i] != obj->posX ||
++         g_LayoutOriginY[i] != obj->posY)) {
++        for (e = &g_Entities[191]; e >= &g_Entities[160]; e--) {
++            if (!e->entityId) {
++                return e;
++            }
++        }
++    }
++    return slot;
++}
++#else
++#define LayoutSlotAlways(slot, obj) (slot)
++#endif
++
+ // Follows the struct from LayoutEntity
+ #define LAYOUT_OBJ_POS_X 0
+ #define LAYOUT_OBJ_POS_Y 1
+@@ -36,6 +74,10 @@
+     tilemap = &g_Tilemap;
+ 
+     DestroyEntity(entity);
++#if defined(SOTN3DS)
++    g_LayoutOriginX[entity - g_Entities] = initDesc->posX;
++    g_LayoutOriginY[entity - g_Entities] = initDesc->posY;
++#endif
+     entity->entityId = initDesc->entityId & 0x3FF;
+     entity->pfnUpdate = PfnEntityUpdates[entity->entityId - 1];
+     entity->posX.i.hi = (s16)initDesc->posX - tilemap->scrollX.i.hi;
+@@ -75,6 +117,7 @@
+     case 0xA000:
+         entity =
+             g_Entities + STAGE_ENTITY_START + (obj->entityRoomIndex & 0xFF);
++        entity = LayoutSlotAlways(entity, obj);
+         CreateEntityFromLayout(entity, obj);
+         break;
+     case 0x8000:
+@@ -115,6 +158,7 @@
+     case 0xA000:
+         entity =
+             g_Entities + STAGE_ENTITY_START + (obj->entityRoomIndex & 0xFF);
++        entity = LayoutSlotAlways(entity, obj);
+         CreateEntityFromLayout(entity, obj);
+         break;
+     case 0x8000:
+--- a/src/st/e_medusa_head.h
++++ b/src/st/e_medusa_head.h
+@@ -137,6 +137,7 @@
+     side = Random() & 1;
+ #endif
+     self->posX.i.hi = medusaHeadInitParams[side].posX;
++    self->posX.i.hi += side ? SOTN3DS_WIDE_X : -SOTN3DS_WIDE_X;
+     self->velocityX = medusaHeadInitParams[side].velocityX;
+     self->facingLeft = medusaHeadInitParams[side].facingLeft;
+     self->velocityY = FIX(2.5) - ((Random() & 0xF) * FIX(2.5) >> 3);
+--- a/src/st/e_skeleton.h
++++ b/src/st/e_skeleton.h
+@@ -158,7 +158,8 @@
+         }
+ 
+         if ((animStatus & 0x80) && (self->animCurFrame == 10)) {
+-            if ((self->posX.i.hi >= -16 && self->posX.i.hi <= 272) &&
++            if ((self->posX.i.hi >= -16 - SOTN3DS_WIDE_X &&
++                 self->posX.i.hi <= 272 + SOTN3DS_WIDE_X) &&
+                 (self->posY.i.hi >= 0 && self->posY.i.hi <= 240)) {
+                 newEntity = AllocEntity(&g_Entities[160], &g_Entities[192]);
+                 if (newEntity != NULL) { // Spawn bone
+--- a/src/st/e_slinger.h
++++ b/src/st/e_slinger.h
+@@ -123,7 +123,8 @@
+         }
+ 
+         if ((var_s2 & 0x80) && self->animCurFrame == 10) {
+-            if ((self->posX.i.hi >= -16 && self->posX.i.hi <= 272) &&
++            if ((self->posX.i.hi >= -16 - SOTN3DS_WIDE_X &&
++                 self->posX.i.hi <= 272 + SOTN3DS_WIDE_X) &&
+                 (self->posY.i.hi >= 0 && self->posY.i.hi <= 240)) {
+                 newEntity = AllocEntity(&g_Entities[160], &g_Entities[192]);
+                 if (newEntity != NULL) { // Spawn bone
+--- a/src/ric/2F8E8.c
++++ b/src/ric/2F8E8.c
+@@ -234,7 +234,8 @@
+             g_api.CreateEntFactoryFromEntity(self, FACTORY(BP_42, 2), 0);
+             g_api.PlaySfx(SFX_UI_SUBWEAPON_TINK);
+         }
+-        if (self->posX.i.hi < -0x40 || self->posX.i.hi > 0x140 ||
++        if (self->posX.i.hi < -0x40 - SOTN3DS_WIDE_X ||
++            self->posX.i.hi > 0x140 + SOTN3DS_WIDE_X ||
+             self->posY.i.hi < -0x40 || self->posY.i.hi > 0x140 ||
+             self->ext.reboundStone.unk80 == 15) {
+             self->step = 2;
+@@ -513,7 +514,8 @@
+         break;
+     case 1:
+         self->posX.val += self->velocityX;
+-        if (self->posX.i.hi < -0x40 || self->posX.i.hi > 0x140 ||
++        if (self->posX.i.hi < -0x40 - SOTN3DS_WIDE_X ||
++            self->posX.i.hi > 0x140 + SOTN3DS_WIDE_X ||
+             self->posY.i.hi < -0x20 || self->posY.i.hi > 0x120) {
+             self->step = 2;
+         }
+--- a/src/ric/pl_blueprints.c
++++ b/src/ric/pl_blueprints.c
+@@ -703,7 +703,8 @@
+                 entity = g_CurrentEntity;
+                 if (entity->entityId != 0) {
+                     if (!(entity->flags & FLAG_KEEP_ALIVE_OFFCAMERA) &&
+-                        (entity->posX.i.hi > 288 || entity->posX.i.hi < -32 ||
++                        (entity->posX.i.hi > 288 + SOTN3DS_WIDE_X ||
++                         entity->posX.i.hi < -32 - SOTN3DS_WIDE_X ||
+                          entity->posY.i.hi > 256 || entity->posY.i.hi < -16)) {
+                         DestroyEntity(g_CurrentEntity);
+                     } else if (entity->flags & FLAG_UNK_100000) {
+--- a/src/ric/pl_subweapon_cross.c
++++ b/src/ric/pl_subweapon_cross.c
+@@ -309,8 +309,10 @@
+             return;
+         }
+         // Alternatively, if we're offscreen, we will also be destroyed.
+-        if ((self->facingLeft == 0 && self->posX.i.hi < -0x20) ||
+-            (self->facingLeft && self->posX.i.hi > 0x120)) {
++        if ((self->facingLeft == 0 &&
++             self->posX.i.hi < -0x20 - SOTN3DS_WIDE_X) ||
++            (self->facingLeft &&
++             self->posX.i.hi > 0x120 + SOTN3DS_WIDE_X)) {
+             self->step = 7;
+             self->ext.crossBoomerang.timer = 0x20;
+             return;
+--- a/src/maria/pl_blueprints.c
++++ b/src/maria/pl_blueprints.c
+@@ -292,7 +292,8 @@
+                 entity = g_CurrentEntity;
+                 if (entity->entityId != 0) {
+                     if (!(entity->flags & FLAG_KEEP_ALIVE_OFFCAMERA) &&
+-                        (entity->posX.i.hi > 288 || entity->posX.i.hi < -32 ||
++                        (entity->posX.i.hi > 288 + SOTN3DS_WIDE_X ||
++                         entity->posX.i.hi < -32 - SOTN3DS_WIDE_X ||
+                          entity->posY.i.hi > 256 || entity->posY.i.hi < -16)) {
+                         DestroyEntity(g_CurrentEntity);
+                     } else if (entity->flags & FLAG_UNK_100000) {
+--- a/src/maria/pl_subweapons.c
++++ b/src/maria/pl_subweapons.c
+@@ -397,7 +397,8 @@
+         break;
+     }
+     if (self->step != 5) {
+-        if (self->posX.i.hi < -8 || self->posX.i.hi > 264 ||
++        if (self->posX.i.hi < -8 - SOTN3DS_WIDE_X ||
++            self->posX.i.hi > 264 + SOTN3DS_WIDE_X ||
+             self->posY.i.hi > 264) {
+             self->step = 5;
+         }
+@@ -523,7 +524,8 @@
+         if (self->poseTimer < 0) {
+             self->step = 2;
+         }
+-        if (self->posX.i.hi < -16 || self->posX.i.hi > 272) {
++        if (self->posX.i.hi < -16 - SOTN3DS_WIDE_X ||
++            self->posX.i.hi > 272 + SOTN3DS_WIDE_X) {
+             self->step = 2;
+         }
+         break;
+@@ -587,7 +589,8 @@
+             g_api.PlaySfx(SFX_WING_FLAP_B);
+         }
+         self->ext.mariaDragon.timer++;
+-        if (self->posX.i.hi < -16 || self->posX.i.hi > 272) {
++        if (self->posX.i.hi < -16 - SOTN3DS_WIDE_X ||
++            self->posX.i.hi > 272 + SOTN3DS_WIDE_X) {
+             self->step = 3;
+             return;
+         }
+@@ -626,7 +629,8 @@
+         if (e->flags & FLAG_UNK_00200000) {
+             continue;
+         }
+-        if (e->posX.i.hi < -0x10 || e->posX.i.hi > 0x110) {
++        if (e->posX.i.hi < -0x10 - SOTN3DS_WIDE_X ||
++            e->posX.i.hi > 0x110 + SOTN3DS_WIDE_X) {
+             continue;
+         }
+         if (e->posY.i.hi > 0xF0 || e->posY.i.hi < 0) {
+@@ -667,10 +671,10 @@
+     if (entity->hitboxState == 0) {
+         return 0;
+     }
+-    if (entity->posX.i.hi < -0x10) {
++    if (entity->posX.i.hi < -0x10 - SOTN3DS_WIDE_X) {
+         return 0;
+     }
+-    if (entity->posX.i.hi > 0x110) {
++    if (entity->posX.i.hi > 0x110 + SOTN3DS_WIDE_X) {
+         return 0;
+     }
+     if (entity->posY.i.hi > 0xF0) {
+@@ -1217,7 +1221,8 @@
+         if (e->flags & FLAG_UNK_00200000) {
+             continue;
+         }
+-        if (e->posX.i.hi < -0x10 || e->posX.i.hi > 0x110) {
++        if (e->posX.i.hi < -0x10 - SOTN3DS_WIDE_X ||
++            e->posX.i.hi > 0x110 + SOTN3DS_WIDE_X) {
+             continue;
+         }
+         if (e->posY.i.hi > 0xF0 || e->posY.i.hi < 0) {
+@@ -1264,10 +1269,10 @@
+     if (entity->hitboxState == 0) {
+         return 0;
+     }
+-    if (entity->posX.i.hi < -0x10) {
++    if (entity->posX.i.hi < -0x10 - SOTN3DS_WIDE_X) {
+         return 0;
+     }
+-    if (entity->posX.i.hi > 0x110) {
++    if (entity->posX.i.hi > 0x110 + SOTN3DS_WIDE_X) {
+         return 0;
+     }
+     if (entity->posY.i.hi > 0xF0) {
+@@ -1529,7 +1534,8 @@
+                 prim = prim->next;
+             }
+             if (self->ext.mariaCardinalCrash.timer > 35 &&
+-                (self->posX.i.hi < -16 || self->posX.i.hi > 272)) {
++                (self->posX.i.hi < -16 - SOTN3DS_WIDE_X ||
++                 self->posX.i.hi > 272 + SOTN3DS_WIDE_X)) {
+                 self->step = 2;
+             }
+         }
+--- a/src/servant/check_all_entities_valid.h
++++ b/src/servant/check_all_entities_valid.h
+@@ -11,9 +11,9 @@
+             continue;
+         if (entity->flags & FLAG_UNK_00200000)
+             continue;
+-        if (entity->posX.i.hi < -16)
++        if (entity->posX.i.hi < -16 - SOTN3DS_WIDE_X)
+             continue;
+-        if (entity->posX.i.hi > 272)
++        if (entity->posX.i.hi > 272 + SOTN3DS_WIDE_X)
+             continue;
+         if (entity->posY.i.hi > 240)
+             continue;
+--- a/src/servant/check_entity_valid.h
++++ b/src/servant/check_entity_valid.h
+@@ -2,9 +2,9 @@
+ s32 CheckEntityValid(Entity* entity) {
+     if (entity->hitboxState == 0)
+         return 0;
+-    if (entity->posX.i.hi < -16)
++    if (entity->posX.i.hi < -16 - SOTN3DS_WIDE_X)
+         return 0;
+-    if (entity->posX.i.hi > 272)
++    if (entity->posX.i.hi > 272 + SOTN3DS_WIDE_X)
+         return 0;
+     if (entity->posY.i.hi > 240)
+         return 0;
+--- a/src/servant/fname/fname.c
++++ b/src/servant/fname/fname.c
+@@ -128,10 +128,10 @@
+         if (entity->flags & FLAG_UNK_00200000) {
+             continue;
+         }
+-        if (entity->posX.i.hi < -16) {
++        if (entity->posX.i.hi < -16 - SOTN3DS_WIDE_X) {
+             continue;
+         }
+-        if (entity->posX.i.hi > 272) {
++        if (entity->posX.i.hi > 272 + SOTN3DS_WIDE_X) {
+             continue;
+         }
+         if (entity->posY.i.hi > 240) {
+@@ -828,7 +828,8 @@
+         self->velocityY = (targetY - self->posY.i.hi) << 0xA;
+         self->posX.val += self->velocityX;
+         self->posY.val += self->velocityY;
+-        if (self->posX.i.hi < -0x20 || self->posX.i.hi > 0x120) {
++        if (self->posX.i.hi < -0x20 - SOTN3DS_WIDE_X ||
++            self->posX.i.hi > 0x120 + SOTN3DS_WIDE_X) {
+             DestroyEntity(self);
+             return;
+         }
+--- a/src/servant/tt_000/bat.c
++++ b/src/servant/tt_000/bat.c
+@@ -100,10 +100,10 @@
+         if (entity->flags & FLAG_UNK_00200000) {
+             continue;
+         }
+-        if (entity->posX.i.hi < -16) {
++        if (entity->posX.i.hi < -16 - SOTN3DS_WIDE_X) {
+             continue;
+         }
+-        if (entity->posX.i.hi > 272) {
++        if (entity->posX.i.hi > 272 + SOTN3DS_WIDE_X) {
+             continue;
+         }
+         if (entity->posY.i.hi > 240) {
+@@ -864,7 +864,8 @@
+         self->velocityY = (targetY - self->posY.i.hi) << 0xA;
+         self->posX.val += self->velocityX;
+         self->posY.val += self->velocityY;
+-        if (self->posX.i.hi < -0x20 || self->posX.i.hi > 0x120) {
++        if (self->posX.i.hi < -0x20 - SOTN3DS_WIDE_X ||
++            self->posX.i.hi > 0x120 + SOTN3DS_WIDE_X) {
+             DestroyEntity(self);
+             return;
+         }
+--- a/src/servant/tt_001/ghost.c
++++ b/src/servant/tt_001/ghost.c
+@@ -138,9 +138,9 @@
+             continue;
+         if (entity->flags & FLAG_UNK_00200000)
+             continue;
+-        if (entity->posX.i.hi < -16)
++        if (entity->posX.i.hi < -16 - SOTN3DS_WIDE_X)
+             continue;
+-        if (entity->posX.i.hi > 272)
++        if (entity->posX.i.hi > 272 + SOTN3DS_WIDE_X)
+             continue;
+         if (entity->posY.i.hi > 240)
+             continue;
+--- a/src/servant/tt_003/demon.c
++++ b/src/servant/tt_003/demon.c
+@@ -57,10 +57,10 @@
+         if (entity->flags & FLAG_UNK_00200000) {
+             continue;
+         }
+-        if (entity->posX.i.hi < -16) {
++        if (entity->posX.i.hi < -16 - SOTN3DS_WIDE_X) {
+             continue;
+         }
+-        if (entity->posX.i.hi > 272) {
++        if (entity->posX.i.hi > 272 + SOTN3DS_WIDE_X) {
+             continue;
+         }
+         if (entity->posY.i.hi > 240) {
+@@ -1766,7 +1766,8 @@
+         self->ext.factory.unk7C++;
+         self->posX.val += self->velocityX;
+ 
+-        if (self->posX.i.hi < -0x20 || self->posX.i.hi > 0x120) {
++        if (self->posX.i.hi < -0x20 - SOTN3DS_WIDE_X ||
++            self->posX.i.hi > 0x120 + SOTN3DS_WIDE_X) {
+             DestroyEntity(self);
+             return;
+         }
+--- a/src/servant/tt_004/sword.c
++++ b/src/servant/tt_004/sword.c
+@@ -609,7 +609,8 @@
+         D_us_80178344[i] = 0;
+         if (entity->entityId && entity->hitboxState != 0 &&
+             !(entity->flags & FLAG_UNK_00200000) &&
+-            LOH(entity->posX.i.hi) >= -16 && entity->posX.i.hi <= 272 &&
++            LOH(entity->posX.i.hi) >= -16 - SOTN3DS_WIDE_X &&
++            entity->posX.i.hi <= 272 + SOTN3DS_WIDE_X &&
+             LOH(entity->posY.i.hi) <= 240 && entity->posY.i.hi >= 0 &&
+             entity->hitPoints < 0x7000) {
+             if (entity->flags & FLAG_UNK_80000) {
+--- a/src/servant/tt_006/nosedevil.c
++++ b/src/servant/tt_006/nosedevil.c
+@@ -45,10 +45,10 @@
+         if (entity->flags & FLAG_UNK_00200000) {
+             continue;
+         }
+-        if (entity->posX.i.hi < -16) {
++        if (entity->posX.i.hi < -16 - SOTN3DS_WIDE_X) {
+             continue;
+         }
+-        if (entity->posX.i.hi > 272) {
++        if (entity->posX.i.hi > 272 + SOTN3DS_WIDE_X) {
+             continue;
+         }
+         if (entity->posY.i.hi > 240) {
+@@ -1763,7 +1763,8 @@
+         self->ext.factory.unk7C++;
+         self->posX.val += self->velocityX;
+ 
+-        if (self->posX.i.hi < -0x20 || self->posX.i.hi > 0x120) {
++        if (self->posX.i.hi < -0x20 - SOTN3DS_WIDE_X ||
++            self->posX.i.hi > 0x120 + SOTN3DS_WIDE_X) {
+             DestroyEntity(self);
+             return;
+         }
+--- a/src/st/e_background_sky_land.h
++++ b/src/st/e_background_sky_land.h
+@@ -7,10 +7,17 @@
+     Primitive* prim;
+     s32 primIndex;
+     s32 x;
++    s32 wide = SOTN3DS_WIDE_X;
++    s32 lead = (wide + 61) / 62;
++    s32 count = lead + (0x100 + wide + 61) / 62;
+ 
+     if (!self->step) {
+         InitializeEntity(g_EInitInteractable);
+-        primIndex = g_api.AllocPrimitives(PRIM_GT4, 5);
++        primIndex = g_api.AllocPrimitives(PRIM_GT4, count);
++        if (primIndex == -1 && lead) {
++            lead = 0;
++            primIndex = g_api.AllocPrimitives(PRIM_GT4, 5);
++        }
+         if (primIndex == -1) {
+             DestroyEntity(self);
+             return;
+@@ -18,7 +25,7 @@
+         self->flags |= FLAG_HAS_PRIMS;
+         self->primIndex = primIndex;
+         prim = &g_PrimBuf[primIndex];
+-        for (x = 0; prim != NULL; prim = prim->next) {
++        for (x = -lead * 62; prim != NULL; prim = prim->next) {
+             prim->tpage = 15;
+             prim->clut = PAL_BACKGROUND_SKY_LAND;
+             prim->u0 = prim->u2 = 65;
+--- a/src/st/e_background_house.h
++++ b/src/st/e_background_house.h
+@@ -329,7 +329,8 @@
+         break;
+ 
+     case 1:
+-        if (self->posX.i.hi > 0x200 || self->posX.i.hi < -0x200) {
++        if (self->posX.i.hi > 0x200 + SOTN3DS_WIDE_X ||
++            self->posX.i.hi < -0x200 - SOTN3DS_WIDE_X) {
+             prim = self->ext.bghouse.prim;
+             while (prim != NULL) {
+                 prim->drawMode = DRAW_HIDE;
+--- a/src/st/e_transparent_water.h
++++ b/src/st/e_transparent_water.h
+@@ -89,7 +89,10 @@
+ 
+     prim_xPos = -1 * g_Tilemap.scrollX.i.hi % TILE_WIDTH;
+ #if !defined(INVERTED_STAGE)
+-    prim_xPos += 0x130;
++    prim_xPos += 0x130 +
++                 (SOTN3DS_WIDE_X + TILE_WIDTH - 1) / TILE_WIDTH * TILE_WIDTH;
++#else
++    prim_xPos -= (SOTN3DS_WIDE_X + TILE_WIDTH - 1) / TILE_WIDTH * TILE_WIDTH;
+ #endif
+     if (self->params) {
+         prim_xPos = 0x60 + PARAM_OFFSET;
+@@ -102,9 +105,9 @@
+     selfY = self->posY.i.hi;
+     prim = self->ext.transparentWater.prim;
+ #ifdef INVERTED_STAGE
+-    while (prim_xPos < 0x100) {
++    while (prim_xPos < 0x100 + SOTN3DS_WIDE_X) {
+ #else
+-    while (prim_xPos > 0) {
++    while (prim_xPos > -SOTN3DS_WIDE_X) {
+ #endif
+         prim->u0 = prim->u2 = uCoord;
+         prim->u1 = prim->u3 = uCoord + TILE_WIDTH;
+--- a/src/st/nz0/e_purple_brick.c
++++ b/src/st/nz0/e_purple_brick.c
+@@ -8,6 +8,9 @@
+     s32 tempPosX;
+     s32 tempPosY;
+     s32 x, y;
++    s32 wide = SOTN3DS_WIDE_X;
++    s32 lead = (wide + 126) >> 7;
++    s32 cols = 3 + lead + ((wide + 127) >> 7);
+ 
+     switch (self->step) {
+     case 0:
+@@ -15,8 +18,13 @@
+         self->posX.i.hi = 0;
+         self->posY.i.hi = 0;
+         self->unk68 = 0x80;
+-        // Composed of 15 primitives
+-        primIndex = g_api.AllocPrimitives(PRIM_GT4, 15);
++        primIndex = g_api.AllocPrimitives(PRIM_GT4, 5 * cols);
++        if (primIndex == -1 && cols > 3) {
++            cols = 3;
++            lead = 0;
++            primIndex = g_api.AllocPrimitives(PRIM_GT4, 15);
++        }
++        self->step_s = cols;
+         if (primIndex == -1) {
+             DestroyEntity(self);
+             return;
+@@ -46,9 +54,11 @@
+         tempPosY = tempPosY & 0x3F;
+         tempPosY = tempPosY - 0x40;
+         prim = self->ext.prim;
+-        // Primitives are laid out in a 5-tall by 3-wide grid
++        cols = self->step_s;
++        lead = (cols - 3) / 2;
++        // wide view: additional columns on both sides
+         for (y = 0; y < 5; y++) {
+-            for (x = 0; x < 3; x++) {
++            for (x = -lead; x < cols - lead; x++) {
+                 prim->x0 = prim->x2 = tempPosX + (x * 0x80);
+                 prim->x1 = prim->x3 = tempPosX + (x * 0x80) + 0x80;
+                 prim->y0 = prim->y1 = tempPosY + (y * 0x40);
+--- a/src/st/rnz0/e_purple_brick.c
++++ b/src/st/rnz0/e_purple_brick.c
+@@ -10,6 +10,9 @@
+     s32 tempPosX;
+     s32 tempPosY;
+     s32 x, y;
++    s32 wide = SOTN3DS_WIDE_X;
++    s32 lead = (wide + 126) >> 7;
++    s32 cols = 3 + lead + ((wide + 127) >> 7);
+ 
+     switch (self->step) {
+     case 0:
+@@ -17,8 +20,13 @@
+         self->posX.i.hi = 0;
+         self->posY.i.hi = 0;
+         self->unk68 = 0x80;
+-        // Composed of 15 primitives
+-        primIndex = g_api.AllocPrimitives(PRIM_GT4, 15);
++        primIndex = g_api.AllocPrimitives(PRIM_GT4, 5 * cols);
++        if (primIndex == -1 && cols > 3) {
++            cols = 3;
++            lead = 0;
++            primIndex = g_api.AllocPrimitives(PRIM_GT4, 15);
++        }
++        self->step_s = cols;
+         if (primIndex == -1) {
+             DestroyEntity(self);
+             return;
+@@ -48,9 +56,11 @@
+         tempPosY = tempPosY & 0x3F;
+         tempPosY = tempPosY - 0x40;
+         prim = self->ext.prim;
+-        // Primitives are laid out in a 5-tall by 3-wide grid
++        cols = self->step_s;
++        lead = (cols - 3) / 2;
++        // wide view: additional columns on both sides
+         for (y = 0; y < 5; y++) {
+-            for (x = 0; x < 3; x++) {
++            for (x = -lead; x < cols - lead; x++) {
+                 prim->x0 = prim->x2 = tempPosX + (x * 0x80);
+                 prim->x1 = prim->x3 = tempPosX + (x * 0x80) + 0x80;
+                 prim->y0 = prim->y1 = tempPosY + (y * 0x40);
+--- a/src/st/nz1/e_bg_gears.c
++++ b/src/st/nz1/e_bg_gears.c
+@@ -14,6 +14,9 @@
+     s32 posY;
+     s32 u;
+     s32 v;
++    s32 wide = SOTN3DS_WIDE_X;
++    s32 lead = (wide + 126) >> 7;
++    s32 cols = 3 + lead + ((wide + 127) >> 7);
+ 
+     switch (self->step) {
+     case 0:
+@@ -22,7 +25,13 @@
+         self->posX.i.hi = 0;
+         self->posY.i.hi = 0;
+         self->unk68 = 0x80;
+-        primIndex = g_api.AllocPrimitives(PRIM_GT4, 9);
++        primIndex = g_api.AllocPrimitives(PRIM_GT4, 3 * cols);
++        if (primIndex == -1 && cols > 3) {
++            cols = 3;
++            lead = 0;
++            primIndex = g_api.AllocPrimitives(PRIM_GT4, 9);
++        }
++        self->step_s = cols;
+         if (primIndex == -1) {
+             DestroyEntity(self);
+             return;
+@@ -59,8 +68,10 @@
+         }
+ 
+         prim = self->ext.prim;
++        cols = self->step_s;
++        lead = (cols - 3) / 2;
+         for (i = 0; i < 3; i++) {
+-            for (j = 0; j < 3; j++) {
++            for (j = -lead; j < cols - lead; j++) {
+                 prim->x0 = prim->x2 = posX + (j * 128);
+                 prim->x1 = prim->x3 = posX + (j * 128) + 128;
+                 prim->y0 = prim->y1 = posY + (i * 128);
+--- a/src/st/rnz1/e_bg_gears.c
++++ b/src/st/rnz1/e_bg_gears.c
+@@ -14,6 +14,9 @@
+     s32 posY;
+     s32 u;
+     s32 v;
++    s32 wide = SOTN3DS_WIDE_X;
++    s32 lead = (wide + 126) >> 7;
++    s32 cols = 3 + lead + ((wide + 127) >> 7);
+ 
+     switch (self->step) {
+     case 0:
+@@ -22,7 +25,13 @@
+         self->posX.i.hi = 0;
+         self->posY.i.hi = 0;
+         self->unk68 = 0x80;
+-        primIndex = g_api.AllocPrimitives(PRIM_GT4, 9);
++        primIndex = g_api.AllocPrimitives(PRIM_GT4, 3 * cols);
++        if (primIndex == -1 && cols > 3) {
++            cols = 3;
++            lead = 0;
++            primIndex = g_api.AllocPrimitives(PRIM_GT4, 9);
++        }
++        self->step_s = cols;
+         if (primIndex == -1) {
+             DestroyEntity(self);
+             return;
+@@ -59,8 +68,10 @@
+         }
+ 
+         prim = self->ext.prim;
++        cols = self->step_s;
++        lead = (cols - 3) / 2;
+         for (i = 0; i < 3; i++) {
+-            for (j = 0; j < 3; j++) {
++            for (j = -lead; j < cols - lead; j++) {
+                 prim->x0 = prim->x2 = posX + (j * 128);
+                 prim->x1 = prim->x3 = posX + (j * 128) + 128;
+                 prim->y0 = prim->y1 = posY + (i * 128);
+--- a/src/st/rno2/e_room_decor.c
++++ b/src/st/rno2/e_room_decor.c
+@@ -11,7 +11,13 @@
+     s16 xOffset;
+     s16 yOffset;
+     s32 i;
++    s32 wide = SOTN3DS_WIDE_X;
++    s32 lead = (wide + 63) >> 6;
++    s32 cols = lead + 1 + ((0x100 + wide + 63) >> 6);
+ 
++    if (cols < 8) {
++        cols = 8;
++    }
+     if (self->params) {
+         xOffset = 0;
+         yOffset = -0x80;
+@@ -23,11 +29,16 @@
+     if (!self->step) {
+         self->step += 1;
+         if (self->params) {
+-            self->primIndex = g_api.AllocPrimitives(PRIM_GT4, 32);
++            self->primIndex = g_api.AllocPrimitives(PRIM_GT4, 4 * cols);
+         } else {
+-            self->primIndex = g_api.AllocPrimitives(PRIM_GT4, 8);
++            self->primIndex = g_api.AllocPrimitives(PRIM_GT4, cols);
++        }
++        if (self->primIndex == -1 && cols != 8) {
++            cols = 8;
++            lead = 0;
++            self->primIndex =
++                g_api.AllocPrimitives(PRIM_GT4, self->params ? 32 : 8);
+         }
+-
+         if (self->primIndex == -1) {
+             DestroyEntity(self);
+             return;
+@@ -45,9 +56,9 @@
+             prim->u2 = 0xC8;
+             prim->v1 = 0x68;
+ 
+-            prim->x0 = prim->x2 = xOffset + ((i & 7) << 6);
++            prim->x0 = prim->x2 = xOffset + ((i % cols - lead) * 0x40);
+             prim->x1 = prim->x3 = prim->x0 + 0x48;
+-            prim->y1 = prim->y0 = yOffset + ((i >> 3) * 0x64);
++            prim->y1 = prim->y0 = yOffset + ((i / cols) * 0x64);
+             prim->y3 = prim->y2 = prim->y0 + 0x6C;
+ 
+             prim->tpage = 0xF;
+--- a/src/st/e_clouds.h
++++ b/src/st/e_clouds.h
+@@ -232,7 +232,7 @@
+                     primTwo->drawMode = DRAW_HIDE;
+                     break;
+                 }
+-                if (primTwo->x3 < 0) {
++                if (primTwo->x3 < -SOTN3DS_WIDE_X) {
+                     primTwo->drawMode = DRAW_HIDE;
+                     if (sp58 < 0) {
+                         sp58 += 2;
+@@ -247,7 +247,7 @@
+                 primTwo->priority = priority;
+                 gte_stsxy3_gt3(primTwo);
+ 
+-                if (primTwo->x2 > 0x100) {
++                if (primTwo->x2 > 0x100 + SOTN3DS_WIDE_X) {
+                     primTwo->drawMode = DRAW_HIDE;
+                     if (sp58 > 0) {
+                         break;
+--- a/src/st/e_clouds_keep.h
++++ b/src/st/e_clouds_keep.h
+@@ -209,7 +209,7 @@
+                     prim->drawMode = DRAW_HIDE;
+                     break;
+                 }
+-                if (primTwo->x3 < 0) {
++                if (primTwo->x3 < -SOTN3DS_WIDE_X) {
+                     prim->drawMode = DRAW_HIDE;
+                     if (sp58 < 0) {
+                         sp58 += 2;
+@@ -227,7 +227,7 @@
+                 LOH(prim->u2) = cloudStruct->unk8;
+                 gte_stsxy3_gt3(primTwo);
+ 
+-                if (primTwo->x2 > 0x100) {
++                if (primTwo->x2 > 0x100 + SOTN3DS_WIDE_X) {
+                     prim->drawMode = DRAW_HIDE;
+                     if (sp58 > 0) {
+                         break;
+--- a/src/boss/rbo3/e_clouds.c
++++ b/src/boss/rbo3/e_clouds.c
+@@ -183,7 +183,7 @@
+                     primTwo->drawMode = DRAW_HIDE;
+                     break;
+                 }
+-                if (primTwo->x3 < 0) {
++                if (primTwo->x3 < -SOTN3DS_WIDE_X) {
+                     primTwo->drawMode = DRAW_HIDE;
+                     if (sp58 < 0) {
+                         sp58 += 2;
+@@ -198,7 +198,7 @@
+                 primTwo->priority = priority;
+                 gte_stsxy3_gt3(primTwo);
+ 
+-                if (primTwo->x2 > 0x100) {
++                if (primTwo->x2 > 0x100 + SOTN3DS_WIDE_X) {
+                     primTwo->drawMode = DRAW_HIDE;
+                     if (sp58 > 0) {
+                         break;
+--- a/src/st/dre/e_background_clouds.c
++++ b/src/st/dre/e_background_clouds.c
+@@ -8,11 +8,16 @@
+     Primitive* prim;
+     s32 primIndex;
+     s32 camX, camY;
++    s32 wx = SOTN3DS_WIDE_X;
+ 
+     switch (self->step) {
+     case 0:
+         InitializeEntity(g_EInitInteractable);
+-        primIndex = g_api.AllocPrimitives(PRIM_GT4, 5);
++        primIndex = g_api.AllocPrimitives(PRIM_GT4, 1 + (445 + 2 * wx) / 95);
++        if (primIndex == -1 && wx) {
++            wx = 0;
++            primIndex = g_api.AllocPrimitives(PRIM_GT4, 5);
++        }
+         if (primIndex == -1) {
+             DestroyEntity(self);
+             return;
+@@ -22,8 +27,8 @@
+         prim = &g_PrimBuf[primIndex];
+         self->ext.prim = prim;
+         prim->type = PRIM_G4;
+-        prim->x0 = prim->x2 = 0;
+-        prim->x1 = prim->x3 = 0x100;
++        prim->x0 = prim->x2 = -wx;
++        prim->x1 = prim->x3 = 0x100 + wx;
+         prim->y0 = prim->y1 = 0x6E - g_Tilemap.scrollY.i.hi;
+         prim->y2 = prim->y3 = 0xF0;
+         setRGB0(prim, 16, 16, 16);
+@@ -34,6 +39,12 @@
+         prim->drawMode = DRAW_DEFAULT;
+         prim = prim->next;
+         camX = -g_Tilemap.scrollX.i.hi;
++        while (camX > -wx) {
++            camX -= 95;
++        }
++        while (camX <= -wx - 95) {
++            camX += 95;
++        }
+         camY = 32 - g_Tilemap.scrollY.i.hi;
+         while (prim != NULL) {
+             prim->tpage = 0xF;
+--- a/src/st/e_background_bushes_trees.h
++++ b/src/st/e_background_bushes_trees.h
+@@ -98,9 +98,10 @@
+         yPos = rotTransXYResult >> 16;
+         xPos = xPos % var_s5[3];
+         xPos -= var_s5[3];
++        xPos -= (SOTN3DS_WIDE_X + var_s5[3] - 1) / var_s5[3] * var_s5[3];
+         yPos = self->posY.i.hi;
+         var_s4 = *var_s8;
+-        while (xPos < 0x140) {
++        while (xPos < 0x140 + SOTN3DS_WIDE_X) {
+             var_s1 = &bush_uvwh[0];
+             var_s1 += ((*var_s4++) * 4);
+             prim->u0 = prim->u2 = var_s1[0];
+@@ -213,8 +214,9 @@
+     posX %= 64;
+     posX -= 64;
+     posX -= backgroundTreePositions[self->params & 0xF][1];
++    posX -= (SOTN3DS_WIDE_X + 63) / 64 * 64;
+     prim = self->ext.prim;
+-    while (posX < 320) {
++    while (posX < 320 + SOTN3DS_WIDE_X && prim != NULL) {
+         prim->x0 = prim->x2 = posX;
+         prim->x1 = prim->x3 = posX + 64;
+         prim->y0 = prim->y1 = posY PLUSMINUS 56;
+--- a/src/st/nz1/e_clouds.c
++++ b/src/st/nz1/e_clouds.c
+@@ -17,6 +17,7 @@
+     CloudData* var_v1;
+     s16 angleX;
+     s16 angleY;
++    s32 cloudEnd;
+ 
+     switch (self->step) {
+     case 0:
+@@ -69,7 +70,14 @@
+         var_v1 = (CloudData*)SP(0);
+         angleX = self->ext.clockTowerClouds.unk86;
+         angleY = self->ext.clockTowerClouds.unk84;
+-        while (var_s5 < 0x1C0) {
++        cloudEnd = 0x1C0;
++        if (SOTN3DS_WIDE_X) {
++            var_s5 -= 0x80;
++            angleX -= 0x500;
++            angleY -= 0x8C0;
++            cloudEnd = 0x240;
++        }
++        while (var_s5 < cloudEnd) {
+             var_s4 = 0x90;
+             for (i = 4; i >= 0; i--) {
+                 var_v1[1][i] = var_s4;
+@@ -79,7 +87,7 @@
+                 angleY += 0x1C0;
+             }
+             angleX += 0x280;
+-            var_v1[1][0] = 0x10;
++            var_v1[1][0] = SOTN3DS_WIDE_X ? 0 : 0x10;
+             var_s5 += 0x80;
+             var_v1 += 2;
+         }
+@@ -90,6 +98,9 @@
+         var_v1 = (CloudData*)SP(0);
+ 
+         while (var_v1[0][0] != 0x7FFF) {
++            if (SOTN3DS_WIDE_X && var_v1[2][0] == 0x7FFF) {
++                break;
++            }
+             for (i = 0; i < 4; i++) {
+                 prim->x0 = var_v1[0][i];
+                 prim->x2 = var_v1[0][i + 1];
+--- a/src/st/e_stained_glass.h
++++ b/src/st/e_stained_glass.h
+@@ -83,9 +83,13 @@
+     }
+ }
+ 
++// Wide view: keep pieces that reach into the side margins (0 in 4:3).
++#define GLASS_MARGIN_PARAM , s32 margin
++#define GLASS_MARGIN_ARG(value) , (value)
++
+ Primitive* StainedGlassRecurseDepth(
+     SVECTOR* p0, SVECTOR* p1, SVECTOR* p2, SVECTOR* p3, Primitive* srcPrim,
+-    s32 iterations, Primitive* dstPrim, u8* dataPtr) {
++    s32 iterations, Primitive* dstPrim, u8* dataPtr GLASS_MARGIN_PARAM) {
+     s32 index0;
+     s32 index1;
+     s32 index2;
+@@ -153,7 +157,7 @@
+         UV(tempPrim->u2) = uvValues[index2];
+         UV(tempPrim->u3) = uvValues[index3];
+ 
+-        if ((tempPrim->x1 >= 0) && (tempPrim->x0 <= 256)) {
++        if ((tempPrim->x1 >= -margin) && (tempPrim->x0 <= 256 + margin)) {
+             if (iterations == 1) {
+                 dstPrimNext = dstPrim->next;
+                 *dstPrim = *tempPrim;
+@@ -166,7 +170,7 @@
+                 dstPrim = StainedGlassRecurseDepth(
+                     &points[index0], &points[index1], &points[index2],
+                     &points[index3], tempPrim, iterations - 1, dstPrim,
+-                    dataPtr);
++                    dataPtr GLASS_MARGIN_ARG(margin));
+             }
+         }
+     }
+@@ -193,7 +197,13 @@
+     switch (self->step) {
+     case 0: // init
+         InitializeEntity(g_EInitInteractable);
+-        primIndex = g_api.AllocPrimitives(PRIM_GT4, 60);
++        primIndex = g_api.AllocPrimitives(
++            PRIM_GT4, SOTN3DS_WIDE_X ? 62 : 60);
++        self->step_s = SOTN3DS_WIDE_X; // the margin the chain covers
++        if (primIndex == -1) {
++            self->step_s = 0;
++            primIndex = g_api.AllocPrimitives(PRIM_GT4, 60);
++        }
+         if (primIndex != -1) {
+             self->flags |= FLAG_HAS_PRIMS;
+             self->primIndex = primIndex;
+@@ -263,7 +273,9 @@
+                 lightPrim = StainedGlassRecurseDepth(
+                     &glass_points_0, &glass_points_1, &glass_points_2,
+                     &glass_points_3, glassPrim, iterations, lightPrim,
+-                    (u8*)SP(0));
++                    (u8*)SP(0)
++                        GLASS_MARGIN_ARG(MIN(SOTN3DS_WIDE_X,
++                                             (s32)self->step_s)));
+                 glassPrim->drawMode = DRAW_HIDE;
+             }
+             gte_ldv3(&glass_points_0, &glass_points_1, &glass_points_2);
+@@ -361,6 +373,9 @@
+     }
+ }
+ 
++#undef GLASS_MARGIN_PARAM
++#undef GLASS_MARGIN_ARG
++
+ #if TARGET == TARGET_PSP
+ #define SETROTMATRIX(x) SetRotMatrix(x)
+ #else

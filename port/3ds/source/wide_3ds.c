@@ -16,3 +16,26 @@ s32 Sotn3dsWideGameplayOffset(void) {
                ? g_WideX
                : 0;
 }
+
+// Stage DRE clamps the player's screen X to 8..0xF8 in the 256 frame. In the
+// wide view the wall is the room/canvas edge instead (keeping the original
+// 8px inset), matching the PC port's Wide_DreWallX; BO6/RBO6 keep the stock
+// limit. Cutscenes and pauseEnemies keep the stock limit too.
+s32 Sotn3dsWideDreWallX(s32 stock, int right) {
+    if (g_StageId != STAGE_DRE || !Sotn3dsWideGameplayOffset() ||
+        g_CutsceneHasControl || g_unkGraphicsStruct.pauseEnemies) {
+        return stock;
+    }
+    {
+        s32 scroll = g_Tilemap.scrollX.i.hi;
+        if (right) {
+            s32 limit = stock + g_WideX;
+            s32 room_limit = g_Tilemap.width - scroll - 8;
+            return limit < room_limit ? limit : room_limit;
+        } else {
+            s32 limit = stock - g_WideX;
+            s32 room_limit = g_Tilemap.x - scroll + 8;
+            return limit > room_limit ? limit : room_limit;
+        }
+    }
+}
