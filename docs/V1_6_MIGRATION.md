@@ -358,14 +358,15 @@ must be forward-ported onto PsyZ `35c673ec...`, preserving:
 - [ ] **Native 400x240 wide view** (in progress, `feature/wide-400` Phase 1A
       core hardware-confirmed including horizontal room arrivals): gameplay-only
       wide canvas with `g_WideX=72`, renderer wide clip/mapping, widened camera,
-      extra tilemap columns and entity spawn/cull ranges; HUD edge anchoring,
+      extra tilemap columns and entity spawn/cull ranges; HUD edge anchoring
+      implemented (patch `0027`, Azahar-validated, hardware pending);
       narrow-room side fill/fog and wide fade/cutscene coverage pending. See
       `docs/3DS_WIDESCREEN_400.md`.
-- [x] **CIA packaging (current branch; hardware test pending)**: makerom 0.19 /
-      bannertool 1.2.3 build, New3DS 124MB/804MHz/L2/core2 exheader,
-      DSP/VRAM mappings, DirectSdmcWrite and `ptm:sysm`; `dist/SOTN3DS.cia`
-      boots in Azahar with zero unmapped accesses. See
-      `docs/CIA_PACKAGING.md`.
+- [x] **CIA packaging (current branch; hardware-confirmed 2026-12-26)**:
+      makerom 0.19 / bannertool 1.2.3 build, New3DS 124MB/804MHz/L2/core2
+      exheader, DSP/VRAM mappings, DirectSdmcWrite and `ptm:sysm`; harness
+      boots in Azahar with zero unmapped accesses and the user confirmed the
+      CIA works on New 3DS hardware. See `docs/CIA_PACKAGING.md`.
 - [ ] **Full screen (240-line) mode**: verify C3D viewport/scissor, HUD/map/
       cutscene layout and 60 fps; v1.6 warns full-screen draws ~16% more per
       frame and can slow busy rooms. Check C3D performance and fallback policy.
@@ -683,9 +684,9 @@ done
   ASM (e.g. BO0 36, BO2 7, BO4 8, BO6 73, BO7 21, RBO1 19, RBO2 25,
   RBO5 12, RBO8 9 `INCLUDE_ASM` functions in v1.6).
   (`t`/`r` paths may hit the existing missing-overlay retry freeze.)
-- `.cia`: 0.0.1 beta remains 3DSX-only; the current branch now has a working
-  CIA packaging path (New3DS 124MB/804MHz exheader, DSP/VRAM mappings,
-  DirectSdmcWrite, `ptm:sysm`), Azahar-tested and hardware test pending; see
+- `.cia`: 0.0.1 beta remains 3DSX-only; the current branch has a working,
+  hardware-confirmed CIA packaging path (New3DS 124MB/804MHz exheader,
+  DSP/VRAM mappings, DirectSdmcWrite, `ptm:sysm`); see
   `docs/CIA_PACKAGING.md`. Retail US Track 1 not installable; Old 3DS
   unsupported.
 - Cthulhu death residual ~55 fps, rare XA micro-stutters, Frozen Shade ice

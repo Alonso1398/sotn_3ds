@@ -11,9 +11,9 @@ Project-specific working agreement for `Alonso1398/sotn_3ds`.
 - Merge `develop` into `main` and cut a new release only after the hardware
   checklist in `docs/V1_6_MIGRATION.md` is complete.
 - Release policy for the stable v0.0.1-beta line remains `.3dsx` + `.smdh`
-  only; the current v1.6 branch now also has a working CIA build
-  (`docs/CIA_PACKAGING.md`, hardware test pending). No game data or saves in
-  the repo, releases, or CI. User supplies their own disc image.
+  only; the current v1.6 branch also has a working, hardware-confirmed CIA
+  build (`docs/CIA_PACKAGING.md`). No game data or saves in the repo,
+  releases, or CI. User supplies their own disc image.
 
 ## Hard constraints
 - Target **New 3DS / New 2DS XL** only; Old 3DS is unsupported.
@@ -50,7 +50,7 @@ Project-specific working agreement for `Alonso1398/sotn_3ds`.
   dist/SOTN3DS.3dsx        current develop build
   dist/SOTN3DS.elf         matching ELF (debug symbols / crash dumps)
   dist/SOTN3DS.smdh        app metadata
-  dist/SOTN3DS.cia         current CIA build (optional; hardware test pending)
+  dist/SOTN3DS.cia         current CIA build (optional; hardware-confirmed)
   dist/sd/3ds/SOTN3DS/     SD staging copy (3dsx + smdh, no data/saves)
   dist/archive/            previous release archives (v0.0.1-beta ZIP)
   dist/diag/               only temporary diagnostic builds; remove after use

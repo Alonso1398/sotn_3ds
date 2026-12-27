@@ -14,8 +14,11 @@
 #include "3ds_settings.h"
 #include "wide_3ds.h"
 
-extern int g_GameState;
-extern int g_StageId;
+// GameState / Stages enums are 1-byte under the ARM EABI (see game.h);
+// declaring them int made wide_stage_active read g_StageId's byte as part of
+// g_GameState and never match Game_Play.
+extern unsigned char g_GameState;
+extern unsigned char g_StageId;
 
 #ifndef CLAMP
 #define CLAMP(v, lo, hi) ((v) < (lo) ? (lo) : ((v) > (hi) ? (hi) : (v)))
@@ -336,9 +339,9 @@ static u32 win_signature(void) {
 extern int g_psyz_ot_slot;
 extern const DrawBackend* g_draw_backend;
 extern bool g_sotn3ds_gpu;
-extern int g_GameState;
+extern unsigned char g_GameState;
 extern int g_GameStep;
-extern int g_StageId;
+extern unsigned char g_StageId;
 extern int g_3ds_disp_x;
 
 static int Sign11(int value) { value &= 0x7ff; return (value ^ 0x400) - 0x400; }

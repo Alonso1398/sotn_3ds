@@ -275,7 +275,7 @@ Outputs are collected in `dist/`:
 ```
 dist/SOTN3DS.3dsx
 dist/SOTN3DS.smdh
-dist/SOTN3DS.cia        (only with --cia; current branch works, hardware test pending)
+dist/SOTN3DS.cia        (only with --cia; current branch works, hardware-confirmed)
 ```
 
 ### Requirements
@@ -365,8 +365,8 @@ from it. Use `--test` for the M2 bring-up harness.
   iterate and has the replay/spawn-point tools.
 - A CIA built from the current v1.6/wide branch boots in Azahar (title and
   NO3 stage, zero unmapped accesses) with the corrected New3DS/DSP/VRAM RSF;
-  hardware testing with Luma3DS (title, gameplay, audio, saves/settings,
-  suspend/resume) is still pending. See `docs/CIA_PACKAGING.md`.
+  the user hardware-confirmed the CIA works on New 3DS/New 2DS XL
+  (2026-12-26). See `docs/CIA_PACKAGING.md`.
 
 ## E. Troubleshooting
 

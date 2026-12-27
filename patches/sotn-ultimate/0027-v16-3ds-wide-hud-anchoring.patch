@@ -1,0 +1,438 @@
+From: Alonso1398 <luis_al_1398@hotmail.com>
+Subject: [PATCH] v1.6: anchor 3DS wide HUD to 400px edges
+
+---
+--- a/include/game.h
++++ b/include/game.h
+@@ -2367,6 +2367,7 @@
+ #if defined(SOTN3DS)
+ // 3DS wide view extra game pixels each side (0 in classic/no-stretch modes).
+ extern s32 g_WideX;
++s32 Sotn3dsWideGameplayOffset(void);
+ #else
+ #define g_WideX 0
+ #endif
+--- a/src/dra/5F60C.c
++++ b/src/dra/5F60C.c
+@@ -2,6 +2,18 @@
+ #include "dra.h"
+ #include "dra_bss.h"
+ 
++#if defined(SOTN3DS)
++// 3DS wide view: anchor edge HUD elements to the 400px screen edges instead
++// of the centered 256px playfield. The right side of Richter/Maria's HUD and
++// the minimap/right-corner banner move outward; Alucard's HUD and the left
++// side move inward by the same 72 px. On other builds these are identity.
++static s32 HudWideLeftX(s32 x) { return x - Sotn3dsWideGameplayOffset(); }
++static s32 HudWideRightX(s32 x) { return x + Sotn3dsWideGameplayOffset(); }
++#else
++#define HudWideLeftX(x) (x)
++#define HudWideRightX(x) (x)
++#endif
++
+ #define HUD_NUM_SPRITES 14
+ u8 g_HudSpriteX[HUD_NUM_SPRITES] = {
+     90, 90, 90, 34, 2, 31, 3, 9, 15, 21, 59, 63, 67, 71,
+@@ -738,14 +750,15 @@
+ #endif
+     prim = &g_PrimBuf[g_PlayerHud.primIndex1];
+ 
+-    SetTexturedPrimRect(prim, 2, 22, 32, 96, 0, 0);
++    SetTexturedPrimRect(prim, HudWideLeftX(2), 22, 32, 96, 0, 0);
+     prim->tpage = 0x1B;
+     prim->clut = 0x101;
+     prim->priority = 0x1EF;
+     prim->drawMode = DRAW_ABSPOS;
+     prim = prim->next;
+ 
+-    SetTexturedPrimRect(prim, g_PlayerHud.unk14 + 216, 22, 32, 96, 32, 0);
++    SetTexturedPrimRect(
++        prim, HudWideRightX(g_PlayerHud.unk14 + 216), 22, 32, 96, 32, 0);
+     prim->tpage = 0x1B;
+     prim->clut = 0x100;
+     prim->priority = 0x1EF;
+@@ -754,9 +767,9 @@
+ 
+ #if defined(MOD_ULTIMATE)
+     // (to y 116: the tube is open down to y 115, its cap at 116)
+-    SetTexturedPrimRect(prim, 4, 113, 9, 3, 64, 89);
++    SetTexturedPrimRect(prim, HudWideLeftX(4), 113, 9, 3, 64, 89);
+ #else
+-    SetTexturedPrimRect(prim, 4, 112, 9, 3, 64, 89);
++    SetTexturedPrimRect(prim, HudWideLeftX(4), 112, 9, 3, 64, 89);
+ #endif
+     prim->tpage = 0x1B;
+     prim->clut = 0x105;
+@@ -764,7 +777,8 @@
+     prim->drawMode = DRAW_ABSPOS;
+     prim = prim->next;
+ 
+-    SetTexturedPrimRect(prim, g_PlayerHud.unk14 + 228, 112, 9, 3, 64, 89);
++    SetTexturedPrimRect(
++        prim, HudWideRightX(g_PlayerHud.unk14 + 228), 112, 9, 3, 64, 89);
+     prim->tpage = 0x1B;
+     prim->clut = 0x103;
+     prim->priority = 0x1F0;
+@@ -773,28 +787,29 @@
+     prim->p2 = 6;
+     prim = prim->next;
+ 
+-    SetTexturedPrimRect(prim, g_PlayerHud.unk14 + 236, 112, 9, 3, 64, 89);
++    SetTexturedPrimRect(
++        prim, HudWideRightX(g_PlayerHud.unk14 + 236), 112, 9, 3, 64, 89);
+     prim->tpage = 0x1B;
+     prim->clut = 0x103;
+     prim->priority = 0x1F0;
+     prim->drawMode = DRAW_ABSPOS;
+     prim = prim->next;
+ 
+-    SetTexturedPrimRect(prim, 14, 27, 8, 8, 0, 96);
++    SetTexturedPrimRect(prim, HudWideLeftX(14), 27, 8, 8, 0, 96);
+     prim->tpage = 0x1B;
+     prim->clut = 0x103;
+     prim->priority = 0x1F0;
+     prim->drawMode = DRAW_ABSPOS;
+     prim = prim->next;
+ 
+-    SetTexturedPrimRect(prim, 22, 27, 8, 8, 0, 96);
++    SetTexturedPrimRect(prim, HudWideLeftX(22), 27, 8, 8, 0, 96);
+     prim->tpage = 0x1B;
+     prim->clut = 0x103;
+     prim->priority = 0x1F0;
+     prim->drawMode = DRAW_ABSPOS;
+     prim = prim->next;
+ 
+-    SetTexturedPrimRect(prim, 18, 38, 8, 8, 0, 0);
++    SetTexturedPrimRect(prim, HudWideLeftX(18), 38, 8, 8, 0, 0);
+     prim->tpage = 0x1B;
+     prim->clut = 0x102;
+     prim->priority = 0x1F0;
+@@ -808,7 +823,7 @@
+     if (MOD_MAR2_HUD())
+ #endif
+     {
+-        SetTexturedPrimRect(prim, 18, 38, 8, 8, 0, 0);
++        SetTexturedPrimRect(prim, HudWideLeftX(18), 38, 8, 8, 0, 0);
+         prim->tpage = 0x1B;
+         prim->clut = 0x102;
+         prim->priority = 0x1F0;
+@@ -817,7 +832,7 @@
+     }
+ #endif
+ 
+-    SetTexturedPrimRect(prim, 33, 20, 64, 24, 64, 40);
++    SetTexturedPrimRect(prim, HudWideLeftX(33), 20, 64, 24, 64, 40);
+     prim->tpage = 0x1B;
+     prim->clut = 0x103;
+     prim->priority = 0x1EF;
+@@ -826,7 +841,8 @@
+     g_PlayerHud.primIndex2 = AllocPrimitivesReverse(PRIM_GT4, 16);
+     for (prim = &g_PrimBuf[g_PlayerHud.primIndex2], i = 0; prim != 0; i++,
+         prim = prim->next) {
+-        SetTexturedPrimRect(prim, 216 + i * 2, 22, 2, 96, 32 + i * 2, 0);
++        SetTexturedPrimRect(
++            prim, HudWideRightX(216 + i * 2), 22, 2, 96, 32 + i * 2, 0);
+         func_801072DC(prim);
+         prim->tpage = 0x1B;
+         prim->clut = 0x100;
+@@ -1115,7 +1131,8 @@
+     }
+     prim = &g_PrimBuf[g_PlayerHud.primIndex1];
+     prim = prim->next;
+-    SetPrimRect(prim, g_PlayerHud.unk14 + 0xD8, 0x16, 0x20, 0x60);
++    SetPrimRect(
++        prim, HudWideRightX(g_PlayerHud.unk14 + 0xD8), 0x16, 0x20, 0x60);
+     if ((D_8003C744 == 3) && (g_PlayerHud.unk20 == 0) &&
+         ((g_PlayerHud.unk24 == 0) || (g_PlayerHud.unk24 >= 0x33U))) {
+         prim->drawMode = DRAW_HIDE;
+@@ -1173,7 +1190,7 @@
+ #endif
+     prim->y0 = prim->y1 = prim->y2 - temp_s4;
+     prim = prim->next;
+-    SetPrimRect(prim, g_PlayerHud.unk14 + 0xE4, 0x70, 9, 3);
++    SetPrimRect(prim, HudWideRightX(g_PlayerHud.unk14 + 0xE4), 0x70, 9, 3);
+     temp_s4 = (g_PlayerHud.unk1C * 0x5B) / 100;
+     if (temp_s4 < 0) {
+         temp_s4 = 0;
+@@ -1193,7 +1210,7 @@
+     }
+     temp_s2 = prim->clut;
+     prim = prim->next;
+-    SetPrimRect(prim, g_PlayerHud.unk14 + 0xEC, 0x70, 9, 3);
++    SetPrimRect(prim, HudWideRightX(g_PlayerHud.unk14 + 0xEC), 0x70, 9, 3);
+     temp_s4 = (g_PlayerHud.unk20 * 0x5B) / 100;
+     if (temp_s4 > 0x5B) {
+         temp_s4 = 0x5B;
+@@ -1274,8 +1291,8 @@
+ #else
+         ptr = &g_ricSubwpnIcons[temp_subWeapon];
+ #endif
+-        SetTexturedPrimRect(
+-            prim, ptr->x + 2, ptr->y + 22, ptr->w, ptr->h, ptr->u, ptr->v);
++        SetTexturedPrimRect(prim, HudWideLeftX(ptr->x + 2), ptr->y + 22,
++                            ptr->w, ptr->h, ptr->u, ptr->v);
+         prim->tpage = ptr->tpage;
+         prim->clut = ptr->clut;
+         prim->drawMode = DRAW_ABSPOS;
+@@ -1300,17 +1317,17 @@
+         prim->clut = g_PlayerHud.unk24 + 0x102;
+         g_PlayerHud.unk24++;
+     } else if (g_PlayerHud.unk24 == 9) {
+-        SetTexturedPrimRect(prim, 0x21, 0x18, 0x40, 0x10, 0x40, 0);
++        SetTexturedPrimRect(prim, HudWideLeftX(0x21), 0x18, 0x40, 0x10, 0x40, 0);
+         prim->clut = 0x103;
+         g_PlayerHud.unk24++;
+     } else if (g_PlayerHud.unk24 == 10) {
+-        SetTexturedPrimRect(prim, 0x21, 0x1C, 0x40, 8, 0x40, 0x10);
++        SetTexturedPrimRect(prim, HudWideLeftX(0x21), 0x1C, 0x40, 8, 0x40, 0x10);
+         g_PlayerHud.unk24++;
+     } else if (g_PlayerHud.unk24 == 11) {
+-        SetTexturedPrimRect(prim, 0x21, 0x18, 0x40, 0x10, 0x40, 0x18);
++        SetTexturedPrimRect(prim, HudWideLeftX(0x21), 0x18, 0x40, 0x10, 0x40, 0x18);
+         g_PlayerHud.unk24++;
+     } else if (g_PlayerHud.unk24 == 12) {
+-        SetTexturedPrimRect(prim, 0x21, 0x14, 0x40, 0x18, 0x40, 0x40);
++        SetTexturedPrimRect(prim, HudWideLeftX(0x21), 0x14, 0x40, 0x18, 0x40, 0x40);
+         prim->clut = 0x112;
+         g_PlayerHud.unk24++;
+     } else if (13 <= g_PlayerHud.unk24 && g_PlayerHud.unk24 <= 20) {
+@@ -1321,17 +1338,17 @@
+         prim->clut = g_PlayerHud.unk24 + 0xD8;
+         g_PlayerHud.unk24++;
+     } else if (g_PlayerHud.unk24 == 59) {
+-        SetTexturedPrimRect(prim, 0x21, 0x18, 0x40, 0x10, 0x40, 0x18);
++        SetTexturedPrimRect(prim, HudWideLeftX(0x21), 0x18, 0x40, 0x10, 0x40, 0x18);
+         prim->clut = 0x103;
+         g_PlayerHud.unk24++;
+     } else if (g_PlayerHud.unk24 == 60) {
+-        SetTexturedPrimRect(prim, 0x21, 0x1C, 0x40, 8, 0x40, 0x10);
++        SetTexturedPrimRect(prim, HudWideLeftX(0x21), 0x1C, 0x40, 8, 0x40, 0x10);
+         g_PlayerHud.unk24++;
+     } else if (g_PlayerHud.unk24 == 61) {
+-        SetTexturedPrimRect(prim, 0x21, 0x18, 0x40, 0x10, 0x40, 0);
++        SetTexturedPrimRect(prim, HudWideLeftX(0x21), 0x18, 0x40, 0x10, 0x40, 0);
+         g_PlayerHud.unk24++;
+     } else if (g_PlayerHud.unk24 == 62) {
+-        SetTexturedPrimRect(prim, 0x21, 0x14, 0x40, 0x18, 0x40, 0x28);
++        SetTexturedPrimRect(prim, HudWideLeftX(0x21), 0x14, 0x40, 0x18, 0x40, 0x28);
+         prim->clut = 0x10A;
+         g_PlayerHud.unk24++;
+     } else if (63 <= g_PlayerHud.unk24 && g_PlayerHud.unk24 <= 70) {
+@@ -1383,16 +1400,17 @@
+ 
+     for (i = 0; prim != NULL; i++, prim = prim->next) {
+         SetTexturedPrimRect(
+-            prim, g_HudSpriteX[i], g_HudSpriteY[i], g_HudSpriteW[i],
+-            g_HudSpriteH[i], g_HudSpriteU[i], g_HudSpriteV[i]);
++            prim, HudWideLeftX(g_HudSpriteX[i]), g_HudSpriteY[i],
++            g_HudSpriteW[i], g_HudSpriteH[i], g_HudSpriteU[i],
++            g_HudSpriteV[i]);
+         prim->tpage = 0x1F;
+         prim->clut = g_HudSpriteClut[i];
+         prim->priority = 0x1F0;
+         prim->drawMode = g_HudSpriteBlend[i];
+ 
+         if (i == 5) {
+-            SetPrimRect(prim, g_HudSpriteX[i], g_HudSpriteY[i], g_HudSpriteH[i],
+-                        g_HudSpriteW[i]);
++            SetPrimRect(prim, HudWideLeftX(g_HudSpriteX[i]), g_HudSpriteY[i],
++                        g_HudSpriteH[i], g_HudSpriteW[i]);
+             prim->y0 = prim->y2;
+             prim->x1 = prim->x0;
+             prim->x2 = prim->x3;
+@@ -1573,6 +1591,7 @@
+             leading_zeros = 3;
+         }
+     }
++    statXPos = HudWideLeftX(statXPos);
+     // Thousands digit of HP
+     prim = prim->next;
+     prim->u0 = ((g_PlayerHud.displayHP / 1000) * 8) + 0x20;
+@@ -1637,6 +1656,7 @@
+             leading_zeros = 3;
+         }
+     }
++    statXPos = HudWideLeftX(statXPos);
+ 
+     if (func_800FE3C4(&subwpn, 0, false)) {
+         // Enable flickering with g_Timer
+--- a/src/st/popup.h
++++ b/src/st/popup.h
+@@ -8,7 +8,7 @@
+     u8 ch;
+     u8* chIdx;
+     u16 textWidth;
+-    u16 xPos;
++    s32 xPos;
+     s16 xPos2;
+ 
+     chIdx = (u8*)&toPrint;
+@@ -105,6 +105,13 @@
+     } else {
+         xPos = 0xD4 - textWidth;
+     }
++#if defined(SOTN3DS)
++    if (leftAlign) {
++        xPos -= Sotn3dsWideGameplayOffset();
++    } else {
++        xPos += Sotn3dsWideGameplayOffset();
++    }
++#endif
+ 
+     prim->x0 = prim->x2 = xPos;
+     prim->x1 = prim->x3 = xPos + textWidth + 0x20;
+--- a/src/weapon/w_021.c
++++ b/src/weapon/w_021.c
+@@ -28,7 +28,7 @@
+     s16 textWidth = 0;
+     s32 widthTemp;
+     // serves two purposes, use #define for dual names
+-    u16 dualVar = 0;
++    s32 dualVar = 0;
+ #define charcount dualVar
+     for (i = 0; i < 64; i++) {
+         *chIdx++ = 0;
+@@ -91,6 +91,13 @@
+     } else {
+         xpos = 0xD4 - textWidth;
+     }
++#if defined(SOTN3DS)
++    if (lowerLeft) {
++        xpos -= Sotn3dsWideGameplayOffset();
++    } else {
++        xpos += Sotn3dsWideGameplayOffset();
++    }
++#endif
+     prim->x0 = prim->x2 = xpos;
+     prim->x1 = prim->x3 = xpos + textWidth + 0x20;
+     prim->y0 = prim->y1 = 0xD0;
+--- a/mods/sotn-ultimate/src/hud/hud_hearts.c
++++ b/mods/sotn-ultimate/src/hud/hud_hearts.c
+@@ -12,8 +12,14 @@
+ // prims DrawRichterHud adds at its chain's end.
+ #include <game.h>
+ 
++#if defined(SOTN3DS)
++static s32 HudHeartsX(s32 x) { return x - Sotn3dsWideGameplayOffset(); }
++#else
++#define HudHeartsX(x) (x)
++#endif
++
+ static void HudDigit(Primitive* p, s32 x, s32 d) {
+-    SetTexturedPrimRect(p, x, 27, 8, 8, d * 8, 96);
++    SetTexturedPrimRect(p, HudHeartsX(x), 27, 8, 8, d * 8, 96);
+ }
+ 
+ Primitive* ModResHudHearts(Primitive* prim, Primitive* holder) {
+@@ -36,7 +42,7 @@
+     }
+     ones->clut = third->clut = prim->clut;
+     ones->drawMode = prim->drawMode;
+-    SetTexturedPrimRect(holder, 2, 22, 32, 96, 0, 0);
++    SetTexturedPrimRect(holder, HudHeartsX(2), 22, 32, 96, 0, 0);
+     // (never in the prologue, Richter's there at Alucard's balance: the
+     // CRZ one runs as ST0 too; tester report 2026-12-18)
+     if (g_StageId != STAGE_ST0 &&
+@@ -45,11 +51,12 @@
+         HudDigit(ones, 22, h / 10 % 10);
+         HudDigit(third, 30, h % 10);
+         if (g_PlayableCharacter == PLAYER_MARIA) {
+-            SetTexturedPrimRect(holder, 2, 22 + 32, 32, 64, 0, 32);
+-            SetTexturedPrimRect(box, 2, 22, 40, 32, 192, 192);
++            SetTexturedPrimRect(
++                holder, HudHeartsX(2), 22 + 32, 32, 64, 0, 32);
++            SetTexturedPrimRect(box, HudHeartsX(2), 22, 40, 32, 192, 192);
+             box->tpage = 0x1F;
+         } else {
+-            SetTexturedPrimRect(box, 25, 23, 16, 14, 0, 104);
++            SetTexturedPrimRect(box, HudHeartsX(25), 23, 16, 14, 0, 104);
+             box->tpage = 0x1B;
+         }
+         box->clut = holder->clut;
+@@ -65,6 +72,7 @@
+         x = 33;
+     }
+     // the panel (also the Classic PAUSE banner, which DRA places at 33)
++    x = HudHeartsX(x);
+     p->x0 = p->x2 = x;
+     p->x1 = p->x3 = x + 64;
+     return ones->next;
+--- a/mods/sotn-ultimate/src/characters/maria_saturn/5F60C_mod_maria_hud.h
++++ b/mods/sotn-ultimate/src/characters/maria_saturn/5F60C_mod_maria_hud.h
+@@ -86,7 +86,7 @@
+ 
+ static Primitive* MarHudSprite(
+     Primitive* prim, s32 x, s32 y, s32 w, s32 h, s32 u, s32 v) {
+-    SetTexturedPrimRect(prim, x, y, w, h, u, v);
++    SetTexturedPrimRect(prim, HudWideLeftX(x), y, w, h, u, v);
+     prim->tpage = MAR_HUD_TPAGE;
+     prim->clut = 0x103;
+     prim->priority = 0x1F0;
+--- a/mods/sotn-ultimate/src/items/holder_code.c
++++ b/mods/sotn-ultimate/src/items/holder_code.c
+@@ -132,7 +132,7 @@
+     u32 ch2;
+     u8* chIdx = toPrint;
+     s16 textWidth = 0;
+-    u16 n = 0;
++    s32 n = 0;
+ 
+     for (i = 0; i < 64; i++) {
+         *chIdx++ = 0;
+@@ -183,6 +183,9 @@
+     textWidth <<= 3;
+     textWidth |= 4;
+     n = 7; // x
++#if defined(SOTN3DS)
++    n -= Sotn3dsWideGameplayOffset();
++#endif
+     prim->x0 = prim->x2 = n;
+     prim->x1 = prim->x3 = n + textWidth + 0x20;
+     prim->y0 = prim->y1 = 0xD0;
+--- a/mods/sotn-ultimate/src/minimap/minimap.c
++++ b/mods/sotn-ultimate/src/minimap/minimap.c
+@@ -115,13 +115,18 @@
+     Primitive* prim;
+     s32 timer = g_unkGraphicsStruct.BottomCornerTextTimer;
+     s32 dx;
++#if defined(SOTN3DS)
++    s32 wide = Sotn3dsWideGameplayOffset();
++#else
++    s32 wide = 0;
++#endif
+ 
+     if (timer > g_CornerTimer &&
+         g_unkGraphicsStruct.BottomCornerTextPrims >= 0) {
+         prim = &g_PrimBuf[g_unkGraphicsStruct.BottomCornerTextPrims];
+         // its first primitive is the box; left-aligned text starts at x 7
+         dx = 0;
+-        if (prim->x0 == 7) {
++        if (prim->x0 == 7 - wide) {
+             if (place == PLACE_BOTTOM_LEFT) {
+                 dx = CORNER_SHIFT + grow;
+             }
+@@ -172,6 +177,11 @@
+     s32 place, cx, cy, wx, wy, x, y, u0, v0, u1, v1;
+     const MinimapFrame* fr = NULL;
+     s32 grow = 0;
++#if defined(SOTN3DS)
++    s32 wide = Sotn3dsWideGameplayOffset();
++#else
++    s32 wide = 0;
++#endif
+ 
+     if (!MOD_MINIMAP_GAME()) {
+         return;
+@@ -234,6 +244,12 @@
+     wx = MinimapClamp(cx - MAP_W / 2, 1, 63 - MAP_W);
+     wy = MinimapClamp(cy - MAP_H / 2, 1, 63 - MAP_H);
+     x = g_MinimapAt[place][0];
++    // 3DS wide: anchor the minimap to the 400px screen's corners too.
++    if (place == PLACE_BOTTOM_LEFT) {
++        x -= wide;
++    } else {
++        x += wide;
++    }
+     y = g_MinimapAt[place][1];
+     if (place != PLACE_TOP_RIGHT && fr) {
+         y -= fr->h - BOX_H - fr->oy; // (a bigger frame stays above line 226)

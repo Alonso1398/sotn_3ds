@@ -167,7 +167,8 @@ static void Mar2HudIcon(
         idx = PL_W_NONE;
     }
     d = &g_Mar2HudIconDefs[idx];
-    x = d->x + 2 + xOfs + d->w * (4096 - scale) / 4096;
+    x = d->x + 2 + xOfs + d->w * (4096 - scale) / 4096 -
+        Sotn3dsWideGameplayOffset();
     y = d->y + 22 + yOfs + d->h * (4096 - scale) / 4096;
     w = d->w * scale / 4096;
     h = d->h * scale / 4096;

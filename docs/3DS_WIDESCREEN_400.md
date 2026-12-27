@@ -1,14 +1,14 @@
 # 3DS native 400x240 wide view (Phase 1 plan)
 
-Status: **Phase 1A core implemented and hardware-confirmed working
-(2026-12-26)** on `feature/wide-400`: basic wide gameplay and the horizontal
-room-arrival fix are both verified on hardware (player arrivals stay at the
-side door instead of drifting to the middle). Refinements still pending: HUD
-edge anchoring, narrow-room side fill/fog, full-screen fade/cutscene width
-coverage, and broad transition testing. Target: gameplay stage
-`400x240` at 1:1 game pixels (PS1 256x240 frame centered at x=72 with 72 extra
-game pixels on each side), selectable from the bottom-screen Settings tab.
-Default remains `4:3`; wide mode is opt-in.
+Status: **Phase 1A core and HUD edge anchoring implemented (2026-12-26)**
+on `feature/wide-400`: basic wide gameplay and the horizontal room-arrival
+fix are hardware-confirmed; HUD edge anchoring is Azahar-validated and
+awaiting hardware confirmation. Refinements still pending: narrow-room side
+fill/fog, full-screen fade/cutscene width coverage, and broad transition
+testing. Target: gameplay stage `400x240` at 1:1 game pixels (PS1 256x240
+frame centered at x=72 with 72 extra game pixels on each side), selectable
+from the bottom-screen Settings tab. Default remains `4:3`; wide mode is
+opt-in.
 
 Implemented in the initial proof (`patches/sotn-ultimate/0026-v16-wide-view-core.patch`
 plus `port/3ds/source/wide_3ds.c/.h` and the C3D renderer):
@@ -22,17 +22,41 @@ plus `port/3ds/source/wide_3ds.c/.h` and the C3D renderer):
   `MAXSPRT16` raised under `SOTN3DS` to fit them;
 - layout entity spawn/update/cull ranges widened by `g_WideX` each side;
 - wide mode is gated to `Game_Play` stage frames (ST0 prologue excluded);
-  384-wide menus stay native, title/menus keep their existing presentation.
+  384-wide menus stay native, title/menus keep their existing presentation;
+- **HUD edge anchoring** (`patches/sotn-ultimate/0027-v16-3ds-wide-hud-anchoring.patch`,
+  port helper `Sotn3dsWideGameplayOffset()`): edge HUD elements move outward
+  with the 400-wide screen instead of sitting inset in the centered 256 frame:
+  - Alucard's HUD (HP bar, hearts, MP, stats, subweapon) and the left side of
+    Richter/Maria's HUD (HP tube, hearts, plate, item/subweapon icons) shift
+    left by 72 game pixels;
+  - Richter/Maria's right-side gauge and the offscreen slide-in boss tube
+    shift right by 72, so the hidden tube no longer peeks into the wide margin
+    during normal play and the boss tube slides in at the right edge;
+  - Saturn Maria's HUD (`MarHudSprite`) and PSP Maria's two HUD icons
+    (`Mar2HudIcon`) shift with the left cluster;
+  - bottom-corner labels (`BottomCornerText` in `st/popup.h`, its weapon
+    `w_021` copy, and `ModBottomCornerText` in holder_code.c) stay anchored at
+    the 400-wide left/right edge (left-aligned 7 px margin, right-aligned 12 px
+    margin) instead of moving into the screen middle;
+  - minimap corners (Ultimate minimap) anchor to the 400-wide corners, and its
+    corner-text avoidance detects the shifted left-aligned label
+    (`MinimapCornerText`);
+  - renderer enum fix: `c3d_rasterizer.c` declares `g_GameState`/`g_StageId`
+    as 1-byte values (ARM short enums). Previously `extern int` made
+    `wide_stage_active()` read `g_StageId`'s byte as part of `g_GameState` and
+    fail the `Game_Play` test after rebuilding.
+  Azahar-validated in WIDE for Alucard, Richter and Saturn Maria, and 4:3
+  regression-checked for Alucard/Richter.
 
-Known gaps in this first proof: HUD still sits in the centered original frame
-(needs edge anchoring); narrow rooms show black side margins (no edge/fog fill
-yet); full-screen fade/transition quads are not yet widened; cutscene and
-full transition validation are pending. Horizontal room arrival was wrong
-because the wide camera clamp left `PLAYER.posX` stale; `func_800F0CD8` now
-sets `PLAYER.posX = g_PlayerX - scrollX` in wide mode, so arriving through a
-wide room's side stays at the door (hardware-confirmed). The next iteration is
-HUD/edge polish, wide fade coverage, and Royal Chapel/Anti-Chapel transition
-tests.
+Known gaps after this pass: narrow rooms still show black side margins (no
+edge/fog fill yet); full-screen fade/transition quads are not yet widened;
+cutscene/fade and broad transition validation are pending. Horizontal room
+arrival was wrong because the wide camera clamp left `PLAYER.posX` stale;
+`func_800F0CD8` now sets `PLAYER.posX = g_PlayerX - scrollX` in wide mode, so
+arriving through a wide room's side stays at the door (hardware-confirmed).
+Next: wide fade/cutscene coverage, narrow-room side fill/fog, and Royal
+Chapel/Anti-Chapel transition tests, then hardware confirmation of the HUD
+anchoring.
 
 ## Reference model
 
