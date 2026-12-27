@@ -1,0 +1,326 @@
+From: Alonso1398 <luis_al_1398@hotmail.com>
+Subject: [PATCH] v1.6: add 3DS wide-view core hooks
+
+--- a/include/game.h
++++ b/include/game.h
+@@ -142,7 +142,11 @@
+ #define MAX_POLY_G4_COUNT 0x100
+ #define MAX_POLY_GT3_COUNT 0x30
+ #define MAX_LINE_G2_COUNT 0x100
++#if defined(SOTN3DS)
++#define MAXSPRT16 0x380 // wide 400px stage needs ~26 tile columns per layer
++#else
+ #define MAXSPRT16 0x280
++#endif
+ #define MAX_TILE_COUNT 0x100
+ #define MAX_SPRT_COUNT 0x200
+ 
+@@ -2360,6 +2364,12 @@
+ extern Primitive g_PrimBuf[MAX_PRIM_COUNT];
+ extern s32 g_PlayerX;
+ extern s32 g_PlayerY;
++#if defined(SOTN3DS)
++// 3DS wide view extra game pixels each side (0 in classic/no-stretch modes).
++extern s32 g_WideX;
++#else
++#define g_WideX 0
++#endif
+ extern u32 g_randomNext;
+ extern s32 D_80096ED8[];
+ extern s32 D_800973EC; // flag to check if the menu is shown
+--- a/src/st/create_entity.h
++++ b/src/st/create_entity.h
+@@ -88,11 +88,13 @@
+     s16 posX;
+     Entity* entity;
+     Tilemap* tilemap;
++    s32 wide = (g_WideX && g_GameState == Game_Play && g_StageId != STAGE_ST0)
++                   ? g_WideX : 0;
+ 
+     tilemap = &g_Tilemap;
+     posX = tilemap->scrollX.i.hi;
+-    xClose = posX - 0x40;
+-    xFar = posX + 0x140;
++    xClose = posX - 0x40 - wide;
++    xFar = posX + 0x140 + wide;
+     if (xClose < 0) {
+         xClose = 0;
+     }
+@@ -454,9 +456,13 @@
+             (u16*)((g_LayoutObjVertical[LAYOUT_OBJ_POS_Y] << 0x10) +
+                    g_LayoutObjVertical[LAYOUT_OBJ_POS_X]);
+     }
+-    temp = tilemap->scrollX.i.hi;
+-    i = temp - 64;
+-    rightEdge = temp + 320;
++    {
++        s32 wide = (g_WideX && g_GameState == Game_Play &&
++                    g_StageId != STAGE_ST0) ? g_WideX : 0;
++        temp = tilemap->scrollX.i.hi;
++        i = temp - 64 - wide;
++        rightEdge = temp + 320 + wide;
++    }
+ 
+     if (i < 0) {
+         i = 0;
+@@ -480,12 +486,14 @@
+     s16 tmp;
+ 
+     if (g_ScrollDeltaX != 0) {
++        s32 wide = (g_WideX && g_GameState == Game_Play &&
++                    g_StageId != STAGE_ST0) ? g_WideX : 0;
+         tmp = tilemap->scrollX.i.hi;
+         if (g_ScrollDeltaX > 0) {
+-            tmp += 320;
++            tmp += 320 + wide;
+             CreateEntitiesToTheRight(tmp);
+         } else {
+-            tmp -= 64;
++            tmp -= 64 + wide;
+             CreateEntitiesToTheLeft(tmp);
+         }
+     }
+--- a/src/dra/5087C.c
++++ b/src/dra/5087C.c
+@@ -506,28 +506,41 @@
+         }
+     }
+ block_25:
+-    if (g_PlayerX < g_Tilemap.x + g_unkGraphicsStruct.unk14) {
+-        if (arg0 && g_Tilemap.hSize != 1) {
+-            if (g_Tilemap.x + g_unkGraphicsStruct.unk14 <
+-                g_PlayerX + D_801375A4) {
+-                PLAYER.posX.i.hi += g_PlayerX + D_801375A4 -
+-                                    (g_Tilemap.x + g_unkGraphicsStruct.unk14);
++    {
++        s32 wide = (g_WideX && g_GameState == Game_Play &&
++                    g_StageId != STAGE_ST0) ? g_WideX : 0;
++        s32 left_scroll = g_Tilemap.x + wide;
++        s32 right_scroll = g_Tilemap.width - 256 - wide;
++        if (wide && left_scroll > right_scroll) {
++            // Room narrower than the wide view: center the original 256-wide
++            // frame in the room; the renderer shows the margins around it.
++            g_Tilemap.scrollX.i.hi =
++                (g_Tilemap.x + g_Tilemap.width - 256) / 2;
++            PLAYER.posX.i.hi = g_PlayerX - g_Tilemap.scrollX.i.hi;
++        } else if (g_PlayerX < left_scroll + g_unkGraphicsStruct.unk14) {
++            if (arg0 && g_Tilemap.hSize != 1) {
++                if (left_scroll + g_unkGraphicsStruct.unk14 <
++                    g_PlayerX + D_801375A4) {
++                    PLAYER.posX.i.hi +=
++                        g_PlayerX + D_801375A4 -
++                        (left_scroll + g_unkGraphicsStruct.unk14);
++                }
+             }
+-        }
+-        g_Tilemap.scrollX.i.hi = g_Tilemap.x;
+-    } else if (g_Tilemap.width + g_unkGraphicsStruct.unk14 - 256 < g_PlayerX) {
+-        if (arg0 && g_Tilemap.hSize != 1) {
+-            if (g_PlayerX + D_801375A4 <
+-                g_Tilemap.width + g_unkGraphicsStruct.unk14 - 256) {
+-                PLAYER.posX.i.hi +=
+-                    g_PlayerX + D_801375A4 -
+-                    (g_Tilemap.width + g_unkGraphicsStruct.unk14 - 256);
++            g_Tilemap.scrollX.i.hi = left_scroll;
++        } else if (right_scroll + g_unkGraphicsStruct.unk14 < g_PlayerX) {
++            if (arg0 && g_Tilemap.hSize != 1) {
++                if (g_PlayerX + D_801375A4 <
++                    right_scroll + g_unkGraphicsStruct.unk14) {
++                    PLAYER.posX.i.hi +=
++                        g_PlayerX + D_801375A4 -
++                        (right_scroll + g_unkGraphicsStruct.unk14);
++                }
+             }
++            g_Tilemap.scrollX.i.hi = right_scroll;
++        } else {
++            g_Tilemap.scrollX.i.hi = g_PlayerX - g_unkGraphicsStruct.unk14;
++            PLAYER.posX.i.hi = g_unkGraphicsStruct.unk14;
+         }
+-        g_Tilemap.scrollX.i.hi = g_Tilemap.width - 256;
+-    } else {
+-        g_Tilemap.scrollX.i.hi = g_PlayerX - g_unkGraphicsStruct.unk14;
+-        PLAYER.posX.i.hi = g_unkGraphicsStruct.unk14;
+     }
+     if (g_unkGraphicsStruct.unk24 != 0) {
+         if (g_PlayerY < g_Tilemap.y + 140) {
+--- a/src/dra/4CE2C.c
++++ b/src/dra/4CE2C.c
+@@ -64,6 +64,12 @@
+     s32 startTx, startTy;
+     u16 page;
+     u8 u, v;
++    s32 wide = 0;
++#if defined(SOTN3DS)
++    if (g_WideX && g_GameState == Game_Play && g_StageId != STAGE_ST0) {
++        wide = g_WideX;
++    }
++#endif
+ 
+ #ifdef PLATFORM_PSYZ
+     SPRT_16 _sp16;
+@@ -80,6 +86,7 @@
+ #endif
+ 
+     Tilemap* t = &g_Tilemap;
++
+     r->ot = g_CurrentBuffer->ot;
+     r->sp16 = &g_CurrentBuffer->sprite16[g_GpuUsage.sp16];
+     r->dr = &g_CurrentBuffer->drawModes[g_GpuUsage.drawModes];
+@@ -118,31 +125,35 @@
+                 r->isSemiTrans = true;
+                 r->tpage = r->flags & LAYER_TPAGE_ID;
+             }
+-            y0 = r->y - subY;
+-            for (i = 0; i < N_VERTI_TILES; i++, y0 += TILE_SIZE) {
+-                x0 = r->x - subX;
+-                ty = startTy + i;
+-                if (ty < 0) {
+-                    continue;
+-                }
+-                if (ty >= r->roomTileHeight) {
+-                    break;
+-                }
+-                row = ty * r->roomTileWidth;
+-                r->tiles = &t->fg[startTx + row];
+-                for (j = 0, tx = startTx; j < N_HORIZ_TILES; j++,
+-                    x0 += TILE_SIZE, tx++) {
+-                    if (tx < 0) {
++            {
++                s32 extra = wide ? wide / 16 + 1 : 0;
++                s32 first_tx = startTx - extra;
++                s32 start_x = r->x - subX - extra * TILE_SIZE;
++                y0 = r->y - subY;
++                for (i = 0; i < N_VERTI_TILES; i++, y0 += TILE_SIZE) {
++                    x0 = start_x;
++                    ty = startTy + i;
++                    if (ty < 0) {
+                         continue;
+                     }
+-                    if (tx >= r->roomTileWidth) {
++                    if (ty >= r->roomTileHeight) {
+                         break;
+                     }
+-
+-                    tile = *r->tiles++;
+-                    if (tile == 0) {
+-                        continue;
+-                    }
++                    row = ty * r->roomTileWidth;
++                    for (j = 0, tx = first_tx;
++                         wide ? (x0 < 256 + wide) : (j < N_HORIZ_TILES);
++                         j++, x0 += TILE_SIZE, tx++) {
++                        if (tx < 0) {
++                            continue;
++                        }
++                        if (tx >= r->roomTileWidth) {
++                            break;
++                        }
++
++                        tile = t->fg[tx + row];
++                        if (tile == 0) {
++                            continue;
++                        }
+                     u = r->gfx[tile] << 0x4;
+                     v = r->gfx[tile] & 0xF0;
+                     page = r->page[tile];
+@@ -165,6 +176,7 @@
+                     r->sp16++;
+                     g_GpuUsage.sp16++;
+                 }
++                }
+             }
+ 
+             for (i = 0; i < 24; i++) {
+@@ -218,38 +230,43 @@
+             r->isSemiTrans = true;
+             r->tpage = r->flags & LAYER_TPAGE_ID;
+         }
+-        y0 = r->y - subY;
+-        for (i = 0; i < N_VERTI_TILES; i++, y0 += TILE_SIZE) {
+-            x0 = r->x - subX;
+-            ty = startTy + i;
+-            if (r->flags & LAYER_WRAP_BG) {
+-                ty &= TILE_SIZE - 1;
+-            }
+-            if (ty < 0) {
+-                continue;
+-            }
+-            if (ty >= r->roomTileHeight) {
+-                break;
+-            }
+-            row = ty * r->roomTileWidth;
+-            r->tiles = &bg->layout[startTx + row];
+-            for (j = 0, tx = startTx; j < N_HORIZ_TILES; j++, x0 += TILE_SIZE,
+-                tx++) {
++        {
++            s32 extra = wide ? wide / 16 + 1 : 0;
++            s32 first_tx = startTx - extra;
++            s32 start_x = r->x - subX - extra * TILE_SIZE;
++            y0 = r->y - subY;
++            for (i = 0; i < N_VERTI_TILES; i++, y0 += TILE_SIZE) {
++                x0 = start_x;
++                ty = startTy + i;
+                 if (r->flags & LAYER_WRAP_BG) {
+-                    tx &= 0xF;
+-                    r->tiles = &bg->layout[tx + row];
++                    ty &= TILE_SIZE - 1;
+                 }
+-                if (tx < 0) {
++                if (ty < 0) {
+                     continue;
+                 }
+-                if (tx >= r->roomTileWidth) {
++                if (ty >= r->roomTileHeight) {
+                     break;
+                 }
++                row = ty * r->roomTileWidth;
++                for (j = 0, tx = first_tx;
++                     wide ? (x0 < 256 + wide) : (j < N_HORIZ_TILES);
++                     j++, x0 += TILE_SIZE, tx++) {
++                    s32 lax = tx;
++                    if (r->flags & LAYER_WRAP_BG) {
++                        lax &= TILE_SIZE - 1;
++                    } else {
++                        if (lax < 0) {
++                            continue;
++                        }
++                        if (lax >= r->roomTileWidth) {
++                            break;
++                        }
++                    }
+ 
+-                tile = *r->tiles++;
+-                if (tile == 0) {
+-                    continue;
+-                }
++                    tile = bg->layout[lax + row];
++                    if (tile == 0) {
++                        continue;
++                    }
+                 u = r->gfx[tile] << 0x4;
+                 v = r->gfx[tile] & 0xF0;
+                 page = r->page[tile];
+@@ -272,6 +289,7 @@
+                 r->sp16++;
+                 g_GpuUsage.sp16++;
+             }
++            }
+         }
+         for (i = 0; i < 24; i++) {
+             if (g_GpuUsage.drawModes >= MAX_DRAW_MODES) {
+--- a/src/dra/7879C.c
++++ b/src/dra/7879C.c
+@@ -1767,7 +1767,12 @@
+             if (entity->entityId != 0) {
+ 
+                 if (!(entity->flags & FLAG_KEEP_ALIVE_OFFCAMERA) &&
+-                    (entity->posX.i.hi > 0x120 || entity->posX.i.hi < -0x20 ||
++                    (entity->posX.i.hi >
++                         0x120 + ((g_WideX && g_GameState == Game_Play &&
++                                   g_StageId != STAGE_ST0) ? g_WideX : 0) ||
++                     entity->posX.i.hi <
++                         -0x20 - ((g_WideX && g_GameState == Game_Play &&
++                                   g_StageId != STAGE_ST0) ? g_WideX : 0) ||
+                      entity->posY.i.hi > 0x100 || entity->posY.i.hi < -0x10)) {
+                     DestroyEntity(g_CurrentEntity);
+                 } else if (entity->flags & FLAG_UNK_100000) {

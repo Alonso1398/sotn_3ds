@@ -38,11 +38,12 @@ The `Settings -> Display -> Aspect` row currently offers:
 |---|---|
 | `4:3` (default) | `256x240` stage frame -> `320x240` centered in the `400x240` top screen (40 px black pillars each side). This is the previous `FIT` behavior. |
 | `No stretch` | `256x240` stage frame centered 1:1 in the `400x240` top screen (72 px pillars each side). |
+| `Wide` (experimental) | Gameplay stage rendered at native `400x240` with `72` extra game pixels each side (`g_WideX=72`); menus remain native. Initial Phase 1A proof; see `docs/3DS_WIDESCREEN_400.md`. |
 
-These two modes are renderer-only scaling changes and apply immediately on
-touch. Planned later modes: `Stretch` and the real `Wide (400x240)` native
-wide view (extra 72 game pixels each side with camera/culling/HUD support),
-which will need a safe room reload or next-room application.
+The first two modes are renderer-only scaling changes and apply immediately
+on touch. `Wide` is the Phase 1A native-wide proof (camera/tile/entity core);
+HUD edge anchoring, narrow-room edge fill and safer live toggling are still
+being polished. `Stretch` remains a later option.
 
 Native-fit offsets are always integer pixels. Classic Screen clips gameplay to
 207 rows (`y=20..226`); centering an odd height with a 0.5 px offset put
@@ -107,3 +108,5 @@ The runtime code is `port/3ds/source/3ds_settings.c` / `.h`:
   rendering, always-native 384-wide menus, and the Classic Screen + No stretch
   background-tile fix (integer native-fit centering) were all confirmed by the
   user on 2026-12-26. Promoted and merged into `develop`.
+- Wide mode (Phase 1A): Azahar proof on NO3 (Entrance) and TOP (Castle Keep)
+  shows the full 400-wide scene at 1:1; hardware test pending.

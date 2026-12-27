@@ -5,17 +5,17 @@ exact commit).
 
 ## Current state
 
-- **Current develop build (v1.6 base + 3DS settings/menus):**
-  `dist/SOTN3DS.3dsx` (md5 `c361444c7511ad1520b1c559b9eee86d`, 14,911,568 bytes), matching
+- **Current branch build (`feature/wide-400` Phase 1A proof):**
+  `dist/SOTN3DS.3dsx` (md5 `c79939a9c6a3b7e5fa0f92b4af3368d7`, 14,922,892 bytes), matching
   `dist/SOTN3DS.elf` and `dist/SOTN3DS.smdh`; SD staging copy under
-  `dist/sd/3ds/SOTN3DS/`. Includes the Phase 0 bottom-screen
-  `Map | Settings` tabs, `4:3` / `No stretch` display modes, persistent
-  `sotn3ds.cfg` settings and always-native 384-wide menus (full 240 rows via
-  patch `0025`). Hardware-confirmed 2026-12-26: tabs/touch, `No stretch` +
-  Ultimate `Full` menus, automatic native menus, and Classic Screen +
-  No-stretch background-tile alignment. See `docs/3DS_SETTINGS.md`. The
-  merged feature branch is `feature/3ds-settings-wide`; next work is the
-  native 400x240 wide view.
+  `dist/sd/3ds/SOTN3DS/`. Adds the experimental `Settings -> Display -> WIDE`
+  mode (400x240 gameplay, `g_WideX=72`), with renderer wide clip/mapping,
+  widened camera scroll, extra tilemap columns and widened entity
+  spawn/cull ranges (patch `0026`). Azahar-validated on NO3/TOP; HUD edge
+  anchoring, narrow-room side fill and hardware validation are still pending.
+  See `docs/3DS_WIDESCREEN_400.md`. `develop` remains at the hardware-confirmed
+  settings/menu build md5 `c361444c7511ad1520b1c559b9eee86d` (14,911,568
+  bytes), docs `docs/3DS_SETTINGS.md`.
 - **0.0.1 beta release build (main/v1.5, archived):** the release ZIP is kept
   at `dist/archive/SOTN3DS-v0.0.1-beta.zip` (md5
   `42e64b6e22f7bd3cb5dc964d342a0947`, SHA-256
@@ -126,10 +126,12 @@ SD layout:
 - Current focus includes 3DS-specific bugs/features on top of v1.6; keep
   `docs/EMULATOR_TESTING.md` and `AGENTS.md` in sync with the working rules
   (boot hooks, no synthetic keyboard input, Azahar functional-only tests).
-- Current build on `develop`: `dist/SOTN3DS.3dsx` (md5
-  `c361444c7511ad1520b1c559b9eee86d`, 14,911,568 bytes); matching
+- Current build on `feature/wide-400`: `dist/SOTN3DS.3dsx` (md5
+  `c79939a9c6a3b7e5fa0f92b4af3368d7`, 14,922,892 bytes); matching
   `dist/SOTN3DS.elf` and `dist/SOTN3DS.smdh`; SD copy under
-  `dist/sd/3ds/SOTN3DS/`. Canonical
+  `dist/sd/3ds/SOTN3DS/`. `develop` remains on the settings/menu build
+  `c361444c7511ad1520b1c559b9eee86d`; merge the wide branch only after
+  hardware confirmation. Canonical
   `dist/` layout: current build at root, previous release archives under
   `dist/archive/`, temporary diagnostics only in `dist/diag/` and removed
   after use.

@@ -12,6 +12,10 @@
 #include "ps1_tile.h"
 #include "prim_trace.h"
 #include "3ds_settings.h"
+#include "wide_3ds.h"
+
+extern int g_GameState;
+extern int g_StageId;
 
 #ifndef CLAMP
 #define CLAMP(v, lo, hi) ((v) < (lo) ? (lo) : ((v) > (hi) ? (hi) : (v)))
@@ -214,6 +218,14 @@ static int draw_offset_x, draw_offset_y;
 #define TOP_CANVAS_H 240
 #define MENU_CANVAS_W 384 // DISP_MENU_W: pause, file/player select, endings...
 static int display_no_stretch;
+static int display_wide;
+
+static int wide_stage_active(int src_w, int src_h) {
+    // Wide view is gameplay-only in this pass: 256x240 stage frames while
+    // Game_Play (Game_Play == 2), excluding the ST0 prologue.
+    return display_wide && src_w == 256 && src_h <= TOP_CANVAS_H &&
+           g_GameState == 2 && g_StageId != 0x1F;
+}
 
 // Menu frames are always presented natively on 3DS: 384x240 centered 1:1
 // (8 px side pillars) with full height, independent of the gameplay display
@@ -221,6 +233,9 @@ static int display_no_stretch;
 // do not fit 1:1 and keep the 4:3 fit fallback until reviewed separately.
 static int native_fit(int src_w, int src_h) {
     if (src_w == MENU_CANVAS_W && src_h <= TOP_CANVAS_H) {
+        return 1;
+    }
+    if (wide_stage_active(src_w, src_h)) {
         return 1;
     }
     return display_no_stretch && src_w <= TOP_CANVAS_W &&
@@ -1291,18 +1306,21 @@ static void draw_bottom_tabs(void) {
 
 static void settings_button_rect(int i, float* x, float* y, float* w,
                                  float* h) {
-    *x = i == 0 ? 12.0f : 164.0f;
+    *x = 8.0f + (float)i * 104.0f;
     *y = 98.0f;
-    *w = 144.0f;
+    *w = 96.0f;
     *h = 36.0f;
 }
 
 static void draw_bottom_settings(void) {
-    static const char* const labels[2] = {"4:3", "NO STRETCH"};
+    static const char* const labels[3] = {"4:3", "NO STRETCH", "WIDE"};
     u32 title = 0xFFFFFFFFu;
     u32 label = 0x9FB4C8FFu;
     u32 hint = 0x7F8FA3FFu;
-    int selected = display_no_stretch ? 1 : 0;
+    int selected = Sotn3dsSettingsDisplayMode();
+    if (selected < 0 || selected > 2) {
+        selected = 0;
+    }
     int i;
 
     bquad(0.0f, (float)BOTTOM_TAB_H, 320.0f,
@@ -1311,7 +1329,7 @@ static void draw_bottom_settings(void) {
     bquad(12.0f, 50.0f, 296.0f, 1.0f, 0, 0, 8, 8, 0x34404EFFu, 0);
     btext("DISPLAY", 12.0f, 60.0f, 2.0f, 0x7AB8F0FFu);
     btext("ASPECT", 12.0f, 78.0f, 2.0f, label);
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < 3; i++) {
         float bx, by, bw, bh;
         int active = i == selected;
         settings_button_rect(i, &bx, &by, &bw, &bh);
@@ -1326,6 +1344,8 @@ static void draw_bottom_settings(void) {
           selected == 0 ? title : hint);
     btext("NO STRETCH: 256X240 1:1", 12.0f, 162.0f, 2.0f,
           selected == 1 ? title : hint);
+    btext("WIDE: 400X240 GAMEPLAY (72PX SIDES)", 12.0f, 178.0f, 2.0f,
+          selected == 2 ? title : hint);
 }
 
 static void bottom_ui_touch(int x, int y) {
@@ -1341,16 +1361,20 @@ static void bottom_ui_touch(int x, int y) {
     if (bottom_tab != BOTTOM_TAB_SETTINGS || y < 98 || y >= 134) {
         return;
     }
-    if (x >= 12 && x < 156) {
+    if (x >= 8 && x < 104) {
         mode = SOTN3DS_DISPLAY_4_3;
-    } else if (x >= 164 && x < 308) {
+    } else if (x >= 112 && x < 208) {
         mode = SOTN3DS_DISPLAY_NO_STRETCH;
+    } else if (x >= 216 && x < 312) {
+        mode = SOTN3DS_DISPLAY_WIDE;
     } else {
         return;
     }
     if (mode != Sotn3dsSettingsDisplayMode()) {
         Sotn3dsSettingsSetDisplayMode(mode);
         display_no_stretch = mode == SOTN3DS_DISPLAY_NO_STRETCH;
+        display_wide = mode == SOTN3DS_DISPLAY_WIDE;
+        Sotn3dsWideSetEnabled(display_wide);
     }
 }
 
@@ -2554,14 +2578,15 @@ static void off_raster_sprite(SwVertex origin, int w, int src_w, int h, int u,
 
 static int bounds_intersects_area(int min_x, int min_y, int max_x,
                                   int max_y) {
+    int margin = wide_stage_active(content_w(), content_h()) ? g_WideX : 0;
     if (base_area_valid && (area_x1 < base_area_x0 ||
                             area_x0 > base_area_x1 ||
                             area_y1 < base_area_y0 ||
                             area_y0 > base_area_y1)) {
         return 0; // temporary offscreen draw area (scratch/hidden)
     }
-    return max_x >= area_x0 && min_x <= area_x1 && max_y >= area_y0 &&
-           min_y <= area_y1;
+    return max_x >= area_x0 - margin && min_x <= area_x1 + margin &&
+           max_y >= area_y0 && min_y <= area_y1;
 }
 
 static int C3D_PushPrimImpl(u_long* words, int max_len) {
@@ -2934,6 +2959,8 @@ void Sotn3dsGpuInit(void) {
     Sotn3dsSettingsLoad();
     display_no_stretch =
         Sotn3dsSettingsDisplayMode() == SOTN3DS_DISPLAY_NO_STRETCH;
+    display_wide = Sotn3dsSettingsDisplayMode() == SOTN3DS_DISPLAY_WIDE;
+    Sotn3dsWideSetEnabled(display_wide);
     C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
     C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
     top = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
@@ -3042,8 +3069,12 @@ static void draw_top_scene(C3D_RenderTarget* tgt, C3D_BufInfo* info,
         int src_h = content_h();
         int origin = area_x0;
         int oy = area_y0;
-        int ax0 = CLAMP(area_x0 - origin, 0, src_w - 1);
-        int ax1 = CLAMP(area_x1 - origin, 0, src_w - 1);
+        int wide_stage = wide_stage_active(src_w, src_h);
+        int margin = wide_stage ? g_WideX : 0;
+        int ax0 = wide_stage ? -margin
+                             : CLAMP(area_x0 - origin, 0, src_w - 1);
+        int ax1 = wide_stage ? src_w - 1 + margin
+                             : CLAMP(area_x1 - origin, 0, src_w - 1);
         int ay0 = CLAMP(area_y0 - oy, 0, src_h - 1);
         int ay1 = CLAMP(area_y1 - oy, 0, src_h - 1);
         if (ax0 <= ax1 && ay0 <= ay1) {

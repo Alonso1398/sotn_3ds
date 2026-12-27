@@ -355,9 +355,11 @@ must be forward-ported onto PsyZ `35c673ec...`, preserving:
       display modes, persistent `sotn3ds.cfg` settings, always-native 384-wide
       menus and Classic Screen + No-stretch alignment. Details in
       `docs/3DS_SETTINGS.md`.
-- [ ] **Native 400x240 wide view** (next): gameplay-only wide canvas with
-      `g_WideX=72` (camera/tile/entity/HUD/background support); see
-      `docs/3DS_WIDESCREEN_400.md`.
+- [ ] **Native 400x240 wide view** (in progress, `feature/wide-400` Phase 1A
+      proof): gameplay-only wide canvas with `g_WideX=72`, renderer wide
+      clip/mapping, widened camera, extra tilemap columns and entity
+      spawn/cull ranges; HUD edge anchoring and narrow-room side fill pending.
+      See `docs/3DS_WIDESCREEN_400.md`.
 - [ ] **Full screen (240-line) mode**: verify C3D viewport/scissor, HUD/map/
       cutscene layout and 60 fps; v1.6 warns full-screen draws ~16% more per
       frame and can slow busy rooms. Check C3D performance and fallback policy.

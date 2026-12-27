@@ -144,6 +144,7 @@ set(SOTN3DS_LINKED_BOSSES
 add_executable(sotn3ds-game
     source/game_main.c
     source/3ds_settings.c
+    source/wide_3ds.c
     source/game_helpers.c
     source/mod_resident.c
     source/iso_3ds.c

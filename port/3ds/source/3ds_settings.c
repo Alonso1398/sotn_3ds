@@ -18,7 +18,13 @@
 static Sotn3dsDisplayMode s_display_mode = SOTN3DS_DISPLAY_4_3;
 
 const char* Sotn3dsSettingsDisplayModeName(Sotn3dsDisplayMode mode) {
-    return mode == SOTN3DS_DISPLAY_NO_STRETCH ? "no_stretch" : "4:3";
+    if (mode == SOTN3DS_DISPLAY_NO_STRETCH) {
+        return "no_stretch";
+    }
+    if (mode == SOTN3DS_DISPLAY_WIDE) {
+        return "wide";
+    }
+    return "4:3";
 }
 
 Sotn3dsDisplayMode Sotn3dsSettingsDisplayMode(void) {
@@ -71,6 +77,9 @@ static int parse_display_mode(const char* buf) {
     if (n == strlen("no_stretch") &&
         !strncmp(p + 1, "no_stretch", n)) {
         return SOTN3DS_DISPLAY_NO_STRETCH;
+    }
+    if (n == strlen("wide") && !strncmp(p + 1, "wide", n)) {
+        return SOTN3DS_DISPLAY_WIDE;
     }
     return SOTN3DS_DISPLAY_4_3;
 }
@@ -197,7 +206,7 @@ void Sotn3dsSettingsSetDisplayMode(Sotn3dsDisplayMode mode) {
     size_t out_len = 0;
     int in_len;
 
-    if (mode != SOTN3DS_DISPLAY_NO_STRETCH) {
+    if (mode != SOTN3DS_DISPLAY_NO_STRETCH && mode != SOTN3DS_DISPLAY_WIDE) {
         mode = SOTN3DS_DISPLAY_4_3;
     }
     if (mode == s_display_mode) {

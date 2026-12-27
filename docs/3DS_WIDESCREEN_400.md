@@ -1,9 +1,30 @@
 # 3DS native 400x240 wide view (Phase 1 plan)
 
-Status: planning/branch scaffold on `feature/wide-400`. Target: gameplay stage
+Status: **Phase 1A initial proof implemented on `feature/wide-400`**
+(2026-12-26, Azahar-validated, hardware pending). Target: gameplay stage
 `400x240` at 1:1 game pixels (PS1 256x240 frame centered at x=72 with 72 extra
 game pixels on each side), selectable from the bottom-screen Settings tab.
-Default remains `4:3`; wide mode is opt-in until hardware-verified.
+Default remains `4:3`; wide mode is opt-in.
+
+Implemented in the initial proof (`patches/sotn-ultimate/0026-v16-wide-view-core.patch`
+plus `port/3ds/source/wide_3ds.c/.h` and the C3D renderer):
+
+- `Settings -> Display -> Aspect -> WIDE` (`display_mode = "wide"`, 72 px each
+  side), persisted in `sotn3ds.cfg`.
+- renderer maps stage 256x240 frames at `x = 72 + sx` and expands the horizontal
+  draw/primitive clip range to `-72..327` (integer pixel aligned);
+- horizontal camera scroll range widened, with narrow rooms centered;
+- tilemap foreground/background loops draw extra columns (26 instead of 17),
+  `MAXSPRT16` raised under `SOTN3DS` to fit them;
+- layout entity spawn/update/cull ranges widened by `g_WideX` each side;
+- wide mode is gated to `Game_Play` stage frames (ST0 prologue excluded);
+  384-wide menus stay native, title/menus keep their existing presentation.
+
+Known gaps in this first proof: HUD still sits in the centered original frame
+(needs edge anchoring); narrow rooms show black side margins (no edge/fog fill
+yet); full-screen fade/transition quads are not yet widened; room-transition,
+cutscene and hardware validation are pending. The next iteration is HUD/edge
+polish plus Royal Chapel/Anti-Chapel transition tests.
 
 ## Reference model
 

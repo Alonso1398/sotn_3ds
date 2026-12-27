@@ -7,6 +7,7 @@
 typedef enum {
     SOTN3DS_DISPLAY_4_3 = 0,       // 256x240 -> 320x240 centered (default)
     SOTN3DS_DISPLAY_NO_STRETCH = 1, // 256x240 centered 1:1
+    SOTN3DS_DISPLAY_WIDE = 2,      // gameplay 400x240 with 72 px wide margins
 } Sotn3dsDisplayMode;
 
 void Sotn3dsSettingsLoad(void);
