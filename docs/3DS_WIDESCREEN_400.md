@@ -246,6 +246,66 @@ and all are tracked here:
    Maria voice/sound, XA music micro-stutters, full-screen PS1 tables, and the
    remaining `0.0.2-beta` release checklist.
 
+### Feasibility triage: doable now vs decomp-blocked
+
+**Can start now (native C / port-side work, no missing decomp)**
+- **Shop/UI widening** — `src/st/lib/e_shop.c` is native C; the PC port's
+  `PLATFORM_PSYZ` shop layout code (`SHOP_G`, `SHOP_OT`, compare window,
+  description bar) is a direct reference. Medium-large patch.
+- **NO1 spyglass overlay** — `src/st/no1/unk_3A290.c` is already native C and
+  compiled; it only needs 400-wide clipping/position adaptation.
+- **Audio panning** — native sound code; PC `sound_settings.c`
+  (`SoundPan_FromScreenX(x, wideX)`) gives the screen-X-to-pan law.
+- **Safe wide-toggle application** — settings/port code only (defer applying
+  WIDE/4:3 until room reload/next room).
+- **Room-edge fog** — no missing decomp, but the PC `room_fog.c` is an
+  OpenGL/GLES shader; a 3DS 2D primitive/texture equivalent must be authored
+  and tuned. Medium-high effort.
+- **Room stitching / sliding transitions** — PC `room_stitch.c` (~934 lines)
+  is pure C using existing room tables/layers/layouts/gfx banks (no ASM);
+  porting it to the 3DS room loader is significant but not blocked by missing
+  decomp. Needs extensive Chapel/Anti-Chapel transition testing.
+- **Hardware validation / performance profiling**.
+
+**Needs porting from reference C, but not fundamentally blocked**
+- **BO7 boss entities** — the reference has `VERSION_PC` C implementations for
+  most BO7 code behind `#ifndef VERSION_PC`: `unk_14CE0.c` (Cerberus etc.),
+  `e_breakable_wall.c`, `e_demon_switch_wall.c` (shared falling-pebble),
+  `e_debug_cerberus_gate.c`, and `unk_13258.c` (shared brazier header). These
+  can be adapted with verification; remaining generic effect ASM is listed
+  below.
+- **RNO4 columns parallax / some cave effects** — `EntityBgColumnsParallax_from_no4`
+  is implemented wide in the reference `cavern_bg_effects.h`; NO4 equivalents
+  of `func_us_801C12B0`, `15F8`, `1EE4`, `2850`..`4228` are native C in our
+  shared `cavern_bg_effects.h` and many can be mirror-adapted under
+  `STAGE_IS_RNO4` (needs per-function parameter/palette/graphics validation).
+
+**Blocked on missing ASM decomp (need ASM translation/new decomp or an
+equivalent reimplementation)**
+- **RNO4 exact background/entity parity** — `src/st/rno4/first_c_file.c` still
+  has 14 `INCLUDE_ASM` functions (`func_us_801C12B0_from_no4`,
+  `15F8`, `1EE4`, `2850`, `2B78`, `2E60`, `3160`, `34EC`, `37C8`, `3A04`,
+  `3CC4`, `3FB0`, `4228`, `4BD8`); only `EntityWaterBox` and
+  `func_us_801C5364` are C there. Also `e_breakable.c` (2), `e_ferryman.c`
+  (2) and `unk_48C84.c` (3) are ASM. RNO4 layouts actively spawn E_UNK_1C/1D/
+  1F/1E/20/22-2B/39, so full background parity cannot be reached without
+  either translating these or mirror-porting NO4 code (the reference only
+  ported E_UNK_1F/columns parallax).
+- **BO7 remaining effects** — even the reference keeps these in ASM/unsupported
+  form: `e_misc.c` `EntityExplosionVariants`, `EntityGreyPuff`,
+  `EntityOlroxDrool`, `InitializeUnkEntity`, `EntityBigRedFireball`,
+  `UnkRecursivePrimFunc1/2`, plus `func_us_80194338_from_rbo0` in
+  `unk_14CE0.c`.
+- **v1.6 global blockers (outside wide effort):** RBO6 3D chamber background
+  (two GTE ASM routines `EntityBackgroundVortex`, `func_us_801B1738`); BO6/
+  Richter Keep unlinked (73 `INCLUDE_ASM`); other unlinked bosses/rooms per
+  `V1_6_MIGRATION.md`.
+
+**Implementation/debugging issues, not missing decomp**
+- Dub voice-bank selection, PSP Maria ↔ Saturn Maria voice/sound corruption,
+  XA micro-stutters, full-screen table/JP overlay enablement, stereo/audio
+  polish.
+
 ## Reference model
 
 Use `sotn-native` (`rashevskyv/sotn-decomp`) as architectural reference only

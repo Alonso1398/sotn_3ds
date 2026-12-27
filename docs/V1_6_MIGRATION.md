@@ -373,8 +373,9 @@ must be forward-ported onto PsyZ `35c673ec...`, preserving:
       full-screen darkeners (Byakko) cover the right margin;
       Azahar-tested, hardware pending. Still pending: shop UI, inverted
       Caverns (RNO4) full background effects, room stitch/fog, minor stage
-      effects/audio pan, broad transition validation. See
-      `docs/3DS_WIDESCREEN_400.md`.
+      effects/audio pan, broad transition validation. Feasibility triage
+      (doable now vs reference-portable vs ASM/decomp-blocked) is documented
+      in `docs/3DS_WIDESCREEN_400.md`.
 - [x] **CIA packaging (current branch; hardware-confirmed 2026-12-26)**:
       makerom 0.19 / bannertool 1.2.3 build, New3DS 124MB/804MHz/L2/core2
       exheader, DSP/VRAM mappings, DirectSdmcWrite and `ptm:sysm`; harness
