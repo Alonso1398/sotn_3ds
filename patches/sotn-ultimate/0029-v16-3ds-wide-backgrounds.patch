@@ -1,0 +1,1920 @@
+From: Alonso1398 <luis_al_1398@hotmail.com>
+Subject: [PATCH] v1.6: extend 3DS wide margins to remaining backgrounds/effects
+
+---
+--- a/include/game.h
++++ b/include/game.h
+@@ -2370,9 +2370,19 @@
+ s32 Sotn3dsWideGameplayOffset(void);
+ s32 Sotn3dsWideDreWallX(s32 stock, int right);
+ #define SOTN3DS_WIDE_X Sotn3dsWideGameplayOffset()
++#define WIDE_X SOTN3DS_WIDE_X
++#define WIDE_Y 0
++#define WIDE_COLS ((WIDE_X + 15) >> 4)
++#define WIDE_POOL(ps1, wide) (WIDE_X ? (wide) : (ps1))
++#define WIDE_NO_PRIM(prim) ((prim) == NULL)
+ #else
+ #define g_WideX 0
+ #define SOTN3DS_WIDE_X 0
++#define WIDE_X 0
++#define WIDE_Y 0
++#define WIDE_COLS 0
++#define WIDE_POOL(ps1, wide) (ps1)
++#define WIDE_NO_PRIM(prim) 0
+ #endif
+ extern u32 g_randomNext;
+ extern s32 D_80096ED8[];
+--- a/src/st/lib/e_library_bg.c
++++ b/src/st/lib/e_library_bg.c
+@@ -1,6 +1,32 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ #include "lib.h"
+ 
++// Wide view: a parallax row of strips starts at or left of -wide and runs
++// past 0x100 + wide. A strip is pitch px wide and the first one starts in
++// (-wide - pitch, -wide], so the row needs STRIPS(pitch) strips (4 in 4:3).
++#define LIB_SCENERY_MARGIN(self) MIN(SOTN3DS_WIDE_X, (s32)(self)->step_s)
++#define LIB_STRIPS(pitch) ((255 + 2 * SOTN3DS_WIDE_X + (pitch)) / (pitch) + 1)
++
++// parallax column shadow prim layout: shadow tiles (56px pitch), then margin
++// band pieces, then the final 255px band prim.
++#define LIB_SHADOW_TILES(w) (9 + (2 * (w) + 55) / 56)
++#define LIB_SHADOW_PIECES(w) (((w) + 254) / 255 + ((w) > 0 ? ((w) + 255) / 255 : 0))
++
++static Primitive* LibShadowBand(
++    Primitive* prim, Primitive* last, s32 px, s32 end, s32 y) {
++    for (; px < end && prim != NULL && prim != last; px += 255) {
++        prim->x0 = px;
++        prim->y0 = y;
++        prim->u0 = end - px < 255 ? end - px : 255;
++        prim->v0 = 48;
++        prim->r0 = prim->g0 = prim->b0 = 0;
++        prim->priority = 0x60;
++        prim->drawMode = DRAW_TPAGE | DRAW_UNK02 | DRAW_TRANSP;
++        prim = prim->next;
++    }
++    return prim;
++}
++
+ static SVECTOR D_us_80180DC0 = {0, 0, 512};
+ static SVECTOR D_us_80180DC8 = {0};
+ 
+@@ -18,7 +44,12 @@
+     switch (self->step) {
+     case 0:
+         InitializeEntity(g_EInitInteractable);
+-        primIndex = g_api.AllocPrimitives(PRIM_GT4, 4);
++        primIndex = g_api.AllocPrimitives(PRIM_GT4, LIB_STRIPS(124));
++        self->step_s = SOTN3DS_WIDE_X;
++        if (primIndex == -1 && SOTN3DS_WIDE_X) {
++            self->step_s = 0;
++            primIndex = g_api.AllocPrimitives(PRIM_GT4, 4);
++        }
+         if (primIndex != -1) {
+             self->flags |= FLAG_HAS_PRIMS;
+             self->primIndex = primIndex;
+@@ -68,6 +99,9 @@
+                 x += 124;
+             }
+         }
++        while (x > -LIB_SCENERY_MARGIN(self)) {
++            x -= 124;
++        }
+ 
+         prim = self->ext.prim;
+         while (prim != NULL) {
+@@ -79,7 +113,7 @@
+             prim->drawMode = DRAW_UNK02;
+ 
+             prim = prim->next;
+-            if (x > 256) {
++            if (x > 256 + LIB_SCENERY_MARGIN(self)) {
+                 break;
+             }
+         }
+@@ -109,7 +143,12 @@
+     switch (self->step) {
+     case 0:
+         InitializeEntity(g_EInitInteractable);
+-        primIndex = g_api.AllocPrimitives(PRIM_GT4, 4);
++        primIndex = g_api.AllocPrimitives(PRIM_GT4, LIB_STRIPS(124));
++        self->step_s = SOTN3DS_WIDE_X;
++        if (primIndex == -1 && SOTN3DS_WIDE_X) {
++            self->step_s = 0;
++            primIndex = g_api.AllocPrimitives(PRIM_GT4, 4);
++        }
+         if (primIndex != -1) {
+             self->flags |= FLAG_HAS_PRIMS;
+             self->primIndex = primIndex;
+@@ -153,6 +192,9 @@
+                 x += 120;
+             }
+         }
++        while (x > -LIB_SCENERY_MARGIN(self)) {
++            x -= 120;
++        }
+ 
+         prim = self->ext.prim;
+         while (prim != NULL) {
+@@ -164,7 +206,7 @@
+             prim->drawMode = DRAW_UNK02;
+ 
+             prim = prim->next;
+-            if (x > 256) {
++            if (x > 256 + LIB_SCENERY_MARGIN(self)) {
+                 break;
+             }
+         }
+@@ -190,11 +232,19 @@
+     SVECTOR svector;
+     VECTOR vector;
+     MATRIX matrix;
++    s32 i;
+ 
+     switch (self->step) {
+     case 0:
+         InitializeEntity(g_EInitInteractable);
+-        primIndex = g_api.func_800EDB58(PRIM_TILE_ALT, 10);
++        primIndex = g_api.func_800EDB58(
++            PRIM_TILE_ALT, LIB_SHADOW_TILES(SOTN3DS_WIDE_X) +
++                               LIB_SHADOW_PIECES(SOTN3DS_WIDE_X) + 1);
++        self->step_s = SOTN3DS_WIDE_X;
++        if (primIndex == -1 && SOTN3DS_WIDE_X) {
++            self->step_s = 0;
++            primIndex = g_api.func_800EDB58(PRIM_TILE_ALT, 10);
++        }
+         if (primIndex != -1) {
+             self->flags |= FLAG_HAS_PRIMS;
+             self->primIndex = primIndex;
+@@ -245,16 +295,23 @@
+                 x += 56;
+             }
+         }
++        while (x > -LIB_SCENERY_MARGIN(self)) {
++            x -= 56;
++        }
+ 
++        last = self->ext.libraryShadow.lastPrim;
+         prim = self->ext.libraryShadow.prim;
+-        while (prim != NULL) {
++        for (i = 0;
++             prim != NULL && prim != last &&
++             i < LIB_SHADOW_TILES((s32)self->step_s);
++             i++) {
+             prim->x0 = x;
+             x += 56;
+             prim->y0 = self->posY.i.hi - 64;
+             prim->drawMode = DRAW_TPAGE | DRAW_UNK02 | DRAW_TRANSP;
+ 
+             prim = prim->next;
+-            if (x > 256) {
++            if (x > 256 + LIB_SCENERY_MARGIN(self)) {
+                 break;
+             }
+         }
+@@ -264,6 +321,20 @@
+             prim = prim->next;
+         }
+ 
++        prim = self->ext.libraryShadow.prim;
++        for (i = 0;
++             i < LIB_SHADOW_TILES((s32)self->step_s) && prim != NULL; i++) {
++            prim = prim->next;
++        }
++        prim = LibShadowBand(
++            prim, self->ext.libraryShadow.lastPrim,
++            -LIB_SCENERY_MARGIN(self), 0, self->posY.i.hi - 112);
++        if (LIB_SCENERY_MARGIN(self) > 0) {
++            LibShadowBand(
++                prim, self->ext.libraryShadow.lastPrim, 0xFF,
++                0x100 + LIB_SCENERY_MARGIN(self), self->posY.i.hi - 112);
++        }
++
+         prim = self->ext.libraryShadow.lastPrim;
+         prim->u0 = 255;
+         prim->v0 = 48;
+@@ -380,11 +451,11 @@
+             for (j = 0; j < 4; j++) {
+                 prim->drawMode = DRAW_DITHERING | DRAW_COLORS;
+                 prim->x0 = prim->x2 = posX + (j * 0x78) - 0xF0;
+-                if (prim->x0 > 0x100) {
++                if (prim->x0 > 0x100 + SOTN3DS_WIDE_X) {
+                     prim->drawMode = DRAW_HIDE;
+                 }
+                 prim->x1 = prim->x3 = posX + (j * 0x78) - 0x78;
+-                if (prim->x1 < 0) {
++                if (prim->x1 < -SOTN3DS_WIDE_X) {
+                     prim->drawMode = DRAW_HIDE;
+                 }
+                 prim->y0 = prim->y1 = posY + (i * 0x80) - 0x100;
+--- a/src/st/rlib/e_library_bg.c
++++ b/src/st/rlib/e_library_bg.c
+@@ -1,6 +1,32 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ #include "rlib.h"
+ 
++// Wide view: a parallax row of strips starts at or left of -wide and runs
++// past 0x100 + wide. A strip is pitch px wide and the first one starts in
++// (-wide - pitch, -wide], so the row needs STRIPS(pitch) strips (4 in 4:3).
++#define LIB_SCENERY_MARGIN(self) MIN(SOTN3DS_WIDE_X, (s32)(self)->step_s)
++#define LIB_STRIPS(pitch) ((255 + 2 * SOTN3DS_WIDE_X + (pitch)) / (pitch) + 1)
++
++// parallax column shadow prim layout: shadow tiles (56px pitch), then margin
++// band pieces, then the final 255px band prim.
++#define LIB_SHADOW_TILES(w) (9 + (2 * (w) + 55) / 56)
++#define LIB_SHADOW_PIECES(w) (((w) + 254) / 255 + ((w) > 0 ? ((w) + 255) / 255 : 0))
++
++static Primitive* LibShadowBand(
++    Primitive* prim, Primitive* last, s32 px, s32 end, s32 y) {
++    for (; px < end && prim != NULL && prim != last; px += 255) {
++        prim->x0 = px;
++        prim->y0 = y;
++        prim->u0 = end - px < 255 ? end - px : 255;
++        prim->v0 = 48;
++        prim->r0 = prim->g0 = prim->b0 = 0;
++        prim->priority = 0x60;
++        prim->drawMode = DRAW_TPAGE | DRAW_UNK02 | DRAW_TRANSP;
++        prim = prim->next;
++    }
++    return prim;
++}
++
+ extern EInit g_EInitInteractable;
+ 
+ static SVECTOR D_us_80180DC0 = {0, 0, 512};
+@@ -20,7 +46,12 @@
+     switch (self->step) {
+     case 0:
+         InitializeEntity(g_EInitInteractable);
+-        primIndex = g_api.AllocPrimitives(PRIM_GT4, 4);
++        primIndex = g_api.AllocPrimitives(PRIM_GT4, LIB_STRIPS(124));
++        self->step_s = SOTN3DS_WIDE_X;
++        if (primIndex == -1 && SOTN3DS_WIDE_X) {
++            self->step_s = 0;
++            primIndex = g_api.AllocPrimitives(PRIM_GT4, 4);
++        }
+         if (primIndex != -1) {
+             self->flags |= FLAG_HAS_PRIMS;
+             self->primIndex = primIndex;
+@@ -70,6 +101,9 @@
+                 x += 124;
+             }
+         }
++        while (x > -LIB_SCENERY_MARGIN(self)) {
++            x -= 124;
++        }
+ 
+         prim = self->ext.prim;
+         while (prim != NULL) {
+@@ -81,7 +115,7 @@
+             prim->drawMode = DRAW_UNK02;
+ 
+             prim = prim->next;
+-            if (x > 256) {
++            if (x > 256 + LIB_SCENERY_MARGIN(self)) {
+                 break;
+             }
+         }
+@@ -110,7 +144,12 @@
+     switch (self->step) {
+     case 0:
+         InitializeEntity(g_EInitInteractable);
+-        primIndex = g_api.AllocPrimitives(PRIM_GT4, 4);
++        primIndex = g_api.AllocPrimitives(PRIM_GT4, LIB_STRIPS(124));
++        self->step_s = SOTN3DS_WIDE_X;
++        if (primIndex == -1 && SOTN3DS_WIDE_X) {
++            self->step_s = 0;
++            primIndex = g_api.AllocPrimitives(PRIM_GT4, 4);
++        }
+         if (primIndex != -1) {
+             self->flags |= FLAG_HAS_PRIMS;
+             self->primIndex = primIndex;
+@@ -154,6 +193,9 @@
+                 x += 120;
+             }
+         }
++        while (x > -LIB_SCENERY_MARGIN(self)) {
++            x -= 120;
++        }
+ 
+         prim = self->ext.prim;
+         while (prim != NULL) {
+@@ -165,7 +207,7 @@
+             prim->drawMode = DRAW_UNK02;
+ 
+             prim = prim->next;
+-            if (x > 256) {
++            if (x > 256 + LIB_SCENERY_MARGIN(self)) {
+                 break;
+             }
+         }
+@@ -191,11 +233,19 @@
+     SVECTOR svector;
+     VECTOR vector;
+     MATRIX matrix;
++    s32 i;
+ 
+     switch (self->step) {
+     case 0:
+         InitializeEntity(g_EInitInteractable);
+-        primIndex = g_api.func_800EDB58(PRIM_TILE_ALT, 10);
++        primIndex = g_api.func_800EDB58(
++            PRIM_TILE_ALT, LIB_SHADOW_TILES(SOTN3DS_WIDE_X) +
++                               LIB_SHADOW_PIECES(SOTN3DS_WIDE_X) + 1);
++        self->step_s = SOTN3DS_WIDE_X;
++        if (primIndex == -1 && SOTN3DS_WIDE_X) {
++            self->step_s = 0;
++            primIndex = g_api.func_800EDB58(PRIM_TILE_ALT, 10);
++        }
+         if (primIndex != -1) {
+             self->flags |= FLAG_HAS_PRIMS;
+             self->primIndex = primIndex;
+@@ -246,16 +296,23 @@
+                 x += 56;
+             }
+         }
++        while (x > -LIB_SCENERY_MARGIN(self)) {
++            x -= 56;
++        }
+ 
++        last = self->ext.libraryShadow.lastPrim;
+         prim = self->ext.libraryShadow.prim;
+-        while (prim != NULL) {
++        for (i = 0;
++             prim != NULL && prim != last &&
++             i < LIB_SHADOW_TILES((s32)self->step_s);
++             i++) {
+             prim->x0 = x;
+             x += 56;
+             prim->y0 = self->posY.i.hi;
+             prim->drawMode = DRAW_TPAGE | DRAW_UNK02 | DRAW_TRANSP;
+ 
+             prim = prim->next;
+-            if (x > 256) {
++            if (x > 256 + LIB_SCENERY_MARGIN(self)) {
+                 break;
+             }
+         }
+@@ -265,6 +322,20 @@
+             prim = prim->next;
+         }
+ 
++        prim = self->ext.libraryShadow.prim;
++        for (i = 0;
++             i < LIB_SHADOW_TILES((s32)self->step_s) && prim != NULL; i++) {
++            prim = prim->next;
++        }
++        prim = LibShadowBand(
++            prim, self->ext.libraryShadow.lastPrim,
++            -LIB_SCENERY_MARGIN(self), 0, self->posY.i.hi - 112);
++        if (LIB_SCENERY_MARGIN(self) > 0) {
++            LibShadowBand(
++                prim, self->ext.libraryShadow.lastPrim, 0xFF,
++                0x100 + LIB_SCENERY_MARGIN(self), self->posY.i.hi - 112);
++        }
++
+         prim = self->ext.libraryShadow.lastPrim;
+         prim->u0 = 255;
+         prim->v0 = 48;
+@@ -383,11 +454,11 @@
+             for (j = 0; j < 4; j++) {
+                 prim->drawMode = DRAW_DITHERING | DRAW_COLORS;
+                 prim->x0 = prim->x2 = posX + (j * 0x78) - 0xF0;
+-                if (prim->x0 > 0x100) {
++                if (prim->x0 > 0x100 + SOTN3DS_WIDE_X) {
+                     prim->drawMode = DRAW_HIDE;
+                 }
+                 prim->x1 = prim->x3 = posX + (j * 0x78) - 0x78;
+-                if (prim->x1 < 0) {
++                if (prim->x1 < -SOTN3DS_WIDE_X) {
+                     prim->drawMode = DRAW_HIDE;
+                 }
+                 prim->y0 = prim->y1 = posY + (i * 0x80) - 0x100;
+--- a/src/st/no3/e_outdoor_ents.c
++++ b/src/st/no3/e_outdoor_ents.c
+@@ -122,7 +122,12 @@
+             true;
+         g_Player.padSim = PAD_RIGHT;
+         g_Player.demo_timer = 255;
++#if defined(SOTN3DS)
++        // world x 8: the wide camera can already be scrolled at load
++        player->posX.i.hi = 8 - tilemap->scrollX.i.hi;
++#else
+         player->posX.i.hi = 8;
++#endif
+         self->ext.castleDoorTransition.playerVelocity = FIX(2.5);
+         break;
+ 
+@@ -152,6 +157,64 @@
+     }
+ }
+ 
++#if defined(SOTN3DS)
++// Wide view: the parallax makers below stream their table entries in from
++// the right of the 256px PS1 view (entry p at screen x p - scroll*rate/256).
++// At room load the wide camera starts at scroll wide, so fill using the real
++// scroll and cover -64-wide .. right+wide. Left of the table start, the first
++// nwrap entries repeat so slow layers have no gap at the left view edge.
++typedef void (*WideSpawn)(Entity* self, s16 x, u16* entry);
++static u16 WideFill(Entity* self, u16* table, s32 stride, s32 nwrap, s32 rate,
++                    s32 right, s32 dx, WideSpawn spawn) {
++    s32 sx = g_Tilemap.scrollX.i.hi * rate / 256;
++    s32 i, k, x, len;
++
++    if (!nwrap) {
++        while (table[nwrap * stride] != 0xFFFF) {
++            nwrap++;
++        }
++    }
++    len = table[(nwrap - 1) * stride] - table[0];
++    len += len / (nwrap - 1);
++    for (k = 2; k > 0; k--) {
++        for (i = 0; i < nwrap; i++) {
++            x = table[i * stride] - k * len - sx;
++            if (x >= -64 - SOTN3DS_WIDE_X && x <= right + SOTN3DS_WIDE_X) {
++                spawn(self, x + dx, &table[i * stride]);
++            }
++        }
++    }
++    for (i = 0; (x = table[i * stride] - sx) <= right + SOTN3DS_WIDE_X; i++) {
++        if (x >= -64 - SOTN3DS_WIDE_X) {
++            spawn(self, x + dx, &table[i * stride]);
++        }
++    }
++    return i;
++}
++
++static Entity* WideBlock(s16 x, s32 params, s32 unk68) {
++    Entity* ent = AllocEntity(&g_Entities[192], &g_Entities[256]);
++    if (ent != NULL) {
++        CreateEntityFromCurrentEntity(E_BACKGROUND_BLOCK, ent);
++        ent->posX.i.hi = x;
++        ent->params = params;
++        ent->unk68 = unk68;
++    }
++    return ent;
++}
++
++static void WideTreeSpawn(Entity* self, s16 x, u16* e) {
++    Entity* ent =
++        WideBlock(x, ((e[1] >> 8) & 0xFF) + self->params, self->unk68);
++    if (ent != NULL) {
++        ent->posY.i.hi = e[1] & 255;
++        if (self->params) {
++            ent->opacity = 0x60;
++        }
++    }
++}
++#endif
++
+ static u16 foregroundTreeData1[] = {
+     0x0080, 0x0290, 0x0130, 0x0498, 0x01E0, 0x0480, 0x0290, 0x028A, 0x0340,
+     0x0298, 0x03F8, 0x0290, 0x04A0, 0x0480, 0x0554, 0x0288, 0x0608, 0x0498,
+@@ -191,6 +254,12 @@
+         InitializeEntity(g_EInitSpawner);
+         self->flags |= FLAG_POS_CAMERA_LOCKED;
+         self->unk68 = var_s4;
++#if defined(SOTN3DS)
++        self->ext.utimer.t = WideFill(
++            self, self->params ? foregroundTreeData2 : foregroundTreeData1, 2,
++            0, var_s4, 352, 16, WideTreeSpawn);
++        break;
++#endif
+         // This is a weird way to make a while-loop.
+         while (true) {
+             if (*ptrParams > 352) {
+@@ -216,12 +285,13 @@
+ 
+     case 1:
+         self->posX.i.hi = 128;
+-        var_s3 = tilemap->scrollX.i.hi * var_s4 / 256 + 352;
++        var_s3 = tilemap->scrollX.i.hi * var_s4 / 256 + 352 + SOTN3DS_WIDE_X;
+         if (var_s3 >= *ptrParams) {
+             ent = AllocEntity(&g_Entities[192], &g_Entities[256]);
+             if (ent != NULL) {
+                 CreateEntityFromCurrentEntity(E_BACKGROUND_BLOCK, ent);
+-                ent->posX.i.hi = var_s3 - *ptrParams++ + 368;
++                ent->posX.i.hi =
++                    var_s3 - *ptrParams++ + 368 + SOTN3DS_WIDE_X;
+                 var_s3 = *ptrParams;
+                 ent->params = ((var_s3 >> 8) & 0xFF) + self->params;
+                 ent->posY.i.hi = var_s3 & 255;
+@@ -278,6 +348,12 @@
+     XP(2876, 9), XP(2992, 6), XP(3022, 7), XP(3054, 7), XP(3086, 8),
+     XP(3116, 9), XP(65535, 2)};
+ 
++#if defined(SOTN3DS)
++static void WideFoliageSpawn(Entity* self, s16 x, u16* e) {
++    WideBlock(x, e[1], 0xC0);
++}
++#endif
++
+ // Uses the table above to create a lot of E_BACKGROUND_BLOCK entities.
+ void EntityFoliageMaker(Entity* self) {
+     Tilemap* tilemap = &g_Tilemap;
+@@ -291,6 +367,11 @@
+         self->flags |= FLAG_POS_CAMERA_LOCKED;
+         self->unk68 = 0xC0;
+         self->ext.utimer.t = 0;
++#if defined(SOTN3DS)
++        self->ext.utimer.t =
++            WideFill(self, foliageParams, 2, 0, 0xC0, 288, 0, WideFoliageSpawn);
++        break;
++#endif
+         ptr = foliageParams;
+         while (true) {
+             if (*ptr > 288) {
+@@ -312,12 +393,13 @@
+     case 1:
+         self->posX.i.hi = 128;
+         ptr = &foliageParams[self->ext.utimer.t * 2];
+-        temp_s3 = tilemap->scrollX.i.hi * 0xC0 / 0x100 + 288;
++        temp_s3 = tilemap->scrollX.i.hi * 0xC0 / 0x100 + 288 + SOTN3DS_WIDE_X;
+         if (temp_s3 >= ptr[0]) {
+             newEntity = AllocEntity(&g_Entities[192], &g_Entities[256]);
+             if (newEntity != NULL) {
+                 CreateEntityFromCurrentEntity(E_BACKGROUND_BLOCK, newEntity);
+-                newEntity->posX.i.hi = temp_s3 - *ptr++ + 288;
++                newEntity->posX.i.hi =
++                    temp_s3 - *ptr++ + 288 + SOTN3DS_WIDE_X;
+                 newEntity->posX.i.lo = self->posX.i.lo;
+                 newEntity->params = *ptr++;
+                 newEntity->unk68 = 0xC0;
+@@ -364,6 +446,47 @@
+ static u16 pineCluts[] = {0x17, 0x49};
+ static u16* pineSets[] = {pineSet1, pineSet2, pineSet3};
+ 
++#if defined(SOTN3DS)
++static void WidePineSpawn(Entity* self, s16 x, u16* e) {
++    u16 w = pineWidths[self->params];
++    Primitive* p0;
++    Primitive* p1;
++
++    for (p0 = &g_PrimBuf[self->primIndex]; p0 && p0->drawMode != DRAW_HIDE;
++         p0 = p0->next) {
++    }
++    for (p1 = p0 ? p0->next : NULL; p1 && p1->drawMode != DRAW_HIDE;
++         p1 = p1->next) {
++    }
++    if (p1 == NULL) {
++        return;
++    }
++    p0->tpage = 0xE;
++    p0->u0 = p0->u2 = 0x80;
++    p0->u1 = p0->u3 = 0x80 + 0x28;
++    p0->v0 = p0->v1 = 0x80;
++    p0->v2 = p0->v3 = 0x80 + 0x50;
++    p1->tpage = 0xF;
++    p1->u0 = p1->u2 = 0xB0;
++    p1->u1 = p1->u3 = 0xB0 + 0x08;
++    p1->v0 = p1->v1 = 0xC8;
++    p1->v2 = p1->v3 = 0xC8 + 0x30;
++    p0->x0 = p0->x2 = x - w * 20 / 256;
++    p0->x1 = p0->x3 = x + w * 20 / 256;
++    p1->x0 = p1->x2 = x - w * 4 / 256 + 1;
++    p1->x1 = p1->x3 = x + w * 4 / 256 + 1;
++    p0->clut = p1->clut = pineCluts[(e[1] >> 8) & 0xFF];
++    p0->y2 = p0->y3 = 0x9C - ((0x2C - (e[1] & 0xFF)) * w / 256);
++    p0->y0 = p0->y1 = p0->y2 - (w * 80 / 256);
++    p1->y2 = p1->y3 = 0x9C;
++    p1->y0 = p1->y1 = 0x9C - 0x30;
++    PCOL(p0) = PCOL(p1) = pineColors[self->params];
++    p0->priority = 0x3F - (self->params * 2);
++    p1->priority = p0->priority - 1;
++    p0->drawMode = p1->drawMode = DRAW_COLORS;
++}
++#endif
++
+ // part of parallax background with pine trees
+ void EntityBackgroundPineTrees(Entity* self) {
+     Tilemap* gTilemap = &g_Tilemap;
+@@ -386,8 +509,9 @@
+         InitializeEntity(g_EInitSpawner);
+         self->flags |= FLAG_POS_CAMERA_LOCKED;
+         self->unk68 = selfUnk68;
+-        primIndex = g_api.AllocPrimitives(PRIM_GT4, 32);
+-        if (primIndex == 0) {
++        primIndex = g_api.AllocPrimitives(
++            PRIM_GT4, SOTN3DS_WIDE_X ? 96 : 32);
++        if (primIndex <= 0) {
+             DestroyEntity(self);
+             return;
+         }
+@@ -398,6 +522,11 @@
+              prim_s0 = prim_s0->next) {
+             prim_s0->drawMode = DRAW_HIDE;
+         }
++#if defined(SOTN3DS)
++        self->ext.utimer.t = WideFill(self, pineSets[self->params], 2, 0,
++                                      selfUnk68, 0x120, 0, WidePineSpawn);
++        break;
++#endif
+ 
+         for (prim_s0 = &g_PrimBuf[primIndex]; true; prim_s0 = prim_s1->next) {
+             if (*var_s5 >= 0x121) {
+@@ -471,12 +600,13 @@
+             if (prim_s0->drawMode != DRAW_HIDE) {
+                 prim_s0->x0 = prim_s0->x2 -= xpos;
+                 prim_s0->x1 = prim_s0->x3 -= xpos;
+-                if (prim_s0->x1 <= 0) {
++                if (prim_s0->x1 <= -SOTN3DS_WIDE_X) {
+                     prim_s0->drawMode = DRAW_HIDE;
+                 }
+             }
+         }
+-        xpos = gTilemap->scrollX.i.hi * selfUnk68 / 256 + 0x120;
++        xpos = gTilemap->scrollX.i.hi * selfUnk68 / 256 + 0x120 +
++               SOTN3DS_WIDE_X;
+ 
+         if (xpos < *var_s5) {
+             return;
+@@ -500,7 +630,7 @@
+                         prim_s1->v0 = prim_s1->v1 = 0xC8;
+                         prim_s1->v2 = prim_s1->v3 = 0xC8 + 0x30;
+ 
+-                        xpos = 0x120 - (xpos - *var_s5++);
++                        xpos = 0x120 + SOTN3DS_WIDE_X - (xpos - *var_s5++);
+                         width = var_s4 * 20 / 256;
+ 
+                         prim_s0->x0 = prim_s0->x2 = xpos - width;
+@@ -542,6 +672,12 @@
+ // animation frame number 0x2D, or 45. That's distant background trees.
+ static u16 treeXLocations[] = {0x20, 0x60, 0xA0, 0xE0, 0x120, 0x15F, 0xFFFF};
+ 
++#if defined(SOTN3DS)
++static void WideDistantTreeSpawn(Entity* self, s16 x, u16* e) {
++    WideBlock(x, e == &treeXLocations[5] ? 0x11 : 0x10, 0x18);
++}
++#endif
++
+ void EntityDistantTreeMaker(Entity* self) {
+     Tilemap* tilemap = &g_Tilemap;
+     Entity* newEntity;
+@@ -553,6 +689,11 @@
+         InitializeEntity(g_EInitSpawner);
+         self->flags |= FLAG_POS_CAMERA_LOCKED;
+         self->ext.utimer.t = 0;
++#if defined(SOTN3DS)
++        self->ext.utimer.t = WideFill(
++            self, treeXLocations, 1, 5, 0x18, 288, 0, WideDistantTreeSpawn);
++        break;
++#endif
+         ptr = treeXLocations;
+         while (true) {
+             if (*ptr > 288) {
+@@ -573,12 +714,13 @@
+     case 1:
+         self->posX.i.hi = 0x80;
+         ptr = &treeXLocations[self->ext.utimer.t];
+-        temp_s3 = tilemap->scrollX.i.hi * 0x18 / 0x100 + 288;
++        temp_s3 = tilemap->scrollX.i.hi * 0x18 / 0x100 + 288 + SOTN3DS_WIDE_X;
+         if (temp_s3 >= *ptr) {
+             newEntity = AllocEntity(&g_Entities[192], &g_Entities[256]);
+             if (newEntity != NULL) {
+                 CreateEntityFromCurrentEntity(E_BACKGROUND_BLOCK, newEntity);
+-                newEntity->posX.i.hi = temp_s3 - *ptr + 288;
++                newEntity->posX.i.hi =
++                    temp_s3 - *ptr + 288 + SOTN3DS_WIDE_X;
+                 newEntity->posX.i.lo = self->posX.i.lo;
+                 newEntity->params = 0x10;
+                 if (self->ext.utimer.t == 5) {
+@@ -654,7 +796,7 @@
+ 
+         primIndex = g_api.AllocPrimitives(PRIM_GT4, primCount);
+ 
+-        if (primIndex == 0) {
++        if (primIndex <= 0) {
+             DestroyEntity(self);
+             return;
+         }
+@@ -848,8 +990,9 @@
+     switch (self->step) {
+     case 0:
+         InitializeEntity(g_EInitSpawner);
+-        primIndex = g_api.AllocPrimitives(PRIM_GT4, 9);
+-        if (primIndex == 0) {
++        primIndex =
++            g_api.AllocPrimitives(PRIM_GT4, SOTN3DS_WIDE_X ? 33 : 9);
++        if (primIndex <= 0) {
+             DestroyEntity(self);
+             return;
+         }
+@@ -857,8 +1000,9 @@
+         self->primIndex = primIndex;
+         self->posX.i.hi = 128;
+         self->unk68 = 0x10;
+-        for (prim = &g_PrimBuf[primIndex], xPos = 0; prim != NULL;
+-             prim = prim->next) {
++        for (prim = &g_PrimBuf[primIndex],
++                      xPos = SOTN3DS_WIDE_X ? -360 : 0;
++             prim != NULL; prim = prim->next) {
+             prim->tpage = 0xE;
+             prim->clut = 0x67;
+             prim->u0 = prim->u2 = 0x61;
+--- a/src/st/no1/unk_36490.c
++++ b/src/st/no1/unk_36490.c
+@@ -26,6 +26,69 @@
+ static s16 D_us_801D635C[14];
+ STATIC_PAD_BSS(1);
+ 
++// Wide view: the far background is a set of prims fixed to the 4:3 screen
++// (mountains repeat every 0x80px, clouds every 0x7Fpx, fog every 0x90px).
++// Extra prims cover the side margins; the margin covered is stored in step_s.
++#define BG_ROWS 13
++static s32 BgMtnL(s32 w) { return (w + 127) >> 7; }
++static s32 BgMtnR(s32 w) { return ((255 + w) >> 7) - 1; }
++static s32 BgCloudsL(s32 w) { return w > 13 ? (w - 13 + 126) / 127 : 0; }
++static s32 BgCloudsR(s32 w) {
++    return 256 + w > 363 ? (256 + w - 363 + 126) / 127 : 0;
++}
++static s32 BgTotal(s32 weather, s32 count, s32 w) {
++    s32 n = count + BgMtnL(w) + BgMtnR(w);
++    if (weather != 2) {
++        n += (BgCloudsL(w) + BgCloudsR(w)) * BG_ROWS;
++    }
++    return n;
++}
++#define BG_COUNT(w) BgTotal(D_us_80180EEC, animParams->count, (w))
++#define BG_MTN_EXTRA(i, w) ((i) >= BG_COUNT(w) - BgMtnL(w) - BgMtnR(w))
++#define BG_CASE(i, w) (BG_MTN_EXTRA((i), (w)) ? 2 : (i))
++
++static void BgMountain(Primitive* prim, s32 k, s32 xMin, s32 xMax) {
++    s32 a = k * 0x80;
++    s32 b = a + 0x80;
++
++    if (a < xMin) {
++        a = xMin;
++    }
++    if (b > xMax) {
++        b = xMax;
++    }
++    if (a >= b) {
++        prim->drawMode = DRAW_HIDE;
++        return;
++    }
++    prim->x0 = prim->x2 = a;
++    prim->x1 = prim->x3 = b;
++    prim->u0 = prim->u2 = a - k * 0x80;
++    prim->u1 = prim->u3 = b - k * 0x80 < 0x7F ? b - k * 0x80 : 0x7F;
++    prim->drawMode = DRAW_DEFAULT;
++}
++
++static s32 BgFogLead(s32 w) { return (w + 0x8F) / 0x90; }
++static s32 BgFogCols(s32 w) {
++    s32 cols = 1 + BgFogLead(w) + (256 + w + 16 + 0x8F) / 0x90;
++    return cols < 4 ? 4 : cols;
++}
++#define FOG_ROWS 9
++#define FOG_W(self) ((s32)(self)->step_s)
++#define FOG_COLS(self) BgFogCols(FOG_W(self))
++#define FOG_ROW(i, self) ((i) / FOG_COLS(self))
++#define FOG_COL(i, self) ((i) % FOG_COLS(self))
++#define FOG_LEAD(self) BgFogLead(FOG_W(self))
++
++static s32 BgRainX(void) {
++    s32 x = (rand() & 0xFF) + (rand() & 0x3F) + 0x10;
++    if (SOTN3DS_WIDE_X > 0) {
++        x += rand() % (2 * SOTN3DS_WIDE_X + 1) - SOTN3DS_WIDE_X;
++    }
++    return x;
++}
++#define BG_RAIN_X() BgRainX()
++
+ void func_us_801B6490(Entity* self) {
+     Primitive* prim;
+     AnimParam* animParams;
+@@ -34,6 +97,8 @@
+     s16 xMin, xMax;
+     s32 i, j;
+     s16 temp;
++    s32 margin = self->step_s;
++    s32 w;
+ 
+     x0 = D_us_80180ED4[self->params * 2 + 0] - g_Tilemap.scrollX.i.hi;
+     x1 = D_us_80180ED4[self->params * 2 + 1] - g_Tilemap.scrollX.i.hi;
+@@ -55,15 +120,16 @@
+         }
+     }
+ 
+-    if (x0 < 0) {
+-        x0 = 0;
++    if (x0 < -SOTN3DS_WIDE_X) {
++        x0 = -SOTN3DS_WIDE_X;
+     }
+-    xMax = 0xFF;
+-    if ((x1 + 0x20 > 0) && (x1 < 0x100)) {
+-        if (x1 < 0) {
+-            x1 = 0;
++    xMax = 0xFF + SOTN3DS_WIDE_X;
++    if ((x1 + 0x20 > -SOTN3DS_WIDE_X) && x1 < 0x100 + SOTN3DS_WIDE_X) {
++        if (x1 < -SOTN3DS_WIDE_X) {
++            x1 = -SOTN3DS_WIDE_X;
+         }
+-        if (x0 >= 0x100 && x1 < 0xE0) {
++        if (x0 >= 0x100 + SOTN3DS_WIDE_X &&
++            x1 < 0xE0 + SOTN3DS_WIDE_X) {
+             xMax = x1 + 0x20;
+         }
+     } else {
+@@ -86,15 +152,22 @@
+         for (i = 0; i < LEN(D_us_801D6340); i++) {
+             D_us_801D6340[i] = (i << 0xC) / 7;
+         }
+-        self->primIndex = g_api.AllocPrimitives(PRIM_GT4, animParams->count);
++        margin = SOTN3DS_WIDE_X;
++        self->primIndex = g_api.AllocPrimitives(PRIM_GT4, BG_COUNT(margin));
++        if (self->primIndex == -1 && margin) {
++            margin = 0;
++            self->primIndex =
++                g_api.AllocPrimitives(PRIM_GT4, animParams->count);
++        }
++        self->step_s = margin;
+         if (self->primIndex == -1) {
+             DestroyEntity(self);
+             return;
+         }
+         self->flags |= FLAG_HAS_PRIMS;
+         prim = &g_PrimBuf[self->primIndex];
+-        for (i = 0, j = 0; i < animParams->count; i++) {
+-            switch (i) {
++        for (i = 0, j = 0; i < BG_COUNT(margin); i++) {
++            switch (BG_CASE(i, margin)) {
+             case 0:
+                 if (D_us_80180EEC == 1) {
+                     prim->y0 = 0x14;
+@@ -172,16 +245,17 @@
+     }
+     g_api.UpdateAnim(NULL, NULL);
+ 
++    w = self->step_s;
+     prim = &g_PrimBuf[self->primIndex];
+-    for (i = 0; i < animParams->count; i++) {
+-        if (i == 2 || i == 3) {
++    for (i = 0; i < BG_COUNT(w); i++) {
++        if (i == 2 || i == 3 || BG_MTN_EXTRA(i, w)) {
+             prim->clut = self->animCurFrame & 0xFF;
+         }
+         prim->drawMode = DRAW_HIDE;
+         prim = prim->next;
+     }
+     prim = &g_PrimBuf[self->primIndex];
+-    if (xMin < 0x100) {
++    if (xMin < 0x100 + SOTN3DS_WIDE_X) {
+         prim->x0 = prim->x2 = xMin;
+         prim->x1 = prim->x3 = xMax;
+         prim->drawMode = DRAW_DEFAULT;
+@@ -196,37 +270,10 @@
+         prim = prim->next;
+         prim = prim->next;
+     }
+-    if (xMin < 0x80) {
+-        prim->drawMode = DRAW_DEFAULT;
+-        prim->x0 = prim->x2 = xMin;
+-        prim->u0 = prim->u2 = xMin & 0x7F;
+-        if (xMax < 0x80) {
+-            prim->x1 = prim->x3 = xMax;
+-            prim->u1 = prim->u3 = xMax & 0x7F;
+-            prim = prim->next;
+-            prim = prim->next;
+-        } else {
+-            prim->x1 = prim->x3 = 0x80;
+-            prim->u1 = prim->u3 = 0x7F;
+-            prim = prim->next;
+-            prim->x0 = prim->x2 = 0x80;
+-            prim->u0 = prim->u2 = 0;
+-            prim->x1 = prim->x3 = xMax;
+-            prim->u1 = prim->u3 = xMax & 0x7F;
+-            prim->drawMode = DRAW_DEFAULT;
+-            prim = prim->next;
+-        }
+-    } else {
+-        if (xMin < 0x100) {
+-            prim->x0 = prim->x2 = xMin;
+-            prim->x1 = prim->x3 = xMax;
+-            prim->u0 = prim->u2 = xMin & 0x7F;
+-            prim->u1 = prim->u3 = xMax & 0x7F;
+-            prim->drawMode = DRAW_DEFAULT;
+-        }
+-        prim = prim->next;
+-        prim = prim->next;
+-    }
++    BgMountain(prim, 0, xMin, xMax);
++    prim = prim->next;
++    BgMountain(prim, 1, xMin, xMax);
++    prim = prim->next;
+     if (D_us_80180EEC == 1) {
+         x0 = xMin;
+         if (g_Tilemap.scrollX.i.hi > 0xC0) {
+@@ -268,116 +315,72 @@
+     }
+     prim = prim->next;
+     if (D_us_80180EEC != 2) {
++        s32 ww = self->step_s;
++        s32 g, r, nL = BgCloudsL(ww), nR = BgCloudsR(ww);
++
+         for (i = 0; i < LEN(D_us_801D6340); i++) {
+             D_us_801D6340[i] += 0x10;
+             x0 = rsin(D_us_801D6340[i]) >> 10;
+             x0 *= D_us_80180F28[i];
+             D_us_801D635C[i] = x0 >> 3;
+         }
+-        for (i = 0; i < 0x27; i++) {
+-            if (i < 13) {
+-                xOffset = -0x10;
+-            } else if (i < 0x1A) {
+-                xOffset = 0x6F;
++        for (g = 0; g < 3 + nL + nR; g++) {
++            if (g < 3) {
++                xOffset = -0x10 + g * 0x7F;
++            } else if (g < 3 + nL) {
++                xOffset = -0x10 - (g - 2) * 0x7F;
+             } else {
+-                xOffset = 0xEE;
++                xOffset = 0xEE + (g - 2 - nL) * 0x7F;
+             }
+-            prim->u0 = prim->u2 = 0x80;
+-            prim->u1 = prim->u3 = 0xFF;
+-            prim->x0 = D_us_801D635C[i % 13] + xOffset;
+-            prim->x2 = D_us_801D635C[i % 13 + 1] + xOffset;
+-            prim->x1 = prim->x0 + 0x80;
+-            prim->x3 = prim->x2 + 0x80;
+-            if (i < 0xD) {
+-                if (xMin < 0x70) {
+-                    prim->drawMode = DRAW_DEFAULT;
+-                    if (xMin >= (prim->x1 - 0x80)) {
+-                        prim->x0 = xMin;
+-                        prim->u0 = 0xFF - (prim->x1 - prim->x0);
+-                        if (prim->u0 < 0x80) {
+-                            prim->u0 = 0x80;
+-                        }
+-                    }
+-                    if (prim->x1 > xMax) {
+-                        prim->u1 = 0xFF - (prim->x1 - xMax);
+-                        if (prim->u1 < 0x80) {
+-                            prim->u1 = 0x80;
+-                        }
+-                        prim->x1 = xMax;
+-                    }
+-                    if (xMin >= (prim->x3 - 0x80)) {
+-                        prim->x2 = xMin;
+-                        prim->u2 = 0xFF - (prim->x3 - prim->x2);
+-                        if (prim->u0 < 0x80) {
+-                            prim->u0 = 0x80;
+-                        }
+-                    }
+-                    if (prim->x3 > xMax) {
+-                        prim->u3 = 0xFF - (prim->x3 - xMax);
+-                        if (prim->u3 < 0x80) {
+-                            prim->u3 = 0x80;
+-                        }
+-                        prim->x3 = xMax;
+-                    }
+-                }
+-            } else if (i < 0x1A) {
+-                if (xMax < 0x70) {
+-                    break;
+-                }
+-                if (xMin < 0xF0) {
+-                    prim->drawMode = DRAW_DEFAULT;
+-                    if (xMin >= prim->x1 - 0x80) {
+-                        prim->x0 = xMin;
+-                        prim->u0 = 0xFF - (prim->x1 - prim->x0);
+-                        if (prim->u0 < 0x80) {
+-                            prim->u0 = 0x80;
+-                        }
+-                    }
+-                    if (prim->x1 > xMax) {
+-                        prim->u1 = 0xFF - (prim->x1 - xMax);
+-                        if (prim->u1 < 0x80) {
+-                            prim->u1 = 0x80;
+-                        }
+-                        prim->x1 = xMax;
+-                    }
+-                    if (xMin >= prim->x3 - 0x80) {
+-                        prim->x2 = xMin;
+-                        prim->u2 = 0xFF - (prim->x3 - prim->x2);
+-                        if (prim->u2 < 0x80) {
+-                            prim->u2 = 0x80;
+-                        }
+-                    }
+-                    if (prim->x3 > xMax) {
+-                        prim->u3 = 0xFF - (prim->x3 - xMax);
+-                        if (prim->u3 < 0x80) {
+-                            prim->u3 = 0x80;
+-                        }
+-                        prim->x3 = xMax;
++            for (r = 0; r < BG_ROWS; r++, prim = prim->next) {
++                prim->u0 = prim->u2 = 0x80;
++                prim->u1 = prim->u3 = 0xFF;
++                prim->x0 = D_us_801D635C[r] + xOffset;
++                prim->x2 = D_us_801D635C[r + 1] + xOffset;
++                prim->x1 = prim->x0 + 0x80;
++                prim->x3 = prim->x2 + 0x80;
++                if (prim->x1 <= xMin || prim->x0 >= xMax) {
++                    continue;
++                }
++                prim->drawMode = DRAW_DEFAULT;
++                if (xMin >= prim->x0) {
++                    prim->x0 = xMin;
++                    prim->u0 = 0xFF - (prim->x1 - prim->x0);
++                    if (prim->u0 < 0x80) {
++                        prim->u0 = 0x80;
++                    }
++                }
++                if (xMin >= prim->x2) {
++                    prim->x2 = xMin;
++                    prim->u2 = 0xFF - (prim->x3 - prim->x2);
++                    if (prim->u2 < 0x80) {
++                        prim->u2 = 0x80;
++                    }
++                }
++                if (prim->x1 > xMax) {
++                    prim->u1 = 0xFF - (prim->x1 - xMax);
++                    if (prim->u1 < 0x80) {
++                        prim->u1 = 0x80;
+                     }
++                    prim->x1 = xMax;
+                 }
+-            } else {
+-                if (xMin < 0x100) {
+-                    if (xMax < 0xF0) {
+-                        break;
+-                    }
+-                    prim->drawMode = DRAW_DEFAULT;
+-                    if (xMin >= prim->x1 - 0x80) {
+-                        prim->x0 = xMin;
+-                        prim->u0 = 0xFF - (prim->x1 - prim->x0);
+-                        if (prim->u0 < 0x80) {
+-                            prim->u0 = 0x80;
+-                        }
+-                    }
+-                    if (xMin >= prim->x3 - 0x80) {
+-                        prim->x2 = xMin;
+-                        prim->u2 = 0xFF - (prim->x3 - prim->x2);
+-                        if (prim->u0 < 0x80) {
+-                            prim->u0 = 0x80;
+-                        }
++                if (prim->x3 > xMax) {
++                    prim->u3 = 0xFF - (prim->x3 - xMax);
++                    if (prim->u3 < 0x80) {
++                        prim->u3 = 0x80;
+                     }
++                    prim->x3 = xMax;
+                 }
+             }
+-            prim = prim->next;
++        }
++    }
++    {
++        s32 k, ww = self->step_s;
++        for (k = -1; k >= -BgMtnL(ww); k--, prim = prim->next) {
++            BgMountain(prim, k, xMin, xMax);
++        }
++        for (k = 2; k <= BgMtnR(ww) + 1; k++, prim = prim->next) {
++            BgMountain(prim, k, xMin, xMax);
+         }
+     }
+     g_GpuBuffers[0].draw.r0 = animParams->color.r;
+@@ -425,15 +428,16 @@
+             x0 -= 0x210;
+             x1 = 0x7000;
+         }
+-        if (x0 < 0) {
+-            x0 = 0;
++        if (x0 < -SOTN3DS_WIDE_X) {
++            x0 = -SOTN3DS_WIDE_X;
+         }
+-        xMax = 0xFF;
+-        if ((x1 + 0x20) > 0 && x1 < 0x100) {
+-            if (x1 < 0) {
+-                x1 = 0;
++        xMax = 0xFF + SOTN3DS_WIDE_X;
++        if ((x1 + 0x20) > -SOTN3DS_WIDE_X && x1 < 0x100 + SOTN3DS_WIDE_X) {
++            if (x1 < -SOTN3DS_WIDE_X) {
++                x1 = -SOTN3DS_WIDE_X;
+             }
+-            if (x0 >= 0x100 && x1 < 0xE0) {
++            if (x0 >= 0x100 + SOTN3DS_WIDE_X &&
++                x1 < 0xE0 + SOTN3DS_WIDE_X) {
+                 xMax = x1 + 0x20;
+             }
+         } else {
+@@ -457,7 +461,16 @@
+             InitializeEntity(g_EInitSpawner);
+             if (D_us_80180EEC == 0) {
+                 g_api.PlaySfx(SFX_RAIN_LOOP);
+-                self->primIndex = g_api.func_800EDB58(PRIM_LINE_G2_ALT, 0x80);
++                self->primIndex = g_api.func_800EDB58(
++                    PRIM_LINE_G2_ALT,
++                    SOTN3DS_WIDE_X ? 0x80 + (SOTN3DS_WIDE_X < 0x80
++                                                ? SOTN3DS_WIDE_X
++                                                : 0x80)
++                                   : 0x80);
++                if (self->primIndex == -1) {
++                    self->primIndex =
++                        g_api.func_800EDB58(PRIM_LINE_G2_ALT, 0x80);
++                }
+                 if (self->primIndex == -1) {
+                     DestroyEntity(self);
+                     return;
+@@ -473,8 +486,7 @@
+                     PrimLine(prim)->b0 = 0x4F;
+                     PrimLine(prim)->r1 = PrimLine(prim)->g1 =
+                         PrimLine(prim)->b1 = 0x4F;
+-                    PrimLine(prim)->x0 =
+-                        (rand() & 0xFF) + (rand() & 0x3F) + 0x10;
++                    PrimLine(prim)->x0 = BG_RAIN_X();
+                     PrimLine(prim)->y0 = rand() & 0xFF;
+                     PrimLine(prim)->xLength = xLen;
+                     PrimLine(prim)->yLength = yLen;
+@@ -496,7 +508,13 @@
+                 }
+             }
+             if (D_us_80180EEC == 2) {
+-                self->primIndex = g_api.AllocPrimitives(PRIM_GT4, 0x24);
++                self->step_s = SOTN3DS_WIDE_X;
++                self->primIndex = g_api.AllocPrimitives(
++                    PRIM_GT4, FOG_ROWS * BgFogCols(self->step_s));
++                if (self->primIndex == -1) {
++                    self->step_s = 0;
++                    self->primIndex = g_api.AllocPrimitives(PRIM_GT4, 0x24);
++                }
+                 if (self->primIndex == -1) {
+                     DestroyEntity(self);
+                     return;
+@@ -507,8 +525,9 @@
+                 D_us_801D6334[1] = D_us_801D6328[3] = 0x666;
+                 D_us_801D6334[2] = D_us_801D6328[4] = 0x333;
+                 i = 0;
+-                posX = -(g_Tilemap.scrollX.i.hi * 5) / 4;
+-                while (posX < -0x90) {
++                posX = -(g_Tilemap.scrollX.i.hi * 5) / 4 -
++                       FOG_LEAD(self) * 0x90;
++                while (posX < -0x90 - FOG_LEAD(self) * 0x90) {
+                     posX += 0x90;
+                 }
+ 
+@@ -520,20 +539,25 @@
+                 prim = &g_PrimBuf[self->primIndex];
+ 
+                 while (prim != NULL) {
+-                    x0 = (rsin(D_us_801D6328[((i >> 2) + 0) % 5]) >> 9) - 8 +
+-                         posX;
+-                    x1 = (rsin(D_us_801D6328[((i >> 2) + 1) % 5]) >> 9) - 8 +
+-                         posX;
+-                    y0 = (rcos(D_us_801D6334[((i >> 2) + 0) % 5]) >> 10) - 8 +
+-                         posY;
+-                    y1 = (rcos(D_us_801D6334[((i >> 2) + 1) % 5]) >> 10) - 8 +
+-                         posY;
+-                    prim->x0 = ((i & 3) * 0x90) + x0;
+-                    prim->x2 = ((i & 3) * 0x90) + x1;
++                    x0 = (rsin(D_us_801D6328[(FOG_ROW(i, self) + 0) % 5]) >>
++                          9) -
++                         8 + posX;
++                    x1 = (rsin(D_us_801D6328[(FOG_ROW(i, self) + 1) % 5]) >>
++                          9) -
++                         8 + posX;
++                    y0 = (rcos(D_us_801D6334[(FOG_ROW(i, self) + 0) % 5]) >>
++                          10) -
++                         8 + posY;
++                    y1 = (rcos(D_us_801D6334[(FOG_ROW(i, self) + 1) % 5]) >>
++                          10) -
++                         8 + posY;
++                    prim->x0 = (FOG_COL(i, self) * 0x90) + x0;
++                    prim->x2 = (FOG_COL(i, self) * 0x90) + x1;
+                     prim->x1 = prim->x0 + 0x90;
+                     prim->x3 = prim->x2 + 0x90;
+-                    prim->y1 = prim->y0 = ((i >> 2) * 0x42) + y0;
+-                    prim->y3 = prim->y2 = ((i >> 2) * 0x42 + 0x42) + y1;
++                    prim->y1 = prim->y0 = (FOG_ROW(i, self) * 0x42) + y0;
++                    prim->y3 = prim->y2 =
++                        (FOG_ROW(i, self) * 0x42 + 0x42) + y1;
+                     prim->u0 = prim->u2 = 2;
+                     prim->v0 = prim->v1 = 0x39;
+                     prim->u1 = prim->u3 = 0x7E;
+@@ -579,8 +603,7 @@
+                     }
+                     if (PrimLine(prim)->y0 > 0x100) {
+                         PrimLine(prim)->drawMode = DRAW_HIDE;
+-                        PrimLine(prim)->x0 =
+-                            (rand() & 0xFF) + (rand() & 0x3F) + 0x10;
++                        PrimLine(prim)->x0 = BG_RAIN_X();
+                         PrimLine(prim)->y0 -= 0x120;
+                         PrimLine(prim)->xLength = xLen;
+                         PrimLine(prim)->yLength = yLen;
+@@ -604,8 +627,9 @@
+                 D_us_801D6328[i] += 16;
+                 D_us_801D6334[i] += 16;
+             }
+-            posX = -(g_Tilemap.scrollX.i.hi * 5) / 4;
+-            while (posX < -0x90) {
++            posX = -(g_Tilemap.scrollX.i.hi * 5) / 4 -
++                   FOG_LEAD(self) * 0x90;
++            while (posX < -0x90 - FOG_LEAD(self) * 0x90) {
+                 posX += 0x90;
+             }
+             posY = -(g_Tilemap.scrollY.i.hi * 5) / 4;
+@@ -615,18 +639,19 @@
+             i = 0;
+             prim = &g_PrimBuf[self->primIndex];
+             while (prim != NULL) {
+-                angle = ((i >> 2) + 0) % 5;
++                angle = (FOG_ROW(i, self) + 0) % 5;
+                 x0 = (rsin(D_us_801D6328[angle]) >> 9) - 8 + posX;
+                 y0 = (rcos(D_us_801D6334[angle]) >> 10) - 8 + posY;
+-                angle = ((i >> 2) + 1) % 5;
++                angle = (FOG_ROW(i, self) + 1) % 5;
+                 x1 = (rsin(D_us_801D6328[angle]) >> 9) - 8 + posX;
+                 y1 = (rcos(D_us_801D6334[angle]) >> 10) - 8 + posY;
+-                prim->x0 = ((i & 3) * 0x90) + x0;
+-                prim->x2 = ((i & 3) * 0x90) + x1;
++                prim->x0 = (FOG_COL(i, self) * 0x90) + x0;
++                prim->x2 = (FOG_COL(i, self) * 0x90) + x1;
+                 prim->x1 = prim->x0 + 0x90;
+                 prim->x3 = prim->x2 + 0x90;
+-                prim->y1 = prim->y0 = ((i >> 2) * 0x42) + y0;
+-                prim->y3 = prim->y2 = ((i >> 2) * 0x42 + 0x42) + y1;
++                prim->y1 = prim->y0 = (FOG_ROW(i, self) * 0x42) + y0;
++                prim->y3 = prim->y2 =
++                    (FOG_ROW(i, self) * 0x42 + 0x42) + y1;
+                 i++;
+                 prim = prim->next;
+             }
+--- a/src/st/rno1/e_weather.c
++++ b/src/st/rno1/e_weather.c
+@@ -46,6 +46,43 @@
+         DebugShowWaitInfo(msg);
+ }
+ 
++// Wide view: the far background prims are fixed to the 4:3 screen; extra
++// prims cover the side margins. The margin stored in step_s is in pixels.
++#define BG_ROWS 13
++static s32 BgMtnL(s32 w) { return (w + 127) >> 7; }
++static s32 BgMtnR(s32 w) { return ((255 + w) >> 7) - 1; }
++static s32 BgCloudsL(s32 w) { return w > 13 ? (w - 13 + 126) / 127 : 0; }
++static s32 BgCloudsR(s32 w) {
++    return 256 + w > 363 ? (256 + w - 363 + 126) / 127 : 0;
++}
++static s32 BgTotal(s32 weather, s32 count, s32 w) {
++    s32 n = count + BgMtnL(w) + BgMtnR(w);
++    if (weather != WEATHER_FOG) {
++        n += (BgCloudsL(w) + BgCloudsR(w)) * BG_ROWS;
++    }
++    return n;
++}
++static s32 BgFogLead(s32 w) { return (w + 0x8F) / 0x90; }
++static s32 BgFogCols(s32 w) {
++    s32 cols = 1 + BgFogLead(w) + (256 + w + 16 + 0x8F) / 0x90;
++    return cols < 4 ? 4 : cols;
++}
++#define FOG_ROWS 9
++#define FOG_W(self) ((s32)(self)->step_s)
++#define FOG_COLS(self) BgFogCols(FOG_W(self))
++#define FOG_ROW(i, self) ((i) / FOG_COLS(self))
++#define FOG_COL(i, self) ((i) % FOG_COLS(self))
++#define FOG_LEAD(self) BgFogLead(FOG_W(self))
++
++static s32 BgRainX(void) {
++    if (SOTN3DS_WIDE_X > 0) {
++        return rand() % (0x100 + 2 * SOTN3DS_WIDE_X + 0x50) -
++               SOTN3DS_WIDE_X - 0x50;
++    }
++    return (rand() & 0xFF) - (rand() & 0x3F) - 0x10;
++}
++#define BG_RAIN_X() BgRainX()
++
+ void EntityFog(Entity* self) {
+     Primitive* prim;
+     AnimParam* aP;
+@@ -54,6 +91,8 @@
+     s16 xMin, xMax;
+     s32 i, j;
+     s16 temp;
++    s32 w = 0, m, k;
++    s32 nL, nR, nMount;
+ 
+     aP = &animParams[weatherMode];
+     if (self->step == 0) {
+@@ -66,15 +105,28 @@
+         for (i = 0; i < LEN(D_us_801D6340); i++) {
+             D_us_801D6340[i] = (i << 0xC) / 7;
+         }
+-        self->primIndex = g_api.AllocPrimitives(PRIM_GT4, aP->count);
++        w = SOTN3DS_WIDE_X;
++        self->primIndex = g_api.AllocPrimitives(
++            PRIM_GT4, BgTotal(weatherMode, aP->count, w));
++        if (self->primIndex == -1 && w) {
++            w = 0;
++            self->primIndex = g_api.AllocPrimitives(PRIM_GT4, aP->count);
++        }
++        self->step_s = w;
+         if (self->primIndex == -1) {
+             DestroyEntity(self);
+             return;
+         }
+         self->flags |= FLAG_HAS_PRIMS;
+         prim = &g_PrimBuf[self->primIndex];
+-        for (i = 0, j = 0; i < aP->count; i++) {
+-            switch (i) {
++        nL = BgCloudsL(w);
++        nR = BgCloudsR(w);
++        nMount = BgMtnL(w) + BgMtnR(w);
++        for (i = 0, j = 0; i < BgTotal(weatherMode, aP->count, w); i++) {
++            s32 is_mtn_extra =
++                weatherMode != WEATHER_FOG &&
++                i >= aP->count + (nL + nR) * BG_ROWS;
++            switch (is_mtn_extra ? 2 : i) {
+             case 0:
+                 if (weatherMode == WEATHER_CLEAR) {
+                     prim->y0 = 0xE3;
+@@ -93,8 +145,8 @@
+                     prim->v0 = 0xD9;
+                     prim->v2 = 0xFE;
+                 }
+-                prim->x0 = prim->x2 = 0;
+-                prim->x1 = prim->x3 = 0xFF;
++                prim->x0 = prim->x2 = -w;
++                prim->x1 = prim->x3 = 0x100 + w;
+                 prim->priority = 0x40;
+                 prim->drawMode = DRAW_DEFAULT;
+                 prim->tpage = 0xE;
+@@ -107,8 +159,8 @@
+                 prim->y2 = 0x3E;
+                 prim->type = PRIM_G4;
+                 prim->priority = 0x40;
+-                prim->x0 = prim->x2 = 0;
+-                prim->x1 = prim->x3 = 0xFF;
++                prim->x0 = prim->x2 = -w;
++                prim->x1 = prim->x3 = 0x100 + w;
+                 prim->drawMode = DRAW_COLORS;
+                 if (weatherMode == WEATHER_CLEAR) {
+                     prim->drawMode = DRAW_HIDE;
+@@ -128,9 +180,14 @@
+                 if (i == 2) {
+                     prim->x0 = prim->x2 = 0;
+                     prim->x1 = prim->x3 = 0x80;
++                } else if (is_mtn_extra) {
++                    m = i - (aP->count + (nL + nR) * BG_ROWS);
++                    k = m < BgMtnL(w) ? -1 - m : 2 + m - BgMtnL(w);
++                    prim->x0 = prim->x2 = k * 0x80;
++                    prim->x1 = prim->x3 = k * 0x80 + 0x80;
+                 } else {
+                     prim->x0 = prim->x2 = 0x80;
+-                    prim->x1 = prim->x3 = 0xFF;
++                    prim->x1 = prim->x3 = w ? 0x100 : 0xFF;
+                 }
+                 break;
+             case 4:
+@@ -179,6 +236,10 @@
+     }
+     g_api.UpdateAnim(NULL, NULL);
+ 
++    w = self->step_s;
++    nL = BgCloudsL(w);
++    nR = BgCloudsR(w);
++    nMount = BgMtnL(w) + BgMtnR(w);
+     prim = &g_PrimBuf[self->primIndex];
+     for (i = 0; i < 5; i++) {
+         if (i == 2 || i == 3) {
+@@ -213,6 +274,24 @@
+             prim->x3 = prim->x2 + 0x80;
+             prim = prim->next;
+         }
++        for (m = 0; m < nL + nR; m++) {
++            if (m < nL) {
++                xOffset = -0x10 - (m + 1) * 0x7F;
++            } else {
++                xOffset = 0xEE + (m - nL + 1) * 0x7F;
++            }
++            for (k = 0; k < BG_ROWS; k++, prim = prim->next) {
++                prim->u0 = prim->u2 = 0x80;
++                prim->u1 = prim->u3 = 0xFF;
++                prim->x0 = D_us_801D635C[k] + xOffset;
++                prim->x2 = D_us_801D635C[k + 1] + xOffset;
++                prim->x1 = prim->x0 + 0x80;
++                prim->x3 = prim->x2 + 0x80;
++            }
++        }
++    }
++    for (m = nMount; m > 0; m--, prim = prim->next) {
++        prim->clut = self->animCurFrame & 0xFF;
+     }
+     g_GpuBuffers[0].draw.r0 = aP->color.r;
+     g_GpuBuffers[0].draw.g0 = aP->color.g;
+@@ -260,7 +339,16 @@
+             InitializeEntity(g_EInitSpawner);
+             if (weatherMode == WEATHER_RAIN) {
+                 g_api.PlaySfx(SFX_RAIN_LOOP);
+-                self->primIndex = g_api.func_800EDB58(PRIM_LINE_G2_ALT, 0x80);
++                self->primIndex = g_api.func_800EDB58(
++                    PRIM_LINE_G2_ALT,
++                    SOTN3DS_WIDE_X ? 0x80 + (SOTN3DS_WIDE_X < 0x80
++                                                ? SOTN3DS_WIDE_X
++                                                : 0x80)
++                                   : 0x80);
++                if (self->primIndex == -1) {
++                    self->primIndex =
++                        g_api.func_800EDB58(PRIM_LINE_G2_ALT, 0x80);
++                }
+                 if (self->primIndex == -1) {
+                     DestroyEntity(self);
+                     return;
+@@ -276,8 +364,7 @@
+                     PrimLine(prim)->b0 = 0x4F;
+                     PrimLine(prim)->r1 = PrimLine(prim)->g1 =
+                         PrimLine(prim)->b1 = 0x4F;
+-                    PrimLine(prim)->x0 =
+-                        (rand() & 0xFF) - (rand() & 0x3F) - 0x10;
++                    PrimLine(prim)->x0 = BG_RAIN_X();
+                     PrimLine(prim)->y0 = rand() & 0xFF;
+                     PrimLine(prim)->xLength = -xLen;
+                     PrimLine(prim)->yLength = -yLen;
+@@ -299,7 +386,13 @@
+                 }
+             }
+             if (weatherMode == WEATHER_FOG) {
+-                self->primIndex = g_api.AllocPrimitives(PRIM_GT4, 0x24);
++                self->step_s = SOTN3DS_WIDE_X;
++                self->primIndex = g_api.AllocPrimitives(
++                    PRIM_GT4, FOG_ROWS * BgFogCols(self->step_s));
++                if (self->primIndex == -1) {
++                    self->step_s = 0;
++                    self->primIndex = g_api.AllocPrimitives(PRIM_GT4, 0x24);
++                }
+                 if (self->primIndex == -1) {
+                     DestroyEntity(self);
+                     return;
+@@ -310,8 +403,9 @@
+                 D_us_801D6334[1] = D_us_801D6328[3] = ROT(360 * 0.4);
+                 D_us_801D6334[2] = D_us_801D6328[4] = ROT(360 * 0.2);
+                 i = 0;
+-                posX = -(g_Tilemap.scrollX.i.hi * 5) / 4;
+-                while (posX < -0x90) {
++                posX = -(g_Tilemap.scrollX.i.hi * 5) / 4 -
++                       FOG_LEAD(self) * 0x90;
++                while (posX < -0x90 - FOG_LEAD(self) * 0x90) {
+                     posX += 0x90;
+                 }
+ 
+@@ -323,20 +417,25 @@
+                 prim = &g_PrimBuf[self->primIndex];
+ 
+                 while (prim != NULL) {
+-                    x0 = (rsin(D_us_801D6328[((i >> 2) + 0) % 5]) >> 9) - 8 +
+-                         posX;
+-                    x1 = (rsin(D_us_801D6328[((i >> 2) + 1) % 5]) >> 9) - 8 +
+-                         posX;
+-                    y0 = (rcos(D_us_801D6334[((i >> 2) + 0) % 5]) >> 10) - 8 +
+-                         posY;
+-                    y1 = (rcos(D_us_801D6334[((i >> 2) + 1) % 5]) >> 10) - 8 +
+-                         posY;
+-                    prim->x0 = ((i & 3) * 0x90) + x0;
+-                    prim->x2 = ((i & 3) * 0x90) + x1;
++                    x0 = (rsin(D_us_801D6328[(FOG_ROW(i, self) + 0) % 5]) >>
++                          9) -
++                         8 + posX;
++                    x1 = (rsin(D_us_801D6328[(FOG_ROW(i, self) + 1) % 5]) >>
++                          9) -
++                         8 + posX;
++                    y0 = (rcos(D_us_801D6334[(FOG_ROW(i, self) + 0) % 5]) >>
++                          10) -
++                         8 + posY;
++                    y1 = (rcos(D_us_801D6334[(FOG_ROW(i, self) + 1) % 5]) >>
++                          10) -
++                         8 + posY;
++                    prim->x0 = (FOG_COL(i, self) * 0x90) + x0;
++                    prim->x2 = (FOG_COL(i, self) * 0x90) + x1;
+                     prim->x1 = prim->x0 + 0x90;
+                     prim->x3 = prim->x2 + 0x90;
+-                    prim->y1 = prim->y0 = ((i >> 2) * 0x42) + y0;
+-                    prim->y3 = prim->y2 = ((i >> 2) * 0x42 + 0x42) + y1;
++                    prim->y1 = prim->y0 = (FOG_ROW(i, self) * 0x42) + y0;
++                    prim->y3 = prim->y2 =
++                        (FOG_ROW(i, self) * 0x42 + 0x42) + y1;
+                     prim->u0 = prim->u2 = 0x7E;
+                     prim->v0 = prim->v1 = 0x78;
+                     prim->u1 = prim->u3 = 2;
+@@ -376,8 +475,7 @@
+                     PrimLine(prim)->drawMode = DRAW_COLORS;
+                     if (PrimLine(prim)->y0 < 0) {
+                         PrimLine(prim)->drawMode = DRAW_HIDE;
+-                        PrimLine(prim)->x0 =
+-                            (rand() & 0xFF) - (rand() & 0x3F) - 0x10;
++                        PrimLine(prim)->x0 = BG_RAIN_X();
+                         PrimLine(prim)->y0 += 0x120;
+                         PrimLine(prim)->xLength = -xLen;
+                         PrimLine(prim)->yLength = -yLen;
+@@ -401,8 +499,9 @@
+                 D_us_801D6328[i] += 16;
+                 D_us_801D6334[i] += 16;
+             }
+-            posX = -(g_Tilemap.scrollX.i.hi * 5) / 4;
+-            while (posX < -0x90) {
++            posX = -(g_Tilemap.scrollX.i.hi * 5) / 4 -
++                   FOG_LEAD(self) * 0x90;
++            while (posX < -0x90 - FOG_LEAD(self) * 0x90) {
+                 posX += 0x90;
+             }
+             posY = -(g_Tilemap.scrollY.i.hi * 5) / 4;
+@@ -412,18 +511,19 @@
+             i = 0;
+             prim = &g_PrimBuf[self->primIndex];
+             while (prim != NULL) {
+-                angle = ((i >> 2) + 0) % 5;
++                angle = (FOG_ROW(i, self) + 0) % 5;
+                 x0 = (rsin(D_us_801D6328[angle]) >> 9) - 8 + posX;
+                 y0 = (rcos(D_us_801D6334[angle]) >> 10) - 8 + posY;
+-                angle = ((i >> 2) + 1) % 5;
++                angle = (FOG_ROW(i, self) + 1) % 5;
+                 x1 = (rsin(D_us_801D6328[angle]) >> 9) - 8 + posX;
+                 y1 = (rcos(D_us_801D6334[angle]) >> 10) - 8 + posY;
+-                prim->x0 = ((i & 3) * 0x90) + x0;
+-                prim->x2 = ((i & 3) * 0x90) + x1;
++                prim->x0 = (FOG_COL(i, self) * 0x90) + x0;
++                prim->x2 = (FOG_COL(i, self) * 0x90) + x1;
+                 prim->x1 = prim->x0 + 0x90;
+                 prim->x3 = prim->x2 + 0x90;
+-                prim->y1 = prim->y0 = ((i >> 2) * 0x42) + y0;
+-                prim->y3 = prim->y2 = ((i >> 2) * 0x42 + 0x42) + y1;
++                prim->y1 = prim->y0 = (FOG_ROW(i, self) * 0x42) + y0;
++                prim->y3 = prim->y2 =
++                    (FOG_ROW(i, self) * 0x42 + 0x42) + y1;
+                 i++;
+                 prim = prim->next;
+             }
+--- a/src/st/cavern_bg_effects.h
++++ b/src/st/cavern_bg_effects.h
+@@ -54,7 +54,7 @@
+         InitializeEntity(g_EInitInteractable);
+         self->animSet = 0;
+         self->ext.et_801C12B0.unk80 = 4;
+-        primIndex = g_api.AllocPrimitives(PRIM_GT4, 16);
++        primIndex = g_api.AllocPrimitives(PRIM_GT4, WIDE_POOL(16, 32));
+         if (primIndex == -1) {
+             DestroyEntity(self);
+             return;
+@@ -82,13 +82,16 @@
+     AnimateEntity(D_us_80181144, self);
+     i = (self->params >> 8) & 0xFF;
+     ptr = &water_surface_lines[(self->params & 0xFF) * 5];
+-    scrollX = g_Tilemap.scrollX.i.hi - 0x10;
++    scrollX = g_Tilemap.scrollX.i.hi - 0x10 - WIDE_X;
+     scrollY = g_Tilemap.scrollY.i.hi;
+-    xOffset = scrollX + 0x120;
++    xOffset = scrollX + 0x120 + 2 * WIDE_X;
+     var_s5 = &D_us_8018112C[self->animCurFrame * 4];
+     var_s8 = var_s5[1];
+ 
+     for (; i > 0; i--) {
++        if (WIDE_NO_PRIM(prim)) {
++            break;
++        }
+         var_s3 = *ptr++;
+         var_s2 = var_s3 + *ptr++;
+         if (scrollX >= var_s2 || xOffset < var_s3) {
+@@ -120,7 +123,7 @@
+                 var_s4 = (u32)var_s3 % 126;
+             }
+             var_s2 -= var_s3;
+-            var_s3 -= scrollX + 0x10;
++            var_s3 -= scrollX + 0x10 + WIDE_X;
+             var_s4 += var_s5[0];
+             do {
+                 prim->u0 = prim->u2 = var_s4;
+@@ -140,7 +143,7 @@
+                 prim->y2 = prim->y3 = var_s6 + 1;
+                 prim->drawMode = DRAW_TPAGE | DRAW_UNK02 | DRAW_TRANSP;
+                 prim = prim->next;
+-            } while (var_s2 != 0);
++            } while (var_s2 != 0 && !WIDE_NO_PRIM(prim));
+         }
+     }
+ 
+@@ -185,7 +188,7 @@
+         InitializeEntity(g_EInitInteractable);
+         self->animSet = 0;
+         self->ext.et_801C12B0.unk80 = 4;
+-        primIndex = g_api.AllocPrimitives(PRIM_TILE, 16);
++        primIndex = g_api.AllocPrimitives(PRIM_TILE, WIDE_POOL(16, 32));
+         if (primIndex == -1) {
+             DestroyEntity(self);
+             return;
+@@ -211,12 +214,15 @@
+     prim = self->ext.et_801C12B0.prim;
+     ptr = &water_tile_rects[(self->params & 0xFF) * 4];
+     i = (self->params >> 8) & 0xFF;
+-    scrollX = g_Tilemap.scrollX.i.hi - 0x10;
+-    scrollY = g_Tilemap.scrollY.i.hi - 0x10;
+-    xOffset = scrollX + 0x120;
+-    yOffset = scrollY + 0x100;
++    scrollX = g_Tilemap.scrollX.i.hi - 0x10 - WIDE_X;
++    scrollY = g_Tilemap.scrollY.i.hi - 0x10 - WIDE_Y;
++    xOffset = scrollX + 0x120 + 2 * WIDE_X;
++    yOffset = scrollY + 0x100 + 2 * WIDE_Y;
+ 
+     for (; i > 0; i--) {
++        if (WIDE_NO_PRIM(prim)) {
++            break;
++        }
+         var_s3 = *ptr++;
+         var_s2 = var_s3 + *ptr++;
+         if (scrollX >= var_s2 || xOffset < var_s3) {
+@@ -235,7 +241,7 @@
+             }
+ 
+             var_s2 -= var_s3;
+-            var_s3 -= scrollX + 0x10;
++            var_s3 -= scrollX + 0x10 + WIDE_X;
+ 
+             if (var_s5 < scrollY) {
+                 var_s5 = scrollY;
+@@ -245,7 +251,22 @@
+                 var_s4 = yOffset;
+             }
+             var_s4 -= var_s5;
+-            var_s5 -= scrollY + 0x10;
++            var_s5 -= scrollY + 0x10 + WIDE_Y;
++#if defined(SOTN3DS)
++            for (; var_s4 > 0 && prim; var_s4 -= var_s1, var_s5 += var_s1) {
++                s32 x = var_s3, w = var_s2;
++                var_s1 = var_s4 > 0xFF ? 0xFF : var_s4;
++                for (; w > 0 && prim; prim = prim->next) {
++                    prim->u0 = w > 0x7F ? 0x7F : w;
++                    prim->v0 = var_s1;
++                    prim->x0 = x;
++                    prim->y0 = var_s5;
++                    x += prim->u0;
++                    w -= prim->u0;
++                    prim->drawMode = DRAW_TPAGE | DRAW_UNK02 | DRAW_TRANSP;
++                }
++            }
++#else
+             if (var_s4 >= 0x100) {
+                 var_s4 = 0xFF;
+             }
+@@ -264,6 +285,7 @@
+                 prim->drawMode = DRAW_TPAGE | DRAW_UNK02 | DRAW_TRANSP;
+                 prim = prim->next;
+             } while (var_s2 != 0);
++#endif
+         }
+     }
+ 
+@@ -320,7 +342,7 @@
+         InitializeEntity(g_EInitInteractable);
+         self->animSet = 0;
+         self->ext.et_801C12B0.unk80 = 4;
+-        primIndex = g_api.AllocPrimitives(PRIM_GT4, 0x10);
++        primIndex = g_api.AllocPrimitives(PRIM_GT4, WIDE_POOL(0x10, 0x20));
+         if (primIndex == -1) {
+             DestroyEntity(self);
+             return;
+@@ -348,14 +370,17 @@
+     prim = self->ext.et_801C12B0.prim;
+     sp38 = (self->params >> 8) & 0xFF;
+     ptr = &D_us_8018133C[(self->params & 0xFF) * 4];
+-    scrollX = g_Tilemap.scrollX.i.hi - 0x10;
++    scrollX = g_Tilemap.scrollX.i.hi - 0x10 - WIDE_X;
+     scrollY = g_Tilemap.scrollY.i.hi;
+-    xOffset = scrollX + 0x120;
++    xOffset = scrollX + 0x120 + 2 * WIDE_X;
+     yOffset = scrollY + 0xE0;
+     var_s5 = &D_us_8018112C[20];
+     var_s4 = var_s5[1];
+ 
+     for (; sp38 > 0; sp38--) {
++        if (WIDE_NO_PRIM(prim)) {
++            break;
++        }
+         var_s3 = *ptr++;
+         var_s2 = *ptr++;
+         if (scrollX >= var_s2 || xOffset < var_s3) {
+@@ -378,8 +403,9 @@
+                 var_s2 = xOffset;
+             }
+             var_s2 -= var_s3;
+-            var_s3 -= scrollX + 0x10;
+-            var_s6 = ((scrollX / 4) + var_s3) % 0x7E;
++            var_s3 -= scrollX + 0x10 + WIDE_X;
++            var_s6 = (((scrollX + WIDE_X) / 4) + var_s3 +
++                      (WIDE_X ? 4 * 0x7E : 0)) % 0x7E;
+             if (var_s7 < scrollY) {
+                 var_s7 = scrollY;
+             }
+@@ -443,7 +469,7 @@
+                 PRED(prim) = PBLU(prim) = sp34 + 0x80;
+                 PGRN(prim) = 0x80;
+                 prim = prim->next;
+-            } while (var_s2 != 0);
++            } while (var_s2 != 0 && !WIDE_NO_PRIM(prim));
+         }
+     }
+ 
+@@ -470,11 +496,19 @@
+     s32 posY;
+     s32 posX;
+     Primitive* prim;
++    s32 i, repMin, repMax;
++    s32 margin;
+ 
+     if (!self->step) {
+         InitializeEntity(g_EInitInteractable);
+         self->animSet = 0;
+-        primIndex = g_api.AllocPrimitives(PRIM_GT4, 10);
++        primIndex = g_api.AllocPrimitives(
++            PRIM_GT4, WIDE_POOL(10, 4 * ((276 + 2 * WIDE_X + 255) / 256) + 2));
++        self->step_s = WIDE_X;
++        if (primIndex == -1) {
++            self->step_s = 0;
++            primIndex = g_api.AllocPrimitives(PRIM_GT4, 10);
++        }
+         if (primIndex == -1) {
+             DestroyEntity(self);
+             return;
+@@ -497,30 +531,28 @@
+     }
+ 
+     prim = self->ext.et_801C12B0.prim;
+-    ptr = (s16*)bg_columns_parallax_props;
++    margin = MIN(WIDE_X, (s32)self->step_s);
+     scrollX = g_Tilemap.scrollX.i.hi;
+     scrollX /= 2;
+     scrollX &= 0xFF;
+     scrollY = g_Tilemap.scrollY.i.hi;
+     if (scrollY < 0xB0) {
+         scrollY /= 2;
+-#ifdef FIX_UB
+-        // the original while loop does not prevent the function to read
+-        // outside the array boundaries
+-        for (int i = 0; i < LEN(bg_columns_parallax_props); i++) {
+-#else
+-        while (1) {
+-#endif
+-            posX = *ptr++;
+-            posY = *ptr++;
+-            flipXY = *ptr++;
++        repMin = -((bg_columns_parallax_props[3][0] + 20 + margin) >> 8);
++        repMax = (2 * (STAGE_WIDTH - 1) - bg_columns_parallax_props[0][0] +
++                  margin) >> 8;
++        for (i = 0; i < 4 * (repMax - repMin + 1) && prim != NULL; i++) {
++            ptr = (s16*)bg_columns_parallax_props + (i & 3) * 3;
++            posX = ptr[0] + (repMin + (i >> 2)) * 0x100;
++            posY = ptr[1];
++            flipXY = ptr[2];
+             posX -= scrollX;
+             posY -= scrollY;
+             posYBottom = posY + 0x7E;
+-            if (posX < -20) {
++            if (posX < -20 - margin) {
+                 continue;
+             }
+-            if (posX >= STAGE_WIDTH) {
++            if (posX >= STAGE_WIDTH + margin) {
+                 break;
+             }
+             if (posYBottom >= 0 && posY < 0xE0) {
+@@ -571,7 +603,7 @@
+     if (!self->step) {
+         InitializeEntity(g_EInitInteractable);
+         self->animSet = 0;
+-        primIndex = g_api.AllocPrimitives(PRIM_GT4, 16);
++        primIndex = g_api.AllocPrimitives(PRIM_GT4, WIDE_POOL(16, 48));
+         if (primIndex == -1) {
+             DestroyEntity(self);
+             return;
+@@ -625,17 +657,13 @@
+         var_s2 += yOffset;
+         clut = self->ext.et_801C12B0.clut + 0x90;
+ 
+-        while (true) {
+-            var_s1 = *ptr++;
+-            var_s1 -= scrollX;
+-            if (var_s1 < -2) {
++        for (s32 sp = 0; sp < 25 && prim; sp++) {
++            var_s1 = ptr[sp % 5] + (sp / 5 - 2) * 0x100 - scrollX;
++            if (var_s1 < -2 - WIDE_X ||
++                var_s1 >= 0x100 + WIDE_X) {
+                 continue;
+             }
+ 
+-            if (var_s1 >= 0x100) {
+-                break;
+-            }
+-
+             prim->clut = clut;
+             prim->v0 = prim->v1 = scrollY + 0x84;
+             prim->v2 = prim->v3 = prim->v0 + var_s5;
+@@ -646,7 +674,7 @@
+             prim->drawMode =
+                 DRAW_UNK_40 | DRAW_TPAGE2 | DRAW_TPAGE | DRAW_TRANSP;
+             prim = prim->next;
+-            if (var_s4 != 0) {
++            if (var_s4 != 0 && prim != NULL) {
+                 prim->clut = clut;
+                 prim->v0 = prim->v1 = 0x84;
+                 prim->v2 = prim->v3 = var_s4 + 0x84;
+@@ -1566,18 +1594,18 @@
+     scrollX = g_Tilemap.scrollX.i.hi;
+     scrollY = g_Tilemap.scrollY.i.hi;
+ 
+-    if (scrollX < 0x288) {
++    if (scrollX < 0x288 + WIDE_X) {
+         xOffset = 0x218 - scrollX;
+-        if (xOffset < 0x100) {
++        if (xOffset < 0x100 + WIDE_X) {
+             prim->u0 = prim->u2 = 0x11;
+             prim->u1 = prim->u3 = 0x80;
+         } else {
+             prim->drawMode = DRAW_HIDE;
+             return;
+         }
+-    } else if (scrollX < 0x4D8) {
++    } else if (scrollX < 0x4D8 + WIDE_X) {
+         xOffset = 0x468 - scrollX;
+-        if (xOffset < 0x100) {
++        if (xOffset < 0x100 + WIDE_X) {
+             prim->u0 = prim->u2 = 0x80;
+             prim->u1 = prim->u3 = 0x11;
+         } else {
+@@ -1797,7 +1825,7 @@
+     if (!self->step) {
+         InitializeEntity(g_EInitInteractable);
+         self->animSet = 0;
+-        primIndex = g_api.AllocPrimitives(PRIM_GT4, 0x10);
++        primIndex = g_api.AllocPrimitives(PRIM_GT4, WIDE_POOL(0x10, 0x30));
+         if (primIndex == -1) {
+             DestroyEntity(self);
+             return;
+@@ -1838,11 +1866,11 @@
+     while (prim != NULL) {
+         var_s3 = *ptr++;
+         var_s3 -= scrollX;
+-        if (var_s3 < -0x1B) {
++        if (var_s3 < -0x1B - WIDE_X) {
+             continue;
+         }
+ 
+-        if (var_s3 >= 0x100) {
++        if (var_s3 >= 0x100 + WIDE_X) {
+             break;
+         }
+ 
+@@ -1852,7 +1880,7 @@
+         var_s4 = scrollY + *ptr++;
+ #endif
+         var_s2 = 0x60 - var_s4;
+-        var_s1 = 0;
++        var_s1 = -((WIDE_Y + 0x5F) / 0x60 * 0x60);
+ 
+         while (prim != NULL) {
+             prim->clut = clut;
+@@ -1867,13 +1895,13 @@
+                 DRAW_UNK_40 | DRAW_TPAGE2 | DRAW_TPAGE | DRAW_TRANSP;
+             prim = prim->next;
+ 
+-            if (var_s1 >= 0xE8) {
++            if (var_s1 >= 0xE8 + WIDE_Y) {
+                 break;
+             }
+ 
+             var_s4 = 0;
+-            if (var_s1 > 0x88) {
+-                var_s2 = 0xE8 - var_s1;
++            if (var_s1 > 0x88 + WIDE_Y) {
++                var_s2 = 0xE8 + WIDE_Y - var_s1;
+             } else {
+                 var_s2 = 0x60;
+             }
+@@ -1927,7 +1955,7 @@
+     }
+     yOffset = 0x550 - scrollY;
+     yMax = yOffset + 0x80;
+-    if (yMax > 0 && xOffset < 0x110) {
++    if (yMax > -WIDE_Y && xOffset < 0x110 + WIDE_X) {
+         // Prim 1
+         prim->x0 = prim->x2 = xOffset;
+         prim->x1 = prim->x3 = xOffset + 0x30;
+@@ -1986,9 +2014,9 @@
+         prim = prim->next;
+ 
+         // Prim 4
+-        if (xOffset < 0x110) {
++        if (xOffset < 0x110 + WIDE_X) {
+             prim->x0 = prim->x2 = xOffset;
+-            prim->x1 = prim->x3 = 0x110;
++            prim->x1 = prim->x3 = 0x110 + WIDE_X;
+             prim->y0 = prim->y1 = yOffset;
+             prim->y2 = prim->y3 = yMax;
+             prim->drawMode = DRAW_UNK02;
+--- a/src/st/cen/e_maria_blueprints.c
++++ b/src/st/cen/e_maria_blueprints.c
+@@ -281,7 +281,8 @@
+             entity = g_CurrentEntity;
+             if (entity->entityId != 0) {
+                 if (!(entity->flags & FLAG_KEEP_ALIVE_OFFCAMERA) &&
+-                    (entity->posX.i.hi > 288 || entity->posX.i.hi < -32 ||
++                    (entity->posX.i.hi > 288 + WIDE_X ||
++                     entity->posX.i.hi < -32 - WIDE_X ||
+                      entity->posY.i.hi > 256 || entity->posY.i.hi < -16)) {
+                     DestroyEntity(g_CurrentEntity);
+                 } else if (entity->flags & FLAG_UNK_100000) {

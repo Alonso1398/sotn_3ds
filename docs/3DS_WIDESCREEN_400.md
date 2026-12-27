@@ -1,17 +1,19 @@
 # 3DS native 400x240 wide view (Phase 1 plan)
 
 Status: **wide core, horizontal room arrivals and HUD edge anchoring promoted
-to `develop` (`277fec6`, hardware-confirmed); polish batch on
+to `develop` (`277fec6`, hardware-confirmed); polish batches on
 `feature/wide-polish` (Azahar-tested, hardware pending)**. Implemented
-2026-12-26: phase 1A core + HUD edge anchoring; and a broad polish pass
-(`0028`) for full-screen fade/tile margin coverage, narrow-room side fill and
-edge ramp, DRE wall bounds, expanded hit/update/cull/entity/familiar/subweapon
-bounds, and several background/parallax elements reaching into the 72px side
-margins. Still pending: other background effects (NO3 outdoor parallax,
-Cavern effects, Long Library strips, weather/rain/fog), shop UI widening,
-room stitching/fog, and broad transition testing. Target: gameplay stage
-`400x240` at 1:1 game pixels (PS1 256x240 frame centered at x=72 with 72 extra
-game pixels on each side), selectable from the bottom-screen Settings tab.
+2026-12-26: phase 1A core + HUD edge anchoring; a broad polish pass (`0028`)
+for full-screen fade/tile margin coverage, narrow-room side fill and edge
+ramp, DRE wall bounds, expanded hit/update/cull/entity/familiar/subweapon
+bounds, and several background/parallax elements; and a background/effect
+pass (`0029`) for NO3 outdoor parallax, Long Library strip backgrounds,
+NO1/RNO1 weather/rain/fog/mountain/cloud margins, Caverns NO4 water/parallax
+effects, and Maria blueprints culling. Still pending: shop UI widening,
+inverted Caverns (RNO4) background decomp/effects, room stitching/room-edge
+fog, and broad transition validation. Target: gameplay stage `400x240` at
+1:1 game pixels (PS1 256x240 frame centered at x=72 with 72 extra game
+pixels on each side), selectable from the bottom-screen Settings tab.
 Default remains `4:3`; wide mode is opt-in.
 
 Implemented in the initial proof (`patches/sotn-ultimate/0026-v16-wide-view-core.patch`
@@ -91,15 +93,42 @@ horizontal-safe pieces were adapted:
   `e_clouds_keep.h`, RBO3 clouds), DRE background clouds, bushes/trees rows,
   and stained-glass recursion margin.
 
-Known gaps after this pass: other background/effect systems still authored for
-256px (NO3 outdoor parallax, Caverns background effects, Long Library strip
-backgrounds, weather/rain/fog, some stage-specific effects), shop/UI widening,
-room stitching/room-edge fog, and broad transition validation remain. HUD
-anchoring was hardware-confirmed by the user; the `0028` polish batch is
-Azahar-smoke-tested (WIDE and 4:3) and awaits hardware confirmation. Horizontal
-room arrival was wrong because the wide camera clamp left `PLAYER.posX` stale;
-`func_800F0CD8` now sets `PLAYER.posX = g_PlayerX - scrollX` in wide mode, so
-arriving through a wide room's side stays at the door (hardware-confirmed).
+## Background/effect polish (`0029-v16-3ds-wide-backgrounds.patch`)
+
+- **Long Library / Reverse Library** (`lib/e_library_bg.c`, `rlib/`):
+  bookcase/furniture strip rows and the parallax column-shadow band get
+  margin prims, cover the wide span, and hide/cull at ±`WIDE_X`.
+- **NO3 outdoor parallax** (`no3/e_outdoor_ents.c`): foreground tree, foliage,
+  pine and distant-tree makers use a shared wide initial fill (repeat the
+  left entries to avoid gaps, fill -64-wide..right+wide), larger pine prim
+  pool, and widened scroll/stream/despawn bounds; the castle-door intro
+  start position is scroll-relative so the wide camera doesn't end it early.
+- **NO1/RNO1 weather** (`no1/unk_36490.c`, `rno1/e_weather.c`): far
+  mountains/clouds/fog prims allocate extra margin repeats, sky/gradient
+  prims span -wide..256+wide, rain drops spawn across the wide view, fog
+  grid uses the widened column/lead math, and the weather `step_s` stores
+  the spawn margin.
+- **Caverns (NO4)** (`cavern_bg_effects.h`): water surface lines, water tile
+  rects (split to rows <=0xFF/columns <128 so the renderer's tile-expansion
+  doesn't stretch water) and waterfall prims get the wider window and margin
+  counts; background columns repeat at ±wide; waterfall/parallax thresholds
+  and the cave glow/waterfall overlay bounds expanded.
+- **Maria blueprints / Maria stage entity cull** (`cen/e_maria_blueprints.c`)
+  widened by `WIDE_X`.
+- Compatibility `WIDE_X`/`WIDE_Y`/`WIDE_COLS`/`WIDE_POOL`/`WIDE_NO_PRIM`
+  helpers live in `include/game.h` for the 3DS build (4:3/upstream expand to
+  the original PS1 values).
+
+Known gaps after this pass: shop/UI widening, inverted Caverns (RNO4) full
+background decomp/effects, room stitching/room-edge fog, some minor
+stage-specific effects (e.g. NO1 spyglass overlay, BO7 un-decompiled boss
+effects), and broad transition validation remain. HUD anchoring was
+hardware-confirmed by the user; the `0028`/`0029` polish batches are
+Azahar-smoke-tested (WIDE and 4:3) and await hardware confirmation.
+Horizontal room arrival was wrong because the wide camera clamp left
+`PLAYER.posX` stale; `func_800F0CD8` now sets `PLAYER.posX = g_PlayerX -
+scrollX` in wide mode, so arriving through a wide room's side stays at the
+door (hardware-confirmed).
 
 ## Reference model
 

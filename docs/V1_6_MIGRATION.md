@@ -363,9 +363,12 @@ must be forward-ported onto PsyZ `35c673ec...`, preserving:
       margin coverage, narrow-room side fill/edge ramp, DRE wall bounds,
       expanded hit/update/cull/entity/familiar/subweapon bounds, and wide
       background margins for sky land/bushes/clouds/gears/bricks/water/arches/
-      stained glass; Azahar-tested, hardware pending. Still pending: other
-      background effects/weather, shop UI, room stitch/fog, broad transition
-      validation. See `docs/3DS_WIDESCREEN_400.md`.
+      stained glass; patch `0029` extends NO3 outdoor parallax, Long Library
+      strips, NO1/RNO1 weather/rain/fog/mountains/clouds, Caverns NO4
+      water/parallax effects, and Maria blueprints culling; Azahar-tested,
+      hardware pending. Still pending: shop UI, inverted Caverns (RNO4)
+      full background effects, room stitch/fog, broad transition validation.
+      See `docs/3DS_WIDESCREEN_400.md`.
 - [x] **CIA packaging (current branch; hardware-confirmed 2026-12-26)**:
       makerom 0.19 / bannertool 1.2.3 build, New3DS 124MB/804MHz/L2/core2
       exheader, DSP/VRAM mappings, DirectSdmcWrite and `ptm:sysm`; harness
