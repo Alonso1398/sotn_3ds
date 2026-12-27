@@ -1,10 +1,11 @@
 # 3DS native 400x240 wide view (Phase 1 plan)
 
-Status: **Phase 1A initial proof implemented and hardware-confirmed working
-for basic gameplay (2026-12-26)** on `feature/wide-400`. Horizontal room
-arrival in wide view was fixed (player screen X now derives from the world
-position after the wide camera clamp), pending a hardware re-check. Target:
-gameplay stage
+Status: **Phase 1A core implemented and hardware-confirmed working
+(2026-12-26)** on `feature/wide-400`: basic wide gameplay and the horizontal
+room-arrival fix are both verified on hardware (player arrivals stay at the
+side door instead of drifting to the middle). Refinements still pending: HUD
+edge anchoring, narrow-room side fill/fog, full-screen fade/cutscene width
+coverage, and broad transition testing. Target: gameplay stage
 `400x240` at 1:1 game pixels (PS1 256x240 frame centered at x=72 with 72 extra
 game pixels on each side), selectable from the bottom-screen Settings tab.
 Default remains `4:3`; wide mode is opt-in.
@@ -29,8 +30,9 @@ yet); full-screen fade/transition quads are not yet widened; cutscene and
 full transition validation are pending. Horizontal room arrival was wrong
 because the wide camera clamp left `PLAYER.posX` stale; `func_800F0CD8` now
 sets `PLAYER.posX = g_PlayerX - scrollX` in wide mode, so arriving through a
-wide room's side stays at the door. The next iteration is HUD/edge polish plus
-Royal Chapel/Anti-Chapel transition tests.
+wide room's side stays at the door (hardware-confirmed). The next iteration is
+HUD/edge polish, wide fade coverage, and Royal Chapel/Anti-Chapel transition
+tests.
 
 ## Reference model
 
