@@ -6,13 +6,16 @@ exact commit).
 ## Current state
 
 - **Current branch build (`feature/wide-400` Phase 1A proof):**
-  `dist/SOTN3DS.3dsx` (md5 `c79939a9c6a3b7e5fa0f92b4af3368d7`, 14,922,892 bytes), matching
+  `dist/SOTN3DS.3dsx` (md5 `956c82d5e72ebee066c5d46c1b24aada`, 14,923,116 bytes), matching
   `dist/SOTN3DS.elf` and `dist/SOTN3DS.smdh`; SD staging copy under
   `dist/sd/3ds/SOTN3DS/`. Adds the experimental `Settings -> Display -> WIDE`
   mode (400x240 gameplay, `g_WideX=72`), with renderer wide clip/mapping,
   widened camera scroll, extra tilemap columns and widened entity
-  spawn/cull ranges (patch `0026`). Azahar-validated on NO3/TOP; HUD edge
-  anchoring, narrow-room side fill and hardware validation are still pending.
+  spawn/cull ranges (patch `0026`). Basic wide gameplay was confirmed on
+  hardware by the user; horizontal room arrival was fixed in `func_800F0CD8`
+  (player screen X derived from world position after wide camera clamp). HUD
+  edge anchoring, narrow-room side fill and transition re-check are still
+  pending.
   See `docs/3DS_WIDESCREEN_400.md`. `develop` remains at the hardware-confirmed
   settings/menu build md5 `c361444c7511ad1520b1c559b9eee86d` (14,911,568
   bytes), docs `docs/3DS_SETTINGS.md`.
@@ -127,7 +130,7 @@ SD layout:
   `docs/EMULATOR_TESTING.md` and `AGENTS.md` in sync with the working rules
   (boot hooks, no synthetic keyboard input, Azahar functional-only tests).
 - Current build on `feature/wide-400`: `dist/SOTN3DS.3dsx` (md5
-  `c79939a9c6a3b7e5fa0f92b4af3368d7`, 14,922,892 bytes); matching
+  `956c82d5e72ebee066c5d46c1b24aada`, 14,923,116 bytes); matching
   `dist/SOTN3DS.elf` and `dist/SOTN3DS.smdh`; SD copy under
   `dist/sd/3ds/SOTN3DS/`. `develop` remains on the settings/menu build
   `c361444c7511ad1520b1c559b9eee86d`; merge the wide branch only after

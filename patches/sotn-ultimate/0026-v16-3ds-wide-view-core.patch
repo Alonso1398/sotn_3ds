@@ -82,7 +82,7 @@ Subject: [PATCH] v1.6: add 3DS wide-view core hooks
      }
 --- a/src/dra/5087C.c
 +++ b/src/dra/5087C.c
-@@ -506,28 +506,41 @@
+@@ -506,28 +506,49 @@
          }
      }
  block_25:
@@ -135,6 +135,14 @@ Subject: [PATCH] v1.6: add 3DS wide-view core hooks
 +        } else {
 +            g_Tilemap.scrollX.i.hi = g_PlayerX - g_unkGraphicsStruct.unk14;
 +            PLAYER.posX.i.hi = g_unkGraphicsStruct.unk14;
++        }
++        if (wide) {
++            // Wide camera clamps do not keep the PS1 page-aligned offset, and
++            // horizontal room transitions land at the room edge through the
++            // margin. Keep the player's screen position derived from the
++            // world position so arrival stays on the door instead of drifting
++            // toward the middle of the room.
++            PLAYER.posX.i.hi = g_PlayerX - g_Tilemap.scrollX.i.hi;
          }
 -        g_Tilemap.scrollX.i.hi = g_Tilemap.width - 256;
 -    } else {
