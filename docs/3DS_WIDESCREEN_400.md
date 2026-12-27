@@ -181,12 +181,15 @@ horizontal-safe pieces were adapted:
 - **SELECT map:** while the map or its closing fade is active
   (`Sotn3dsMapFadeVisible()` in `624DC.c`, patch `0030`), the map overlay
   quad itself is kept at its original 256x240 position/size (detected as the
-  `tpage 0x1D` `slot 0x1FE` primitive, skipped by wide full-screen expansion)
+  `tpage 0x1D` / `0x3D` during MapOpacity's `DRAW_TPAGE2` phase, `slot 0x1FE`
+  primitive, skipped by wide full-screen expansion)
   and displayed 1:1 centered in the 400px canvas via the normal wide native
   mapping. The stage stays rendered wide behind it, and the full-screen
   fade/dim tile expands across all 400px, so the left and right sides show the
   same darkened scene as the map screen instead of solid black pillars. The
-  map no longer alternates between normal and stretched.
+  map no longer alternates between normal and stretched, and stays 1:1 during
+  the opening/closing opacity fade too (the map tpage changes to `0x3D` while
+  `DRAW_TPAGE2` is active; detection masks the low 5 bits).
 - **255px full-screen tiles:** Saturn Maria's spell darkeners (e.g. Byakko)
   use a `PRIM_TILE` with width `255`, which missed the right margin when the
   expansion tested `>= 256`. A tile touching both frame edges now expands to
@@ -203,6 +206,45 @@ horizontal-safe pieces were adapted:
   clamp left `PLAYER.posX` stale; `func_800F0CD8` now sets `PLAYER.posX =
   g_PlayerX - scrollX` in wide mode, so arriving through a wide room's side
   stays at the door (hardware-confirmed).
+
+## Pending backlog (wide-view effort)
+
+Items deliberately left for follow-up; none block the current wide gameplay
+and all are tracked here:
+
+1. **Shop / UI widening** — expand the Long Library shop windows, item list,
+   compare window, description bar and wrapped text to the wide canvas as the
+   PC port's `e_shop.c` does (window growth, `SHOP_OT` priorities, text strips).
+2. **Inverted Caverns (RNO4) full background effects** — the shared
+   `cavern_bg_effects.h` is patched for NO4; RNO4 still has its old `INCLUDE_ASM`
+   stubs (`func_us_801C12B0_from_no4`, `EntityBgColumnsParallax_from_no4`,
+   etc.), so its water/parallax overlays are not yet native or widened.
+3. **Room stitching / sliding transitions and room-edge fog** — PC port
+   `room_stitch.c` / `room_slide` (neighbor art/entities during room changes)
+   and `room_fog.*` (side fog textures/puffs) are not implemented; current
+   wide narrow rooms use black fill + 8px edge ramp only. Needs the full v1.6
+   tile/layer data and careful transition tests (Royal Chapel / Anti-Chapel
+   issues #42/#52).
+4. **Minor stage-specific effects** — NO1 spyglass overlay
+   (`src/st/no1/unk_3A290.c`) and BO7's un-decompiled boss effects
+   (`src/boss/bo7/unk_14CE0.c` is still `INCLUDE_ASM`), plus any stage-specific
+   parallax/overlay not covered by `0028`/`0029`.
+5. **Audio panning** — follow the wide horizontal screen in PS1/PsyZ stereo
+   panning (`sound.c` PC port uses `g_WideX` in pan helpers); optional polish.
+6. **Safe wide-toggle application** — currently selecting WIDE/4:3 in the
+   bottom Settings tab applies immediately; the PC port requests a room reload
+   / next-room application so camera/tile state cannot change mid-transition.
+7. **Hardware validation + performance** — confirm `0028`/`0029`/`0030` and
+   map fade/darkening + Byakko fixes on New 3DS hardware; test Royal Chapel,
+   Anti-Chapel, Outer Wall, Entrance, Caverns, Keep doors/bosses/cutscenes/
+   fades; measure wide 400x240 frame time; check stereo slider on/off and
+   sleep/Home close. Merge `feature/wide-polish` to `develop` only after the
+   hardware pass.
+8. **v1.6 compatibility gaps outside the wide effort** (tracked in
+   `docs/V1_6_MIGRATION.md`): RBO6 3D chamber background stubs, unlinked BO6/
+   Richter Keep and other boss/room ASM, dub voice banks, PSP Maria ↔ Saturn
+   Maria voice/sound, XA music micro-stutters, full-screen PS1 tables, and the
+   remaining `0.0.2-beta` release checklist.
 
 ## Reference model
 

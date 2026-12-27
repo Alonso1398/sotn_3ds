@@ -2730,8 +2730,11 @@ static int C3D_PushPrimImpl(u_long* words, int max_len) {
             }
             if (gouraud && i + 1 < count && at < max_len) color = words[at++];
         }
+        // The SELECT map quad is kept at its 256x240 size during every
+        // opacity phase. Its tpage is 0x1D when opaque and 0x3D while the
+        // MapOpacity fade sets DRAW_TPAGE2 (ABR bits are part of tpage).
         if (!(Sotn3dsWideMapActive() && slot == 0x1FE &&
-              textured && tpage == 0x1D)) {
+              textured && (tpage & 0x1F) == 0x1D)) {
             wide_expand_stage_polygon(v, count, textured, semi);
         }
         int min_x = v[0].x, max_x = v[0].x;

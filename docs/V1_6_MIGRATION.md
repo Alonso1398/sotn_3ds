@@ -369,7 +369,8 @@ must be forward-ported onto PsyZ `35c673ec...`, preserving:
       renderer draw-offset normalization fix pause/resume fade, teleport fade
       margins and the map double-buffer alternation; the SELECT map stays
       centered 256x240 over the darkened wide stage (sides dimmed like the
-      map), and 255px full-screen darkeners (Byakko) cover the right margin;
+      map) during every opacity phase (`0x1D`/`0x3D` tpage), and 255px
+      full-screen darkeners (Byakko) cover the right margin;
       Azahar-tested, hardware pending. Still pending: shop UI, inverted
       Caverns (RNO4) full background effects, room stitch/fog, minor stage
       effects/audio pan, broad transition validation. See
