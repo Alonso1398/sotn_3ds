@@ -17,6 +17,13 @@ s32 Sotn3dsWideGameplayOffset(void) {
                : 0;
 }
 
+// The SELECT map and its closing fade keep the original 256x240 presentation
+// centered in the wide canvas instead of stretching the map quad.
+int Sotn3dsWideMapActive(void) {
+    extern bool Sotn3dsMapFadeVisible(void);
+    return Sotn3dsMapFadeVisible();
+}
+
 // Stage DRE clamps the player's screen X to 8..0xF8 in the 256 frame. In the
 // wide view the wall is the room/canvas edge instead (keeping the original
 // 8px inset), matching the PC port's Wide_DreWallX; BO6/RBO6 keep the stock

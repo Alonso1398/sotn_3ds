@@ -12,10 +12,10 @@ exact commit).
   `.cia` md5 `2c6625c0caf2f07bb0f25f90527815e8` (8,872,896 bytes). The stable
   0.0.1 beta on `main` is unchanged.
 - **Current branch build (`feature/wide-polish`, on top of `develop`):**
-  `dist/SOTN3DS.3dsx` (md5 `8fc2a0381ceca3be7d249949f1f03ada`, 15,041,572 bytes), matching
+  `dist/SOTN3DS.3dsx` (md5 `b5b61e28f29a3c5329f03fd539e4a12f`, 15,042,272 bytes), matching
   `dist/SOTN3DS.elf` and `dist/SOTN3DS.smdh`; SD staging copy under
-  `dist/sd/3ds/SOTN3DS/`. Adds wide-view polish (`0028` + `0029` + port
-  renderer helpers): full-screen stage fades/tiles and additive edge gradients
+  `dist/sd/3ds/SOTN3DS/`. Adds wide-view polish (`0028` + `0029` + `0030` +
+  port helpers): full-screen stage fades/tiles and additive edge gradients
   extend into both margins; narrow-room/camera-lock edges get opaque side fill
   and an 8px dark ramp; DRE wall bounds; hit-test, entity-update/cull,
   layout-slot, subweapon, familiar and enemy-spawn bounds widened by
@@ -23,17 +23,19 @@ exact commit).
   clock-tower gears, transparent water, room-decor arches, clouds, DRE
   background clouds, bushes/trees, stained glass, NO3 outdoor parallax, Long
   Library strip backgrounds, NO1/RNO1 weather/rain/fog/mountains/clouds,
-  Caverns NO4 water/parallax effects, and Maria blueprints culling.
-  Azahar-smoke-tested in WIDE (NO3/NZ0/NO1/NO2/CAT/NZ1/Long Library/NO4) and
-  4:3 regression; hardware confirmation pending. Still pending: shop/UI
-  widening, inverted Caverns (RNO4) full background effects, room
+  Caverns NO4 water/parallax effects, and Maria blueprints culling. `0030` +
+  the renderer's `draw_offset_x/y` normalization fix second-page vertex
+  handling (pause/resume fade, teleport white fade and map alternation) and
+  keeps the SELECT map as the centered 256x240 frame with black side pillars.
+  Azahar-tested in WIDE/4:3; hardware confirmation pending. Still pending:
+  shop/UI widening, inverted Caverns (RNO4) full background effects, room
   stitch/room-edge fog, and broad transition testing. See
   `docs/3DS_WIDESCREEN_400.md`.
-  **CIA build:** `dist/SOTN3DS.cia` (md5 `e09cb8b40ad1b2cd705bab4a2b969167`,
-  8,954,816 bytes, version 0.0.2, rebuilt with patches `0028` + `0029`) uses
-  the same New3DS 124MB/804MHz exheader, core 2/L2, DirectSdmcWrite,
-  `ptm:sysm`, and DSP/VRAM mappings; hardware confirmation pending for this
-  rebuild. See `docs/CIA_PACKAGING.md`.
+  **CIA build:** `dist/SOTN3DS.cia` (md5 `a35bbdd06b58d7fb22d434b613b96113`,
+  8,954,816 bytes, version 0.0.2, rebuilt with patches `0028` + `0029` +
+  `0030`) uses the same New3DS 124MB/804MHz exheader, core 2/L2,
+  DirectSdmcWrite, `ptm:sysm`, and DSP/VRAM mappings; hardware confirmation
+  pending for this rebuild. See `docs/CIA_PACKAGING.md`.
 - **0.0.1 beta release build (main/v1.5, archived):** the release ZIP is kept
   at `dist/archive/SOTN3DS-v0.0.1-beta.zip` (md5
   `42e64b6e22f7bd3cb5dc964d342a0947`, SHA-256
@@ -148,7 +150,7 @@ SD layout:
   `docs/EMULATOR_TESTING.md` and `AGENTS.md` in sync with the working rules
   (boot hooks, no synthetic keyboard input, Azahar functional-only tests).
 - Current build on `feature/wide-polish`: `dist/SOTN3DS.3dsx` (md5
-  `8fc2a0381ceca3be7d249949f1f03ada`, 15,041,572 bytes); matching
+  `b5b61e28f29a3c5329f03fd539e4a12f`, 15,042,272 bytes); matching
   `dist/SOTN3DS.elf` and `dist/SOTN3DS.smdh`; SD copy under
   `dist/sd/3ds/SOTN3DS/`. `develop` remains on the settings/menu build
   `c361444c7511ad1520b1c559b9eee86d`; merge the wide branch only after

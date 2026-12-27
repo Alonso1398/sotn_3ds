@@ -1,0 +1,23 @@
+From: Alonso1398 <luis_al_1398@hotmail.com>
+Subject: [PATCH] v1.6: expose 3DS map fade visibility for centered map rendering
+
+---
+--- a/src/dra/624DC.c
++++ b/src/dra/624DC.c
+@@ -51,6 +51,16 @@
+     return prim->clut;
+ }
+ 
++#if defined(SOTN3DS)
++// True while the SELECT map or its closing fade owns the screen; the 3DS
++// renderer keeps it as the original 256x240 centered frame in wide mode.
++bool Sotn3dsMapFadeVisible(void) {
++    return g_GameState == Game_Play &&
++           (g_GameEngineStep == Engine_Map ||
++            fade.step == FADE_HIDE_MAP + 1);
++}
++#endif
++
+ void SetFadeWidth(s32 fadeWidth) {
+     Primitive* prim;
+     s32 i;

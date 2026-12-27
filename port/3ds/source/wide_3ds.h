@@ -7,5 +7,6 @@
 extern int g_WideX;
 
 void Sotn3dsWideSetEnabled(int enabled);
+int Sotn3dsWideMapActive(void);
 
 #endif

@@ -115,9 +115,35 @@ horizontal-safe pieces were adapted:
   and the cave glow/waterfall overlay bounds expanded.
 - **Maria blueprints / Maria stage entity cull** (`cen/e_maria_blueprints.c`)
   widened by `WIDE_X`.
+- **Map / fade double-buffer fix** (`0030` + renderer `draw_offset_x/y`
+  normalization): pause/resume, teleport and map transitions no longer
+  alternate between pages; the SELECT map stays centered 256x240. See the
+  transition section below.
 - Compatibility `WIDE_X`/`WIDE_Y`/`WIDE_COLS`/`WIDE_POOL`/`WIDE_NO_PRIM`
   helpers live in `include/game.h` for the 3DS build (4:3/upstream expand to
   the original PS1 values).
+
+## Transition / double-buffer fix (`0030-v16-3ds-wide-map-fade-visibility.patch`)
+
+- **Root cause of the map/pause/teleport alternation:** CT3D vertices from
+  the PS1 draw environment already include `draw_offset_x/y` (0 for page 0,
+  256 for the stage's second page, 128 for the menu's second page). The wide
+  fade/quad/tile expansion tested and rewrote **absolute** coordinates, so
+  page 0 expanded correctly while page 1 took the wrong branch: the map
+  alternated between stretched and 256-wide, the pause fade missed the left
+  margin on one page, and the teleport white fade's side margins blinked.
+  Expansion now normalizes with `draw_offset_x/y` before testing and writing
+  coordinates, so both alternating pages behave identically. This fixes:
+  - pause/resume black fade covering the whole wide frame;
+  - teleport white/black full-screen fades covering both side margins;
+  - all other full-stage fade/effect quads on both GPU pages.
+- **SELECT map:** while the map or its closing fade is active
+  (`Sotn3dsMapFadeVisible()` in `624DC.c`, patch `0030`), the renderer skips
+  the wide full-screen expansion and clips the canvas to the original 256x240
+  frame, centered 1:1 with black side pillars (`Sotn3dsWideMapActive()`).
+  The map no longer alternates between normal and stretched; it stays the
+  original map in the center of the wide screen. HUD/player etc are similarly
+  confined to that centered frame during the map.
 
 Known gaps after this pass: shop/UI widening, inverted Caverns (RNO4) full
 background decomp/effects, room stitching/room-edge fog, some minor

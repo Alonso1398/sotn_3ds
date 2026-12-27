@@ -2588,58 +2588,71 @@ static void off_raster_sprite(SwVertex origin, int w, int src_w, int h, int u,
 static void wide_expand_stage_polygon(SwVertex* v, int count, int textured,
                                       int semi) {
     if (count != 4 || !g_WideX ||
-        !wide_stage_active(content_w(), content_h())) {
+        !wide_stage_active(content_w(), content_h()) ||
+        Sotn3dsWideMapActive()) {
         return;
     }
-    if (v[0].x != v[2].x || v[1].x != v[3].x || v[0].y != v[1].y ||
-        v[2].y != v[3].y) {
-        return;
-    }
-    if (!((v[0].y <= 20 && v[2].y >= 224) ||
-          (v[2].y <= 20 && v[0].y >= 224))) {
-        return;
-    }
+    // Vertex coordinates already include the draw-env offset (0 for buffer 0,
+    // 256 for the stage's second page, 128 for the menu's second page). Do
+    // the wide math in normalized screen coordinates, or the two alternating
+    // pages take different branches (the map/fade/teleport flicker).
     {
-        int wide = g_WideX;
-        int x0 = v[0].x;
-        int x1 = v[1].x;
-        int left = x0 < x1 ? x0 : x1;
-        int right = x0 < x1 ? x1 : x0;
-        if (left <= 0 && right >= 255) {
-            if (x0 < x1) {
-                v[0].x = v[2].x = -wide;
-                v[1].x = v[3].x = 256 + wide;
-            } else {
-                v[1].x = v[3].x = -wide;
-                v[0].x = v[2].x = 256 + wide;
-            }
+        int offx = draw_offset_x;
+        int offy = draw_offset_y;
+        if (v[0].x != v[2].x || v[1].x != v[3].x ||
+            v[0].y != v[1].y || v[2].y != v[3].y) {
             return;
         }
-        // Additive bright-at-the-edge gradients (RBO6's white flash after
-        // Dracula): keep the bright edge at the real screen edge.
-        if (textured && semi && x0 > 0 && x0 < 256 &&
-            v[1].r >= v[0].r && v[3].r >= v[2].r) {
-            if (x1 == 0) {
-                v[1].x = v[3].x = -wide;
-            } else if (x1 == 256) {
-                v[1].x = v[3].x = 256 + wide;
+        if (!((v[0].y - offy <= 20 && v[2].y - offy >= 224) ||
+              (v[2].y - offy <= 20 && v[0].y - offy >= 224))) {
+            return;
+        }
+        {
+            int wide = g_WideX;
+            int x0 = v[0].x - offx;
+            int x1 = v[1].x - offx;
+            int left = x0 < x1 ? x0 : x1;
+            int right = x0 < x1 ? x1 : x0;
+            if (left <= 0 && right >= 255) {
+                if (x0 < x1) {
+                    v[0].x = v[2].x = offx - wide;
+                    v[1].x = v[3].x = offx + 256 + wide;
+                } else {
+                    v[1].x = v[3].x = offx - wide;
+                    v[0].x = v[2].x = offx + 256 + wide;
+                }
+                return;
+            }
+            // Additive bright-at-the-edge gradients (RBO6's white flash after
+            // Dracula): keep the bright edge at the real screen edge.
+            if (textured && semi && x0 > 0 && x0 < 256 &&
+                v[1].r >= v[0].r && v[3].r >= v[2].r) {
+                if (x1 == 0) {
+                    v[1].x = v[3].x = offx - wide;
+                } else if (x1 == 256) {
+                    v[1].x = v[3].x = offx + 256 + wide;
+                }
             }
         }
     }
 }
 
 static void wide_expand_stage_tile(int* x, int* w, int h) {
+    int offx = draw_offset_x;
+    int nx;
     if (!g_WideX || !wide_stage_active(content_w(), content_h()) ||
-        *w < 128 || h < 120) {
+        Sotn3dsWideMapActive() || *w < 128 || h < 120) {
         return;
     }
-    if (*x <= 0) {
-        *w += *x + g_WideX;
-        *x = -g_WideX;
+    nx = *x - offx;
+    if (nx <= 0) {
+        *w += nx + g_WideX;
+        nx = -g_WideX;
     }
-    if (*x + *w >= 256) {
+    if (nx + *w >= 256) {
         *w += g_WideX;
     }
+    *x = nx + offx;
 }
 
 static int bounds_intersects_area(int min_x, int min_y, int max_x,
@@ -3140,11 +3153,14 @@ static void draw_top_scene(C3D_RenderTarget* tgt, C3D_BufInfo* info,
         int origin = area_x0;
         int oy = area_y0;
         int wide_stage = wide_stage_active(src_w, src_h);
-        int margin = wide_stage ? g_WideX : 0;
-        int ax0 = wide_stage ? -margin
-                             : CLAMP(area_x0 - origin, 0, src_w - 1);
-        int ax1 = wide_stage ? src_w - 1 + margin
-                             : CLAMP(area_x1 - origin, 0, src_w - 1);
+        int map_frame = wide_stage && Sotn3dsWideMapActive();
+        int margin = wide_stage && !map_frame ? g_WideX : 0;
+        int ax0 = map_frame ? 0
+                 : wide_stage ? -margin
+                              : CLAMP(area_x0 - origin, 0, src_w - 1);
+        int ax1 = map_frame ? src_w - 1
+                 : wide_stage ? src_w - 1 + margin
+                              : CLAMP(area_x1 - origin, 0, src_w - 1);
         int ay0 = CLAMP(area_y0 - oy, 0, src_h - 1);
         int ay1 = CLAMP(area_y1 - oy, 0, src_h - 1);
         if (ax0 <= ax1 && ay0 <= ay1) {
