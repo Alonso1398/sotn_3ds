@@ -367,10 +367,13 @@ must be forward-ported onto PsyZ `35c673ec...`, preserving:
       strips, NO1/RNO1 weather/rain/fog/mountains/clouds, Caverns NO4
       water/parallax effects, and Maria blueprints culling; patch `0030` +
       renderer draw-offset normalization fix pause/resume fade, teleport fade
-      margins and the map double-buffer alternation, keeping the SELECT map
-      centered 256x240; Azahar-tested, hardware pending. Still pending: shop
-      UI, inverted Caverns (RNO4) full background effects, room stitch/fog,
-      broad transition validation. See `docs/3DS_WIDESCREEN_400.md`.
+      margins and the map double-buffer alternation; the SELECT map stays
+      centered 256x240 over the darkened wide stage (sides dimmed like the
+      map), and 255px full-screen darkeners (Byakko) cover the right margin;
+      Azahar-tested, hardware pending. Still pending: shop UI, inverted
+      Caverns (RNO4) full background effects, room stitch/fog, minor stage
+      effects/audio pan, broad transition validation. See
+      `docs/3DS_WIDESCREEN_400.md`.
 - [x] **CIA packaging (current branch; hardware-confirmed 2026-12-26)**:
       makerom 0.19 / bannertool 1.2.3 build, New3DS 124MB/804MHz/L2/core2
       exheader, DSP/VRAM mappings, DirectSdmcWrite and `ptm:sysm`; harness

@@ -1,20 +1,61 @@
 # 3DS native 400x240 wide view (Phase 1 plan)
 
 Status: **wide core, horizontal room arrivals and HUD edge anchoring promoted
-to `develop` (`277fec6`, hardware-confirmed); polish batches on
-`feature/wide-polish` (Azahar-tested, hardware pending)**. Implemented
-2026-12-26: phase 1A core + HUD edge anchoring; a broad polish pass (`0028`)
-for full-screen fade/tile margin coverage, narrow-room side fill and edge
-ramp, DRE wall bounds, expanded hit/update/cull/entity/familiar/subweapon
-bounds, and several background/parallax elements; and a background/effect
-pass (`0029`) for NO3 outdoor parallax, Long Library strip backgrounds,
-NO1/RNO1 weather/rain/fog/mountain/cloud margins, Caverns NO4 water/parallax
-effects, and Maria blueprints culling. Still pending: shop UI widening,
-inverted Caverns (RNO4) background decomp/effects, room stitching/room-edge
-fog, and broad transition validation. Target: gameplay stage `400x240` at
-1:1 game pixels (PS1 256x240 frame centered at x=72 with 72 extra game
-pixels on each side), selectable from the bottom-screen Settings tab.
-Default remains `4:3`; wide mode is opt-in.
+to `develop` (`277fec6`, hardware-confirmed); polish batches `0028`..`0030`
+on `feature/wide-polish`** (Azahar-tested; latest fixes pending hardware
+confirmation). Target: gameplay stage `400x240` at 1:1 game pixels (PS1
+256x240 frame centered at x=72 with 72 extra game pixels on each side),
+selectable from the bottom-screen Settings tab. Default remains `4:3`; wide
+mode is opt-in.
+
+## Status summary
+
+**Completed and hardware-confirmed by the user**
+- `Settings -> Display -> Aspect -> WIDE` (persisted `display_mode = "wide"`
+  in `sotn3ds.cfg`); 4:3 default, No stretch option.
+- 400x240 gameplay view with widened camera scroll, extra tilemap
+  columns, widened entity layout/spawn/cull ranges, narrow-room centering,
+  and horizontal room-arrival door alignment (`func_800F0CD8`).
+- HUD edge anchoring (Alucard/Richter/Saturn Maria/PSP Maria, boss gauge,
+  bottom-corner item/enemy labels, minimap corners).
+- CIA packaging (New3DS 124MB/804MHz/L2/core2 exheader, DSP/VRAM mappings,
+  DirectSdmcWrite, `ptm:sysm`).
+
+**Implemented on `feature/wide-polish` (Azahar-tested, hardware confirmation
+pending for these batches)**
+- `0028` — wide polish: full-screen stage fade/tile/edge-gradient expansion;
+  narrow-room side fill + 8px edge ramp; DRE wall clamps; expanded hit-test,
+  entity update/cull, layout `0xA000` spare slot, subweapon/player effect,
+  familiar and enemy spawn bounds; margins for sky land, background house,
+  purple bricks, clock-tower gears, transparent water, room-decor arches,
+  clouds, DRE background clouds, bushes/trees and stained glass.
+- `0029` — remaining backgrounds/effects: NO3 outdoor parallax, Long/Reverse
+  Library strip backgrounds, NO1/RNO1 weather/rain/fog/mountains/clouds,
+  Caverns NO4 water/parallax effects, Maria blueprints cull, and `WIDE_*`
+  compatibility helpers.
+- `0030` + renderer fixes — draw-page offset normalization for all wide fade/
+  tile/quad expansion; SELECT map centered 256x240 with the underlying wide
+  scene dimmed across the full screen (no stretched/alternating map); pause/
+  resume and teleport fades cover both pages; full-width tiles authored as
+  255 px (e.g. Saturn Maria Byakko's screen darkener) cover the right margin.
+
+**Pending / next**
+- Shop / UI widening (PC port's wider shop windows, compare/description bars).
+- Inverted Caverns (RNO4) full background decomp/effects (shared header is
+  patched for NO4; RNO4 still has its old ASM stubs).
+- Room stitching / sliding transitions and room-edge fog (`room_stitch.c`,
+  `room_fog.*` in the PC port — not attempted yet).
+- Minor stage-specific effects: NO1 spyglass overlay, BO7's un-decompiled
+  boss effects, audio panning following the wide view, safe wide-toggle room
+  reload/next-room application.
+- Broad hardware transition validation (Royal Chapel/Anti-Chapel, Outer Wall,
+  Entrance, Caverns, Keep doors/bosses/cutscenes/fades), performance check,
+  stereo slider/on-off, sleep/Home close, and the v1.6 release checklist.
+
+A complete patch index for the effort: `0026` core, `0027` HUD, `0028` polish,
+`0029` backgrounds, `0030` map fade visibility; port-side files are
+`port/3ds/source/wide_3ds.c/.h`, `c3d_rasterizer.c`, `3ds_settings.c/.h`,
+`maria_psp_glue.c`, `fg_layer_ram.c`.
 
 Implemented in the initial proof (`patches/sotn-ultimate/0026-v16-wide-view-core.patch`
 plus `port/3ds/source/wide_3ds.c/.h` and the C3D renderer):
@@ -125,7 +166,7 @@ horizontal-safe pieces were adapted:
 
 ## Transition / double-buffer fix (`0030-v16-3ds-wide-map-fade-visibility.patch`)
 
-- **Root cause of the map/pause/teleport alternation:** CT3D vertices from
+- **Root cause of the map/pause/teleport alternation:** C3D vertices from
   the PS1 draw environment already include `draw_offset_x/y` (0 for page 0,
   256 for the stage's second page, 128 for the menu's second page). The wide
   fade/quad/tile expansion tested and rewrote **absolute** coordinates, so
@@ -138,23 +179,30 @@ horizontal-safe pieces were adapted:
   - teleport white/black full-screen fades covering both side margins;
   - all other full-stage fade/effect quads on both GPU pages.
 - **SELECT map:** while the map or its closing fade is active
-  (`Sotn3dsMapFadeVisible()` in `624DC.c`, patch `0030`), the renderer skips
-  the wide full-screen expansion and clips the canvas to the original 256x240
-  frame, centered 1:1 with black side pillars (`Sotn3dsWideMapActive()`).
-  The map no longer alternates between normal and stretched; it stays the
-  original map in the center of the wide screen. HUD/player etc are similarly
-  confined to that centered frame during the map.
+  (`Sotn3dsMapFadeVisible()` in `624DC.c`, patch `0030`), the map overlay
+  quad itself is kept at its original 256x240 position/size (detected as the
+  `tpage 0x1D` `slot 0x1FE` primitive, skipped by wide full-screen expansion)
+  and displayed 1:1 centered in the 400px canvas via the normal wide native
+  mapping. The stage stays rendered wide behind it, and the full-screen
+  fade/dim tile expands across all 400px, so the left and right sides show the
+  same darkened scene as the map screen instead of solid black pillars. The
+  map no longer alternates between normal and stretched.
+- **255px full-screen tiles:** Saturn Maria's spell darkeners (e.g. Byakko)
+  use a `PRIM_TILE` with width `255`, which missed the right margin when the
+  expansion tested `>= 256`. A tile touching both frame edges now expands to
+  exactly `-wide .. 255+wide` (400px), so the whole screen darkens.
 
-Known gaps after this pass: shop/UI widening, inverted Caverns (RNO4) full
-background decomp/effects, room stitching/room-edge fog, some minor
-stage-specific effects (e.g. NO1 spyglass overlay, BO7 un-decompiled boss
-effects), and broad transition validation remain. HUD anchoring was
-hardware-confirmed by the user; the `0028`/`0029` polish batches are
-Azahar-smoke-tested (WIDE and 4:3) and await hardware confirmation.
-Horizontal room arrival was wrong because the wide camera clamp left
-`PLAYER.posX` stale; `func_800F0CD8` now sets `PLAYER.posX = g_PlayerX -
-scrollX` in wide mode, so arriving through a wide room's side stays at the
-door (hardware-confirmed).
+### Wide-view known gaps (pending)
+- Shop/UI widening, inverted Caverns (RNO4) full background decomp/effects,
+  room stitching/room-edge fog, minor stage-specific effects (NO1 spyglass
+  overlay, BO7 un-decompiled boss effects), audio panning, safe mid-room wide
+  toggle reload, and broad transition/performance hardware validation.
+- HUD anchoring was hardware-confirmed by the user; the `0028`/`0029`/
+  `0030` transition fixes are Azahar-tested (WIDE and 4:3) and await hardware
+  confirmation. Horizontal room arrival was wrong because the wide camera
+  clamp left `PLAYER.posX` stale; `func_800F0CD8` now sets `PLAYER.posX =
+  g_PlayerX - scrollX` in wide mode, so arriving through a wide room's side
+  stays at the door (hardware-confirmed).
 
 ## Reference model
 

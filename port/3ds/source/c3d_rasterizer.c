@@ -2588,8 +2588,7 @@ static void off_raster_sprite(SwVertex origin, int w, int src_w, int h, int u,
 static void wide_expand_stage_polygon(SwVertex* v, int count, int textured,
                                       int semi) {
     if (count != 4 || !g_WideX ||
-        !wide_stage_active(content_w(), content_h()) ||
-        Sotn3dsWideMapActive()) {
+        !wide_stage_active(content_w(), content_h())) {
         return;
     }
     // Vertex coordinates already include the draw-env offset (0 for buffer 0,
@@ -2641,16 +2640,26 @@ static void wide_expand_stage_tile(int* x, int* w, int h) {
     int offx = draw_offset_x;
     int nx;
     if (!g_WideX || !wide_stage_active(content_w(), content_h()) ||
-        Sotn3dsWideMapActive() || *w < 128 || h < 120) {
+        *w < 128 || h < 120) {
         return;
     }
     nx = *x - offx;
-    if (nx <= 0) {
-        *w += nx + g_WideX;
-        nx = -g_WideX;
-    }
-    if (nx + *w >= 256) {
-        *w += g_WideX;
+    {
+        int right = nx + *w;
+        if (nx <= 0 && right >= 255) {
+            // Full-screen fade/dim tile (some use width 255, not 256):
+            // cover the complete -wide..255+wide span exactly.
+            *w = 256 + 2 * g_WideX;
+            nx = -g_WideX;
+        } else {
+            if (nx <= 0) {
+                *w += nx + g_WideX;
+                nx = -g_WideX;
+            }
+            if (nx + *w >= 255) {
+                *w += g_WideX;
+            }
+        }
     }
     *x = nx + offx;
 }
@@ -2721,7 +2730,10 @@ static int C3D_PushPrimImpl(u_long* words, int max_len) {
             }
             if (gouraud && i + 1 < count && at < max_len) color = words[at++];
         }
-        wide_expand_stage_polygon(v, count, textured, semi);
+        if (!(Sotn3dsWideMapActive() && slot == 0x1FE &&
+              textured && tpage == 0x1D)) {
+            wide_expand_stage_polygon(v, count, textured, semi);
+        }
         int min_x = v[0].x, max_x = v[0].x;
         int min_y = v[0].y, max_y = v[0].y;
         for (int i = 1; i < count; i++) {
@@ -3153,14 +3165,11 @@ static void draw_top_scene(C3D_RenderTarget* tgt, C3D_BufInfo* info,
         int origin = area_x0;
         int oy = area_y0;
         int wide_stage = wide_stage_active(src_w, src_h);
-        int map_frame = wide_stage && Sotn3dsWideMapActive();
-        int margin = wide_stage && !map_frame ? g_WideX : 0;
-        int ax0 = map_frame ? 0
-                 : wide_stage ? -margin
-                              : CLAMP(area_x0 - origin, 0, src_w - 1);
-        int ax1 = map_frame ? src_w - 1
-                 : wide_stage ? src_w - 1 + margin
-                              : CLAMP(area_x1 - origin, 0, src_w - 1);
+        int margin = wide_stage ? g_WideX : 0;
+        int ax0 = wide_stage ? -margin
+                             : CLAMP(area_x0 - origin, 0, src_w - 1);
+        int ax1 = wide_stage ? src_w - 1 + margin
+                             : CLAMP(area_x1 - origin, 0, src_w - 1);
         int ay0 = CLAMP(area_y0 - oy, 0, src_h - 1);
         int ay1 = CLAMP(area_y1 - oy, 0, src_h - 1);
         if (ax0 <= ax1 && ay0 <= ay1) {
