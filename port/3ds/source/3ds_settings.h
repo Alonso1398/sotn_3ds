@@ -15,4 +15,8 @@ Sotn3dsDisplayMode Sotn3dsSettingsDisplayMode(void);
 void Sotn3dsSettingsSetDisplayMode(Sotn3dsDisplayMode mode);
 const char* Sotn3dsSettingsDisplayModeName(Sotn3dsDisplayMode mode);
 
+// Bottom-screen FPS counter (Map tab). Independent of perf.txt logging.
+int Sotn3dsSettingsShowFps(void);
+void Sotn3dsSettingsSetShowFps(int enabled);
+
 #endif

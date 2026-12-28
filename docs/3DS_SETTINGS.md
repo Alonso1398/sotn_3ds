@@ -26,7 +26,10 @@ The bottom screen has a tab strip at the top:
   `draw_bottom_settings()` / `bottom_ui_touch()`. To add a tab, append its
   enum/label entry and add its drawing + touch branch.
 - The old debug `FIT / 1:1` bottom-right touch target is gone. The FPS digits
-  are now drawn only when `perf.txt` enables perf tracing.
+  on the bottom-left of the `MAP` tab are controlled by the `FPS COUNTER`
+  setting on the `SETTINGS` tab (`settings.show_fps`), independently of the
+  `perf.txt` performance-logging switch. Enabling the counter does not write
+  logs or turn on per-frame `PERF*` timing instrumentation.
 - No placeholder footer text is drawn on the Settings page. The blank area is
   reserved for future options/tabs.
 
@@ -44,6 +47,15 @@ The first two modes are renderer-only scaling changes and apply immediately
 on touch. `Wide` is the Phase 1A native-wide proof (camera/tile/entity core);
 HUD edge anchoring, narrow-room edge fill and safer live toggling are still
 being polished. `Stretch` remains a later option.
+
+### FPS counter
+
+Below the aspect controls, the Settings tab has an **FPS COUNTER** row with an
+`OFF` / `ON` toggle (default `OFF`, persisted in `settings.show_fps`). When
+enabled, the two/three-digit FPS readout is drawn at the bottom-left of the
+`MAP` tab. `perf.txt` remains solely the perf-logging/measurement switch;
+setting the counter ON does not enable `PERF*` traces, timing brackets or SD
+writes, so the displayed rate is not perturbed by diagnostic logging.
 
 Native-fit offsets are always integer pixels. Classic Screen clips gameplay to
 207 rows (`y=20..226`); centering an odd height with a 0.5 px offset put
@@ -76,7 +88,8 @@ slider.
 ```json
 {
   "settings": {
-    "display_mode": "4:3"
+    "display_mode": "4:3",
+    "show_fps": false
   }
 }
 ```
@@ -84,10 +97,13 @@ slider.
 The runtime code is `port/3ds/source/3ds_settings.c` / `.h`:
 
 - `Sotn3dsSettingsLoad()` runs once in `Sotn3dsGpuInit()`.
-- `Sotn3dsSettingsSetDisplayMode()` updates only the `display_mode` value and
-  preserves the rest of the builder-generated JSON (schema, title, disc hash,
-  features, installed_at) byte-for-byte.
+- `Sotn3dsSettingsSetDisplayMode()` / `Sotn3dsSettingsSetShowFps()` update
+  only the keys inside the `settings` object and preserve the rest of the
+  builder-generated JSON (schema, title, disc hash, features, installed_at)
+  and any unknown settings keys byte-for-byte; missing keys are inserted.
 - If `sotn3ds.cfg` is missing, a minimal settings-only JSON is created.
+- `perf.txt` is independent: it still enables `PERF*` logging and perf timing
+  brackets, and never controls the FPS counter visibility.
 - Display settings are platform preferences, not game/mod save flags; they do
   not touch `g_CastleFlags` or the PS1 save files.
 - The writer uses a temp file and rename with a direct-write fallback for FAT
@@ -102,8 +118,13 @@ The runtime code is `port/3ds/source/3ds_settings.c` / `.h`:
   240-row clip.
 - Simulated touch on the `4:3` button switched the running mode and rewrote
   `sotn3ds.cfg` while preserving all builder metadata.
-- Host test of `3ds_settings.c`: update-in-place, initial insert, missing file
-  and `{}` cases all produced valid JSON.
+- Host test of `3ds_settings.c`: update-in-place, initial insert, missing file,
+  missing `settings` object, `{}` and unknown-key preservation all produced
+  valid JSON; toggling `show_fps` and `display_mode` together loads back
+  correctly.
+- Azahar: with `perf.txt` absent and `settings.show_fps = true`, the FPS digits
+  render on the bottom-left of the `MAP` tab (verified in WIDE mode); with the
+  default/absent setting they stay hidden.
 - Hardware: bottom tabs/touch, the `No stretch` + Ultimate `Full` menu
   rendering, always-native 384-wide menus, and the Classic Screen + No stretch
   background-tile fix (integer native-fit centering) were all confirmed by the

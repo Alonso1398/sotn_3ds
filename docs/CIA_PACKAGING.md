@@ -70,8 +70,9 @@ permissions/mappings the game actually uses:
   core 2 YES, I/O mapping `0x1FF00000-0x1FFFFF`, static mapping
   `0x1F000000-0x1F5FFFFF:r`, `ptm:sysm`, Direct SDMC read/write.
 - Current artifact: `dist/SOTN3DS.cia`, md5
-  `db6e3964236d32e4946ef85f82357b6f`, 8,955,328 bytes, version `0.0.2`
-  (rebuilt with patches `0028`..`0030` + renderer fixes; version stays 0.0.2).
+  `9c510e3700e2535dc1a525d471037878`, 8,958,912 bytes, version `0.0.2`
+  (rebuilt with patches `0028`..`0030`, renderer fixes, and the bottom-screen
+  FPS COUNTER setting; version stays 0.0.2).
 - Azahar install (`azahar -i`) and launch of the installed `.app`: title
   screen and NO3 stage boot; trace shows `boot: ...`, `MODULE open=sel/no3`;
   zero `UnmappedAccess` log lines (previously ~70k from NDSP).

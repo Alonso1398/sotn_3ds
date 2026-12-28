@@ -108,7 +108,8 @@ for w in d.screen().root.query_tree().children:
 
 - `trace.log`: written by `Sotn3dsTrace` (boot messages, module opens, stage
   state, etc.). It is truncated once per boot.
-- `perf.txt`: enables extra `PERF*` timing output. Normal builds must not run
+- `perf.txt`: enables extra `PERF*` timing output (the bottom-screen FPS
+  counter is separate: Settings -> FPS COUNTER / `settings.show_fps`). Normal builds must not run
   per-present/per-push timing or calibration loops without this file.
 - `primskip.txt`: primitive-skip diagnostics controlled by the renderer.
 - `noaudio`: disables audio for isolating audio-thread effects.

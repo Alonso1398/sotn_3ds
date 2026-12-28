@@ -710,7 +710,10 @@ static int g_prim_skip;
 // sdmc:/3ds/SOTN3DS/perf.txt exists. Stable builds therefore write nothing during
 // play, while the same build becomes a measurement build by dropping a file on
 // the card - no separate artifact, no SD writes unless asked for.
+// The on-screen FPS counter is independent: it is controlled by the bottom
+// screen Settings tab (settings.show_fps) and does not enable any tracing.
 static int g_perf_trace;
+static int show_fps;
 
 // Textures evicted during a frame cannot be freed immediately: with
 // C3D_FRAME_NONBLOCK the GPU may still be drawing with them, and freeing them
@@ -1315,6 +1318,13 @@ static void settings_button_rect(int i, float* x, float* y, float* w,
     *h = 36.0f;
 }
 
+static void settings_fps_rect(float* x, float* y, float* w, float* h) {
+    *x = 208.0f;
+    *y = 202.0f;
+    *w = 104.0f;
+    *h = 28.0f;
+}
+
 static void draw_bottom_settings(void) {
     static const char* const labels[3] = {"4:3", "NO STRETCH", "WIDE"};
     u32 title = 0xFFFFFFFFu;
@@ -1349,6 +1359,20 @@ static void draw_bottom_settings(void) {
           selected == 1 ? title : hint);
     btext("WIDE: 400X240 GAMEPLAY (72PX SIDES)", 12.0f, 178.0f, 2.0f,
           selected == 2 ? title : hint);
+
+    bquad(12.0f, 194.0f, 296.0f, 1.0f, 0, 0, 8, 8, 0x34404EFFu, 0);
+    btext("FPS COUNTER", 12.0f, 211.0f, 2.0f, label);
+    {
+        float bx, by, bw, bh;
+        int active = show_fps;
+        settings_fps_rect(&bx, &by, &bw, &bh);
+        bquad(bx, by, bw, bh, 0, 0, 8, 8,
+              active ? 0x7AB8F0FFu : 0x3A4656FFu, 0);
+        bquad(bx + 2.0f, by + 2.0f, bw - 4.0f, bh - 4.0f, 0, 0, 8, 8,
+              active ? 0x2E5F92FFu : 0x202731FFu, 0);
+        btext_center(active ? "ON" : "OFF", bx + bw * 0.5f, by + 9.0f, 2.0f,
+                     active ? 0xFFFFFFFFu : 0xC0CCD8FFu);
+    }
 }
 
 static void bottom_ui_touch(int x, int y) {
@@ -1361,23 +1385,35 @@ static void bottom_ui_touch(int x, int y) {
         }
         return;
     }
-    if (bottom_tab != BOTTOM_TAB_SETTINGS || y < 98 || y >= 134) {
+    if (bottom_tab != BOTTOM_TAB_SETTINGS) {
         return;
     }
-    if (x >= 8 && x < 104) {
-        mode = SOTN3DS_DISPLAY_4_3;
-    } else if (x >= 112 && x < 208) {
-        mode = SOTN3DS_DISPLAY_NO_STRETCH;
-    } else if (x >= 216 && x < 312) {
-        mode = SOTN3DS_DISPLAY_WIDE;
-    } else {
+    if (y >= 98 && y < 134) {
+        if (x >= 8 && x < 104) {
+            mode = SOTN3DS_DISPLAY_4_3;
+        } else if (x >= 112 && x < 208) {
+            mode = SOTN3DS_DISPLAY_NO_STRETCH;
+        } else if (x >= 216 && x < 312) {
+            mode = SOTN3DS_DISPLAY_WIDE;
+        } else {
+            return;
+        }
+        if (mode != Sotn3dsSettingsDisplayMode()) {
+            Sotn3dsSettingsSetDisplayMode(mode);
+            display_no_stretch = mode == SOTN3DS_DISPLAY_NO_STRETCH;
+            display_wide = mode == SOTN3DS_DISPLAY_WIDE;
+            Sotn3dsWideSetEnabled(display_wide);
+        }
         return;
     }
-    if (mode != Sotn3dsSettingsDisplayMode()) {
-        Sotn3dsSettingsSetDisplayMode(mode);
-        display_no_stretch = mode == SOTN3DS_DISPLAY_NO_STRETCH;
-        display_wide = mode == SOTN3DS_DISPLAY_WIDE;
-        Sotn3dsWideSetEnabled(display_wide);
+    {
+        float bx, by, bw, bh;
+        settings_fps_rect(&bx, &by, &bw, &bh);
+        if ((float)x >= bx && (float)x < bx + bw && (float)y >= by &&
+            (float)y < by + bh) {
+            show_fps = !Sotn3dsSettingsShowFps();
+            Sotn3dsSettingsSetShowFps(show_fps);
+        }
     }
 }
 
@@ -3058,6 +3094,7 @@ void Sotn3dsGpuInit(void) {
     display_no_stretch =
         Sotn3dsSettingsDisplayMode() == SOTN3DS_DISPLAY_NO_STRETCH;
     display_wide = Sotn3dsSettingsDisplayMode() == SOTN3DS_DISPLAY_WIDE;
+    show_fps = Sotn3dsSettingsShowFps();
     Sotn3dsWideSetEnabled(display_wide);
     C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
     C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
@@ -3272,6 +3309,9 @@ void Sotn3dsGpuPresent(void) {
     static unsigned fps_frames;
     static unsigned long long fps_last;
     static unsigned fps_last_fps;
+    // FPS counting serves the optional bottom-screen counter (show_fps) and
+    // perf.txt logging; it does not enable logging/tracing by itself.
+    if (g_perf_trace || show_fps) {
     fps_frames++;
     unsigned long long now_ms = g_perf_trace ? fr_t0 : osGetTime();
     if (fps_last == 0) {
@@ -3451,6 +3491,11 @@ void Sotn3dsGpuPresent(void) {
         bud_stereo = 0;
         fps_last = now_ms;
         dbg_ovf = 0;
+    }
+    } else if (fps_frames || fps_last || fps_last_fps) {
+        fps_frames = 0;
+        fps_last = 0;
+        fps_last_fps = 0;
     }
     // Minimap: render the map OUR way (see docs/BOTTOM_MAP_BLACK_DIAGNOSIS.md)
     // - from the blueprint bitmap and the reveal flags, with our own palette.
@@ -3645,8 +3690,9 @@ void Sotn3dsGpuPresent(void) {
                     bquad(mx + 5.0f, my, 1.0f, 5.0f, 0, 0, 8, 8, red, 0);
                 }
             }
-            // FPS, bottom-left, only with perf.txt (debug aid).
-            if (g_perf_trace) {
+            // FPS, bottom-left, controlled by Settings -> FPS COUNTER
+            // (independent of perf.txt logging/tracing).
+            if (show_fps) {
                 unsigned fps = fps_last_fps;
                 int d0 = (int)((fps / 10) % 10);
                 int d1 = (int)(fps % 10);

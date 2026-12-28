@@ -41,7 +41,8 @@ loader anywhere in this tree - that is documented in
   cache also compares `Sotn3dsMapSecretState()` so opening a secret rebuilds
   the map immediately.
 - Marker: 1 px ring around the tile, drawn from the tile index.
-- FPS digits bottom-left.
+- FPS digits bottom-left when Settings -> `FPS COUNTER` is ON
+  (`settings.show_fps`, independent of `perf.txt`).
 
 ## Verified facts (measured, not inferred)
 
