@@ -1806,8 +1806,49 @@ static void mark_textures_dirty(PS1_RECT* rect, const u64* changed_cols) {
     }
 }
 
+// PS1 DRAWENV background fill: SetDrawEnv emits a 0x02 fill rectangle for
+// the whole draw area when isbg is set. On the PS1 that clears the visible
+// framebuffer to r0/g0/b0; the C3D renderer builds the screen from recorded
+// primitives, so record an opaque content-area quad as the first command of
+// the frame (expanded into the wide margins when wide view is active).
+static void record_drawenv_background(int r, int g, int b) {
+    if (!top || !base_area_valid || base_area_pending ||
+        offscreen_area_active()) {
+        return;
+    }
+    if (vcount != 0 || ccount != 0) {
+        return; // only the frame's leading background fill
+    }
+    int src_w = content_w();
+    int src_h = content_h();
+    if (src_w != base_area_x1 - base_area_x0 + 1 ||
+        src_h != base_area_y1 - base_area_y0 + 1) {
+        return;
+    }
+    int wide = wide_stage_active(src_w, src_h) ? g_WideX : 0;
+    int x0 = area_x0 - wide;
+    int x1 = area_x0 + src_w + wide;
+    int y0 = area_y0;
+    int y1 = area_y0 + src_h;
+    SwVertex v0 = {.x = x0, .y = y0, .r = r, .g = g, .b = b};
+    SwVertex v1 = {.x = x1, .y = y0, .r = r, .g = g, .b = b};
+    SwVertex v2 = {.x = x1, .y = y1, .r = r, .g = g, .b = b};
+    SwVertex v3 = {.x = x0, .y = y1, .r = r, .g = g, .b = b};
+    int saved_depth = cur_depth;
+    cur_depth = 0;
+    add_triangle(v0, v1, v2, -1, 0, 0, 0, 0, 0, 0, 0, 0, 255, 0);
+    add_triangle(v0, v2, v3, -1, 0, 0, 0, 0, 0, 0, 0, 0, 255, 0);
+    cur_depth = saved_depth;
+}
+
 static void C3D_ClearImage(PS1_RECT* rect, u_char r, u_char g, u_char b) {
     unsigned long long ld_t0 = g_perf_trace ? osGetTime() : 0;
+    if (base_area_valid && rect->x == base_area_x0 &&
+        rect->y == base_area_y0 &&
+        rect->w == base_area_x1 - base_area_x0 + 1 &&
+        rect->h == base_area_y1 - base_area_y0 + 1) {
+        record_drawenv_background(r, g, b);
+    }
     off_clut_invalidate();
     bud_ldcalls++;
     u16 color = PackColor(r >> 3, g >> 3, b >> 3);

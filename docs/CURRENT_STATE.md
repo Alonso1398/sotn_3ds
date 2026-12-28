@@ -708,3 +708,25 @@ cutscene script flag corruption fixed; retest needed, otherwise diagnose
 `EntityShaft` waiting on `func_80131F68`), PSP<->Saturn Maria voice
 carryover, unlinked RNO4/boss overlays (BO6/RBO6 included), `.cia`, retail
 US, Old 3DS. Full details in `docs/V1_6_MIGRATION.md`.
+
+
+## Renderer DRAWENV background fill fix (2026-12-27)
+
+Old, non-wide issue: in the Royal Chapel (DAI) high rooms with the GTE cloud
+entities, the sky was black instead of the game's blue/indigo background
+colour. Root cause: `EntityClouds` (`src/st/e_clouds.h`) sets the PS1 draw-env
+background colour (`g_GpuBuffers[].draw.r0/g0/b0`), which `SetDrawEnv` emits
+as the GP0 `0x02` (or `0x60`) fill rectangle for the whole draw area. The C3D
+renderer cleared the top target black and `C3D_ClearImage` only wrote the fill
+into `vram[]`, so the visible canvas never received the background fill.
+
+Fix in `port/3ds/source/c3d_rasterizer.c`: `C3D_ClearImage` detects the full
+base draw-area background fill and records an opaque content quad at the
+start of the frame (using the draw-env RGB), expanding across the wide margins
+when wide view is active while preserving 4:3/no-stretch pillars, 384-wide
+menus and the title fallback. This also restores other draw-env background
+colours (RDAI/BO5 clouds, Outer Wall weather sky, Caverns background, debug
+fills). Azahar verified in the Royal Chapel high rooms; the result was
+reviewed and approved. `dist/SOTN3DS.3dsx` md5
+`5608343ffc1aeadcc84f4cbec57a91cb`; `dist/SOTN3DS.cia` md5
+`f86740ba6e5507b370ceb13096fe5e65`.

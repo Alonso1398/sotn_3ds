@@ -11,7 +11,7 @@ exact commit).
   the full wide-view polish branch (`0028` + `0029` + `0030` + `0031` +
   `0032` + `0033`). The stable 0.0.1 beta on `main` is unchanged.
 - **Current build (`develop`):**
-  `dist/SOTN3DS.3dsx` (md5 `793c3d6b3d74be2a19a4d61e68ff68b0`, 15,048,452 bytes), matching
+  `dist/SOTN3DS.3dsx` (md5 `5608343ffc1aeadcc84f4cbec57a91cb`, 15,049,220 bytes), matching
   `dist/SOTN3DS.elf` and `dist/SOTN3DS.smdh`; SD staging copy under
   `dist/sd/3ds/SOTN3DS/`. Includes wide-view polish (`0028` + `0029` + `0030` + `0031` + `0032` + `0033` +
   port helpers): full-screen stage fades/tiles and additive edge gradients
@@ -43,8 +43,14 @@ exact commit).
   (RNO4) full background effects, room stitch/room-edge fog, minor stage
   effects/audio pan/safe wide toggle, and broader transition/performance
   validation. See `docs/3DS_WIDESCREEN_400.md`.
-  **CIA build:** `dist/SOTN3DS.cia` (md5 `3ba615f784d8c105ebc57e741c33c395`,
-  8,958,912 bytes, version 0.0.2, rebuilt with patches `0028`..`0033`,
+  Renderer fix on `develop`: PS1 `DRAWENV` background fill (GP0 `0x02`/`0x60`)
+  now records the draw-env RGB as the frame's background quad instead of
+  leaving the C3D canvas black, restoring the Royal Chapel high-room sky
+  colours behind the clouds (`EntityClouds` sets draw-env `r0/g0/b0`). Azahar
+  verified in DAI high rooms; side pillars/letterbox remain black. See
+  `docs/CURRENT_STATE.md`.
+  **CIA build:** `dist/SOTN3DS.cia` (md5 `f86740ba6e5507b370ceb13096fe5e65`,
+  8,959,424 bytes, version 0.0.2, rebuilt with patches `0028`..`0033`,
   renderer fixes and the FPS COUNTER setting) uses the same New3DS
   124MB/804MHz exheader, core 2/L2, DirectSdmcWrite, `ptm:sysm`, and DSP/VRAM
   mappings; included in the hardware-confirmed build. See
@@ -163,7 +169,7 @@ SD layout:
   `docs/EMULATOR_TESTING.md` and `AGENTS.md` in sync with the working rules
   (boot hooks, no synthetic keyboard input, Azahar functional-only tests).
 - Current build on `develop`: `dist/SOTN3DS.3dsx` (md5
-  `793c3d6b3d74be2a19a4d61e68ff68b0`, 15,048,452 bytes); matching
+  `5608343ffc1aeadcc84f4cbec57a91cb`, 15,049,220 bytes); matching
   `dist/SOTN3DS.elf` and `dist/SOTN3DS.smdh`; SD copy under
   `dist/sd/3ds/SOTN3DS/`. `feature/wide-polish` has been merged into
   `develop`; the stable release line remains `main`. Canonical
