@@ -12,9 +12,9 @@ exact commit).
   `.cia` md5 `2c6625c0caf2f07bb0f25f90527815e8` (8,872,896 bytes). The stable
   0.0.1 beta on `main` is unchanged.
 - **Current branch build (`feature/wide-polish`, on top of `develop`):**
-  `dist/SOTN3DS.3dsx` (md5 `9726cc49d9c524d23e8fdc3e2c081560`, 15,048,352 bytes), matching
+  `dist/SOTN3DS.3dsx` (md5 `793c3d6b3d74be2a19a4d61e68ff68b0`, 15,048,452 bytes), matching
   `dist/SOTN3DS.elf` and `dist/SOTN3DS.smdh`; SD staging copy under
-  `dist/sd/3ds/SOTN3DS/`. Adds wide-view polish (`0028` + `0029` + `0030` + `0031` +
+  `dist/sd/3ds/SOTN3DS/`. Adds wide-view polish (`0028` + `0029` + `0030` + `0031` + `0032` + `0033` +
   port helpers): full-screen stage fades/tiles and additive edge gradients
   extend into both margins; narrow-room/camera-lock edges get opaque side fill
   and an 8px dark ramp; DRE wall bounds; hit-test, entity-update/cull,
@@ -32,12 +32,15 @@ exact commit).
   `0x3D` tpage detection). Settings also has an independent FPS COUNTER
   toggle (`settings.show_fps`, drawn on the Map tab) separate from `perf.txt`
   logging. Patch `0031` widens the Royal Chapel Winged Guard spawner edge
-  offsets by `WIDE_X` (same pattern as Medusa Heads).
+  offsets by `WIDE_X` (same pattern as Medusa Heads); patch `0033` fixes
+  Marble Gallery Stone Rose pre-init wide culling, and patch `0032` ports the
+  PC port's Outer Wall background-door/CD-room wide hand-off fix (`g_PlayerX`
+  vs `0x98 + 0x64`, skip the 0x98 tilemap lock in wide).
   Azahar-tested in WIDE/4:3; hardware confirmation pending. Still pending:
   shop/UI widening, inverted Caverns (RNO4) full background effects, room
   stitch/room-edge fog, and broad transition testing. See
   `docs/3DS_WIDESCREEN_400.md`.
-  **CIA build:** `dist/SOTN3DS.cia` (md5 `63181dce97529e825552cd9fe356c655`,
+  **CIA build:** `dist/SOTN3DS.cia` (md5 `3ba615f784d8c105ebc57e741c33c395`,
   8,958,912 bytes, version 0.0.2, rebuilt with patches `0028` + `0029` +
   `0030`) uses the same New3DS 124MB/804MHz exheader, core 2/L2,
   DirectSdmcWrite, `ptm:sysm`, and DSP/VRAM mappings; hardware confirmation
@@ -156,7 +159,7 @@ SD layout:
   `docs/EMULATOR_TESTING.md` and `AGENTS.md` in sync with the working rules
   (boot hooks, no synthetic keyboard input, Azahar functional-only tests).
 - Current build on `feature/wide-polish`: `dist/SOTN3DS.3dsx` (md5
-  `9726cc49d9c524d23e8fdc3e2c081560`, 15,048,352 bytes); matching
+  `793c3d6b3d74be2a19a4d61e68ff68b0`, 15,048,452 bytes); matching
   `dist/SOTN3DS.elf` and `dist/SOTN3DS.smdh`; SD copy under
   `dist/sd/3ds/SOTN3DS/`. `develop` remains on the settings/menu build
   `c361444c7511ad1520b1c559b9eee86d`; merge the wide branch only after

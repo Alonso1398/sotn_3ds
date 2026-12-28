@@ -372,6 +372,8 @@ must be forward-ported onto PsyZ `35c673ec...`, preserving:
       map) during every opacity phase (`0x1D`/`0x3D` tpage), and 255px
       full-screen darkeners (Byakko) cover the right margin; patch `0031`
       widens Royal Chapel Winged Guard edge spawn offsets by `WIDE_X`;
+      patch `0032` ports the PC outer-wall CD background-door wide fix;
+      patch `0033` widens Stone Rose pre-init cull bounds by `WIDE_X`;
       Azahar-tested, hardware pending. Still pending: shop UI, inverted
       Caverns (RNO4) full background effects, room stitch/fog, minor stage
       effects/audio pan, broad transition validation. Feasibility triage

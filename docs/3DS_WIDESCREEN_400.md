@@ -1,7 +1,7 @@
 # 3DS native 400x240 wide view (Phase 1 plan)
 
 Status: **wide core, horizontal room arrivals and HUD edge anchoring promoted
-to `develop` (`277fec6`, hardware-confirmed); polish batches `0028`..`0031`
+to `develop` (`277fec6`, hardware-confirmed); polish batches `0028`..`0033`
 on `feature/wide-polish`** (Azahar-tested; latest fixes pending hardware
 confirmation). Target: gameplay stage `400x240` at 1:1 game pixels (PS1
 256x240 frame centered at x=72 with 72 extra game pixels on each side),
@@ -44,6 +44,20 @@ pending for these batches)**
   inside the side margin (same pattern as the 0028 Medusa Head ±`WIDE_X`
   spawn fix). The PC reference (`sotn-native`) still has the stock `288`/`-32`
   values, so this was not previously fixed/documented there.
+- `0032` — Outer Wall background-door / CD-room transition
+  (`src/st/no1/e_red_door.c`): the PC reference does document a wide fix here
+  (`PLATFORM_PSYZ` in its `e_red_door.c`). In wide mode the camera shifts
+  `PLAYER.posX` screen X, so the stock `PLAYER.posX < 0x64` hand-off and the
+  `g_Tilemap.x = 0x98` lock triggered at the wrong place (entering the CD room
+  bounced back to Outer Wall). Skipped the 0x98 lock in wide and compare
+  `g_PlayerX < 0x98 + 0x64`; 4:3 keeps stock behaviour.
+- `0033` — Marble Gallery Stone Rose spawn (`src/st/no0/e_stone_rose.c`,
+  rightmost long hallway): the wide layout spawn edge is `scroll + 320 + 72
+  = 392`, but `func_us_801D8150` rejected roots at `posX > 0x180` (384)
+  before `InitializeEntity`; the uninitialised root had no
+  `FLAG_POS_CAMERA_LOCKED`, stayed frozen at x=392 and never created its
+  11-part chain. Widened the early cull bounds by ±`SOTN3DS_WIDE_X`. The PC
+  reference has no fix for this file.
 
 **Pending / next**
 - Shop / UI widening (PC port's wider shop windows, compare/description bars).
@@ -60,7 +74,8 @@ pending for these batches)**
 
 A complete patch index for the effort: `0026` core, `0027` HUD, `0028` polish,
 `0029` backgrounds, `0030` map fade visibility, `0031` Winged Guard spawn
-edges; port-side files are
+edges, `0032` Outer Wall CD-door transition, `0033` Stone Rose spawn;
+port-side files are
 `port/3ds/source/wide_3ds.c/.h`, `c3d_rasterizer.c`, `3ds_settings.c/.h`,
 `maria_psp_glue.c`, `fg_layer_ram.c`.
 
@@ -184,6 +199,19 @@ horizontal-safe pieces were adapted:
   the edge. They now use `288 + SOTN3DS_WIDE_X` / `-32 - SOTN3DS_WIDE_X`.
   The PC reference port still uses the stock values, so this is a 3DS-wide
   fix rather than a port of an existing upstream change.
+- **Stone Rose / Marble Gallery rightmost hallway** (`src/st/no0/e_stone_rose.c`,
+  `0033`): roots spawned by the widened layout window at screen x up to 392
+  were rejected by the pre-init `posX > 0x180` (384) early return. Because
+  `InitializeEntity` had not run, the entity lacked
+  `FLAG_POS_CAMERA_LOCKED`, stayed at x=392 forever and never built its parts.
+  The early cull now uses `0x180 + WIDE_X` / `-0x80 - WIDE_X`. No PC-reference
+  fix exists for this file.
+- **Outer Wall background-door / CD-room transition** (`src/st/no1/e_red_door.c`,
+  `0032`): the wide camera's screen-X shift made the stock background-door
+  hand-off (`PLAYER.posX < 0x64` with `g_Tilemap.x = 0x98`) fire at the
+  wrong room coordinate, bouncing entering the CD room back to Outer Wall.
+  This matches the PC port's documented `PLATFORM_PSYZ` fix: in wide skip the
+  0x98 lock and compare `g_PlayerX < 0x98 + 0x64`; 4:3 retains stock.
 
 ## Transition / double-buffer fix (`0030-v16-3ds-wide-map-fade-visibility.patch`)
 
@@ -257,7 +285,7 @@ and all are tracked here:
    bottom Settings tab applies immediately; the PC port requests a room reload
    / next-room application so camera/tile state cannot change mid-transition.
 7. **Hardware validation + performance** — confirm `0028`/`0029`/`0030`/
-   `0031` and map fade/darkening + Byakko fixes on New 3DS hardware; test Royal Chapel,
+   `0031`..`0033` and map fade/darkening + Byakko fixes on New 3DS hardware; test Royal Chapel,
    Anti-Chapel, Outer Wall, Entrance, Caverns, Keep doors/bosses/cutscenes/
    fades; measure wide 400x240 frame time; check stereo slider on/off and
    sleep/Home close. Merge `feature/wide-polish` to `develop` only after the

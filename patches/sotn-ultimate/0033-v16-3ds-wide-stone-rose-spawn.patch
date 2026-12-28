@@ -1,0 +1,14 @@
+diff --git a/src/st/no0/e_stone_rose.c b/src/st/no0/e_stone_rose.c
+index 0dab43a..ec9431b 100644
+--- a/src/st/no0/e_stone_rose.c
++++ b/src/st/no0/e_stone_rose.c
+@@ -148,7 +148,8 @@ void func_us_801D8150(Entity* self) {
+     params = self->params;
+     if (self->step < 7) {
+         part = self - params;
+-        if (part->posX.i.hi > 0x180 || part->posX.i.hi < -0x80 ||
++        if (part->posX.i.hi > 0x180 + SOTN3DS_WIDE_X ||
++            part->posX.i.hi < -0x80 - SOTN3DS_WIDE_X ||
+             part->posY.i.hi > 0x180 || part->posY.i.hi < 0) {
+             return;
+         }

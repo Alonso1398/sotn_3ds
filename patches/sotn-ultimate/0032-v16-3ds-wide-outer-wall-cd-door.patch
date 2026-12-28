@@ -1,0 +1,31 @@
+diff --git a/src/st/no1/e_red_door.c b/src/st/no1/e_red_door.c
+index d6cdda4..b5b113b 100644
+--- a/src/st/no1/e_red_door.c
++++ b/src/st/no1/e_red_door.c
+@@ -206,7 +206,11 @@ void EntityRedDoor(Entity* self) {
+             }
+         }
+         if (self->ext.redDoor.isBackgroundDoor && self->step == 3) {
+-            g_Tilemap.x = 0x98;
++            // Wide camera: the 0x98 tilemap-X lock cuts the visible left
++            // margin; the hand-off in step 3 needs no lock in wide mode.
++            if (!SOTN3DS_WIDE_X) {
++                g_Tilemap.x = 0x98;
++            }
+             PLAYER.zPriority = 0x5C;
+         }
+         g_unkGraphicsStruct.unk20 = 1;
+@@ -221,7 +225,12 @@ void EntityRedDoor(Entity* self) {
+             g_Player.padSim = PAD_RIGHT;
+         }
+         g_Player.demo_timer = 3;
+-        if (PLAYER.posX.i.hi < 0x64 && self->ext.redDoor.isBackgroundDoor) {
++        // Wide camera: screen X depends on the wide camera clamp, so compare
++        // the room coordinate with the original locked frame (0x98 + 0x64).
++        // In 4:3 keep the stock screen-X check and 0x98 lock.
++        if (self->ext.redDoor.isBackgroundDoor &&
++            (SOTN3DS_WIDE_X ? (g_PlayerX < 0x98 + 0x64)
++                            : (PLAYER.posX.i.hi < 0x64))) {
+             g_Tilemap.left++;
+             g_PlayerX -= 0x100;
+             g_Tilemap.x = 0x100;
