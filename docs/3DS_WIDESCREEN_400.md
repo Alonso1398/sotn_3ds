@@ -1,7 +1,7 @@
 # 3DS native 400x240 wide view (Phase 1 plan)
 
 Status: **wide core, horizontal room arrivals and HUD edge anchoring promoted
-to `develop` (`277fec6`, hardware-confirmed); polish batches `0028`..`0030`
+to `develop` (`277fec6`, hardware-confirmed); polish batches `0028`..`0031`
 on `feature/wide-polish`** (Azahar-tested; latest fixes pending hardware
 confirmation). Target: gameplay stage `400x240` at 1:1 game pixels (PS1
 256x240 frame centered at x=72 with 72 extra game pixels on each side),
@@ -38,6 +38,12 @@ pending for these batches)**
   scene dimmed across the full screen (no stretched/alternating map); pause/
   resume and teleport fades cover both pages; full-width tiles authored as
   255 px (e.g. Saturn Maria Byakko's screen darkener) cover the right margin.
+- `0031` — Royal Chapel Winged Guard spawner (`src/st/dai/e_winged_guard.c`)
+  spawns at `288 + WIDE_X` / `-32 - WIDE_X` instead of the stock 256-frame
+  edge offsets, so they enter from the real 400px edges rather than appearing
+  inside the side margin (same pattern as the 0028 Medusa Head ±`WIDE_X`
+  spawn fix). The PC reference (`sotn-native`) still has the stock `288`/`-32`
+  values, so this was not previously fixed/documented there.
 
 **Pending / next**
 - Shop / UI widening (PC port's wider shop windows, compare/description bars).
@@ -53,7 +59,8 @@ pending for these batches)**
   stereo slider/on-off, sleep/Home close, and the v1.6 release checklist.
 
 A complete patch index for the effort: `0026` core, `0027` HUD, `0028` polish,
-`0029` backgrounds, `0030` map fade visibility; port-side files are
+`0029` backgrounds, `0030` map fade visibility, `0031` Winged Guard spawn
+edges; port-side files are
 `port/3ds/source/wide_3ds.c/.h`, `c3d_rasterizer.c`, `3ds_settings.c/.h`,
 `maria_psp_glue.c`, `fg_layer_ram.c`.
 
@@ -164,6 +171,20 @@ horizontal-safe pieces were adapted:
   helpers live in `include/game.h` for the 3DS build (4:3/upstream expand to
   the original PS1 values).
 
+## Spawn-edge fixes
+
+- **Medusa Head** (`src/st/e_medusa_head.h`, `0028`): initial screen X adds
+  `+SOTN3DS_WIDE_X` on the right and `-SOTN3DS_WIDE_X` on the left, so the
+  heads enter from outside the 400px view instead of spawning on-screen;
+  hardware-confirmed by the user.
+- **Winged Guard / Royal Chapel** (`src/st/dai/e_winged_guard.c`, `0031`):
+  `EntityWingedGuardSpawner` chooses between hard-coded screen X `288` and
+  `-32` (32px outside the PS1 256 frame). Under WIDE those positions fall
+  inside the visible margin, making guards appear on-screen instead of from
+  the edge. They now use `288 + SOTN3DS_WIDE_X` / `-32 - SOTN3DS_WIDE_X`.
+  The PC reference port still uses the stock values, so this is a 3DS-wide
+  fix rather than a port of an existing upstream change.
+
 ## Transition / double-buffer fix (`0030-v16-3ds-wide-map-fade-visibility.patch`)
 
 - **Root cause of the map/pause/teleport alternation:** C3D vertices from
@@ -225,17 +246,18 @@ and all are tracked here:
    wide narrow rooms use black fill + 8px edge ramp only. Needs the full v1.6
    tile/layer data and careful transition tests (Royal Chapel / Anti-Chapel
    issues #42/#52).
-4. **Minor stage-specific effects** — NO1 spyglass overlay
-   (`src/st/no1/unk_3A290.c`) and BO7's un-decompiled boss effects
-   (`src/boss/bo7/unk_14CE0.c` is still `INCLUDE_ASM`), plus any stage-specific
-   parallax/overlay not covered by `0028`/`0029`.
+4. **Minor stage-specific effects/spawns** — NO1 spyglass overlay
+   (`src/st/no1/unk_3A290.c`), BO7's un-decompiled boss effects
+   (`src/boss/bo7/unk_14CE0.c` is still `INCLUDE_ASM`), and auditing any
+   remaining hard-coded 256-screen spawn/cull edges (like the fixed Medusa
+   Head and Winged Guard spawners) as they are reported.
 5. **Audio panning** — follow the wide horizontal screen in PS1/PsyZ stereo
    panning (`sound.c` PC port uses `g_WideX` in pan helpers); optional polish.
 6. **Safe wide-toggle application** — currently selecting WIDE/4:3 in the
    bottom Settings tab applies immediately; the PC port requests a room reload
    / next-room application so camera/tile state cannot change mid-transition.
-7. **Hardware validation + performance** — confirm `0028`/`0029`/`0030` and
-   map fade/darkening + Byakko fixes on New 3DS hardware; test Royal Chapel,
+7. **Hardware validation + performance** — confirm `0028`/`0029`/`0030`/
+   `0031` and map fade/darkening + Byakko fixes on New 3DS hardware; test Royal Chapel,
    Anti-Chapel, Outer Wall, Entrance, Caverns, Keep doors/bosses/cutscenes/
    fades; measure wide 400x240 frame time; check stereo slider on/off and
    sleep/Home close. Merge `feature/wide-polish` to `develop` only after the

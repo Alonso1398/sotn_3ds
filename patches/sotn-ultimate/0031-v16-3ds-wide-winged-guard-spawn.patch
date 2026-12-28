@@ -1,0 +1,16 @@
+diff --git a/src/st/dai/e_winged_guard.c b/src/st/dai/e_winged_guard.c
+index b3f8193..6ec2b15 100644
+--- a/src/st/dai/e_winged_guard.c
++++ b/src/st/dai/e_winged_guard.c
+@@ -148,9 +148,9 @@ void EntityWingedGuardSpawner(Entity* self) {
+             entity->posX.i.hi = posX - g_Tilemap.scrollX.i.hi;
+             entity->posY.i.hi = posY - g_Tilemap.scrollY.i.hi;
+             if (Random() & 1) {
+-                entity->posX.i.hi = 288;
++                entity->posX.i.hi = 288 + SOTN3DS_WIDE_X;
+             } else {
+-                entity->posX.i.hi = -32;
++                entity->posX.i.hi = -32 - SOTN3DS_WIDE_X;
+             }
+             posY = ((Random() & 127) - 64);
+             entity->posY.i.hi += posY;

@@ -370,7 +370,8 @@ must be forward-ported onto PsyZ `35c673ec...`, preserving:
       margins and the map double-buffer alternation; the SELECT map stays
       centered 256x240 over the darkened wide stage (sides dimmed like the
       map) during every opacity phase (`0x1D`/`0x3D` tpage), and 255px
-      full-screen darkeners (Byakko) cover the right margin;
+      full-screen darkeners (Byakko) cover the right margin; patch `0031`
+      widens Royal Chapel Winged Guard edge spawn offsets by `WIDE_X`;
       Azahar-tested, hardware pending. Still pending: shop UI, inverted
       Caverns (RNO4) full background effects, room stitch/fog, minor stage
       effects/audio pan, broad transition validation. Feasibility triage
