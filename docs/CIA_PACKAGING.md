@@ -2,9 +2,10 @@
 
 Status: **working**, hardware-confirmed by the user (2026-12-26) after Azahar
 validation; the packaging was promoted with wide/HUD to `develop` (`277fec6`).
-The current `feature/wide-polish` branch has a rebuilt CIA pending hardware
-confirmation. The stable 0.0.1-beta release on `main` remains 3DSX-only; this
-document covers the current v1.6/wide branch.
+The current `develop` build includes the rebuilt CIA with the wide-view
+polish (`0028`..`0033`), FPS COUNTER setting and renderer fixes, included in
+the user's hardware-confirmed wide build. The stable 0.0.1-beta release on
+`main` remains 3DSX-only; this document covers the current v1.6/wide branch.
 
 ## Tools
 
@@ -72,7 +73,8 @@ permissions/mappings the game actually uses:
 - Current artifact: `dist/SOTN3DS.cia`, md5
   `3ba615f784d8c105ebc57e741c33c395`, 8,958,912 bytes, version `0.0.2`
   (rebuilt with patches `0028`..`0033`, renderer fixes, and the bottom-screen
-  FPS COUNTER setting; version stays 0.0.2).
+  FPS COUNTER setting; version stays 0.0.2; included in the hardware-confirmed
+  wide build and merged into `develop`).
 - Azahar install (`azahar -i`) and launch of the installed `.app`: title
   screen and NO3 stage boot; trace shows `boot: ...`, `MODULE open=sel/no3`;
   zero `UnmappedAccess` log lines (previously ~70k from NDSP).

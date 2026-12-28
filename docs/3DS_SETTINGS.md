@@ -129,5 +129,7 @@ The runtime code is `port/3ds/source/3ds_settings.c` / `.h`:
   rendering, always-native 384-wide menus, and the Classic Screen + No stretch
   background-tile fix (integer native-fit centering) were all confirmed by the
   user on 2026-12-26. Promoted and merged into `develop`.
-- Wide mode (Phase 1A): Azahar proof on NO3 (Entrance) and TOP (Castle Keep)
-  shows the full 400-wide scene at 1:1; hardware test pending.
+- Wide mode: verified in Azahar on NO3 (Entrance) and TOP (Castle Keep), and
+  the full wide-view experience (including the Settings aspect controls, map
+  fade/darkening, FPS COUNTER setting and wide polish fixes) was
+  hardware-confirmed by the user; merged into `develop`.

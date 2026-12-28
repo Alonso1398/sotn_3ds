@@ -355,8 +355,9 @@ must be forward-ported onto PsyZ `35c673ec...`, preserving:
       display modes, persistent `sotn3ds.cfg` settings, always-native 384-wide
       menus and Classic Screen + No-stretch alignment. Details in
       `docs/3DS_SETTINGS.md`.
-- [ ] **Native 400x240 wide view** (in progress; wide core, horizontal room
-      arrivals and HUD edge anchoring promoted to `develop`): gameplay-only
+- [x] **Native 400x240 wide view** (hardware-confirmed by the user; full
+      wide polish branch merged into `develop`; optional follow-up backlog
+      remains in `docs/3DS_WIDESCREEN_400.md`): gameplay-only
       wide canvas with `g_WideX=72`, renderer wide clip/mapping, widened camera,
       extra tilemap columns and entity spawn/cull ranges; HUD edge anchoring
       (patch `0027`). Wide polish patch `0028` adds full-screen fade/tile
@@ -374,11 +375,14 @@ must be forward-ported onto PsyZ `35c673ec...`, preserving:
       widens Royal Chapel Winged Guard edge spawn offsets by `WIDE_X`;
       patch `0032` ports the PC outer-wall CD background-door wide fix;
       patch `0033` widens Stone Rose pre-init cull bounds by `WIDE_X`;
-      Azahar-tested, hardware pending. Still pending: shop UI, inverted
-      Caverns (RNO4) full background effects, room stitch/fog, minor stage
-      effects/audio pan, broad transition validation. Feasibility triage
-      (doable now vs reference-portable vs ASM/decomp-blocked) is documented
-      in `docs/3DS_WIDESCREEN_400.md`.
+      hardware-confirmed by the user (map fade/darkening, Byakko, Winged
+      Guard, Outer Wall CD transition, Stone Rose, FPS counter setting and
+      overall wide view) and merged into `develop`. Optional follow-up
+      backlog: shop UI, inverted Caverns (RNO4) full background effects,
+      room stitch/fog, minor stage effects/audio pan/safe toggle, broader
+      transition/performance validation. Feasibility triage (doable now vs
+      reference-portable vs ASM/decomp-blocked) is documented in
+      `docs/3DS_WIDESCREEN_400.md`.
 - [x] **CIA packaging (current branch; hardware-confirmed 2026-12-26)**:
       makerom 0.19 / bannertool 1.2.3 build, New3DS 124MB/804MHz/L2/core2
       exheader, DSP/VRAM mappings, DirectSdmcWrite and `ptm:sysm`; harness

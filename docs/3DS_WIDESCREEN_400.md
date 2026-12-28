@@ -1,12 +1,12 @@
 # 3DS native 400x240 wide view (Phase 1 plan)
 
-Status: **wide core, horizontal room arrivals and HUD edge anchoring promoted
-to `develop` (`277fec6`, hardware-confirmed); polish batches `0028`..`0033`
-on `feature/wide-polish`** (Azahar-tested; latest fixes pending hardware
-confirmation). Target: gameplay stage `400x240` at 1:1 game pixels (PS1
-256x240 frame centered at x=72 with 72 extra game pixels on each side),
-selectable from the bottom-screen Settings tab. Default remains `4:3`; wide
-mode is opt-in.
+Status: **wide core, horizontal room arrivals, HUD edge anchoring and polish
+batches `0028`..`0033` are hardware-confirmed by the user and merged into
+`develop`** (the full `feature/wide-polish` branch was fast-forwarded into
+`develop`). Target: gameplay stage `400x240` at 1:1 game pixels (PS1 256x240
+frame centered at x=72 with 72 extra game pixels on each side), selectable
+from the bottom-screen Settings tab. Default remains `4:3`; wide mode is
+opt-in.
 
 ## Status summary
 
@@ -21,8 +21,8 @@ mode is opt-in.
 - CIA packaging (New3DS 124MB/804MHz/L2/core2 exheader, DSP/VRAM mappings,
   DirectSdmcWrite, `ptm:sysm`).
 
-**Implemented on `feature/wide-polish` (Azahar-tested, hardware confirmation
-pending for these batches)**
+**Wide-view polish and fixes (patches `0028`..`0033`, merged to `develop`,
+hardware-confirmed by the user)**
 - `0028` — wide polish: full-screen stage fade/tile/edge-gradient expansion;
   narrow-room side fill + 8px edge ramp; DRE wall clamps; expanded hit-test,
   entity update/cull, layout `0xA000` spare slot, subweapon/player effect,
@@ -59,7 +59,14 @@ pending for these batches)**
   11-part chain. Widened the early cull bounds by ±`SOTN3DS_WIDE_X`. The PC
   reference has no fix for this file.
 
-**Pending / next**
+User hardware confirmation covered the wide polish batches and the reported
+fixes: map side darkening and 1:1 fade, Byakko full-width darkening, Royal
+Chapel Winged Guard edge spawning, Outer Wall CD-room/teleport-room
+transition, Marble Gallery Stone Rose spawning, the independent FPS counter
+setting, and overall wide-view look/feel. Azahar validation remains for the
+functional checks noted in each patch section.
+
+**Pending / next (optional follow-up backlog)**
 - Shop / UI widening (PC port's wider shop windows, compare/description bars).
 - Inverted Caverns (RNO4) full background decomp/effects (shared header is
   patched for NO4; RNO4 still has its old ASM stubs).
@@ -249,12 +256,14 @@ horizontal-safe pieces were adapted:
   room stitching/room-edge fog, minor stage-specific effects (NO1 spyglass
   overlay, BO7 un-decompiled boss effects), audio panning, safe mid-room wide
   toggle reload, and broad transition/performance hardware validation.
-- HUD anchoring was hardware-confirmed by the user; the `0028`/`0029`/
-  `0030` transition fixes are Azahar-tested (WIDE and 4:3) and await hardware
-  confirmation. Horizontal room arrival was wrong because the wide camera
-  clamp left `PLAYER.posX` stale; `func_800F0CD8` now sets `PLAYER.posX =
-  g_PlayerX - scrollX` in wide mode, so arriving through a wide room's side
-  stays at the door (hardware-confirmed).
+- Hardware confirmation: HUD anchoring, the `0028`..`0033` polish fixes,
+  map side darkening/1:1 fade, Byakko full-width darkening, Winged Guard
+  edge spawning, Outer Wall CD-room transition, Stone Rose spawning and the
+  FPS counter setting were all confirmed by the user on New 3DS hardware.
+  Horizontal room arrival was wrong because the wide camera clamp left
+  `PLAYER.posX` stale; `func_800F0CD8` now sets `PLAYER.posX = g_PlayerX -
+  scrollX` in wide mode, so arriving through a wide room's side stays at the
+  door (hardware-confirmed).
 
 ## Pending backlog (wide-view effort)
 
@@ -284,12 +293,12 @@ and all are tracked here:
 6. **Safe wide-toggle application** — currently selecting WIDE/4:3 in the
    bottom Settings tab applies immediately; the PC port requests a room reload
    / next-room application so camera/tile state cannot change mid-transition.
-7. **Hardware validation + performance** — confirm `0028`/`0029`/`0030`/
-   `0031`..`0033` and map fade/darkening + Byakko fixes on New 3DS hardware; test Royal Chapel,
+7. **Remaining hardware/performance validation** — the wide polish batches
+   `0028`..`0033` and reported fixes are hardware-confirmed and merged into
+   `develop`; remaining checks are broader transition coverage (Royal Chapel,
    Anti-Chapel, Outer Wall, Entrance, Caverns, Keep doors/bosses/cutscenes/
-   fades; measure wide 400x240 frame time; check stereo slider on/off and
-   sleep/Home close. Merge `feature/wide-polish` to `develop` only after the
-   hardware pass.
+   fades), wide 400x240 frame-time measurement, stereo slider on/off and
+   sleep/Home close before the v1.6 release checklist.
 8. **v1.6 compatibility gaps outside the wide effort** (tracked in
    `docs/V1_6_MIGRATION.md`): RBO6 3D chamber background stubs, unlinked BO6/
    Richter Keep and other boss/room ASM, dub voice banks, PSP Maria ↔ Saturn
