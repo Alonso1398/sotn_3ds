@@ -1,0 +1,149 @@
+diff --git a/include/game.h b/include/game.h
+index ccb11a2..49c3072 100644
+--- a/include/game.h
++++ b/include/game.h
+@@ -2368,6 +2368,7 @@ extern s32 g_PlayerY;
+ // 3DS wide view extra game pixels each side (0 in classic/no-stretch modes).
+ extern s32 g_WideX;
+ s32 Sotn3dsWideGameplayOffset(void);
++s32 Sotn3dsWideEdgeShift(void);
+ s32 Sotn3dsWideDreWallX(s32 stock, int right);
+ #define SOTN3DS_WIDE_X Sotn3dsWideGameplayOffset()
+ #define WIDE_X SOTN3DS_WIDE_X
+@@ -2378,6 +2379,7 @@ s32 Sotn3dsWideDreWallX(s32 stock, int right);
+ #else
+ #define g_WideX 0
+ #define SOTN3DS_WIDE_X 0
++#define Sotn3dsWideEdgeShift() 0
+ #define WIDE_X 0
+ #define WIDE_Y 0
+ #define WIDE_COLS 0
+diff --git a/src/maria/pl_collision.c b/src/maria/pl_collision.c
+index 69e9bce..696094c 100644
+--- a/src/maria/pl_collision.c
++++ b/src/maria/pl_collision.c
+@@ -136,8 +136,10 @@ bool MarCheckInput(s32 checks) {
+           g_Player.colFloor[2].effects & EFFECT_UNK_8000) &&
+         !(PLAYER.facingLeft &&
+           g_Player.colFloor[3].effects & EFFECT_UNK_8000) &&
+-        (PLAYER.posX.i.hi < (u8)-4 || PLAYER.facingLeft != 0) &&
+-        (PLAYER.posX.i.hi >= 5 || !PLAYER.facingLeft) &&
++        (PLAYER.posX.i.hi < (u8)-4 + Sotn3dsWideEdgeShift() ||
++         PLAYER.facingLeft != 0) &&
++        (PLAYER.posX.i.hi >= 5 - Sotn3dsWideEdgeShift() ||
++         !PLAYER.facingLeft) &&
+         g_Player.padPressed & PAD_DOWN && g_Player.padTapped & PAD_CROSS) {
+         MarSetSlide();
+         return true;
+diff --git a/src/maria/pl_steps.c b/src/maria/pl_steps.c
+index 8b0e6a4..e22f9af 100644
+--- a/src/maria/pl_steps.c
++++ b/src/maria/pl_steps.c
+@@ -1039,6 +1039,7 @@ void MarStepCardinalAttack(void) {
+ 
+ void MarStepSlide(void) {
+     s32 isTouchingGround;
++    s32 wide = Sotn3dsWideEdgeShift();
+ 
+     isTouchingGround = 0;
+     if (PLAYER.facingLeft == 0 && (g_Player.vram_flag & TOUCHING_R_WALL)) {
+@@ -1047,10 +1048,11 @@ void MarStepSlide(void) {
+     if (PLAYER.facingLeft && (g_Player.vram_flag & TOUCHING_L_WALL)) {
+         isTouchingGround = 1;
+     }
+-    if (PLAYER.posX.i.hi >= STAGE_WIDTH - 4 && PLAYER.facingLeft == 0) {
++    if (PLAYER.posX.i.hi >= STAGE_WIDTH - 4 + wide &&
++        PLAYER.facingLeft == 0) {
+         isTouchingGround = 1;
+     }
+-    if (PLAYER.posX.i.hi <= 4 && PLAYER.facingLeft) {
++    if (PLAYER.posX.i.hi <= 4 - wide && PLAYER.facingLeft) {
+         isTouchingGround = 1;
+     }
+     if ((PLAYER.facingLeft == 0 &&
+@@ -1092,6 +1094,7 @@ void MarStepSlide(void) {
+ void MarStepRun(void) {
+     s32 halt;
+     s32 isTouchingGround;
++    s32 wide = Sotn3dsWideEdgeShift();
+ 
+     halt = 0;
+     isTouchingGround = 0;
+@@ -1102,10 +1105,11 @@ void MarStepRun(void) {
+     if (PLAYER.facingLeft && g_Player.vram_flag & TOUCHING_L_WALL) {
+         isTouchingGround = 1;
+     }
+-    if (PLAYER.posX.i.hi >= STAGE_WIDTH - 4 && PLAYER.facingLeft == 0) {
++    if (PLAYER.posX.i.hi >= STAGE_WIDTH - 4 + wide &&
++        PLAYER.facingLeft == 0) {
+         isTouchingGround = 1;
+     }
+-    if (PLAYER.posX.i.hi <= 4 && PLAYER.facingLeft) {
++    if (PLAYER.posX.i.hi <= 4 - wide && PLAYER.facingLeft) {
+         isTouchingGround = 1;
+     }
+     if (isTouchingGround) {
+diff --git a/src/ric/pl_collision.c b/src/ric/pl_collision.c
+index 23c4a4b..c0657d0 100644
+--- a/src/ric/pl_collision.c
++++ b/src/ric/pl_collision.c
+@@ -195,8 +195,10 @@ bool RicCheckInput(s32 checks) {
+           g_Player.colFloor[2].effects & EFFECT_UNK_8000) &&
+         !(PLAYER.facingLeft &&
+           g_Player.colFloor[3].effects & EFFECT_UNK_8000) &&
+-        (PLAYER.posX.i.hi < (u8)-4 || PLAYER.facingLeft != 0) &&
+-        (PLAYER.posX.i.hi >= 5 || !PLAYER.facingLeft) &&
++        (PLAYER.posX.i.hi < (u8)-4 + Sotn3dsWideEdgeShift() ||
++         PLAYER.facingLeft != 0) &&
++        (PLAYER.posX.i.hi >= 5 - Sotn3dsWideEdgeShift() ||
++         !PLAYER.facingLeft) &&
+         g_Player.padPressed & PAD_DOWN && g_Player.padTapped & PAD_CROSS) {
+         RicSetSlide();
+         return true;
+diff --git a/src/ric/pl_steps.c b/src/ric/pl_steps.c
+index 2bfa7f3..a6fa290 100644
+--- a/src/ric/pl_steps.c
++++ b/src/ric/pl_steps.c
+@@ -1619,6 +1619,7 @@ void RicStepDeadPrologue(void) {}
+ // the roll)
+ void RicStepSlide(void) {
+     s32 blocked = 0;
++    s32 wide = Sotn3dsWideEdgeShift();
+ 
+     if (!PLAYER.facingLeft && (g_Player.vram_flag & TOUCHING_R_WALL)) {
+         blocked = 1;
+@@ -1626,10 +1627,10 @@ void RicStepSlide(void) {
+     if (PLAYER.facingLeft && (g_Player.vram_flag & TOUCHING_L_WALL)) {
+         blocked = 1;
+     }
+-    if (PLAYER.posX.i.hi > 249 && !PLAYER.facingLeft) {
++    if (PLAYER.posX.i.hi > 249 + wide && !PLAYER.facingLeft) {
+         blocked = 1;
+     }
+-    if (PLAYER.posX.i.hi <= 6 && PLAYER.facingLeft) {
++    if (PLAYER.posX.i.hi <= 6 - wide && PLAYER.facingLeft) {
+         blocked = 1;
+     }
+     if ((!PLAYER.facingLeft &&
+@@ -1672,6 +1673,7 @@ void RicStepSlide(void) {
+ #else
+ void RicStepSlide(void) {
+     s32 isTouchingGround = 0;
++    s32 wide = Sotn3dsWideEdgeShift();
+ 
+     if (PLAYER.facingLeft == 0 && g_Player.vram_flag & TOUCHING_R_WALL) {
+         isTouchingGround = 1;
+@@ -1679,10 +1681,11 @@ void RicStepSlide(void) {
+     if (PLAYER.facingLeft && g_Player.vram_flag & TOUCHING_L_WALL) {
+         isTouchingGround = 1;
+     }
+-    if (PLAYER.posX.i.hi >= STAGE_WIDTH - 4 && PLAYER.facingLeft == 0) {
++    if (PLAYER.posX.i.hi >= STAGE_WIDTH - 4 + wide &&
++        PLAYER.facingLeft == 0) {
+         isTouchingGround = 1;
+     }
+-    if (PLAYER.posX.i.hi <= 4 && PLAYER.facingLeft) {
++    if (PLAYER.posX.i.hi <= 4 - wide && PLAYER.facingLeft) {
+         isTouchingGround = 1;
+     }
+     if ((PLAYER.facingLeft == 0 &&

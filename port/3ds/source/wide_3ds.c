@@ -17,6 +17,25 @@ s32 Sotn3dsWideGameplayOffset(void) {
                : 0;
 }
 
+// Screen-space distance between the stock 0/256 frame edge and the room edge
+// used by the player's slide/dash edge checks. The camera in 5087C.c centers
+// rooms narrower than the 400px view (so a 1-screen room keeps the stock
+// 0/256 edges) and insets wider rooms by g_WideX. Mirrors that clamp so small
+// rooms keep vanilla edge behavior.
+s32 Sotn3dsWideEdgeShift(void) {
+    s32 wide = Sotn3dsWideGameplayOffset();
+    s32 shift;
+
+    if (!wide) {
+        return 0;
+    }
+    if (g_Tilemap.x + wide <= g_Tilemap.width - 256 - wide) {
+        return wide;
+    }
+    shift = (g_Tilemap.width - g_Tilemap.x - 256) / 2;
+    return shift > 0 ? shift : 0;
+}
+
 // The SELECT map and its closing fade keep the original 256x240 presentation
 // centered in the wide canvas instead of stretching the map quad.
 int Sotn3dsWideMapActive(void) {
