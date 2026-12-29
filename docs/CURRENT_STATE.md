@@ -730,3 +730,19 @@ fills). Azahar verified in the Royal Chapel high rooms; the result was
 reviewed and approved. `dist/SOTN3DS.3dsx` md5
 `5608343ffc1aeadcc84f4cbec57a91cb`; `dist/SOTN3DS.cia` md5
 `f86740ba6e5507b370ceb13096fe5e65`.
+
+## Wide-view movement edge fix (2026-12-29)
+
+Wide mode exposes 72 extra px each side; the stock slide gates and slide/dash
+edge checks compared screen-space `PLAYER.posX` against the original 0/256
+frame, so Down+X jumped instead of sliding (Richter/Saturn Maria/PSP Maria)
+and PSP Maria's L1/R1 dash slowed in the extended strip. Patch `0034`
+(`src/ric/pl_collision.c`, `src/ric/pl_steps.c`, `src/maria/pl_collision.c`,
+`src/maria/pl_steps.c`) routes the thresholds through
+`Sotn3dsWideEdgeShift()` (`port/3ds/source/wide_3ds.c` + declaration in
+`include/game.h`, `0` fallback on non-3DS), mirroring the `5087C.c` camera
+clamp: 0 in 1-screen/centered rooms (save rooms keep exact stock edge
+behavior), half the room margin for intermediate widths, `g_WideX` for wide
+rooms. Hardware-confirmed by the user for all characters.
+`dist/SOTN3DS.3dsx` md5 `34efd2aca08f656a537268b7806aebc1`;
+`dist/SOTN3DS.cia` md5 `bf3ccb85cf3ba7909d24880fdf4984b2`.

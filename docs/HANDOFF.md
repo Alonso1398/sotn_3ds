@@ -9,11 +9,11 @@ exact commit).
   `develop` now contains the hardware-confirmed wide core, horizontal
   room-arrival fix, HUD edge anchoring (`0027`), working CIA packaging and
   the full wide-view polish branch (`0028` + `0029` + `0030` + `0031` +
-  `0032` + `0033`). The stable 0.0.1 beta on `main` is unchanged.
+  `0032` + `0033` + `0034`). The stable 0.0.1 beta on `main` is unchanged.
 - **Current build (`develop`):**
-  `dist/SOTN3DS.3dsx` (md5 `5608343ffc1aeadcc84f4cbec57a91cb`, 15,049,220 bytes), matching
+  `dist/SOTN3DS.3dsx` (md5 `34efd2aca08f656a537268b7806aebc1`, 15,050,536 bytes), matching
   `dist/SOTN3DS.elf` and `dist/SOTN3DS.smdh`; SD staging copy under
-  `dist/sd/3ds/SOTN3DS/`. Includes wide-view polish (`0028` + `0029` + `0030` + `0031` + `0032` + `0033` +
+  `dist/sd/3ds/SOTN3DS/`. Includes wide-view polish (`0028` + `0029` + `0030` + `0031` + `0032` + `0033` + `0034` +
   port helpers): full-screen stage fades/tiles and additive edge gradients
   extend into both margins; narrow-room/camera-lock edges get opaque side fill
   and an 8px dark ramp; DRE wall bounds; hit-test, entity-update/cull,
@@ -34,12 +34,20 @@ exact commit).
   offsets by `WIDE_X` (same pattern as Medusa Heads); patch `0033` fixes
   Marble Gallery Stone Rose pre-init wide culling, and patch `0032` ports the
   PC port's Outer Wall background-door/CD-room wide hand-off fix (`g_PlayerX`
-  vs `0x98 + 0x64`, skip the 0x98 tilemap lock in wide).
+  vs `0x98 + 0x64`, skip the 0x98 tilemap lock in wide). Patch `0034` fixes
+  wide-room slide/dash edge checks (`src/ric/pl_collision.c`,
+  `src/ric/pl_steps.c`, `src/maria/pl_collision.c`,
+  `src/maria/pl_steps.c`): `Sotn3dsWideEdgeShift()` in
+  `port/3ds/source/wide_3ds.c` mirrors the `5087C.c` camera clamp (0 in
+  1-screen/centered rooms, half the room margin for intermediate widths,
+  `g_WideX` for wide rooms), so Down+X slides instead of jumping and PSP
+  Maria's dash keeps speed through the extended strip while save/1-screen
+  rooms keep exact stock edge behavior; all characters confirmed.
   Hardware-confirmed on New 3DS by the user: map side darkening and 1:1
   transitions, Byakko full-width darkening, Royal Chapel Winged Guard edge
   spawn, Outer Wall CD-room/teleport-room transition, Marble Gallery Stone
-  Rose spawn, independent FPS counter setting, and overall wide-view
-  look/feel. Remaining optional backlog: shop/UI widening, inverted Caverns
+  Rose spawn, independent FPS counter setting, wide-room slide/dash edge
+  checks (`0034`), and overall wide-view look/feel. Remaining optional backlog: shop/UI widening, inverted Caverns
   (RNO4) full background effects, room stitch/room-edge fog, minor stage
   effects/audio pan/safe wide toggle, and broader transition/performance
   validation. See `docs/3DS_WIDESCREEN_400.md`.
@@ -49,8 +57,8 @@ exact commit).
   colours behind the clouds (`EntityClouds` sets draw-env `r0/g0/b0`). Azahar
   verified in DAI high rooms; side pillars/letterbox remain black. See
   `docs/CURRENT_STATE.md`.
-  **CIA build:** `dist/SOTN3DS.cia` (md5 `f86740ba6e5507b370ceb13096fe5e65`,
-  8,959,424 bytes, version 0.0.2, rebuilt with patches `0028`..`0033`,
+  **CIA build:** `dist/SOTN3DS.cia` (md5 `bf3ccb85cf3ba7909d24880fdf4984b2`,
+  8,960,960 bytes, version 0.0.2, rebuilt with patches `0028`..`0034`,
   renderer fixes and the FPS COUNTER setting) uses the same New3DS
   124MB/804MHz exheader, core 2/L2, DirectSdmcWrite, `ptm:sysm`, and DSP/VRAM
   mappings; included in the hardware-confirmed build. See
@@ -169,7 +177,7 @@ SD layout:
   `docs/EMULATOR_TESTING.md` and `AGENTS.md` in sync with the working rules
   (boot hooks, no synthetic keyboard input, Azahar functional-only tests).
 - Current build on `develop`: `dist/SOTN3DS.3dsx` (md5
-  `5608343ffc1aeadcc84f4cbec57a91cb`, 15,049,220 bytes); matching
+  `34efd2aca08f656a537268b7806aebc1`, 15,050,536 bytes); matching
   `dist/SOTN3DS.elf` and `dist/SOTN3DS.smdh`; SD copy under
   `dist/sd/3ds/SOTN3DS/`. `feature/wide-polish` has been merged into
   `develop`; the stable release line remains `main`. Canonical
@@ -183,9 +191,10 @@ SD layout:
   GTE pointer fix), 0023 (native char-menu portrait reset), 0024 (FG layer
   stage cache), 0025 (menu full clip), 0026 (wide core), 0027 (HUD
   anchoring), 0028 (wide polish), 0029 (wide backgrounds), 0030 (map/fade
-  visibility), 0031 (Winged Guard spawn), 0032 (Outer Wall CD door) and
-  0033 (Stone Rose spawn), all verified to apply sequentially to pristine
-  v1.6 (`ff61d7e`) — 31 active patches.
+  visibility), 0031 (Winged Guard spawn), 0032 (Outer Wall CD door),
+  0033 (Stone Rose spawn) and 0034 (wide-room slide/dash edge checks), all
+  verified to apply sequentially to pristine v1.6 (`ff61d7e`) — 32 active
+  patches.
 - Hardware findings / open items are recorded in `docs/V1_6_MIGRATION.md`
   and `docs/CURRENT_STATE.md`.
 - 2026-12-26 hardware follow-up: fresh save persisted across boot after the

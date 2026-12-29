@@ -1,7 +1,7 @@
 # 3DS native 400x240 wide view (Phase 1 plan)
 
 Status: **wide core, horizontal room arrivals, HUD edge anchoring and polish
-batches `0028`..`0033` are hardware-confirmed by the user and merged into
+batches `0028`..`0034` are hardware-confirmed by the user and merged into
 `develop`** (the full `feature/wide-polish` branch was fast-forwarded into
 `develop`). Target: gameplay stage `400x240` at 1:1 game pixels (PS1 256x240
 frame centered at x=72 with 72 extra game pixels on each side), selectable
@@ -21,7 +21,7 @@ opt-in.
 - CIA packaging (New3DS 124MB/804MHz/L2/core2 exheader, DSP/VRAM mappings,
   DirectSdmcWrite, `ptm:sysm`).
 
-**Wide-view polish and fixes (patches `0028`..`0033`, merged to `develop`,
+**Wide-view polish and fixes (patches `0028`..`0034`, merged to `develop`,
 hardware-confirmed by the user)**
 - `0028` — wide polish: full-screen stage fade/tile/edge-gradient expansion;
   narrow-room side fill + 8px edge ramp; DRE wall clamps; expanded hit-test,
@@ -58,13 +58,27 @@ hardware-confirmed by the user)**
   `FLAG_POS_CAMERA_LOCKED`, stayed frozen at x=392 and never created its
   11-part chain. Widened the early cull bounds by ±`SOTN3DS_WIDE_X`. The PC
   reference has no fix for this file.
+- `0034` — wide-room movement edge checks (`src/ric/pl_collision.c`,
+  `src/ric/pl_steps.c`, `src/maria/pl_collision.c`,
+  `src/maria/pl_steps.c`, helper `Sotn3dsWideEdgeShift()` in
+  `port/3ds/source/wide_3ds.c`): stock Down+X slide gates and slide/dash
+  edge slows checked screen X against the stock 256 frame, so in wide rooms
+  the player jumped instead of sliding (and PSP Maria's L1/R1 dash slowed)
+  in the extended strip. The shift now mirrors the `5087C.c` camera clamp:
+  `0` in 1-screen/centered rooms (save rooms keep exact stock edge behavior),
+  half the room's margin for intermediate widths, and `g_WideX` for rooms
+  wider than the 400px view. Covers Richter, Saturn Maria (the second
+  `MOD_MARIA_SAT` compile of `src/ric`) and PSP Maria (slide + dash);
+  4:3/wide-off remains stock. User-confirmed on hardware for all
+  characters.
 
 User hardware confirmation covered the wide polish batches and the reported
 fixes: map side darkening and 1:1 fade, Byakko full-width darkening, Royal
 Chapel Winged Guard edge spawning, Outer Wall CD-room/teleport-room
 transition, Marble Gallery Stone Rose spawning, the independent FPS counter
-setting, and overall wide-view look/feel. Azahar validation remains for the
-functional checks noted in each patch section.
+setting, wide-room slide/dash edge behavior (`0034`) and overall wide-view
+look/feel. Azahar validation remains for the functional checks noted in each
+patch section.
 
 **Pending / next (optional follow-up backlog)**
 - Shop / UI widening (PC port's wider shop windows, compare/description bars).
@@ -81,7 +95,8 @@ functional checks noted in each patch section.
 
 A complete patch index for the effort: `0026` core, `0027` HUD, `0028` polish,
 `0029` backgrounds, `0030` map fade visibility, `0031` Winged Guard spawn
-edges, `0032` Outer Wall CD-door transition, `0033` Stone Rose spawn;
+edges, `0032` Outer Wall CD-door transition, `0033` Stone Rose spawn,
+`0034` wide-room slide/dash edge checks;
 port-side files are
 `port/3ds/source/wide_3ds.c/.h`, `c3d_rasterizer.c`, `3ds_settings.c/.h`,
 `maria_psp_glue.c`, `fg_layer_ram.c`.
@@ -256,10 +271,11 @@ horizontal-safe pieces were adapted:
   room stitching/room-edge fog, minor stage-specific effects (NO1 spyglass
   overlay, BO7 un-decompiled boss effects), audio panning, safe mid-room wide
   toggle reload, and broad transition/performance hardware validation.
-- Hardware confirmation: HUD anchoring, the `0028`..`0033` polish fixes,
+- Hardware confirmation: HUD anchoring, the `0028`..`0034` polish fixes,
   map side darkening/1:1 fade, Byakko full-width darkening, Winged Guard
-  edge spawning, Outer Wall CD-room transition, Stone Rose spawning and the
-  FPS counter setting were all confirmed by the user on New 3DS hardware.
+  edge spawning, Outer Wall CD-room transition, Stone Rose spawning, the
+  FPS counter setting and wide-room slide/dash edge behavior (`0034`) were
+  all confirmed by the user on New 3DS hardware.
   Horizontal room arrival was wrong because the wide camera clamp left
   `PLAYER.posX` stale; `func_800F0CD8` now sets `PLAYER.posX = g_PlayerX -
   scrollX` in wide mode, so arriving through a wide room's side stays at the
@@ -294,7 +310,7 @@ and all are tracked here:
    bottom Settings tab applies immediately; the PC port requests a room reload
    / next-room application so camera/tile state cannot change mid-transition.
 7. **Remaining hardware/performance validation** — the wide polish batches
-   `0028`..`0033` and reported fixes are hardware-confirmed and merged into
+   `0028`..`0034` and reported fixes are hardware-confirmed and merged into
    `develop`; remaining checks are broader transition coverage (Royal Chapel,
    Anti-Chapel, Outer Wall, Entrance, Caverns, Keep doors/bosses/cutscenes/
    fades), wide 400x240 frame-time measurement, stereo slider on/off and
