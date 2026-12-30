@@ -1,0 +1,1965 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index fe8d2d2..1df9cc2 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -2061,6 +2061,44 @@ set(SOURCE_FILES_STAGE_RWRP
+     src/st/rwrp/bss.c
+ )
+ 
++SET(SOURCE_FILES_BOSS_BO7
++    src/pc/bosses/boss_bo7.c
++    src/boss/bo7/background_block_init.c
++    src/boss/bo7/collision.c
++    src/boss/bo7/create_entity.c
++    src/boss/bo7/d_prize_drops.c
++    src/boss/bo7/e_breakable_wall.c
++    src/boss/bo7/e_collect.c
++    src/boss/bo7/e_debug_cerberus_gate.c
++    src/boss/bo7/e_demon_switch_wall.c
++    src/boss/bo7/e_init.c
++    src/boss/bo7/e_life_up.c
++    src/boss/bo7/e_lock_camera.c
++    src/boss/bo7/e_misc.c
++    src/boss/bo7/e_particles.c
++    src/boss/bo7/e_red_door.c
++    src/boss/bo7/e_red_door_tiles.c
++    src/boss/bo7/e_room_fg.c
++    src/boss/bo7/e_stage_name.c
++    src/boss/bo7/gen/e_laydef.c
++    src/boss/bo7/gen/e_layout.c
++    src/boss/bo7/gen/rooms.c
++    src/boss/bo7/gen/us/sprites.c
++    src/boss/bo7/graphics_banks.c
++    src/boss/bo7/header.c
++    src/boss/bo7/layers.c
++    src/boss/bo7/palette_def.c
++    src/boss/bo7/popup.c
++    src/boss/bo7/prim_helpers.c
++    src/boss/bo7/sprite_banks.c
++    src/boss/bo7/st_common.c
++    src/boss/bo7/st_update.c
++    src/boss/bo7/stage_data.c
++    src/boss/bo7/unk_12FBC.c
++    src/boss/bo7/unk_13258.c
++    src/boss/bo7/unk_14CE0.c
++)
++
+ SET(SOURCE_FILES_BOSS_RBO6
+     src/pc/bosses/boss_rbo6.c
+     src/boss/rbo6/header.c
+@@ -2539,6 +2577,7 @@ add_overlay(rtop ${SOURCE_FILES_STAGE_RTOP})
+ add_overlay(rnz0 ${SOURCE_FILES_STAGE_RNZ0})
+ add_overlay(rnz1 ${SOURCE_FILES_STAGE_RNZ1})
+ add_overlay(rwrp ${SOURCE_FILES_STAGE_RWRP})
++add_overlay(bo7 ${SOURCE_FILES_BOSS_BO7})
+ add_overlay(rbo6 ${SOURCE_FILES_BOSS_RBO6})
+ add_overlay(rbo7 ${SOURCE_FILES_BOSS_RBO7})
+ add_overlay(rbo5 ${SOURCE_FILES_BOSS_RBO5})
+diff --git a/config/assets.us.yaml b/config/assets.us.yaml
+index a46c95c..45d12fd 100644
+--- a/config/assets.us.yaml
++++ b/config/assets.us.yaml
+@@ -2181,6 +2181,34 @@ files:
+     asset_path: assets/boss/bo7
+     src_path: src/boss/bo7
+     splat_config_path: config/splat.us.bobo7.yaml
++    segments:
++      - start: 0
++        vram: 0x80180000
++        assets:
++          - [0x40, sprite_banks, us/sprite_banks]
++          - [0xA0, paldef, palette_def]
++          - [0xC4, layers, layers]
++          - [0xEC, gfx_banks, graphics_banks]
++          - [0x1BC, layout, entity_layouts]
++          - [0x364, skip]
++          - [0x1404, rooms, rooms]
++          - [0x1420, skip]
++          - [0x1514, cmpgfx, D_us_80181514, 128, 128, 4]
++          - [0x1944, cmpgfx, D_us_80181944, 128, 128, 4]
++          - [0x1E9C, cmpgfx, D_us_80181E9C, 128, 128, 4]
++          - [0x2848, cmpgfx, D_us_80182848, 128, 128, 4]
++          - [0x3740, cmpgfx, D_us_80183740, 128, 128, 4]
++          - [0x3E30, cmpgfx, D_us_80183E30, 128, 128, 4]
++          - [0x5388, cmpgfx, D_us_80185388, 128, 128, 4]
++          - [0x5EEC, cmpgfx, D_us_80185EEC, 128, 128, 4]
++          - [0x6B1C, cmpgfx, D_us_80186B1C, 128, 128, 4]
++          - [0x7678, cmpgfx, D_us_80187678, 128, 128, 4]
++          - [0x7D00, palette, D_us_80187D00, 16]
++          - [0x7FC0, palette, D_us_80187FC0, 16]
++          - [0x8020, skip] # the tilemap referenced by the layers
++          - [0x8420, tiledef, load] # 0x100 tiles per section
++          - [0x8830, tiledef, save] # 0x1000 tiles per section
++          - [0xC840, skip] # the tile definition referenced by the layers
+   - target: disks/us/BOSS/RBO0/RBO0.BIN
+     asset_path: assets/boss/rbo0
+     src_path: src/boss/rbo0
+diff --git a/src/boss/bo7/background_block_init.c b/src/boss/bo7/background_block_init.c
+new file mode 100644
+index 0000000..1ca24e9
+--- /dev/null
++++ b/src/boss/bo7/background_block_init.c
+@@ -0,0 +1,33 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include "bo7.h"
++
++// D_us_80180484
++static u8 AnimFrames_80180730[] = {0x40, 0x01, 0xFF, 0x00};
++
++// D_us_80180488
++static u8 AnimFrames_80180734[] = {
++    0x02, 0x25, 0x02, 0x26, 0x02, 0x27, 0x02, 0x26, 0x00, 0x00, 0x00, 0x00,
++};
++
++// Background Block
++// BackgroundBlockInit
++ObjInit2 BackgroundBlockInit[] = {
++    {
++        .animSet = ANIMSET_DRA(6),
++        .zPriority = 0x1FA,
++        .unk5A = 0,
++        .palette = 0,
++        .drawFlags = DRAW_DEFAULT,
++        .blendMode = BLEND_TRANSP,
++        .animFrames = AnimFrames_80180730,
++    },
++    {
++        .animSet = ANIMSET_OVL(1),
++        .zPriority = 0xC0,
++        .unk5A = 0,
++        .palette = 0,
++        .drawFlags = DRAW_TRANSP | DRAW_UNK02,
++        .blendMode = BLEND_TRANSP | BLEND_ADD,
++        .flags = 0,
++        .animFrames = AnimFrames_80180734,
++    }};
+diff --git a/src/boss/bo7/bo7.h b/src/boss/bo7/bo7.h
+index e26ac4b..63f798e 100644
+--- a/src/boss/bo7/bo7.h
++++ b/src/boss/bo7/bo7.h
+@@ -8,6 +8,7 @@
+ 
+ enum Palettes {
+     PAL_NONE,
++    PAL_BREAKABLE_DEBRIS = 0x159,
+     PAL_CERBEROS = 0x200,
+     PAL_UNK_2E0 = 0x2E0,
+ };
+@@ -50,4 +51,18 @@ typedef enum EntityID {
+     NUM_ENTITIES,
+ };
+ 
++Primitive* FindFirstUnkPrim(Primitive* prim);
++
++#define g_EInitSecret D_us_80180454
++
++// D_us_80180848: progress of the Cerberus fight, shared by its entities
++extern s32 g_CerberusMgrState;
++enum CerberusMgrState {
++    CERBERUS_MGR_PLAYER_IN = 1,   // player entered the arena, gates drop
++    CERBERUS_MGR_FIGHT_ON = 2,    // boss music started, Cerberus is active
++    CERBERUS_MGR_DEAD = 4,        // Cerberus was defeated
++    CERBERUS_MGR_DEATH_DONE = 8,  // death animation finished
++    CERBERUS_MGR_REWARD = 0x10,   // life up spawned, gates rise
++};
++
+ #endif // BO7_H
+diff --git a/src/boss/bo7/e_breakable_wall.c b/src/boss/bo7/e_breakable_wall.c
+index 1001e07..acc1fbd 100644
+--- a/src/boss/bo7/e_breakable_wall.c
++++ b/src/boss/bo7/e_breakable_wall.c
+@@ -1,6 +1,340 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
++// Breakable wall in the Cerberus room. Same entities as CHI's
++// en_breakable_wall.c (identical code and tile data).
+ #include "bo7.h"
+ 
++#if !defined(VERSION_PC) && !defined(SOTN3DS)
+ INCLUDE_ASM("boss/bo7/nonmatchings/e_breakable_wall", EntityBreakableWallDebris);
+-
+ INCLUDE_ASM("boss/bo7/nonmatchings/e_breakable_wall", EntityBreakableWall);
++#else
++extern EInit g_EInitSecret;
++
++// E_BREAKABLE_WALL_DEBRIS
++// params: animCurFrame to use
++//         (== 0xD) Different starting X velocity
++//         (< 0xB) Different starting Y velocity
++//         (>= 0xC) Will break into smaller pieces when it hits the ground
++void EntityBreakableWallDebris(Entity* self) {
++    enum Step {
++        INIT = 0,
++        CHECK_FLAG = 1,
++        MOVEMENT = 2,
++    };
++
++    Collider col;
++    Entity* entity;
++    s16 posX, posY;
++    s32 i;
++
++    switch (self->step) {
++    case INIT:
++        InitializeEntity(g_EInitSecret);
++        self->animCurFrame = self->params & 0xFF;
++        self->drawFlags = ENTITY_ROTATE;
++        self->zPriority = 0x69;
++        if (self->rotate & 1) {
++            self->facingLeft = true;
++            self->rotate &= 0xFFF0;
++        }
++
++        self->velocityX = (Random() & 0xF) << 0xC;
++        if (self->animCurFrame == 0xD) {
++            self->velocityX += FIX(0.25);
++        }
++        self->velocityY = ((Random() & 7) << 0xB) - FIX(0.25);
++        if (self->animCurFrame < 0xB) {
++            self->velocityY -= FIX(1);
++        }
++        self->ext.breakableDebris.rotSpeed = ((Random() & 3) + 1) * 0x20;
++        break;
++
++    case CHECK_FLAG:
++        if (self->params & 0x100) {
++            self->params &= 0xFF;
++            self->step++;
++        }
++        break;
++
++    case MOVEMENT:
++        self->rotate += self->ext.breakableDebris.rotSpeed;
++        MoveEntity();
++        self->velocityY += FIX(0.125);
++        posX = self->posX.i.hi;
++        posY = self->posY.i.hi + 6;
++        g_api.CheckCollision(posX, posY, &col, 0);
++        if (col.effects & EFFECT_SOLID) {
++            self->posY.i.hi += col.unk18;
++            if (self->animCurFrame > 0xB) {
++                // Break into a couple pieces
++                for (i = 0; i < 2; i++) {
++                    entity = AllocEntity(&g_Entities[224], &g_Entities[256]);
++                    if (entity != NULL) {
++                        CreateEntityFromEntity(
++                            E_ID(BREAKABLE_WALL_DEBRIS), self, entity);
++                        entity->params = (Random() & 3) + 9;
++                        entity->params |= 0x100;
++                    }
++                }
++                DestroyEntity(self);
++                return;
++            }
++            if (self->velocityY < FIX(0.5)) {
++                // Poof, gone
++                entity = AllocEntity(&g_Entities[224], &g_Entities[256]);
++                if (entity != NULL) {
++                    CreateEntityFromEntity(E_INTENSE_EXPLOSION, self, entity);
++                    entity->params = 0x10;
++                    entity->params |= 0xC000;
++                }
++                DestroyEntity(self);
++                return;
++            }
++
++            // Bounce
++            self->velocityY = -self->velocityY * 2 / 3;
++        }
++        break;
++    }
++}
++
++// clang-format off
++// D_us_80180620
++static s16 BreakableWallTilesCollision[] = {
++    0x0399, 0x039A, 0x0399, 0x039A, 0x039B, 0x039C, 0x039B, 0x039C,
++    0x0399, 0x039A, 0x0399, 0x039A, 0x0106, 0x0108, 0x0106, 0x0108,
++    0x010B, 0x010D, 0x010B, 0x010D, 0x0106, 0x0108, 0x0106, 0x0108,
++};
++
++// D_us_80180650
++static s16 BreakableRoomEntityData[] = {
++    0x000D, 0x0012, 0xFFE8, 0x0000, 0x000D, 0x0012, 0xFFF8, 0x0800,
++    0x000D, 0x0012, 0x0000, 0x0000, 0x000D, 0x0012, 0x0008, 0x0200,
++    0x000D, 0x0012, 0x0018, 0x0800, 0x000C, 0x0006, 0x0014, 0x0100,
++    0x000C, 0x0008, 0x0000, 0x0301, 0x000C, 0x0004, 0xFFEC, 0xFE00,
++    0x000B, 0xFFFC, 0xFFF4, 0x0000, 0x000C, 0xFFFC, 0x000C, 0x0101,
++    0x000B, 0xFFF8, 0xFFF0, 0xFF80, 0x000C, 0xFFF4, 0x0000, 0x0000,
++    0x000C, 0xFFF0, 0xFFE8, 0x0100, 0x000B, 0xFFF0, 0x0008, 0x0180,
++    0x000B, 0xFFEC, 0x0010, 0xFE40,
++};
++// clang-format on
++
++// E_BREAKABLE_WALL
++void EntityBreakableWall(Entity* self) {
++    const int WallWidthTiles = 3;
++    const int WallHeightTiles = 4;
++    const int WallTotalTiles = WallWidthTiles * WallHeightTiles;
++    const int ResetTime = 20;
++    const int RoomWidthTiles = 16;
++
++    const int startTileIdx = 0x160;
++
++    enum Step {
++        INIT = 0,
++        IDLE = 1,
++        BREAK_1 = 2, // Dynamically calculated, never set directly
++        BREAK_2 = 3, // Dynamically calculated, never set directly
++        BREAK_3 = 4, // Dynamically calculated, never set directly
++        WAIT_FOR_RESET = 8,
++    };
++
++    s32 xPos;       // s6
++    s32 yPos;       // s7
++    s32 newPrimIdx; // s8
++    s32 b;          // s0
++    s32 c;          // s5
++    s32 tileIdx;    // s4
++    s16* pSrcTile;  // s1
++    Primitive* prim;
++    Entity* entity;
++
++    switch (self->step) {
++    case INIT:
++        InitializeEntity(g_EInitSecret);
++        self->animCurFrame = 2;
++        self->animCurFrame = 0;
++        self->hitPoints = 0x20;
++        self->hitboxWidth = 24;
++        self->hitboxHeight = 32;
++        self->hitboxState = 2;
++
++        self->flags |= FLAG_SUPPRESS_STUN;
++
++        // Determine tile indices to use
++        pSrcTile = BreakableWallTilesCollision;
++        if (g_CastleFlags[CHI_SECRET_WALL_OPEN]) {
++            pSrcTile += 0xC; // No collision
++        }
++
++        // Update tilemap with appropriate collision
++        tileIdx = 0x160;
++        for (c = 0; c < WallWidthTiles; tileIdx++, c++) {
++            // nb. identity cast here is weird, but required for PSP match
++            // along with the similar (Entity*) identity cast below.
++            for (b = 0; b < WallHeightTiles; b++, (s16*)pSrcTile++) {
++                *(&g_Tilemap.fg[tileIdx] + b * RoomWidthTiles) = *pSrcTile;
++            }
++        }
++
++        if (g_CastleFlags[CHI_SECRET_WALL_OPEN]) {
++            DestroyEntity(self);
++            return;
++        }
++
++        newPrimIdx = g_api.AllocPrimitives(PRIM_GT4, 2);
++        if (newPrimIdx == -1) {
++            DestroyEntity(self);
++            return;
++        }
++        self->flags |= FLAG_HAS_PRIMS;
++        self->primIndex = newPrimIdx;
++        prim = &g_PrimBuf[newPrimIdx];
++
++        self->ext.breakableDebris.prim = prim;
++
++        // Calculate values for left prim
++        xPos = self->posX.i.hi - 23;
++        yPos = self->posY.i.hi - 31;
++
++        // Left prim
++        prim->tpage = 0xF;
++        prim->clut = 7;
++        prim->u0 = prim->u2 = 0x94;
++        prim->u1 = prim->u3 = 0xB4;
++        prim->v0 = prim->v1 = 0x84;
++        prim->v2 = prim->v3 = 0xC4;
++        prim->x0 = prim->x2 = xPos;
++        xPos += 32;
++        prim->x1 = prim->x3 = xPos;
++        prim->y0 = prim->y1 = yPos;
++        prim->y2 = prim->y3 = yPos + 64;
++        prim->priority = 0x6A;
++        prim->drawMode = DRAW_UNK02;
++
++        // Right prim
++        prim = prim->next;
++        prim->tpage = 0xF;
++        prim->clut = 8;
++        prim->u0 = prim->u2 = 0xBC;
++        prim->u1 = prim->u3 = 0xCC;
++        prim->v0 = prim->v1 = 0x84;
++        prim->v2 = prim->v3 = 0xC4;
++        prim->x0 = prim->x2 = xPos;
++        prim->x1 = prim->x3 = xPos + 0x10;
++        prim->y0 = prim->y1 = yPos;
++        prim->y2 = prim->y3 = yPos + 0x40;
++        prim->priority = 0x6A;
++        prim->drawMode = DRAW_UNK02;
++
++        pSrcTile = BreakableRoomEntityData;
++        entity = self + 1;
++        // nb. identity cast here is weird, but required for PSP match
++        // along with the similar (s16*) identity cast above.
++        for (c = 0; c < 15; c++, (Entity*)entity++) {
++            DestroyEntity(entity);
++            CreateEntityFromEntity(E_ID(BREAKABLE_WALL_DEBRIS), self, entity);
++
++            entity->params = *pSrcTile++;
++            entity->posX.i.hi += *pSrcTile++;
++            entity->posY.i.hi += *pSrcTile++;
++            entity->rotate = *pSrcTile++;
++        }
++        break;
++
++    case IDLE:
++        if (!(self->flags & FLAG_DEAD)) {
++            return;
++        }
++        g_api.PlaySfx(SFX_WALL_DEBRIS_B);
++
++        self->ext.breakableDebris.breakCount++;
++
++        self->flags &= ~FLAG_DEAD;
++        self->hitPoints = 0x20;
++        self->hitboxWidth -= 8;
++        self->hitboxOffX -= 8;
++
++        // Update collision via tilemap
++        pSrcTile = BreakableWallTilesCollision;
++        pSrcTile += 0x18 - self->ext.breakableDebris.breakCount * 4;
++        tileIdx = 0x163 - self->ext.breakableDebris.breakCount;
++        for (b = 0; b < WallHeightTiles; b++, pSrcTile++) {
++            *(&g_Tilemap.fg[tileIdx] + b * RoomWidthTiles) = *pSrcTile;
++        }
++
++        entity = self + 1;
++        entity += (self->ext.breakableDebris.breakCount - 1) * 5;
++        for (c = 0; c < 5; c++, entity++) {
++            entity->step++;
++        }
++
++        // Smoke
++        xPos = self->posX.i.hi + 0x20;
++        yPos = self->posY.i.hi;
++        xPos -= self->ext.breakableDebris.breakCount * 0xC;
++        entity = AllocEntity(&g_Entities[224], &g_Entities[256]);
++        if (entity != NULL) {
++            CreateEntityFromEntity(E_EXPLOSION, self, entity);
++            entity->posX.i.hi = xPos;
++            entity->posY.i.hi = yPos + 0x10;
++            entity->params = 0x13;
++            entity->params |= 0xC000;
++        }
++
++        // Rotating bricks?
++        for (c = 0; c < 3; c++) {
++            entity = AllocEntity(&g_Entities[224], &g_Entities[256]);
++            if (entity != NULL) {
++                CreateEntityFromEntity(E_INTENSE_EXPLOSION, self, entity);
++                entity->posX.i.hi = xPos;
++                entity->posY.i.hi = yPos + 0x20 - (Random() & 3) * 8;
++                entity->params = 0x10;
++                entity->params |= 0xC000;
++            }
++        }
++        // Dynamically set Break_1, Break_2, or Break_3
++        self->step += self->ext.breakableDebris.breakCount;
++        break;
++
++    case BREAK_1: // Dynamically calculated, never set directly
++        prim = self->ext.breakableDebris.prim;
++        prim = prim->next;
++        prim->drawMode = DRAW_HIDE;
++        self->ext.breakableDebris.resetTimer = ResetTime;
++        self->step = WAIT_FOR_RESET;
++        break;
++
++    case BREAK_2: // Dynamically calculated, never set directly
++        prim = self->ext.breakableDebris.prim;
++        prim->u1 = prim->u3 -= 0x10;
++        prim->x1 = prim->x3 -= 0x10;
++        entity = AllocEntity(&g_Entities[160], &g_Entities[192]);
++        if (entity != NULL) {
++            CreateEntityFromCurrentEntity(E_PERSISTENT_ITEM_DROP, entity);
++            entity->posX.i.hi = 0x20 - g_Tilemap.scrollX.i.hi;
++            entity->posY.i.hi = 0x188 - g_Tilemap.scrollY.i.hi;
++            entity->params = 3;
++        }
++        self->ext.breakableDebris.resetTimer = ResetTime;
++        self->step = WAIT_FOR_RESET;
++        break;
++
++    case BREAK_3: // Dynamically calculated, never set directly
++        prim = self->ext.breakableDebris.prim;
++        prim->drawMode = DRAW_HIDE;
++        self->hitboxState = 0;
++        g_CastleFlags[CHI_SECRET_WALL_OPEN] = 1;
++        // Update the map "explored" state
++        // This is read from an array of data in DRA, and in
++        // this case results in exploring the room to the left
++        g_api.RevealSecretPassageAtPlayerPositionOnMap(CHI_SECRET_WALL_OPEN);
++        DestroyEntity(self);
++        break;
++
++    case WAIT_FOR_RESET:
++        if (!--self->ext.breakableDebris.resetTimer) {
++            self->step = IDLE;
++        }
++        break;
++    }
++}
++#endif
+diff --git a/src/boss/bo7/e_debug_cerberus_gate.c b/src/boss/bo7/e_debug_cerberus_gate.c
+index cf36865..0079027 100644
+--- a/src/boss/bo7/e_debug_cerberus_gate.c
++++ b/src/boss/bo7/e_debug_cerberus_gate.c
+@@ -1,4 +1,204 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
++// Cerberus arena gates. Unlike the debug version in CHI they close on their
++// own when the player enters the arena and open again after Cerberus dies.
+ #include "bo7.h"
+ 
++#if !defined(VERSION_PC) && !defined(SOTN3DS)
+ INCLUDE_ASM("boss/bo7/nonmatchings/e_debug_cerberus_gate", EntityCerberusGateDebug);
++#else
++extern EInit g_EInitSecret;
++
++// E_CERBERUS_GATE_DEBUG
++// params: True to use version for right side
++void EntityCerberusGateDebug(Entity* self) {
++    enum Step {
++        INIT = 0,
++        WAIT_FOR_PLAYER = 1,
++        DROP = 2,
++        ADD_COLLISION = 3,
++        WAIT_FOR_DEFEAT = 4,
++        RAISE = 5,
++        WAIT_TO_FINISH = 6,
++    };
++
++    s32 tileIdx;
++    s32 primIdx;
++    Primitive* prim;
++    Collider collider;
++    Entity* entity;
++
++    s32 i;
++    s16 x;
++    s16 y;
++
++    switch (self->step) {
++    case INIT:
++        InitializeEntity(g_EInitSecret);
++        self->zPriority = 0x6A;
++        if (self->params) {
++            self->animCurFrame = 6;
++            tileIdx = 0xDF;
++            self->posX.i.hi = 0x1FA - g_Tilemap.scrollX.i.hi;
++        } else {
++            self->animCurFrame = 5;
++            tileIdx = 0xC0;
++            self->posX.i.hi = 6 - g_Tilemap.scrollX.i.hi;
++        }
++        for (i = 0; i < 4; tileIdx += 0x20, i++) {
++            g_Tilemap.fg[tileIdx] = 0x32E;
++        }
++        primIdx = g_api.AllocPrimitives(PRIM_GT4, 16);
++        if (primIdx == -1) {
++            self->step = INIT;
++            return;
++        }
++
++        self->flags |= FLAG_HAS_PRIMS;
++        self->primIndex = primIdx;
++        prim = &g_PrimBuf[primIdx];
++        self->ext.debugCerberusGate.prim = prim;
++
++        prim->tpage = 0xF;
++        prim->clut = 0x1B;
++        if (self->params) {
++            prim->u0 = prim->u2 = 0xE3;
++            prim->u1 = prim->u3 = 0xD3;
++        } else {
++            prim->u0 = prim->u2 = 0xD4;
++            prim->u1 = prim->u3 = 0xE4;
++        }
++        prim->v0 = prim->v1 = 0x9C;
++        prim->v2 = prim->v3 = 0xDC;
++
++        if (self->params) {
++            x = 0x1F0;
++        } else {
++            x = 0;
++        }
++        x = x - g_Tilemap.scrollX.i.hi;
++        prim->x0 = prim->x2 = x;
++        prim->x1 = prim->x3 = x + 0x10;
++
++        prim->y0 = prim->y1 = 0x1C;
++        prim->y2 = prim->y3 = 0x5C;
++        prim->priority = 0x6B;
++        prim->drawMode = DRAW_UNK02;
++        prim = prim->next;
++
++        while (prim != NULL) {
++            prim->type = PRIM_TILE;
++            prim->u0 = prim->v0 = 1;
++            prim->r0 = 0x20;
++            prim->g0 = 0x40;
++            prim->b0 = 0x20;
++            prim->priority = 0x6C;
++            prim->drawMode = DRAW_HIDE;
++            prim = prim->next;
++        }
++        // fallthrough
++
++    case WAIT_FOR_PLAYER:
++        if (g_CerberusMgrState & CERBERUS_MGR_PLAYER_IN) {
++            self->step++;
++        }
++        return;
++
++    case DROP:
++        self->posY.val += self->velocityY;
++        self->velocityY += FIX(0.5);
++        x = self->posX.i.hi;
++        y = self->posY.i.hi + 0x22;
++        if (self->posY.i.hi <= 0x60) {
++            return;
++        }
++        g_api.CheckCollision(x, y, &collider, 0);
++        if (collider.effects == EFFECT_NONE) {
++            return;
++        }
++
++        self->posY.i.hi += collider.unk18;
++        self->velocityY = -self->velocityY;
++        self->velocityY /= 4;
++
++        PlaySfxPositional(SFX_EXPLODE_B);
++        entity = AllocEntity(&g_Entities[224], &g_Entities[256]);
++        if (entity != NULL) {
++            CreateEntityFromEntity(E_INTENSE_EXPLOSION, self, entity);
++            entity->posX.i.hi += -8 + (Random() & 7) * 2;
++            entity->posY.i.hi += 0x20;
++            entity->params = 0x10;
++        }
++        if (self->velocityY <= FIX(-0.125)) {
++            return;
++        }
++        self->step++;
++        return;
++
++    case ADD_COLLISION:
++        if (self->params) {
++            tileIdx = 0xDF;
++        } else {
++            tileIdx = 0xC0;
++        }
++        for (i = 0; i < 4; tileIdx += 0x20, i++) {
++            g_Tilemap.fg[tileIdx] = 0x3A1;
++        }
++        self->step++;
++        return;
++
++    case WAIT_FOR_DEFEAT:
++        if (g_CerberusMgrState & CERBERUS_MGR_REWARD) {
++            self->step++;
++        }
++        return;
++
++    case RAISE:
++        self->posY.val -= FIX(0.25);
++
++        if (g_Timer & 1) {
++            prim = self->ext.debugCerberusGate.prim;
++            prim = FindFirstUnkPrim(prim->next);
++            if (prim != NULL) {
++                prim->p3 = 1;
++                x = self->posX.i.hi + (Random() & 0xF) - 8;
++                prim->y0 = 0x5C;
++                prim->drawMode = DRAW_UNK02;
++                prim->x0 = x;
++            }
++        }
++
++        y = (0x7A - self->posY.i.hi) >> 4;
++        if (self->params) {
++            tileIdx = 0x13F;
++        } else {
++            tileIdx = 0x120;
++        }
++
++        for (i = 0; i < y; tileIdx -= 0x20, i++) {
++            g_Tilemap.fg[tileIdx] = 0x32E;
++        }
++        self->ext.debugCerberusGate.timer = 0x20;
++        if (self->posY.i.hi < 0x3A) {
++            self->step++;
++        }
++        // fallthrough
++    case WAIT_TO_FINISH:
++        prim = self->ext.debugCerberusGate.prim;
++        while (prim != NULL) {
++            if (prim->p3) {
++                prim->y0 += 2;
++                if (prim->y0 > 0xA0) {
++                    prim->drawMode = DRAW_HIDE;
++                    prim->p3 = 0;
++                }
++            }
++            prim = prim->next;
++        }
++        if (--self->ext.debugCerberusGate.timer) {
++            return;
++        }
++        self->step++;
++        return;
++    }
++}
++#endif
+diff --git a/src/boss/bo7/e_demon_switch_wall.c b/src/boss/bo7/e_demon_switch_wall.c
+index 0e8f8a3..aafa70e 100644
+--- a/src/boss/bo7/e_demon_switch_wall.c
++++ b/src/boss/bo7/e_demon_switch_wall.c
+@@ -1,8 +1,221 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
++// Demon switch and the secret wall it opens. Same entities as CHI's
++// en_demon_switch_wall.c, except that any hit presses the switch.
+ #include "bo7.h"
+ 
++#if !defined(VERSION_PC) && !defined(SOTN3DS)
+ INCLUDE_ASM("boss/bo7/nonmatchings/e_demon_switch_wall", UpdateFallingPebble);
+-
+ INCLUDE_ASM("boss/bo7/nonmatchings/e_demon_switch_wall", EntityDemonSwitch);
+-
+ INCLUDE_ASM("boss/bo7/nonmatchings/e_demon_switch_wall", EntityDemonSwitchWall);
++#else
++extern EInit g_EInitSecret;
++
++#include "../../st/e_falling_pebble.h"
++
++// E_DEMON_SWITCH
++void EntityDemonSwitch(Entity* self) {
++    enum Step {
++        INIT = 0,
++        PRESS = 1,
++    };
++
++    switch (self->step) {
++    case INIT:
++        InitializeEntity(g_EInitSecret);
++
++        self->animCurFrame = 3;
++        self->hitPoints = 32767;
++        self->hitboxState = 3;
++        self->hitboxWidth = 6;
++        self->hitboxHeight = 8;
++
++        if (g_CastleFlags[CHI_DEMON_SWITCH]) {
++            self->animCurFrame = 4;
++        }
++        // fallthrough
++    case PRESS:
++        if (self->hitParams) {
++            g_api.PlaySfx(SFX_ANIME_SWORD_B);
++            g_CastleFlags[CHI_DEMON_SWITCH] = 1;
++            g_api.RevealSecretPassageAtPlayerPositionOnMap(CHI_DEMON_SWITCH);
++            self->animCurFrame = 4;
++            self->step++;
++        }
++        break;
++    }
++}
++
++// clang-format off
++// D_us_801805F0
++static s16 WallTiles[] = {
++    // With Collision
++    0x039D, 0x03A0, 0x03A0, 0x039E, 0x03A0, 0x03A0, 0x03A0, 0x039F,
++    0x03A0, 0x03A0, 0x03A0, 0x03A0,
++    // Without Collision
++    0x01C2, 0x01BF, 0x01BF, 0x01D2, 0x01BF, 0x01BF, 0x01BF, 0x01D3,
++    0x01BF, 0x01BF, 0x01BF, 0x01BF,
++};
++// clang-format on
++
++// E_DEMON_SWITCH_WALL
++void EntityDemonSwitchWall(Entity* self) {
++    enum Step {
++        INIT = 0,
++        IDLE_CLOSED = 1,
++        PREP_TO_OPEN = 2,
++        OPENING = 3,
++        IDLE_OPEN = 16,
++    };
++
++    s32 tileIdx;
++    s16* pSrcTile;
++    s32 iRow;
++    s32 iCol;
++    s32 primIdx;
++    Primitive* prim;
++    Entity* newEntity;
++    s32 remainingColumnCount;
++    s32 xPos;
++    s32 yPos;
++
++    switch (self->step) {
++    case INIT:
++        InitializeEntity(g_EInitSecret);
++
++        self->animCurFrame = 1;
++
++        pSrcTile = WallTiles;
++        if (g_CastleFlags[CHI_DEMON_SWITCH]) {
++            pSrcTile += 0xC;
++        }
++
++        tileIdx = 0x6D;
++        for (iCol = 0; iCol < 3; tileIdx++, iCol++) {
++            for (iRow = 0; iRow < 4; iRow++, pSrcTile++) {
++                *(&g_Tilemap.fg[tileIdx] + iRow * 16) = *pSrcTile;
++            }
++        }
++
++        if (g_CastleFlags[CHI_DEMON_SWITCH]) {
++            self->animCurFrame = 0;
++            self->step = IDLE_OPEN;
++            break;
++        }
++        // fallthrough
++    case IDLE_CLOSED:
++        if (g_CastleFlags[CHI_DEMON_SWITCH]) {
++            self->step++;
++        }
++        break;
++    case PREP_TO_OPEN:
++        primIdx = g_api.AllocPrimitives(PRIM_TILE, 16);
++        if (primIdx != -1) {
++            self->flags |= FLAG_HAS_PRIMS;
++            self->primIndex = primIdx;
++            prim = &g_PrimBuf[primIdx];
++            self->ext.demonSwitchWall.prim = prim;
++
++            while (prim != NULL) {
++                prim->drawMode = DRAW_HIDE;
++                prim = prim->next;
++            }
++        } else {
++            DestroyEntity(self);
++            return;
++        }
++        self->step++;
++        return;
++    case OPENING:
++        self->ext.demonSwitchWall.unk80++;
++        if (self->ext.demonSwitchWall.unk80 & 1) {
++            self->posY.i.hi++;
++        } else {
++            self->posY.i.hi--;
++        }
++
++        if (!(self->ext.demonSwitchWall.unk80 % 8)) {
++            g_api.PlaySfx(SFX_WALL_DEBRIS_B);
++        }
++        MoveEntity();
++
++        if (self->velocityX < FIX(0.25)) {
++            self->velocityX += FIX(0.0078125);
++        }
++
++        prim = self->ext.demonSwitchWall.prim;
++        prim = FindFirstUnkPrim(prim);
++        if (prim != NULL) {
++            prim->p3 = 1;
++
++            xPos = self->posX.i.hi + (Random() & 63) + -24;
++            if (xPos > 0x100) {
++                xPos -= 0x10;
++            }
++
++            yPos = self->posY.i.hi - 0x20;
++            prim->x0 = xPos;
++            prim->y0 = yPos;
++        }
++
++        prim = self->ext.demonSwitchWall.prim;
++        while (prim != NULL) {
++            if (prim->p3) {
++                UpdateFallingPebble(prim);
++            }
++            prim = prim->next;
++        }
++
++        xPos = self->posX.i.hi - 0x18;
++        yPos = self->posY.i.hi + 0x20;
++        newEntity = AllocEntity(&g_Entities[224], &g_Entities[256]);
++        if (newEntity != NULL) {
++            CreateEntityFromCurrentEntity(E_GREY_PUFF, newEntity);
++            newEntity->posX.i.hi = xPos + (Random() & 0x1F);
++            newEntity->posY.i.hi = yPos;
++            newEntity->params = Random() & 3;
++            newEntity->zPriority = 0xA0;
++        }
++
++        remainingColumnCount = self->posX.i.hi - 0xE8;
++        remainingColumnCount >>= 4;
++        if (remainingColumnCount > 3) {
++            remainingColumnCount = 3;
++        }
++
++        pSrcTile = WallTiles;
++        pSrcTile += 0xC;
++        tileIdx = 0x6D;
++        for (iCol = 0; iCol < remainingColumnCount; tileIdx++, iCol++) {
++            for (iRow = 0; iRow < 4; iRow++, pSrcTile++) {
++                *((&g_Tilemap.fg[tileIdx]) + iRow * 16) = *pSrcTile;
++            }
++        }
++
++        if (self->posX.i.hi > 0x128) {
++            DestroyEntity(self);
++        }
++        break;
++    case IDLE_OPEN:
++        if (g_pads[1].pressed & PAD_SQUARE) {
++            if (self->params) {
++                break;
++            }
++            self->animCurFrame++;
++            self->params |= 1;
++        } else {
++            self->params = 0;
++        }
++
++        if (g_pads[1].pressed & PAD_CIRCLE) {
++            if (self->step_s) {
++                break;
++            }
++            self->animCurFrame--;
++            self->step_s |= 1;
++        } else {
++            self->step_s = 0;
++        }
++        break;
++    }
++}
++#endif
+diff --git a/src/boss/bo7/e_misc.c b/src/boss/bo7/e_misc.c
+index 460b578..9b93dcd 100644
+--- a/src/boss/bo7/e_misc.c
++++ b/src/boss/bo7/e_misc.c
+@@ -1,5 +1,10 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ #include "bo7.h"
++#if defined(PLATFORM_PSYZ) && !defined(SOTN3DS)
++#include "../../pc/sound_settings.h"
++#endif
++
++#if !defined(VERSION_PC) && !defined(SOTN3DS)
+ 
+ #include "../../st/pfn_entity_update.h"
+ 
+@@ -446,6 +451,16 @@ void PlaySfxPositional(s16 sfxId) {
+     }
+     sfxVol = 127 - (sfxVol >> 1);
+     if (sfxVol > 0) {
++#ifdef PLATFORM_PSYZ
++        if (g_StereoPan == STEREO_PAN_STRONG) {
++            SoundPan_PlayPositional(sfxId, sfxVol, g_CurrentEntity->posX.i.hi,
++                                    g_CurrentEntity->posY.i.hi);
++            return;
++        }
++#endif
+         g_api.PlaySfxVolPan(sfxId, sfxVol, sfxPan);
+     }
+ }
++#else
++#include "../../st/e_misc.h"
++#endif
+diff --git a/src/boss/bo7/graphics_banks.c b/src/boss/bo7/graphics_banks.c
+new file mode 100644
+index 0000000..05aaf2a
+--- /dev/null
++++ b/src/boss/bo7/graphics_banks.c
+@@ -0,0 +1,4 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include "bo7.h"
++
++#include "gen/graphics_banks.h"
+diff --git a/src/boss/bo7/layers.c b/src/boss/bo7/layers.c
+new file mode 100644
+index 0000000..2a89544
+--- /dev/null
++++ b/src/boss/bo7/layers.c
+@@ -0,0 +1,4 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include "bo7.h"
++
++#include "gen/layers.h"
+diff --git a/src/boss/bo7/palette_def.c b/src/boss/bo7/palette_def.c
+new file mode 100644
+index 0000000..df8e6c9
+--- /dev/null
++++ b/src/boss/bo7/palette_def.c
+@@ -0,0 +1,4 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include "bo7.h"
++
++#include "gen/palette_def.h"
+diff --git a/src/boss/bo7/sprite_banks.c b/src/boss/bo7/sprite_banks.c
+new file mode 100644
+index 0000000..da294ec
+--- /dev/null
++++ b/src/boss/bo7/sprite_banks.c
+@@ -0,0 +1,4 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include "bo7.h"
++
++#include GEN_VERSION(sprite_banks.h)
+diff --git a/src/boss/bo7/stage_data.c b/src/boss/bo7/stage_data.c
+new file mode 100644
+index 0000000..c8fb03f
+--- /dev/null
++++ b/src/boss/bo7/stage_data.c
+@@ -0,0 +1,46 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include <stage.h>
++
++u8 D_us_80181514[] = {
++#include "gen/D_us_80181514.h"
++};
++u8 D_us_80181944[] = {
++#include "gen/D_us_80181944.h"
++};
++u8 D_us_80181E9C[] = {
++#include "gen/D_us_80181E9C.h"
++};
++u8 D_us_80182848[] = {
++#include "gen/D_us_80182848.h"
++};
++u8 D_us_80183740[] = {
++#include "gen/D_us_80183740.h"
++};
++u8 D_us_80183E30[] = {
++#include "gen/D_us_80183E30.h"
++};
++u8 D_us_80185388[] = {
++#include "gen/D_us_80185388.h"
++};
++u8 D_us_80185EEC[] = {
++#include "gen/D_us_80185EEC.h"
++};
++u8 D_us_80186B1C[] = {
++#include "gen/D_us_80186B1C.h"
++};
++u8 D_us_80187678[] = {
++#include "gen/D_us_80187678.h"
++};
++u16 D_us_80187D00[] = {
++#include "gen/D_us_80187D00.h"
++};
++u16 D_us_80187FC0[] = {
++#include "gen/D_us_80187FC0.h"
++};
++
++#ifndef VERSION_PSP
++#include "gen/bo7_tilemap_0.h"
++#include "gen/bo7_tiledef_load.h"
++#include "gen/bo7_tiledef_save.h"
++#include "gen/bo7_tiledef_bo7.h"
++#endif
+diff --git a/src/boss/bo7/unk_13258.c b/src/boss/bo7/unk_13258.c
+index 852b841..c818973 100644
+--- a/src/boss/bo7/unk_13258.c
++++ b/src/boss/bo7/unk_13258.c
+@@ -1,6 +1,22 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ #include "bo7.h"
+ 
++#if !defined(VERSION_PC) && !defined(SOTN3DS)
+ INCLUDE_ASM("boss/bo7/nonmatchings/unk_13258", EntityBreakable);
+-
+ INCLUDE_ASM("boss/bo7/nonmatchings/unk_13258", EntityBreakableDebris);
++#else
++// Same braziers as CHI, but hitting them plays the candle and debris sounds
++#define CANDLE_HIT_SFX SFX_CANDLE_HIT
++#define CANDLE_HIT_SFX_2 SFX_WALL_DEBRIS_B
++#define BREAKABLE_ZPRIORITY 112
++
++// D_us_8018056C: anim_brazier_short
++// D_us_8018057C: anim_brazier_tall
++// D_us_8018058C: animations
++// D_us_801805AC: hitbox_heights
++// D_us_801805B4: explosion_types
++// D_us_801805BC: anim_sets
++// D_us_801805CC: blend_modes
++// D_us_801805D4: debris_offsets_y
++#include "../../st/e_breakable_with_lighting.h"
++#endif
+diff --git a/src/boss/bo7/unk_14CE0.c b/src/boss/bo7/unk_14CE0.c
+index 96297c9..87ed3b0 100644
+--- a/src/boss/bo7/unk_14CE0.c
++++ b/src/boss/bo7/unk_14CE0.c
+@@ -1,14 +1,821 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ #include "bo7.h"
+ 
++#if !defined(VERSION_PC) && !defined(SOTN3DS)
+ INCLUDE_ASM("boss/bo7/nonmatchings/unk_14CE0", func_us_80194338_from_rbo0);
+-
+ INCLUDE_ASM("boss/bo7/nonmatchings/unk_14CE0", func_us_80194D3C);
+-
+ INCLUDE_ASM("boss/bo7/nonmatchings/unk_14CE0", func_us_801959E0);
+-
+ INCLUDE_ASM("boss/bo7/nonmatchings/unk_14CE0", func_us_80195AF0);
+-
+ INCLUDE_ASM("boss/bo7/nonmatchings/unk_14CE0", func_us_80195C50);
+-
+ INCLUDE_ASM("boss/bo7/nonmatchings/unk_14CE0", func_us_801963D8);
++#else
++extern EInit g_EInitParticle;
++extern EInit g_EInitInteractable;
++extern EInit g_EInitCerberos;
++extern EInit D_us_8018046C;
++extern EInit D_us_80180478;
++
++typedef struct {
++    /* 0x7C */ s32 : 32;
++    /* 0x80 */ u16 timer;
++    /* 0x82 */ s16 : 16;
++    /* 0x84 */ u8 backOff; // set when the player gets too close
++    /* 0x85 */ u8 fireballIdx;
++    /* 0x86 */ u8 count;
++} ET_Cerberus;
++#define CERBERUS_EXT(e) ((ET_Cerberus*)&(e)->ext)
++
++typedef struct {
++    /* 0x7C */ Primitive* prim;
++} ET_CerberusMgr;
++#define CERBERUS_MGR_EXT(e) ((ET_CerberusMgr*)&(e)->ext)
++
++// arena floor sensor used when landing from a jump
++static s16 D_us_801806D8[] = {0x00, 0x20, 0x00, 0x04, 0x08, -4, -16, 0x00};
++// palettes of the three fire breaths
++static u16 D_us_801806E8[] = {0x2E4, 0x2EA, 0x2E9, 0x000};
++// fire breath spawn offsets, one per head
++static s16 D_us_801806F0[][2] = {{-24, 1}, {-23, -20}, {-13, -8}};
++
++static u8 D_us_801806FC[] = {
++    0x12, 0x03, 0x10, 0x02, 0x16, 0x01, 0x10, 0x02, 0x00, 0x00, 0x00, 0x00};
++static u8 D_us_80180708[] = {
++    0x12, 0x03, 0x06, 0x04, 0x04, 0x05, 0x06, 0x06, 0x12, 0x07,
++    0x06, 0x06, 0x04, 0x05, 0x06, 0x04, 0x00, 0x00, 0x00, 0x00};
++static u8 D_us_8018071C[] = {
++    0x02, 0x07, 0x02, 0x06, 0x02, 0x05, 0x02, 0x04,
++    0x02, 0x03, 0x02, 0x02, 0xFF, 0x00, 0x00, 0x00};
++static u8 D_us_8018072C[] = {
++    0x03, 0x03, 0x04, 0x08, 0x04, 0x09, 0x03, 0x0A,
++    0x05, 0x0B, 0x01, 0x0C, 0x01, 0x0D, 0x00, 0x00};
++static u8 D_us_8018073C[] = {
++    0x10, 0x03, 0x02, 0x0A, 0x18, 0x0B, 0x02, 0x0C, 0x03, 0x0D, 0xFF, 0x00};
++static u8 D_us_80180748[] = {
++    0x08, 0x11, 0x05, 0x12, 0x02, 0x13, 0x02, 0x14, 0x20, 0x15, 0xFF, 0x00};
++static u8 D_us_80180754[] = {
++    0x08, 0x03, 0x06, 0x16, 0x06, 0x17, 0x1A, 0x11, 0xFF, 0x00, 0x00, 0x00};
++static u8 D_us_80180760[] = {
++    0x08, 0x11, 0x06, 0x17, 0x06, 0x16, 0x08, 0x03, 0xFF, 0x00, 0x00, 0x00};
++static u8 D_us_8018076C[] = {
++    0x08, 0x03, 0x06, 0x16, 0x06, 0x17, 0x40, 0x18, 0xFF, 0x00, 0x00, 0x00};
++static u8 D_us_80180778[] = {
++    0x04, 0x03, 0x04, 0x16, 0x04, 0x17, 0x1A, 0x18,
++    0x03, 0x17, 0x01, 0x16, 0xFF, 0x00, 0x00, 0x00};
++static u8 D_us_80180788[] = {
++    0x01, 0x16, 0x02, 0x17, 0x10, 0x18, 0x06, 0x17,
++    0x06, 0x16, 0x08, 0x03, 0xFF, 0x00, 0x00, 0x00};
++static u8 D_us_80180798[] = {
++    0x03, 0x19, 0x05, 0x1A, 0x07, 0x1B, 0x08, 0x1C, 0x00, 0x00, 0x00, 0x00};
++static u8 D_us_801807A4[] = {
++    0x03, 0x1D, 0x05, 0x1E, 0x07, 0x1F, 0x08, 0x20, 0x00, 0x00, 0x00, 0x00};
++static u8 D_us_801807B0[] = {
++    0x03, 0x21, 0x05, 0x22, 0x07, 0x23, 0x08, 0x24, 0x00, 0x00, 0x00, 0x00};
++static u8* D_us_801807BC[] = {D_us_80180798, D_us_801807A4, D_us_801807B0};
++static u8 D_us_801807C8[] = {
++    0x02, 0x01, 0x02, 0x02, 0x02, 0x03, 0x02, 0x04, 0x02, 0x05, 0x02, 0x06,
++    0x02, 0x07, 0x02, 0x08, 0x02, 0x09, 0x01, 0x0A, 0x01, 0x0B, 0x01, 0x0C,
++    0x01, 0x0D, 0xFF, 0x00};
++
++// hitbox offset x, offset y, width, height
++static s8 D_us_801807E4[][4] = {
++    {0, 0, 0, 0},    {5, 8, 28, 22},  {4, 8, 18, 24},  {5, 11, 27, 20},
++    {5, 16, 28, 16}, {-4, 1, 12, 3},  {-4, 0, 12, 3},  {-4, 0, 12, 4},
++    {-5, 0, 12, 4},  {-5, 1, 12, 4},  {-4, 1, 12, 4},  {-5, 0, 11, 2},
++    {-4, -1, 12, 3}, {-5, 0, 12, 3},
++};
++// hitbox index for each animCurFrame
++static u8 D_us_8018081C[] = {
++    0x00, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01,
++    0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x02, 0x02, 0x02, 0x02, 0x02,
++    0x01, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x06, 0x06, 0x09, 0x0A,
++    0x0B, 0x0C, 0x07, 0x0D, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
++
++// D_us_80180848
++s32 g_CerberusMgrState = 0;
++
++static u8 D_us_8018084C[] = {
++    0x03, 0x01, 0x03, 0x02, 0x03, 0x03, 0x03, 0x04, 0x03, 0x05, 0x03, 0x06,
++    0x03, 0x07, 0x03, 0x08, 0x03, 0x09, 0x03, 0x0A, 0x03, 0x0B, 0x03, 0x0C,
++    0x03, 0x0D, 0xFF, 0x00, 0x03, 0x01, 0x03, 0x02, 0x03, 0x03, 0x03, 0x04,
++    0x03, 0x05, 0x03, 0x06, 0x03, 0x07, 0x03, 0x08, 0x03, 0x09, 0x03, 0x0A,
++    0x03, 0x0B, 0x03, 0x0C, 0x03, 0x0D, 0x00, 0x00};
++static u8 D_us_80180884[] = {
++    0x02, 0x01, 0x02, 0x02, 0x02, 0x03, 0x02, 0x04, 0x02, 0x05, 0x02,
++    0x06, 0x02, 0x07, 0x02, 0x08, 0x02, 0x09, 0x02, 0x0A, 0x02, 0x0B,
++    0x02, 0x0C, 0x02, 0x0D, 0x02, 0x0E, 0x00, 0x00, 0x00, 0x00};
++
++typedef struct {
++    u16 animSet;
++    u16 unk5A;
++    u16 palette;
++    u16 blendMode;
++    u8* frames;
++} CerberusFlameDef;
++
++static CerberusFlameDef D_us_801808A4[] = {
++    {ANIMSET_OVL(4), 0x50, 0x01, BLEND_TRANSP | BLEND_ADD, D_us_8018084C},
++    {ANIMSET_OVL(3), 0x53, 0x03, BLEND_TRANSP | BLEND_ADD, D_us_80180884},
++    {ANIMSET_OVL(4), 0x50, 0x03, BLEND_TRANSP | BLEND_ADD, D_us_8018084C},
++};
++
++// Snaps the boss to the arena floor once it falls low enough. Same routine
++// as rbo0's copy, with bo7's higher floor (0xD0 vs 0xE0).
++bool func_us_80194338_from_rbo0(s16* offsets) {
++    s32 posY;
++
++    offsets++;
++    posY = g_CurrentEntity->posY.i.hi + *offsets + g_Tilemap.scrollY.i.hi;
++    posY = 0xD0 - posY;
++    if (posY <= 0) {
++        g_CurrentEntity->posY.i.hi += posY;
++        g_CurrentEntity->velocityX = 0;
++        g_CurrentEntity->velocityY = 0;
++        return true;
++    }
++    return false;
++}
++
++static void CerberusSpitFireball(Entity* self) {
++    Entity* entity;
++
++    PlaySfxPositional(SFX_B07_STOMP);
++    PlaySfxPositional(SFX_WARG_ATTACK);
++    entity = AllocEntity(&g_Entities[160], &g_Entities[192]);
++    if (entity != NULL) {
++        CreateEntityFromEntity(E_UNK_1D, self, entity);
++        entity->facingLeft = self->facingLeft;
++        if (self->facingLeft) {
++            entity->posX.i.hi += 0x18;
++        } else {
++            entity->posX.i.hi -= 0x18;
++        }
++        entity->params = CERBERUS_EXT(self)->fireballIdx;
++        entity->zPriority = self->zPriority + 1;
++    }
++}
++
++// Cerberus
++void func_us_80194D3C(Entity* self) {
++    Entity* entity;
++    s32 posX;
++    s32 side;
++    s32 absX;
++    s32 i;
++    s8* hitbox;
++
++    if (self->flags & FLAG_DEAD) {
++        if (self->step != 8) {
++            SetStep(8);
++        }
++    }
++
++    switch (self->step) {
++    case 0:
++        InitializeEntity(g_EInitCerberos);
++        self->hitboxState = 0;
++        SetStep(2);
++        // fallthrough
++    case 2: // wait for the fight to start
++        AnimateEntity(D_us_801806FC, self);
++        if (g_CerberusMgrState & CERBERUS_MGR_FIGHT_ON) {
++            self->hitboxState = 3;
++            SetStep(3);
++        }
++        break;
++
++    case 3: // walk around, then pick the next attack
++        if (!self->step_s) {
++            CERBERUS_EXT(self)->timer = 0x40;
++            self->step_s++;
++        }
++        if (!AnimateEntity(D_us_80180708, self)) {
++            PlaySfxPositional(SFX_WARG_GROWL);
++        }
++        if (GetDistanceToPlayerX() < 0x68) {
++            CERBERUS_EXT(self)->backOff = 1;
++        }
++        if (GetDistanceToPlayerX() > 0x80) {
++            CERBERUS_EXT(self)->backOff = 0;
++        }
++        if (GetDistanceToPlayerX() > 0x30) {
++            self->facingLeft = (GetSideToPlayer() & 1) ^ 1;
++        }
++        MoveEntity();
++        if (self->facingLeft == CERBERUS_EXT(self)->backOff) {
++            self->velocityX = FIX(-0.5);
++        } else {
++            self->velocityX = FIX(0.5);
++        }
++        if (--CERBERUS_EXT(self)->timer) {
++            break;
++        }
++        posX = self->posX.i.hi + g_Tilemap.scrollX.i.hi;
++        SetStep(10);
++        if (self->facingLeft) {
++            posX = 0x200 - posX;
++        }
++        side = (GetSideToPlayer() & 1) ^ 1;
++        if (posX < 0xD0 && self->facingLeft == side) {
++            SetStep(9);
++        }
++        absX = posX;
++        if (absX < 0) {
++            absX = -absX;
++        }
++        if (absX > 0x50 && self->facingLeft != side) {
++            SetStep(9);
++        }
++        if (posX > 0x140 && self->facingLeft == side) {
++            SetStep(6);
++        }
++        if (posX > 0x180 && self->facingLeft == side) {
++            SetStep(4);
++        }
++        if ((g_Player.status & PLAYER_STATUS_BAT_FORM) ||
++            (PLAYER.posY.i.hi < 0xA0 &&
++             (g_Player.vram_flag & TOUCHING_GROUND))) {
++            SetStep(5);
++        }
++        break;
++
++    case 11: // dash
++        switch (self->step_s) {
++        case 0:
++            if (!AnimateEntity(D_us_8018071C, self)) {
++                if (self->facingLeft) {
++                    self->velocityX = FIX(-6);
++                } else {
++                    self->velocityX = FIX(6);
++                }
++                CERBERUS_EXT(self)->timer = 0x40;
++                self->step_s++;
++            }
++            break;
++        case 1:
++            MoveEntity();
++            self->velocityX -= self->velocityX >> 6;
++            if (!--CERBERUS_EXT(self)->timer) {
++                SetStep(3);
++            }
++            break;
++        }
++        break;
++
++    case 5: // breathe fire from the three heads
++        switch (self->step_s) {
++        case 0:
++            if (!AnimateEntity(D_us_80180754, self)) {
++                SetSubStep(1);
++            }
++            break;
++        case 1:
++            if (!AnimateEntity(D_us_80180748, self)) {
++                PlaySfxPositional(SFX_WARG_ATTACK);
++                PlaySfxPositional(SFX_SHAFT_FIRE_ATTACK);
++                CERBERUS_EXT(self)->timer = 0x80;
++                SetSubStep(2);
++            }
++            break;
++        case 2:
++            if (!(CERBERUS_EXT(self)->timer & 3)) {
++                for (i = 0; i < 3; i++) {
++                    entity = AllocEntity(&g_Entities[128], &g_Entities[224]);
++                    if (entity == NULL) {
++                        continue;
++                    }
++                    CreateEntityFromEntity(E_UNK_1E, self, entity);
++                    if (self->facingLeft) {
++                        entity->posX.i.hi -= D_us_801806F0[i][0];
++                    } else {
++                        entity->posX.i.hi += D_us_801806F0[i][0];
++                    }
++                    entity->params = i;
++                    entity->posY.i.hi += D_us_801806F0[i][1];
++                    entity->zPriority = self->zPriority + 1;
++                    entity->facingLeft = self->facingLeft;
++                }
++            }
++            if (!--CERBERUS_EXT(self)->timer) {
++                self->step_s++;
++            }
++            break;
++        case 3:
++            if (AnimateEntity(D_us_80180760, self)) {
++                break;
++            }
++            SetStep(3);
++            break;
++        }
++        break;
++
++    case 10: // spit a single fireball
++        if (!AnimateEntity(D_us_8018073C, self)) {
++            SetStep(3);
++        }
++        if (!self->poseTimer && self->pose == 3) {
++            CerberusSpitFireball(self);
++        }
++        break;
++
++    case 9: // jump towards the facing direction
++    case 4: // jump away from the facing direction
++        switch (self->step_s) {
++        case 0:
++            if (!AnimateEntity(D_us_80180778, self)) {
++                SetSubStep(1);
++            }
++            break;
++        case 1:
++            self->velocityY = FIX(-6);
++            if (self->step == 9) {
++                if (self->facingLeft) {
++                    self->velocityX = FIX(-2.5);
++                } else {
++                    self->velocityX = FIX(2.5);
++                }
++            } else {
++                if (self->facingLeft) {
++                    self->velocityX = FIX(2.5);
++                } else {
++                    self->velocityX = FIX(-2.5);
++                }
++            }
++            self->step_s++;
++            // fallthrough
++        case 2:
++            MoveEntity();
++            self->velocityY += FIX(0.21875);
++            if (func_us_80194338_from_rbo0(D_us_801806D8) & 1) {
++                PlaySfxPositional(SFX_START_SLAM_B);
++                g_api.ShakeCamera(1);
++                self->step_s++;
++            }
++            break;
++        case 3:
++            if (!AnimateEntity(D_us_80180788, self)) {
++                SetStep(3);
++            }
++            break;
++        }
++        break;
++
++    case 6: // spit a volley of fireballs
++        switch (self->step_s) {
++        case 0:
++            CERBERUS_EXT(self)->count = 8;
++            self->step_s++;
++            // fallthrough
++        case 1:
++            if (!AnimateEntity(D_us_8018072C, self)) {
++                if (!--CERBERUS_EXT(self)->count) {
++                    SetStep(3);
++                }
++            }
++            if (!self->poseTimer && self->pose == 5) {
++                CerberusSpitFireball(self);
++                CERBERUS_EXT(self)->fireballIdx++;
++                if (CERBERUS_EXT(self)->fireballIdx >= 3) {
++                    CERBERUS_EXT(self)->fireballIdx = 0;
++                }
++            }
++            break;
++        }
++        break;
++
++    case 8: // death
++        switch (self->step_s) {
++        case 0:
++            self->hitboxState = 0;
++            g_CerberusMgrState |= CERBERUS_MGR_DEAD;
++            PlaySfxPositional(SFX_WARG_DEATH_HOWL);
++            self->step_s++;
++            // fallthrough
++        case 1:
++            if (!(g_Timer & 7)) {
++                PlaySfxPositional(SFX_EXPLODE_B);
++                entity = AllocEntity(&g_Entities[192], &g_Entities[256]);
++                if (entity != NULL) {
++                    CreateEntityFromEntity(E_UNK_20, self, entity);
++                    entity->params = 1;
++                    entity->zPriority = self->zPriority + 1;
++                    entity->posX.i.hi += (Random() & 0x3F) - 0x20;
++                    entity->posY.i.hi += (Random() & 0x1F) - 0xC;
++                }
++            }
++            if (!AnimateEntity(D_us_8018076C, self)) {
++                PlaySfxPositional(SFX_BOSS_LARGE_FLAMES);
++                CERBERUS_EXT(self)->timer = 0x50;
++                self->step_s++;
++            }
++            break;
++        case 2:
++            entity = AllocEntity(&g_Entities[192], &g_Entities[256]);
++            if (entity != NULL) {
++                CreateEntityFromEntity(E_UNK_20, self, entity);
++                entity->params = 2;
++                entity->zPriority = self->zPriority + 1;
++                posX = entity->posX.i.hi + (Random() & 0x3F) - 0x20;
++                if (self->facingLeft) {
++                    entity->posX.i.hi = posX - 0xC;
++                } else {
++                    entity->posX.i.hi = posX + 0xC;
++                }
++                entity->posY.i.hi += 0x18;
++            }
++            if (!--CERBERUS_EXT(self)->timer) {
++                self->animCurFrame = 0;
++                self->step_s++;
++            }
++            break;
++        case 3:
++            g_CerberusMgrState |= CERBERUS_MGR_DEATH_DONE;
++            self->step_s++;
++            break;
++        case 4:
++            break;
++        }
++        break;
++
++    case 0xFF:
++        FntPrint("charal %x\n", self->animCurFrame);
++        if (g_pads[1].pressed & PAD_SQUARE) {
++            if (self->params) {
++                break;
++            }
++            self->animCurFrame++;
++            self->params |= 1;
++        } else {
++            self->params = 0;
++        }
++        if (g_pads[1].pressed & PAD_CIRCLE) {
++            if (self->step_s) {
++                break;
++            }
++            self->animCurFrame--;
++            self->step_s |= 1;
++        } else {
++            self->step_s = 0;
++        }
++        break;
++    }
++
++    // keep Cerberus inside the arena
++    posX = self->posX.i.hi + g_Tilemap.scrollX.i.hi;
++    if (self->velocityX < 0) {
++        if (posX < 0x68) {
++            self->posX.i.hi = 0x68 - g_Tilemap.scrollX.i.hi;
++        }
++    } else if (posX > 0x1A0) {
++        self->posX.i.hi = 0x1A0 - g_Tilemap.scrollX.i.hi;
++    }
++
++    hitbox = D_us_801807E4[D_us_8018081C[self->animCurFrame]];
++    self->hitboxOffX = *hitbox++;
++    self->hitboxOffY = *hitbox++;
++    self->hitboxWidth = *hitbox++;
++    self->hitboxHeight = *hitbox++;
++}
++
++// fireball spat by a single head
++void func_us_801959E0(Entity* self) {
++    Entity* entity;
++
++    if (g_CerberusMgrState & CERBERUS_MGR_DEAD) {
++        DestroyEntity(self);
++        return;
++    }
++    if (self->flags & FLAG_DEAD) {
++        entity = AllocEntity(&g_Entities[160], &g_Entities[192]);
++        if (entity != NULL) {
++            CreateEntityFromEntity(E_EXPLOSION, self, entity);
++            entity->params = 1;
++        }
++        DestroyEntity(self);
++        return;
++    }
++
++    switch (self->step) {
++    case 0:
++        InitializeEntity(D_us_8018046C);
++        if (self->facingLeft) {
++            self->velocityX = FIX(6);
++        } else {
++            self->velocityX = FIX(-6);
++        }
++        // fallthrough
++    case 1:
++        MoveEntity();
++        AnimateEntity(D_us_801807BC[self->params], self);
++        break;
++    }
++}
++
++// fire breath, leaves a trail of flames behind
++void func_us_80195AF0(Entity* self) {
++    Entity* entity;
++    s16 angle;
++
++    if (g_CerberusMgrState & CERBERUS_MGR_DEAD) {
++        DestroyEntity(self);
++        return;
++    }
++    if (!self->step) {
++        angle = -0x680;
++        InitializeEntity(D_us_80180478);
++        self->drawFlags = ENTITY_SCALEX | ENTITY_ROTATE;
++        self->scaleX = 0x80;
++        self->rotate = -0x280;
++        self->palette = D_us_801806E8[self->params];
++        if (self->facingLeft) {
++            angle = -0x180;
++        }
++        self->velocityX = (rcos(angle) * FIX(6)) >> 0xC;
++        self->velocityY = (rsin(angle) * FIX(6)) >> 0xC;
++    }
++    MoveEntity();
++    if (!AnimateEntity(D_us_801807C8, self)) {
++        DestroyEntity(self);
++    }
++    if (!self->poseTimer && self->pose == 8) {
++        entity = AllocEntity(&g_Entities[128], &g_Entities[224]);
++        if (entity != NULL) {
++            CreateEntityFromEntity(E_UNK_1E, self, entity);
++            entity->params = self->params;
++            entity->facingLeft = self->facingLeft;
++        }
++    }
++}
++
++// Cerberus fight manager and the burning background of the arena
++void func_us_80195C50(Entity* self) {
++    DRAWENV drawEnv;
++    RECT clipRect;
++    Primitive* prim;
++    Entity* entity;
++    s32 primIndex;
++    s32 i;
++    s16 x;
++    s16 y;
++    s16 angle;
++    s32 brightness;
++    s32 posX;
++
++    switch (self->step) {
++    case 0:
++        InitializeEntity(g_EInitInteractable);
++        self->flags |= FLAG_UNK_10000;
++        primIndex = g_api.AllocPrimitives(PRIM_GT4, 7);
++        if (primIndex == -1) {
++            self->step = 0;
++            return;
++        }
++        prim = &g_PrimBuf[primIndex];
++        self->primIndex = primIndex;
++        self->flags |= FLAG_HAS_PRIMS;
++        if (g_api.func_800EDB08((POLY_GT4*)prim) != NULL) {
++            prim->type = PRIM_ENV;
++            prim->drawMode = DRAW_HIDE;
++            prim = prim->next;
++            g_api.func_800EDB08((POLY_GT4*)prim);
++        } else {
++            prim = NULL;
++        }
++        if (prim == NULL) {
++            g_api.FreePrimitives(primIndex);
++            self->step = 0;
++            self->flags &= ~FLAG_HAS_PRIMS;
++            return;
++        }
++        prim->type = PRIM_ENV;
++        prim->drawMode = DRAW_HIDE;
++        prim = prim->next;
++
++        // red glow, drawn off-screen and stretched over the background
++        CERBERUS_MGR_EXT(self)->prim = prim;
++        prim->type = PRIM_G4;
++        prim->r0 = prim->g0 = prim->b0 = 0;
++        prim->x1 = prim->x3 = 0x42;
++        prim->y2 = prim->y3 = 0xB0;
++        prim->r2 = 0xFF;
++        prim->g2 = prim->b2 = 0;
++        prim->x0 = prim->x2 = 0;
++        prim->y0 = prim->y1 = 0;
++        prim->priority = 0xF;
++        prim->drawMode = DRAW_DEFAULT;
++        LOW(prim->r1) = LOW(prim->r0);
++        LOW(prim->r3) = LOW(prim->r2);
++        prim = prim->next;
++
++        for (i = 0; i < 4; i++) {
++            prim->tpage = 0x110;
++            if (i & 1) {
++                prim->u0 = prim->u2 = 0x3F;
++                prim->u1 = prim->u3 = 0;
++            } else {
++                prim->u0 = prim->u2 = 0;
++                prim->u1 = prim->u3 = 0x3F;
++            }
++            prim->priority = 0x13;
++            prim->v0 = prim->v1 = 0x10;
++            prim->v2 = prim->v3 = 0xF0;
++            prim->y0 = prim->y1 = 0x10;
++            prim->y2 = prim->y3 = 0xF0;
++            prim->drawMode = DRAW_DEFAULT;
++            prim = prim->next;
++        }
++        g_api.PlaySfx(SFX_BOSS_LARGE_FLAMES);
++        // fallthrough
++    case 1:
++        posX = PLAYER.posX.i.hi + g_Tilemap.scrollX.i.hi;
++        if ((u32)(posX - 0x41) < 0x17F) {
++            g_CerberusMgrState |= CERBERUS_MGR_PLAYER_IN;
++            self->step++;
++        }
++        if (!(g_Timer % 95)) {
++            g_api.PlaySfx(SFX_BOSS_LARGE_FLAMES);
++        }
++        break;
++    case 2:
++        if (!(g_Timer % 95)) {
++            g_api.PlaySfx(SFX_BOSS_LARGE_FLAMES);
++        }
++        posX = PLAYER.posX.i.hi + g_Tilemap.scrollX.i.hi;
++        if ((u32)(posX - 0x81) < 0xFF) {
++            g_api.TimeAttackController(
++                TIMEATTACK_EVENT_CERBERUS_DEFEAT, TIMEATTACK_SET_VISITED);
++            stopMusicFlag = 1;
++            currentMusicId = 0x31D;
++            g_CerberusMgrState |= CERBERUS_MGR_FIGHT_ON;
++            self->step++;
++        }
++        break;
++    case 3:
++        if (!g_api.func_80131F68()) {
++            stopMusicFlag = 0;
++            g_api.PlaySfx(currentMusicId);
++            self->step++;
++        }
++        // fallthrough
++    case 4:
++        if (g_CerberusMgrState & CERBERUS_MGR_DEAD) {
++            g_api.TimeAttackController(
++                TIMEATTACK_EVENT_CERBERUS_DEFEAT, TIMEATTACK_SET_RECORD);
++            g_api.PlaySfx(SET_UNK_90);
++            currentMusicId = 0x319;
++            self->step++;
++        }
++        break;
++    case 5:
++        if (g_CerberusMgrState & CERBERUS_MGR_DEATH_DONE) {
++            self->step++;
++        }
++        break;
++    case 6:
++        x = 0x100 - g_Tilemap.scrollX.i.hi;
++        y = 0x80 - g_Tilemap.scrollY.i.hi;
++        entity = AllocEntity(&g_Entities[160], &g_Entities[192]);
++        if (entity != NULL) {
++            CreateEntityFromEntity(E_LIFE_UP_SPAWN, self, entity);
++            entity->posX.i.hi = x;
++            entity->posY.i.hi = y;
++            entity->params = 5;
++            stopMusicFlag = 1;
++            currentMusicId = 0x319;
++            g_CerberusMgrState |= CERBERUS_MGR_REWARD;
++            self->step++;
++        }
++        // fallthrough
++    case 7:
++        if (!g_api.func_80131F68()) {
++            stopMusicFlag = 0;
++            g_api.PlaySfx(currentMusicId);
++            self->step++;
++        }
++        break;
++    }
++
++    // render the glow into the off-screen area at (0, 256)
++    prim = &g_PrimBuf[self->primIndex];
++    drawEnv = g_CurrentBuffer->draw;
++    drawEnv.isbg = 1;
++    drawEnv.r0 = drawEnv.g0 = drawEnv.b0 = 0;
++    clipRect.x = 0;
++    clipRect.y = 0x100;
++    clipRect.w = 0x7F;
++    clipRect.h = 0xFF;
++    drawEnv.clip = clipRect;
++    drawEnv.ofs[0] = 0;
++    drawEnv.ofs[1] = 0x100;
++    SetDrawEnv(PRIM_DR_ENV(prim), &drawEnv);
++    prim->priority = 0xE;
++    prim->drawMode = DRAW_DEFAULT;
++    prim = prim->next;
++    prim->priority = 0x11;
++    prim->drawMode = DRAW_UNK_800;
++
++    prim = CERBERUS_MGR_EXT(self)->prim;
++    angle = self->rotate + 0x100;
++    self->rotate = angle;
++    if (g_CerberusMgrState & CERBERUS_MGR_DEAD) {
++        PrimDecreaseBrightness(prim, 4);
++    } else {
++        brightness = (rcos(angle) << 7) >> 0xC;
++        if (brightness < 0) {
++            brightness = -brightness;
++        }
++        prim->g2 = brightness;
++        LOW(prim->r3) = LOW(prim->r2);
++    }
++    // The four mirrored strips cover the current view, including its sides.
++    const s32 width = 0x100 + 2 * WIDE_X;
++    for (i = 0; i < 4; i++) {
++        prim = prim->next;
++        prim->x0 = prim->x2 = i * width / 4 - WIDE_X;
++        prim->x1 = prim->x3 = (i + 1) * width / 4 - WIDE_X;
++    }
++
++    if (!(g_CerberusMgrState & CERBERUS_MGR_DEAD) && !(g_Timer & 3)) {
++        entity = AllocEntity(&g_Entities[224], &g_Entities[256]);
++        if (entity != NULL) {
++            CreateEntityFromCurrentEntity(E_UNK_20, entity);
++            entity->posX.i.hi = (Random() & 0x3F) + 0xA;
++            entity->posY.i.hi = 0xB0;
++            entity->zPriority = 0x10;
++            entity->params = 0;
++        }
++    }
++}
++
++// flames rising from the arena floor and from the dying Cerberus
++void func_us_801963D8(Entity* self) {
++    CerberusFlameDef* def;
++    s32 params;
++
++    switch (self->step) {
++    case 0:
++        InitializeEntity(g_EInitParticle);
++        params = self->params & 0xF;
++        def = &D_us_801808A4[params];
++        self->palette = def->palette + 0x2E0;
++        self->blendMode = def->blendMode;
++        self->animSet = def->animSet;
++        self->unk5A = def->unk5A;
++        self->step = params + 1;
++        self->ext.deathFlames.frames = (AnimateEntityFrame*)def->frames;
++        if (self->params & 0xFF00) {
++            self->zPriority = (self->params & 0xFF00) >> 8;
++        }
++        if (self->params & 0xF0) {
++            self->palette = PAL_FLAG(PAL_UNK_19F);
++            self->blendMode = BLEND_TRANSP;
++            self->facingLeft = true;
++        }
++        break;
++    case 1:
++        if (!self->step_s) {
++            self->drawFlags = ENTITY_OPACITY;
++            self->opacity = 0x50;
++            self->flags &= ~FLAG_POS_CAMERA_LOCKED;
++            self->facingLeft = Random() & 1;
++            self->velocityX = (Random() << 8) - FIX(0.5);
++            self->velocityY = FIX(-1.5);
++            self->ext.deathFlames.unk8C = -(Random() * 0x10) - 0x1000;
++            self->step_s++;
++        }
++        MoveEntity();
++        self->velocityY += self->ext.deathFlames.unk8C;
++        self->opacity--;
++        if (!AnimateEntity((u8*)self->ext.deathFlames.frames, self)) {
++            DestroyEntity(self);
++        }
++        break;
++    case 2:
++        if (!self->step_s) {
++            self->velocityY = FIX(-0.25);
++            self->step_s++;
++        }
++        MoveEntity();
++        if (!AnimateEntity((u8*)self->ext.deathFlames.frames, self)) {
++            DestroyEntity(self);
++        }
++        break;
++    case 3:
++        if (!self->step_s) {
++            self->drawFlags = ENTITY_OPACITY;
++            self->opacity = 0xC0;
++            self->facingLeft = Random() & 1;
++            self->velocityX = (Random() << 8) - FIX(0.5);
++            self->velocityY = FIX(-0.75);
++            self->ext.deathFlames.unk8C = -(Random() * 0x10) - 0x4000;
++            self->step_s++;
++        }
++        MoveEntity();
++        self->velocityY += self->ext.deathFlames.unk8C;
++        self->opacity--;
++        if (!AnimateEntity((u8*)self->ext.deathFlames.frames, self)) {
++            DestroyEntity(self);
++        }
++        break;
++    }
++}
++#endif
+diff --git a/src/pc/bosses/boss_bo7.c b/src/pc/bosses/boss_bo7.c
+new file mode 100644
+index 0000000..b6c17c2
+--- /dev/null
++++ b/src/pc/bosses/boss_bo7.c
+@@ -0,0 +1,27 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include <psyz/module.h>
++#include <game.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include "../stages/overlay.h"
++#include "../boss/bo7/bo7.h"
++
++extern Overlay g_BossOverlay;
++extern PfnEntityUpdate EntityUpdates[];
++extern LayoutEntity* entityLayoutHorizontal[];
++extern LayoutEntity* entityLayoutVertical[];
++extern PfnEntityUpdate* PfnEntityUpdates;
++extern LayoutEntity** g_pStObjLayoutHorizontal;
++extern LayoutEntity** g_pStObjLayoutVertical;
++
++void Psyz_ModuleStart(void* param) {
++    Overlay* o = param;
++
++    memcpy(o, &g_BossOverlay, sizeof(Overlay));
++    PfnEntityUpdates = EntityUpdates;
++    g_pStObjLayoutHorizontal = entityLayoutHorizontal;
++    g_pStObjLayoutVertical = entityLayoutVertical;
++}
++
++void Psyz_ModuleStop(void) {}

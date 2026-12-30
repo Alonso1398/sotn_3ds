@@ -271,6 +271,44 @@ set(GAME_SOURCE_FILES_BOSS_BO5
     ${REPO}/src/boss/bo5/tilemaps.c
 )
 
+set(GAME_SOURCE_FILES_BOSS_BO7
+    ${REPO}/src/pc/bosses/boss_bo7.c
+    ${REPO}/src/boss/bo7/background_block_init.c
+    ${REPO}/src/boss/bo7/collision.c
+    ${REPO}/src/boss/bo7/create_entity.c
+    ${REPO}/src/boss/bo7/d_prize_drops.c
+    ${REPO}/src/boss/bo7/e_breakable_wall.c
+    ${REPO}/src/boss/bo7/e_collect.c
+    ${REPO}/src/boss/bo7/e_debug_cerberus_gate.c
+    ${REPO}/src/boss/bo7/e_demon_switch_wall.c
+    ${REPO}/src/boss/bo7/e_init.c
+    ${REPO}/src/boss/bo7/e_life_up.c
+    ${REPO}/src/boss/bo7/e_lock_camera.c
+    ${REPO}/src/boss/bo7/e_misc.c
+    ${REPO}/src/boss/bo7/e_particles.c
+    ${REPO}/src/boss/bo7/e_red_door.c
+    ${REPO}/src/boss/bo7/e_red_door_tiles.c
+    ${REPO}/src/boss/bo7/e_room_fg.c
+    ${REPO}/src/boss/bo7/e_stage_name.c
+    ${REPO}/src/boss/bo7/gen/e_laydef.c
+    ${REPO}/src/boss/bo7/gen/e_layout.c
+    ${REPO}/src/boss/bo7/gen/rooms.c
+    ${REPO}/src/boss/bo7/gen/us/sprites.c
+    ${REPO}/src/boss/bo7/graphics_banks.c
+    ${REPO}/src/boss/bo7/header.c
+    ${REPO}/src/boss/bo7/layers.c
+    ${REPO}/src/boss/bo7/palette_def.c
+    ${REPO}/src/boss/bo7/popup.c
+    ${REPO}/src/boss/bo7/prim_helpers.c
+    ${REPO}/src/boss/bo7/sprite_banks.c
+    ${REPO}/src/boss/bo7/st_common.c
+    ${REPO}/src/boss/bo7/st_update.c
+    ${REPO}/src/boss/bo7/stage_data.c
+    ${REPO}/src/boss/bo7/unk_12FBC.c
+    ${REPO}/src/boss/bo7/unk_13258.c
+    ${REPO}/src/boss/bo7/unk_14CE0.c
+)
+
 set(GAME_SOURCE_FILES_BOSS_MAR
     ${REPO}/src/pc/bosses/boss_mar.c
     ${REPO}/src/boss/mar/header.c

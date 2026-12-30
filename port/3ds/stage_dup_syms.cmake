@@ -874,4 +874,6 @@ set(STAGE_DUP_SYMS
     water_tile_rects
     SetPrimRect
     SetTexturedPrimRect
+    # BO7 vs CHI
+    EntityCerberusGateDebug
 )
