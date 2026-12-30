@@ -929,4 +929,17 @@ set(STAGE_DUP_SYMS
     g_EInitMinotaurFireball
     g_EInitMinotaurSpitLiquid
     g_EInitWerewolfAttackHitbox
+    # BO0 Olrox shared symbols
+    D_us_80180714
+    EntityMarionette
+    EntitySecretCeiling
+    func_us_801B3D8C
+    func_us_801B3F30
+    func_us_801B4148
+    func_us_801B41A4
+    func_us_801B4210
+    func_us_801B4DA4
+    func_us_801B72E8
+    g_EInitBossDoors
+    g_EInitMarionette
 )

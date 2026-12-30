@@ -138,6 +138,61 @@ set(GAME_SOURCE_FILES_MARIA
     ${REPO}/src/maria/ovl_load.c
 )
 
+set(GAME_SOURCE_FILES_BOSS_BO0
+    ${REPO}/src/pc/bosses/boss_bo0.c
+    ${REPO}/src/boss/bo0/3053C.c
+    ${REPO}/src/boss/bo0/34DA4.c
+    ${REPO}/src/boss/bo0/372E8.c
+    ${REPO}/src/boss/bo0/bss.c
+    ${REPO}/src/boss/bo0/create_entity.c
+    ${REPO}/src/boss/bo0/d_prize_drops.c
+    ${REPO}/src/boss/bo0/e_background_house.c
+    ${REPO}/src/boss/bo0/e_bloody_zombie.c
+    ${REPO}/src/boss/bo0/e_boss_doors.c
+    ${REPO}/src/boss/bo0/e_breakable.c
+    ${REPO}/src/boss/bo0/e_chair.c
+    ${REPO}/src/boss/bo0/e_collect.c
+    ${REPO}/src/boss/bo0/e_init.c
+    ${REPO}/src/boss/bo0/e_laser_attack.c
+    ${REPO}/src/boss/bo0/e_life_up.c
+    ${REPO}/src/boss/bo0/e_lock_camera.c
+    ${REPO}/src/boss/bo0/e_marionette.c
+    ${REPO}/src/boss/bo0/e_misc.c
+    ${REPO}/src/boss/bo0/e_normal_form.c
+    ${REPO}/src/boss/bo0/e_olrox_drool.c
+    ${REPO}/src/boss/bo0/e_owl_knight.c
+    ${REPO}/src/boss/bo0/e_particles.c
+    ${REPO}/src/boss/bo0/e_prisoner.c
+    ${REPO}/src/boss/bo0/e_red_door.c
+    ${REPO}/src/boss/bo0/e_red_door_tiles.c
+    ${REPO}/src/boss/bo0/e_room_bg.c
+    ${REPO}/src/boss/bo0/e_room_fg.c
+    ${REPO}/src/boss/bo0/e_sealed_door.c
+    ${REPO}/src/boss/bo0/e_secrets.c
+    ${REPO}/src/boss/bo0/e_skelerang.c
+    ${REPO}/src/boss/bo0/e_spikes.c
+    ${REPO}/src/boss/bo0/e_stage_name.c
+    ${REPO}/src/boss/bo0/e_true_form.c
+    ${REPO}/src/boss/bo0/graphics_banks.c
+    ${REPO}/src/boss/bo0/header.c
+    ${REPO}/src/boss/bo0/layers.c
+    ${REPO}/src/boss/bo0/no2_bg.c
+    ${REPO}/src/boss/bo0/palette_def.c
+    ${REPO}/src/boss/bo0/palettes.c
+    ${REPO}/src/boss/bo0/popup.c
+    ${REPO}/src/boss/bo0/prim_helpers.c
+    ${REPO}/src/boss/bo0/sprite_banks.c
+    ${REPO}/src/boss/bo0/st_collision.c
+    ${REPO}/src/boss/bo0/st_common.c
+    ${REPO}/src/boss/bo0/st_update.c
+    ${REPO}/src/boss/bo0/stage_data.c
+    ${REPO}/src/boss/bo0/tilemaps.c
+    ${REPO}/src/boss/bo0/gen/e_laydef.c
+    ${REPO}/src/boss/bo0/gen/e_layout.c
+    ${REPO}/src/boss/bo0/gen/rooms.c
+    ${REPO}/src/boss/bo0/gen/us/sprites.c
+)
+
 set(GAME_SOURCE_FILES_BOSS_BO1
     ${REPO}/src/pc/bosses/boss_bo1.c
     ${REPO}/src/boss/bo1/background_block_init.c

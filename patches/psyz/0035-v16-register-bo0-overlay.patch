@@ -1,0 +1,19 @@
+--- a/psyz/src/platform/3ds/3ds_module.c
++++ b/psyz/src/platform/3ds/3ds_module.c
+@@ -130,6 +130,8 @@
+ extern void BO4_ModuleStop(void) __attribute__((weak));
+ extern void BO2_ModuleStart(void* param) __attribute__((weak));
+ extern void BO2_ModuleStop(void) __attribute__((weak));
++extern void BO0_ModuleStart(void* param) __attribute__((weak));
++extern void BO0_ModuleStop(void) __attribute__((weak));
+ 
+ static const struct {
+     const char* name;
+@@ -204,6 +206,7 @@
+     {"bo7", BO7_ModuleStart, BO7_ModuleStop},
+     {"bo4", BO4_ModuleStart, BO4_ModuleStop},
+     {"bo2", BO2_ModuleStart, BO2_ModuleStop},
++    {"bo0", BO0_ModuleStart, BO0_ModuleStop},
+ #include "static_weapon_entries.inc"
+ };
+ #endif
