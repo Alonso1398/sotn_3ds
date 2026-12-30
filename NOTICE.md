@@ -20,6 +20,12 @@ No game data is distributed here.
   exclusive content and the PSP *Dracula X Chronicles* additions to the PS1.
 - [PsyZ](https://github.com/Xeeynamo/psyz) by Xeeynamo and contributors — MIT.
 - PSY-Q decompilation contributors, including Sozud and the PCSX-Redux project.
+- [rashevskyv/sotn-decomp](https://github.com/rashevskyv/sotn-decomp) (sotn-native)
+  — AGPL-3.0-or-later; reference port, with adapted code for the BO7/BO4 boss
+  overlays.
+- [sotn-vita](https://github.com/artesanalintelligence/sotn-vita) by
+  artesanalintelligence — AGPL-3.0-or-later; `tools/pcdata/pcdata.py` is adapted
+  from its `tools/vita/pcdata.py` via the rashevskyv reference.
 
 ## Prior art
 

@@ -773,3 +773,34 @@ attacks, death/reward). `dist/SOTN3DS.3dsx` md5
 `db793da174378d7e8853371a83b14a51`; `dist/SOTN3DS.elf` md5
 `4786312b459d06f78f9b6bb2205e2bdb`; `dist/SOTN3DS.cia` md5
 `efc6573f47f78eb5e69cc8827d3c6b3d`.
+
+## BO4 / Doppelganger boss overlay linked (2026-12-30)
+
+BO4 (normal-castle Doppelganger, `STAGE_BO4 = 0x1A`) is linked, while RBO5
+is intentionally left unlinked because the reverse Caverns path is not
+linked yet. The BO4 `INCLUDE_ASM` lines are PSP-only; the non-PSP branch is
+already native C. The missing piece was its raw PSX sprite/animation data:
+added `tools/pcdata/pcdata.py` (AGPL, adapted from `sotn-vita` via the
+rashevskyv/sotn-native reference) and
+`tools/pcdata/src/boss/bo4/d_pc_sprites.c.in`; `tools/v16_3ds_headers.sh`
+now expands the template from the user's `BO4.BIN` into untracked
+`src/boss/bo4/d_pc_sprites.c` (~496 symbols: sprite frame tables and
+unarmed animations, replacing the six placeholder stubs in v1.6's
+`boss_bo4.c`). Patch `0036` adds `SOURCE_FILES_BOSS_BO4` and
+`add_overlay(bo4)` to `CMakeLists.txt`, removes the wrapper stubs, and ports
+the `PLATFORM_PSYZ` primIndex guards plus the GCC `UNUSED` placement fix
+from the reference. `port/3ds` adds `BO4` to `SOTN3DS_LINKED_BOSSES`,
+regenerates `game_sources.cmake`, and dedupes 32 shared Alucard/DRA symbols
+in `STAGE_DUP_SYMS`; psyz `0033-v16-register-bo4-overlay.patch` registers
+the static `bo4` module. Parity: 34 SOTN patches and 30 psyz patches.
+Hardware test by the user: the fight works (arena doors, forms/attacks,
+death/reward) and normal Alucard afterimages are unaffected.
+
+Known cosmetic follow-up: a black vertical pixel line appears next to the
+Doppelganger sprite (not present on normal Alucard; user has not yet
+obtained transformations to test them); deferred for later investigation.
+
+Current artifacts: `dist/SOTN3DS.3dsx` md5
+`ec28ae5e13cbca5a1e6401ff6f404d08`; `dist/SOTN3DS.elf` md5
+`add9f3039e455194bbab577d2b50481c`; `dist/SOTN3DS.cia` md5
+`092bd7dbf10e61eeba5dc22a70df75c4`.

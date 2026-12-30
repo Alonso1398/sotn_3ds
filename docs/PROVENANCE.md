@@ -13,6 +13,8 @@ same licence as the decompilation and SOTN Ultimate. See [`LICENSE`](../LICENSE)
 | [renanbianchi/sotn-ultimate](https://github.com/renanbianchi/sotn-ultimate) | `22a9c6d68fd63a5fe938c3704262e012a79e584b` (v1.4) | AGPL-3.0-or-later | Primary game source tree; fetched by `tools/bootstrap.py`, never vendored |
 | [Xeeynamo/sotn-decomp](https://github.com/Xeeynamo/sotn-decomp) | `233977669b5e118e8e73d2493a206b0235133858` (reference) | AGPL-3.0-or-later | Upstream decompilation; the base of sotn-ultimate |
 | [Xeeynamo/psyz](https://github.com/Xeeynamo/psyz) | `b52003e55c0d1b20719e984dd19bd4d760eeb14a` (pinned by sotn-ultimate) | MIT | PSY-Q replacement runtime |
+| [rashevskyv/sotn-decomp](https://github.com/rashevskyv/sotn-decomp) (sotn-native) | `962ae7db51d595620cf7232129f9e07e65499fc3` | AGPL-3.0-or-later | AGPL reference port; its `VERSION_PC` native implementations and build notes were adapted for BO7/Cerberus and BO4/Doppelganger under the AGPL |
+| [artesanalintelligence/sotn-vita](https://github.com/artesanalintelligence/sotn-vita) | `4f0a257` | AGPL-3.0-or-later | `tools/pcdata/pcdata.py` adapted from its `tools/vita/pcdata.py` (via the rashevskyv reference) |
 | PSY-Q 4.7 decompilation (inside PsyZ) | as pinned by PsyZ | see PsyZ's `decomp/` notices | Matching PSY-Q library code |
 | devkitPro / libctru / citro2d / citro3d | toolchain | zlib / MIT-style | 3DS platform |
 

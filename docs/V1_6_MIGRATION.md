@@ -541,8 +541,8 @@ Clean-tree test build: `dist/v16-test/SOTN3DS.3dsx` (md5
 **Open issue — boss-room freeze:** v1.6's `LoadStagePrg` returns false and
 `Play_LoadStagePrg` retries forever when a requested overlay is not statically
 linked; v1.5 ignored the failure (warping into a wrong room). Most boss
-overlays are still unlinked (BO0/BO2/BO4/BO6, RBO1/RBO2/RBO5/RBO8; linked:
-BO1/BO3/BO5/BO7/MAR/RBO0/RBO3/RBO4/RBO6/RBO7). Waiting for the specific room to
+overlays are still unlinked (BO0/BO2/BO6, RBO1/RBO2/RBO5/RBO8; linked:
+BO1/BO3/BO4/BO5/BO7/MAR/RBO0/RBO3/RBO4/RBO6/RBO7). Waiting for the specific room to
 decide between linking more bosses and a graceful non-freeze fallback. Azahar checks confirmed music
 plays at the main menu, existing-save file loading advances through all cards
 and slots, and the patch series still applies cleanly to pristine v1.6.
@@ -638,6 +638,28 @@ done
   (`patches/psyz/0032`). No ASM stubs: all BO7 functions are native C on
   3DS. Hardware-confirmed by the user (gates, boss music, heads, fire
   attacks, death/reward all working).
+- **BO4 / Doppelganger linked (`0036`, psyz `0033`)** — the normal-castle
+  Doppelganger boss overlay. Its `INCLUDE_ASM` lines are PSP-only, so the
+  non-PSP branch is already native C. Added the reference `pcdata`
+  generator (`tools/pcdata/pcdata.py`) and BO4 template
+  (`tools/pcdata/src/boss/bo4/d_pc_sprites.c.in`, AGPL, from sotn-vita via
+  the rashevskyv/sotn-native reference); `tools/v16_3ds_headers.sh` now
+  expands it from the user's `BO4.BIN` into untracked
+  `src/boss/bo4/d_pc_sprites.c` (sprite frame tables and unarmed attack
+  animations, replacing the six placeholder stubs in the v1.6 wrapper).
+  Patch `0036` adds `SOURCE_FILES_BOSS_BO4`/`add_overlay(bo4)` in
+  `CMakeLists.txt`, drops the wrapper stubs, adds the `PLATFORM_PSYZ`
+  primIndex guards in `dop_anim.c`/`doppleganger.c`, and fixes the GCC
+  `UNUSED` placement in `dop_anim.c`. `port/3ds` adds `BO4` to
+  `SOTN3DS_LINKED_BOSSES`, regenerates `game_sources.cmake`, and dedupes 32
+  shared Alucard/DRA symbols in `STAGE_DUP_SYMS`; psyz `0033` registers the
+  static `bo4` module. RBO5 (inverted Doppelganger) is intentionally left
+  unlinked for now because the reverse Caverns path is not linked. Hardware
+  test by the user: fight works (doors, forms/attacks, death/reward) and
+  normal Alucard afterimages are unaffected; **known cosmetic issue:** a
+  black vertical pixel line appears next to the Doppelganger sprite (not
+  present on normal Alucard; transformations were not yet tested) — deferred
+  for later investigation.
 - **Hardware save disappearance (unreproduced)** — after the first boot of
   `dd764b3272cb49f2979f8012d18ed860`, `bu00/` and `bu10/` appeared empty.
   No save/card/file-backend code differs from the previous build; Azahar
@@ -695,7 +717,8 @@ done
   validation per user direction (2026-12-26).
 - v1.5 saves load correctly for all tested characters.
 - New v1.6 areas/bosses reachable/tested: Scylla (BO3), Hippogryph (BO5),
-  Cerberus (BO7, hardware-confirmed), Anti-Chapel/Medusa (RDAI/BO3 path) and
+  Cerberus (BO7, hardware-confirmed), Doppelganger (BO4, hardware-confirmed;
+  known cosmetic pixel-line glitch), Anti-Chapel/Medusa (RDAI/BO3 path) and
   Forbidden Library (RLIB).
 - On-screen minimap works; Music/Minimap options worked (Maria).
 - HOME close and sleep/resume audio work.
@@ -718,13 +741,17 @@ done
   ending path already verified in Azahar.
 - **PSP Maria <-> Saturn Maria voice/SFX carryover** remains open.
 - **Unlinked decompilation gaps**: RNO4 (4 ASM files / 22 unmatched
-  functions) and boss overlays BO0/BO2/BO4/BO6, RBO1/RBO2/RBO5/RBO8.
+  functions) and boss overlays BO0/BO2/BO6, RBO1/RBO2/RBO5/RBO8.
   BO6/RBO6 affect the Castle Keep/Reverse Keep boss/final paths; RBO6 is
-  now linked with visual stubs and BO7 (Cerberus) is linked natively
-  (`0035`), while BO6 (Richter) remains unlinked. Unlike RBO6 (only 2 visual
+  now linked with visual stubs, BO7 (Cerberus) is linked natively (`0035`),
+  and BO4 (Doppelganger) is linked natively (`0036`, with generated BO4
+  `pcdata` sprite tables); RBO5 remains unlinked with the reverse Caverns
+  path, and BO6 (Richter) remains unlinked. Unlike RBO6 (only 2 visual
   ASM functions), the other bosses still have gameplay ASM (e.g. BO0 36,
-  BO2 7, BO4 8, BO6 73, RBO1 19, RBO2 25, RBO5 12, RBO8 9 `INCLUDE_ASM`
-  functions in v1.6).
+  BO2 7, BO6 73, RBO1 19, RBO2 25, RBO5 12, RBO8 9 `INCLUDE_ASM`
+  functions in v1.6; BO4's 8 are PSP-only branches).
+  Known cosmetic follow-up on BO4: black vertical pixel line beside the
+  Doppelganger sprite (fight otherwise functional).
   (`t`/`r` paths may hit the existing missing-overlay retry freeze.)
 - `.cia`: 0.0.1 beta remains 3DSX-only; the current branch has a working,
   hardware-confirmed CIA packaging path (New3DS 124MB/804MHz exheader,
@@ -735,10 +762,11 @@ done
   slightly light and Hell Garden parallax quirks remain accepted/known.
 
 Latest develop build: `dist/SOTN3DS.3dsx` (md5
-`db793da174378d7e8853371a83b14a51`, 15,168,996 bytes) with matching
+`ec28ae5e13cbca5a1e6401ff6f404d08`, 15,517,560 bytes) with matching
 `dist/SOTN3DS.elf`; `dist/SOTN3DS.cia` md5
-`efc6573f47f78eb5e69cc8827d3c6b3d` (9,037,760 bytes, version 0.0.2). It
-includes the linked BO7/Cerberus overlay (`0035`), the wide-view work and
+`092bd7dbf10e61eeba5dc22a70df75c4` (9,215,936 bytes, version 0.0.2). It
+includes the linked BO7/Cerberus overlay (`0035`) and BO4/Doppelganger
+overlay (`0036`, known cosmetic pixel-line issue), the wide-view work and
 movement-edge refinement (`0026`..`0034`), native RBO6 Dracula with visual
 stubs, and the renderer/gameplay/credits/save fixes listed above.
 `dist/sd/3ds/SOTN3DS/` holds the SD staging copy;

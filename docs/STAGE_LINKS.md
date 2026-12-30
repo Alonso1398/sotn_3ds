@@ -20,12 +20,14 @@ Inbound teleports to **unlinked** stages: **52**.
 > research log; where an older section contradicts the end, the last notes
 > win.
 >
-> **STATUS NOTE (2026-12-29):** current `develop` links 39 stages and 10 boss
-> overlays: BO1, BO3, BO5, BO7, MAR, RBO0, RBO3, RBO4, RBO6, RBO7. BO7
-> (Cerberus) was linked natively in patch `0035` (with psyz `0032`); RBO6
-> (Dracula) in patch `0020` with visual stubs. Remaining unlinked
-> destinations: RNO4, TEK and boss overlays BO0, BO2, BO4, BO6, RBO1, RBO2,
-> RBO5, RBO8; see `docs/V1_6_MIGRATION.md`.
+> **STATUS NOTE (2026-12-30):** current `develop` links 39 stages and 11 boss
+> overlays: BO1, BO3, BO4, BO5, BO7, MAR, RBO0, RBO3, RBO4, RBO6, RBO7. BO7
+> (Cerberus) was linked natively in patch `0035` (psyz `0032`); BO4
+> (Doppelganger) was linked natively in patch `0036` (psyz `0033`, with
+> generated BO4 `pcdata` sprite/animation tables); RBO6 (Dracula) in patch
+> `0020` with visual stubs. Remaining unlinked destinations: RNO4, TEK and
+> boss overlays BO0, BO2, BO6, RBO1, RBO2, RBO5, RBO8; see
+> `docs/V1_6_MIGRATION.md`.
 
 ## Missing destinations, by number of connections into them
 
@@ -1116,7 +1118,7 @@ patches) adds **RNO3**, **RGDN**, **RPRS**, **RARE** and boss overlays
 | BO1 | Granfaloon / Legion | **linked** (v1.5 0 ASM) |
 | BO2 | Minotaur & Werewolf | 5 ASM |
 | BO3 | Scylla (+ Scylla Wyrm) | master 0 ASM; v1.5 5 ASM |
-| BO4 | Doppelganger | 2 ASM |
+| BO4 | Doppelganger | **linked** (patch `0036`; native C + generated `pcdata`; known cosmetic pixel-line issue) |
 | BO5 | Hippogryph | master 0 ASM; v1.5 9 ASM |
 | BO6 | Richter Belmont / Shaft | 4 ASM |
 | BO7 | Cerberus | **linked** (patch `0035`; native C, no ASM stubs) |
@@ -1148,3 +1150,26 @@ untracked), upstream CMake source set/overlay registration, `BO7` in
 psyz module registry entry, and regenerated `port/3ds/game_sources.cmake`.
 No ASM stubs remain. Hardware-confirmed by the user on 2026-12-29 (arena
 gates, boss music, attacks, death and reward all working).
+
+## 2026-12-30 — BO4 Doppelganger linked
+
+Patch `0036-v16-link-bo4-boss` (with psyz `0033-v16-register-bo4-overlay`)
+links the normal-castle Doppelganger overlay BO4. Its `INCLUDE_ASM` lines
+are PSP-only; the non-PSP branch is native C, so no boss-AI port was needed.
+The extra piece was BO4's raw PSX sprite/animation data: added the
+reference `pcdata` generator (`tools/pcdata/pcdata.py`, originally from
+`sotn-vita` via the rashevskyv/sotn-native reference) and template
+`tools/pcdata/src/boss/bo4/d_pc_sprites.c.in`; `tools/v16_3ds_headers.sh`
+expands them from the user's `BO4.BIN` into untracked
+`src/boss/bo4/d_pc_sprites.c` (496 symbols; replaces the six placeholder
+stubs in v1.6's `boss_bo4.c`). Patch `0036` also adds the BO4 CMake source
+set/`add_overlay(bo4)`, removes the wrapper stubs, and ports the
+`PLATFORM_PSYZ` primIndex guards plus the GCC `UNUSED` placement fix.
+`port/3ds` adds `BO4` to `SOTN3DS_LINKED_BOSSES`, regenerates
+`game_sources.cmake`, and dedupes 32 shared Alucard/DRA symbols in
+`STAGE_DUP_SYMS`. Hardware test: fight works (doors, forms/attacks,
+death/reward) and normal Alucard afterimages are unaffected. Known
+cosmetic follow-up: a black vertical pixel line appears beside the
+Doppelganger sprite (not on normal Alucard; transformations not yet tested);
+deferred. RBO5 (inverted Doppelganger) remains unlinked because the reverse
+Caverns path is not linked yet.
