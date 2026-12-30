@@ -118,7 +118,7 @@ Known open issues (unchanged from 1.4 unless noted):
   (`PERF cmds=0 verts=0` at the title); planned fix: full-screen VRAM quad in
   `c3d_rasterizer.c` when a frame had no primitives (see end of
   docs/PAUSE_MENU_RESEARCH.md / plan in session log);
-- unlinked boss overlays (Cerberus `bo7`, Hippogryph `bo5`, ~18 total) - docs/STAGE_LINKS.md;
+- unlinked boss overlays (remaining ones tracked in docs/STAGE_LINKS.md; later linked: Hippogryph `bo5`, Cerberus `bo7` — see latest sections);
 - do NOT raise `MAX_SPRT_COUNT` (white squares/cache thrash) - docs/WORKAROUNDS.md #10.
 
 ### 2026-12-17 — title screen at boot fixed (test build `ad11f8625972`)
@@ -702,12 +702,14 @@ The `v1.6` migration branch is now feature-complete for playtesting on New
 - Dub menu text mirrors and Relics menu / N Demon Card / N Demon familiar /
   relic descriptions are fixed (`ebcf8a9`, `4c19734`, `15d57a9`).
 
-Still open on this branch: voice-bank Dub switching on 3DS (always retail
+Still open on this branch (snapshot from 2026-12-25; since then the CIA, wide
+work, RBO6, movement-edge fix and BO7 have been completed — see later
+sections): voice-bank Dub switching on 3DS (always retail
 PS1 English; menu/cutscene text does switch), Shaft RCEN fight start (RCEN
 cutscene script flag corruption fixed; retest needed, otherwise diagnose
 `EntityShaft` waiting on `func_80131F68`), PSP<->Saturn Maria voice
-carryover, unlinked RNO4/boss overlays (BO6/RBO6 included), `.cia`, retail
-US, Old 3DS. Full details in `docs/V1_6_MIGRATION.md`.
+carryover, unlinked RNO4/boss overlays (BO6 and others; RBO6/BO7 since
+linked). Full details in `docs/V1_6_MIGRATION.md`.
 
 
 ## Renderer DRAWENV background fill fix (2026-12-27)
@@ -746,3 +748,28 @@ behavior), half the room margin for intermediate widths, `g_WideX` for wide
 rooms. Hardware-confirmed by the user for all characters.
 `dist/SOTN3DS.3dsx` md5 `34efd2aca08f656a537268b7806aebc1`;
 `dist/SOTN3DS.cia` md5 `bf3ccb85cf3ba7909d24880fdf4984b2`.
+
+## BO7 / Cerberus boss overlay linked (2026-12-29)
+
+BO7 (the normal-castle Abandoned Mine boss overlay, `STAGE_BO7 = 0x16`) had
+21 `INCLUDE_ASM` functions in v1.6. The reference (`sotn-native`) contains
+native C implementations behind `VERSION_PC` for all of them; they were
+ported under `SOTN3DS` in patch `0035` (`src/boss/bo7/unk_14CE0.c` Cerberus
+manager/heads/fire attacks, `e_breakable_wall.c`, `e_demon_switch_wall.c`,
+`e_debug_cerberus_gate.c`, `unk_13258.c` braziers via
+`e_breakable_with_lighting.h`, `e_misc.c` via shared `src/st/e_misc.h`;
+the PC-only stereo-pan include is skipped). The missing tracked data/wrapper
+sources were added (`background_block_init.c`, `graphics_banks.c`,
+`layers.c`, `palette_def.c`, `sprite_banks.c`, `stage_data.c`,
+`src/pc/bosses/boss_bo7.c`), along with BO7 asset segments in
+`config/assets.us.yaml` (local `src/boss/bo7/gen/*` are disc-derived and not
+committed), `SOURCE_FILES_BOSS_BO7`/`add_overlay(bo7)` in `CMakeLists.txt`,
+`BO7` in `SOTN3DS_LINKED_BOSSES`, regenerated `port/3ds/game_sources.cmake`,
+`EntityCerberusGateDebug` in `STAGE_DUP_SYMS` (collides with CHI), and a
+new psyz patch `0032-v16-register-bo7-overlay.patch` registering the static
+`bo7` module. Parity: 33 SOTN patches and 29 psyz patches. No ASM stubs
+remain for BO7. Hardware-confirmed by the user (arena gates, boss music,
+attacks, death/reward). `dist/SOTN3DS.3dsx` md5
+`db793da174378d7e8853371a83b14a51`; `dist/SOTN3DS.elf` md5
+`4786312b459d06f78f9b6bb2205e2bdb`; `dist/SOTN3DS.cia` md5
+`efc6573f47f78eb5e69cc8827d3c6b3d`.

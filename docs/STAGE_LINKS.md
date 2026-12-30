@@ -19,6 +19,13 @@ Inbound teleports to **unlinked** stages: **52**.
 > stages RLIB, RNO4, RDAI, TEK. The rest of this file is a chronological
 > research log; where an older section contradicts the end, the last notes
 > win.
+>
+> **STATUS NOTE (2026-12-29):** current `develop` links 39 stages and 10 boss
+> overlays: BO1, BO3, BO5, BO7, MAR, RBO0, RBO3, RBO4, RBO6, RBO7. BO7
+> (Cerberus) was linked natively in patch `0035` (with psyz `0032`); RBO6
+> (Dracula) in patch `0020` with visual stubs. Remaining unlinked
+> destinations: RNO4, TEK and boss overlays BO0, BO2, BO4, BO6, RBO1, RBO2,
+> RBO5, RBO8; see `docs/V1_6_MIGRATION.md`.
 
 ## Missing destinations, by number of connections into them
 
@@ -1112,7 +1119,7 @@ patches) adds **RNO3**, **RGDN**, **RPRS**, **RARE** and boss overlays
 | BO4 | Doppelganger | 2 ASM |
 | BO5 | Hippogryph | master 0 ASM; v1.5 9 ASM |
 | BO6 | Richter Belmont / Shaft | 4 ASM |
-| BO7 | Cerberus | 6 ASM |
+| BO7 | Cerberus | **linked** (patch `0035`; native C, no ASM stubs) |
 | MAR | **Marble Gallery Clock Room** (not a boss) | needs master data/config |
 | RBO0 | Fake Trevor / Grant / Sypha (Reverse Colosseum) | **linked** (0 ASM) |
 | RBO1 | Beelzebub | 2 ASM |
@@ -1123,3 +1130,21 @@ patches) adds **RNO3**, **RGDN**, **RPRS**, **RARE** and boss overlays
 | RBO6 | Dracula | master 7 ASM |
 | RBO7 | Akmodan II | master 0 ASM; v1.5 1 ASM |
 | RBO8 | Galamoth | 2 ASM |
+
+## 2026-12-29 — BO7 Cerberus linked
+
+Patch `0035-v16-link-bo7-boss` (with psyz `0032-v16-register-bo7-overlay`)
+links the normal-castle Abandoned Mine boss overlay BO7. The reference's
+`VERSION_PC` native C implementations were ported under `SOTN3DS` for all 21
+`INCLUDE_ASM` functions (`unk_14CE0.c` Cerberus manager/attacks,
+`e_breakable_wall.c`, `e_demon_switch_wall.c`, `e_debug_cerberus_gate.c`,
+`unk_13258.c` braziers via `e_breakable_with_lighting.h`, and `e_misc.c` via
+shared `src/st/e_misc.h`). Added tracked data/wrapper sources
+(`background_block_init.c`, `graphics_banks.c`, `layers.c`, `palette_def.c`,
+`sprite_banks.c`, `stage_data.c`, `src/pc/bosses/boss_bo7.c`), BO7 asset
+segments in `config/assets.us.yaml` (disc-derived `src/boss/bo7/gen/*` stay
+untracked), upstream CMake source set/overlay registration, `BO7` in
+`SOTN3DS_LINKED_BOSSES`, `EntityCerberusGateDebug` in `STAGE_DUP_SYMS`, the
+psyz module registry entry, and regenerated `port/3ds/game_sources.cmake`.
+No ASM stubs remain. Hardware-confirmed by the user on 2026-12-29 (arena
+gates, boss music, attacks, death and reward all working).

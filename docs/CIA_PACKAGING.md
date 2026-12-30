@@ -3,7 +3,8 @@
 Status: **working**, hardware-confirmed by the user (2026-12-26) after Azahar
 validation; the packaging was promoted with wide/HUD to `develop` (`277fec6`).
 The current `develop` build includes the rebuilt CIA with the wide-view
-polish (`0028`..`0034`), FPS COUNTER setting and renderer fixes, included in
+polish (`0028`..`0034`), the native BO7/Cerberus boss overlay (`0035`),
+FPS COUNTER setting and renderer fixes, included in
 the user's hardware-confirmed wide build. The stable 0.0.1-beta release on
 `main` remains 3DSX-only; this document covers the current v1.6/wide branch.
 
@@ -71,11 +72,12 @@ permissions/mappings the game actually uses:
   core 2 YES, I/O mapping `0x1FF00000-0x1FFFFF`, static mapping
   `0x1F000000-0x1F5FFFFF:r`, `ptm:sysm`, Direct SDMC read/write.
 - Current artifact: `dist/SOTN3DS.cia`, md5
-  `bf3ccb85cf3ba7909d24880fdf4984b2`, 8,960,960 bytes, version `0.0.2`
-  (rebuilt with patches `0028`..`0034`, renderer fixes including the
+  `efc6573f47f78eb5e69cc8827d3c6b3d`, 9,037,760 bytes, version `0.0.2`
+  (rebuilt with patches `0028`..`0035`, renderer fixes including the
   `DRAWENV` background-fill sky fix, the bottom-screen FPS COUNTER setting,
-  and the wide-room slide/dash edge fix; version stays 0.0.2; included in the
-  hardware-confirmed wide build and merged into `develop`).
+  the wide-room slide/dash edge fix, and the native BO7/Cerberus link; version
+  stays 0.0.2; included in the hardware-confirmed build and merged into
+  `develop`).
 - Azahar install (`azahar -i`) and launch of the installed `.app`: title
   screen and NO3 stage boot; trace shows `boot: ...`, `MODULE open=sel/no3`;
   zero `UnmappedAccess` log lines (previously ~70k from NDSP).

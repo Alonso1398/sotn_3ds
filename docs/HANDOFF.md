@@ -9,11 +9,14 @@ exact commit).
   `develop` now contains the hardware-confirmed wide core, horizontal
   room-arrival fix, HUD edge anchoring (`0027`), working CIA packaging and
   the full wide-view polish branch (`0028` + `0029` + `0030` + `0031` +
-  `0032` + `0033` + `0034`). The stable 0.0.1 beta on `main` is unchanged.
+  `0032` + `0033` + `0034`) and the hardware-confirmed native BO7/Cerberus
+  boss overlay (`0035`, psyz `0032`). The stable 0.0.1 beta on `main` is
+  unchanged.
 - **Current build (`develop`):**
-  `dist/SOTN3DS.3dsx` (md5 `34efd2aca08f656a537268b7806aebc1`, 15,050,536 bytes), matching
+  `dist/SOTN3DS.3dsx` (md5 `db793da174378d7e8853371a83b14a51`, 15,168,996 bytes), matching
   `dist/SOTN3DS.elf` and `dist/SOTN3DS.smdh`; SD staging copy under
-  `dist/sd/3ds/SOTN3DS/`. Includes wide-view polish (`0028` + `0029` + `0030` + `0031` + `0032` + `0033` + `0034` +
+  `dist/sd/3ds/SOTN3DS/`. Includes BO7/Cerberus (patch `0035` + psyz
+  `0032`; see below) and wide-view polish (`0028` + `0029` + `0030` + `0031` + `0032` + `0033` + `0034` +
   port helpers): full-screen stage fades/tiles and additive edge gradients
   extend into both margins; narrow-room/camera-lock edges get opaque side fill
   and an 8px dark ramp; DRE wall bounds; hit-test, entity-update/cull,
@@ -47,7 +50,16 @@ exact commit).
   transitions, Byakko full-width darkening, Royal Chapel Winged Guard edge
   spawn, Outer Wall CD-room/teleport-room transition, Marble Gallery Stone
   Rose spawn, independent FPS counter setting, wide-room slide/dash edge
-  checks (`0034`), and overall wide-view look/feel. Remaining optional backlog: shop/UI widening, inverted Caverns
+  checks (`0034`), and overall wide-view look/feel.
+  **BO7 / Cerberus linked (`0035`, psyz `0032`):** ported the reference
+  native C implementations for the whole overlay (Cerberus AI/manager,
+  arena gates, breakable walls, braziers, shared effects) with no ASM stubs;
+  added the missing tracked data/wrapper sources, BO7 asset segments (local
+  `src/boss/bo7/gen/*` generated from disc, untracked), `SOURCE_FILES_BOSS_BO7`
+  + `add_overlay(bo7)`, `BO7` in `SOTN3DS_LINKED_BOSSES`, regenerated
+  `game_sources.cmake`, `EntityCerberusGateDebug` in `STAGE_DUP_SYMS`, and
+  `{"bo7", ...}` in psyz's static module registry. Hardware-confirmed by the
+  user (gates, boss music, attacks, death/reward all working). Remaining optional backlog: shop/UI widening, inverted Caverns
   (RNO4) full background effects, room stitch/room-edge fog, minor stage
   effects/audio pan/safe wide toggle, and broader transition/performance
   validation. See `docs/3DS_WIDESCREEN_400.md`.
@@ -57,9 +69,9 @@ exact commit).
   colours behind the clouds (`EntityClouds` sets draw-env `r0/g0/b0`). Azahar
   verified in DAI high rooms; side pillars/letterbox remain black. See
   `docs/CURRENT_STATE.md`.
-  **CIA build:** `dist/SOTN3DS.cia` (md5 `bf3ccb85cf3ba7909d24880fdf4984b2`,
-  8,960,960 bytes, version 0.0.2, rebuilt with patches `0028`..`0034`,
-  renderer fixes and the FPS COUNTER setting) uses the same New3DS
+  **CIA build:** `dist/SOTN3DS.cia` (md5 `efc6573f47f78eb5e69cc8827d3c6b3d`,
+  9,037,760 bytes, version 0.0.2, rebuilt with patches `0028`..`0035`,
+  renderer fixes, the FPS COUNTER setting and the BO7/Cerberus link) uses the same New3DS
   124MB/804MHz exheader, core 2/L2, DirectSdmcWrite, `ptm:sysm`, and DSP/VRAM
   mappings; included in the hardware-confirmed build. See
   `docs/CIA_PACKAGING.md`.
@@ -177,7 +189,7 @@ SD layout:
   `docs/EMULATOR_TESTING.md` and `AGENTS.md` in sync with the working rules
   (boot hooks, no synthetic keyboard input, Azahar functional-only tests).
 - Current build on `develop`: `dist/SOTN3DS.3dsx` (md5
-  `34efd2aca08f656a537268b7806aebc1`, 15,050,536 bytes); matching
+  `db793da174378d7e8853371a83b14a51`, 15,168,996 bytes); matching
   `dist/SOTN3DS.elf` and `dist/SOTN3DS.smdh`; SD copy under
   `dist/sd/3ds/SOTN3DS/`. `feature/wide-polish` has been merged into
   `develop`; the stable release line remains `main`. Canonical
@@ -192,9 +204,11 @@ SD layout:
   stage cache), 0025 (menu full clip), 0026 (wide core), 0027 (HUD
   anchoring), 0028 (wide polish), 0029 (wide backgrounds), 0030 (map/fade
   visibility), 0031 (Winged Guard spawn), 0032 (Outer Wall CD door),
-  0033 (Stone Rose spawn) and 0034 (wide-room slide/dash edge checks), all
-  verified to apply sequentially to pristine v1.6 (`ff61d7e`) — 32 active
-  patches.
+  0033 (Stone Rose spawn), 0034 (wide-room slide/dash edge checks) and
+  0035 (BO7/Cerberus overlay link), all verified to apply sequentially to
+  pristine v1.6 (`ff61d7e`) — 33 active patches. The psyz series has 29
+  active patches (through `0032-v16-register-bo7-overlay`), verified
+  sequentially against the PsyZ pin.
 - Hardware findings / open items are recorded in `docs/V1_6_MIGRATION.md`
   and `docs/CURRENT_STATE.md`.
 - 2026-12-26 hardware follow-up: fresh save persisted across boot after the

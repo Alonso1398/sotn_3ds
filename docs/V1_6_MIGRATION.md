@@ -541,8 +541,8 @@ Clean-tree test build: `dist/v16-test/SOTN3DS.3dsx` (md5
 **Open issue — boss-room freeze:** v1.6's `LoadStagePrg` returns false and
 `Play_LoadStagePrg` retries forever when a requested overlay is not statically
 linked; v1.5 ignored the failure (warping into a wrong room). Most boss
-overlays are still unlinked (BO0/BO2/BO4/BO6/BO7, RBO1/RBO2/RBO5/RBO6/RBO8;
-linked: BO1/BO3/BO5/MAR/RBO0/RBO3/RBO4/RBO7). Waiting for the specific room to
+overlays are still unlinked (BO0/BO2/BO4/BO6, RBO1/RBO2/RBO5/RBO8; linked:
+BO1/BO3/BO5/BO7/MAR/RBO0/RBO3/RBO4/RBO6/RBO7). Waiting for the specific room to
 decide between linking more bosses and a graceful non-freeze fallback. Azahar checks confirmed music
 plays at the main menu, existing-save file loading advances through all cards
 and slots, and the patch series still applies cleanly to pristine v1.6.
@@ -619,6 +619,25 @@ done
   3D chamber background is currently black. Azahar direct boot confirms
   `MODULE open=rbo6` and Dracula/Maria rendered; the Shaft → Dracula →
   ending hardware path is still pending (would take hours of gameplay).
+- **BO7 / Cerberus linked (`0035`, psyz `0032`)** — the normal-castle
+  Abandoned Mine boss overlay. Ported the reference `VERSION_PC` native C
+  implementations into the v1.6 tree under `SOTN3DS`: `unk_14CE0.c`
+  (`func_us_80194338_from_rbo0`, Cerberus manager/heads/fire attacks),
+  `e_breakable_wall.c`, `e_demon_switch_wall.c`,
+  `e_debug_cerberus_gate.c`, `unk_13258.c` (braziers via
+  `e_breakable_with_lighting.h`) and `e_misc.c` (shared `e_misc.h`; the
+  PC-only stereo-pan include is skipped). Added the tracked data/wrapper
+  files (`background_block_init.c`, `graphics_banks.c`, `layers.c`,
+  `palette_def.c`, `sprite_banks.c`, `stage_data.c`,
+  `src/pc/bosses/boss_bo7.c`), BO7 asset segments in
+  `config/assets.us.yaml` (local `src/boss/bo7/gen/*` are disc-derived and
+  stay untracked), `SOURCE_FILES_BOSS_BO7`/`add_overlay(bo7)` in
+  `CMakeLists.txt`, `BO7` in `SOTN3DS_LINKED_BOSSES`, regenerated
+  `port/3ds/game_sources.cmake`, `EntityCerberusGateDebug` in
+  `STAGE_DUP_SYMS`, and `{"bo7", ...}` in psyz's static module registry
+  (`patches/psyz/0032`). No ASM stubs: all BO7 functions are native C on
+  3DS. Hardware-confirmed by the user (gates, boss music, heads, fire
+  attacks, death/reward all working).
 - **Hardware save disappearance (unreproduced)** — after the first boot of
   `dd764b3272cb49f2979f8012d18ed860`, `bu00/` and `bu10/` appeared empty.
   No save/card/file-backend code differs from the previous build; Azahar
@@ -676,7 +695,8 @@ done
   validation per user direction (2026-12-26).
 - v1.5 saves load correctly for all tested characters.
 - New v1.6 areas/bosses reachable/tested: Scylla (BO3), Hippogryph (BO5),
-  Anti-Chapel/Medusa (RDAI/BO3 path) and Forbidden Library (RLIB).
+  Cerberus (BO7, hardware-confirmed), Anti-Chapel/Medusa (RDAI/BO3 path) and
+  Forbidden Library (RLIB).
 - On-screen minimap works; Music/Minimap options worked (Maria).
 - HOME close and sleep/resume audio work.
 - Prologue works; stereoscopic 3D works; no new crash dumps after the
@@ -698,12 +718,13 @@ done
   ending path already verified in Azahar.
 - **PSP Maria <-> Saturn Maria voice/SFX carryover** remains open.
 - **Unlinked decompilation gaps**: RNO4 (4 ASM files / 22 unmatched
-  functions) and boss overlays BO0/BO2/BO4/BO6/BO7, RBO1/RBO2/RBO5/RBO8.
+  functions) and boss overlays BO0/BO2/BO4/BO6, RBO1/RBO2/RBO5/RBO8.
   BO6/RBO6 affect the Castle Keep/Reverse Keep boss/final paths; RBO6 is
-  now linked with visual stubs, BO6 (Richter) remains unlinked. Unlike RBO6
-  (only 2 visual ASM functions), the other bosses still have gameplay
-  ASM (e.g. BO0 36, BO2 7, BO4 8, BO6 73, BO7 21, RBO1 19, RBO2 25,
-  RBO5 12, RBO8 9 `INCLUDE_ASM` functions in v1.6).
+  now linked with visual stubs and BO7 (Cerberus) is linked natively
+  (`0035`), while BO6 (Richter) remains unlinked. Unlike RBO6 (only 2 visual
+  ASM functions), the other bosses still have gameplay ASM (e.g. BO0 36,
+  BO2 7, BO4 8, BO6 73, RBO1 19, RBO2 25, RBO5 12, RBO8 9 `INCLUDE_ASM`
+  functions in v1.6).
   (`t`/`r` paths may hit the existing missing-overlay retry freeze.)
 - `.cia`: 0.0.1 beta remains 3DSX-only; the current branch has a working,
   hardware-confirmed CIA packaging path (New3DS 124MB/804MHz exheader,
@@ -714,11 +735,13 @@ done
   slightly light and Hell Garden parallax quirks remain accepted/known.
 
 Latest develop build: `dist/SOTN3DS.3dsx` (md5
-`2176cb3e51482a9e8bd349bb05a68c48`, 14,899,616 bytes), matching ELF at
-`dist/SOTN3DS.elf` — adds native RBO6 Dracula, the credits glyph fix, the
-restored v1.5 crash guards, the Werewolf death-flame crash fix, the native
-char-menu portrait re-upload fix and the stage-scoped foreground-layer
-persistence fix. `dist/sd/3ds/SOTN3DS/` holds the SD staging
-copy; `dist/archive/SOTN3DS-v0.0.1-beta.zip` preserves the v1.5 release. Suggestion: keep `main` as the stable
-v1.5/0.0.1 release line and promote this branch to `develop`; merge to
+`db793da174378d7e8853371a83b14a51`, 15,168,996 bytes) with matching
+`dist/SOTN3DS.elf`; `dist/SOTN3DS.cia` md5
+`efc6573f47f78eb5e69cc8827d3c6b3d` (9,037,760 bytes, version 0.0.2). It
+includes the linked BO7/Cerberus overlay (`0035`), the wide-view work and
+movement-edge refinement (`0026`..`0034`), native RBO6 Dracula with visual
+stubs, and the renderer/gameplay/credits/save fixes listed above.
+`dist/sd/3ds/SOTN3DS/` holds the SD staging copy;
+`dist/archive/SOTN3DS-v0.0.1-beta.zip` preserves the v1.5 release.
+Suggestion: keep `main` as the stable v1.5/0.0.1 release line; merge to
 `main`/tag `0.0.2-beta` only after the remaining hardware checks.

@@ -58,7 +58,7 @@ Normal boot goes through SEL/title. `boot.txt` in the emulated
 
 | Key | Meaning |
 |---|---|
-| `stage=0xNN` | Direct stage boot (e.g. `0x28` RCEN, `0x41` NO3, `0x38` RBO6) |
+| `stage=0xNN` | Direct stage boot (e.g. `0x16` BO7/Cerberus, `0x28` RCEN, `0x41` NO3, `0x38` RBO6) |
 | `player=0\|1\|2` | Alucard, Richter, Maria |
 | `demo=0xNN` | Demo/attract boot |
 | `spawn=<name>` | Dev spawn point from `src/pc/spawn_point.c` (e.g. `top-big`, `rtop-big`, `nz1-big`, `rnz1-big`) |

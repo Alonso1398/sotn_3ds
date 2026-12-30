@@ -86,9 +86,8 @@ patch section.
   patched for NO4; RNO4 still has its old ASM stubs).
 - Room stitching / sliding transitions and room-edge fog (`room_stitch.c`,
   `room_fog.*` in the PC port — not attempted yet).
-- Minor stage-specific effects: NO1 spyglass overlay, BO7's un-decompiled
-  boss effects, audio panning following the wide view, safe wide-toggle room
-  reload/next-room application.
+- Minor stage-specific effects: NO1 spyglass overlay, audio panning
+  following the wide view, safe wide-toggle room reload/next-room application.
 - Broad hardware transition validation (Royal Chapel/Anti-Chapel, Outer Wall,
   Entrance, Caverns, Keep doors/bosses/cutscenes/fades), performance check,
   stereo slider/on-off, sleep/Home close, and the v1.6 release checklist.
@@ -269,8 +268,8 @@ horizontal-safe pieces were adapted:
 ### Wide-view known gaps (pending)
 - Shop/UI widening, inverted Caverns (RNO4) full background decomp/effects,
   room stitching/room-edge fog, minor stage-specific effects (NO1 spyglass
-  overlay, BO7 un-decompiled boss effects), audio panning, safe mid-room wide
-  toggle reload, and broad transition/performance hardware validation.
+  overlay), audio panning, safe mid-room wide toggle reload, and broad
+  transition/performance hardware validation.
 - Hardware confirmation: HUD anchoring, the `0028`..`0034` polish fixes,
   map side darkening/1:1 fade, Byakko full-width darkening, Winged Guard
   edge spawning, Outer Wall CD-room transition, Stone Rose spawning, the
@@ -300,10 +299,9 @@ and all are tracked here:
    tile/layer data and careful transition tests (Royal Chapel / Anti-Chapel
    issues #42/#52).
 4. **Minor stage-specific effects/spawns** — NO1 spyglass overlay
-   (`src/st/no1/unk_3A290.c`), BO7's un-decompiled boss effects
-   (`src/boss/bo7/unk_14CE0.c` is still `INCLUDE_ASM`), and auditing any
-   remaining hard-coded 256-screen spawn/cull edges (like the fixed Medusa
-   Head and Winged Guard spawners) as they are reported.
+   (`src/st/no1/unk_3A290.c`), and auditing any remaining hard-coded
+   256-screen spawn/cull edges (like the fixed Medusa Head and Winged Guard
+   spawners) as they are reported.
 5. **Audio panning** — follow the wide horizontal screen in PS1/PsyZ stereo
    panning (`sound.c` PC port uses `g_WideX` in pan helpers); optional polish.
 6. **Safe wide-toggle application** — currently selecting WIDE/4:3 in the
@@ -343,12 +341,10 @@ and all are tracked here:
 - **Hardware validation / performance profiling**.
 
 **Needs porting from reference C, but not fundamentally blocked**
-- **BO7 boss entities** — the reference has `VERSION_PC` C implementations for
-  most BO7 code behind `#ifndef VERSION_PC`: `unk_14CE0.c` (Cerberus etc.),
-  `e_breakable_wall.c`, `e_demon_switch_wall.c` (shared falling-pebble),
-  `e_debug_cerberus_gate.c`, and `unk_13258.c` (shared brazier header). These
-  can be adapted with verification; remaining generic effect ASM is listed
-  below.
+- **BO7 boss entities — done (patch `0035`)**: the reference `VERSION_PC`
+  native C implementations were ported under `SOTN3DS` and BO7/Cerberus is
+  linked with no ASM stubs, including the shared effects via
+  `src/st/e_misc.h`; hardware-confirmed by the user on 2026-12-29.
 - **RNO4 columns parallax / some cave effects** — `EntityBgColumnsParallax_from_no4`
   is implemented wide in the reference `cavern_bg_effects.h`; NO4 equivalents
   of `func_us_801C12B0`, `15F8`, `1EE4`, `2850`..`4228` are native C in our
@@ -366,15 +362,10 @@ equivalent reimplementation)**
   1F/1E/20/22-2B/39, so full background parity cannot be reached without
   either translating these or mirror-porting NO4 code (the reference only
   ported E_UNK_1F/columns parallax).
-- **BO7 remaining effects** — even the reference keeps these in ASM/unsupported
-  form: `e_misc.c` `EntityExplosionVariants`, `EntityGreyPuff`,
-  `EntityOlroxDrool`, `InitializeUnkEntity`, `EntityBigRedFireball`,
-  `UnkRecursivePrimFunc1/2`, plus `func_us_80194338_from_rbo0` in
-  `unk_14CE0.c`.
 - **v1.6 global blockers (outside wide effort):** RBO6 3D chamber background
   (two GTE ASM routines `EntityBackgroundVortex`, `func_us_801B1738`); BO6/
   Richter Keep unlinked (73 `INCLUDE_ASM`); other unlinked bosses/rooms per
-  `V1_6_MIGRATION.md`.
+  `V1_6_MIGRATION.md`. (BO7/Cerberus is now linked — patch `0035`.)
 
 **Implementation/debugging issues, not missing decomp**
 - Dub voice-bank selection, PSP Maria ↔ Saturn Maria voice/sound corruption,
