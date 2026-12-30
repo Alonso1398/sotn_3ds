@@ -804,3 +804,36 @@ Current artifacts: `dist/SOTN3DS.3dsx` md5
 `ec28ae5e13cbca5a1e6401ff6f404d08`; `dist/SOTN3DS.elf` md5
 `add9f3039e455194bbab577d2b50481c`; `dist/SOTN3DS.cia` md5
 `092bd7dbf10e61eeba5dc22a70df75c4`.
+
+## BO2 / Minotaur & Werewolf boss overlay linked (2026-12-30)
+
+BO2 (normal-castle Colosseum boss, `STAGE_BO2 = 0x1C`) is linked. Ported the
+reference native implementations for the 7 unmatched functions
+(`unk_26EF8.c` intro cutscene controller; `unk_224DC.c` fight controller,
+keeping the Ultimate non-Alucard dialogue-skip mod block; `unk_337D0.c`
+energy wave, fire pillars and `EntityWerewolfDeathFlames`, applying the
+`gte_stszotz(&otz)` crash fix; and native `EntityCutsceneDialogue` adapted
+to v1.6's existing cutscene helpers — `MoveImage`, plain reveal/timer
+behavior, `primPortrait` — without pulling in the newer PC voice/language
+subsystem). Added the tracked data/wrapper sources
+(`background_block_init.c`, `graphics_banks.c`, `layers.c`, `palette_def.c`,
+`sprite_banks.c`, `stage_data.c`, `src/pc/bosses/boss_bo2.c`), BO2 `pcdata`
+template `tools/pcdata/src/boss/bo2/d_pc_data.c.in` (expanded locally by
+`tools/v16_3ds_headers.sh` into untracked `src/boss/bo2/d_pc_data.c`), BO2
+assets segments/generated `gen/*`, patch `0037` CMake source
+set/`add_overlay(bo2)`, `BO2` in `SOTN3DS_LINKED_BOSSES`, regenerated
+`game_sources.cmake`, 19 shared Minotaur/Werewolf symbols in
+`STAGE_DUP_SYMS`, and psyz `0034-v16-register-bo2-overlay.patch`. Parity:
+35 SOTN patches and 31 psyz patches.
+
+Hardware test by the user: fight works with Maria (doors, attacks,
+death/reward). **Pending hardware test:** BO2 intro/outro cutscene path
+with Alucard (user has not reached the Colosseum with Alucard yet).
+Observation: the boss-spawn flames appear anchored to the screen while
+moving; the spawn-flame entity/draw-env code is unchanged stock v1.6 code,
+so this is believed stock behavior and left as-is.
+
+Current artifacts: `dist/SOTN3DS.3dsx` md5
+`504757fa466acff0e948f3b198d81fa4`; `dist/SOTN3DS.elf` md5
+`ff20ae6f7bd2eecd427c658b57e23944`; `dist/SOTN3DS.cia` md5
+`45ecb95076036b5cb1316d26125516d3`.

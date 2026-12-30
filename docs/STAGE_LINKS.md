@@ -20,14 +20,15 @@ Inbound teleports to **unlinked** stages: **52**.
 > research log; where an older section contradicts the end, the last notes
 > win.
 >
-> **STATUS NOTE (2026-12-30):** current `develop` links 39 stages and 11 boss
-> overlays: BO1, BO3, BO4, BO5, BO7, MAR, RBO0, RBO3, RBO4, RBO6, RBO7. BO7
-> (Cerberus) was linked natively in patch `0035` (psyz `0032`); BO4
+> **STATUS NOTE (2026-12-30):** current `develop` links 39 stages and 12 boss
+> overlays: BO1, BO2, BO3, BO4, BO5, BO7, MAR, RBO0, RBO3, RBO4, RBO6, RBO7.
+> BO7 (Cerberus) was linked natively in patch `0035` (psyz `0032`); BO4
 > (Doppelganger) was linked natively in patch `0036` (psyz `0033`, with
-> generated BO4 `pcdata` sprite/animation tables); RBO6 (Dracula) in patch
-> `0020` with visual stubs. Remaining unlinked destinations: RNO4, TEK and
-> boss overlays BO0, BO2, BO6, RBO1, RBO2, RBO5, RBO8; see
-> `docs/V1_6_MIGRATION.md`.
+> generated BO4 `pcdata` sprite/animation tables); BO2 (Minotaur & Werewolf)
+> was linked natively in patch `0037` (psyz `0034`, with generated BO2
+> `pcdata` tables); RBO6 (Dracula) in patch `0020` with visual stubs.
+> Remaining unlinked destinations: RNO4, TEK and boss overlays BO0, BO6,
+> RBO1, RBO2, RBO5, RBO8; see `docs/V1_6_MIGRATION.md`.
 
 ## Missing destinations, by number of connections into them
 
@@ -1116,7 +1117,7 @@ patches) adds **RNO3**, **RGDN**, **RPRS**, **RARE** and boss overlays
 |---|---|---|
 | BO0 | Olrox | ASM in v1.5/master (master 1 ASM) |
 | BO1 | Granfaloon / Legion | **linked** (v1.5 0 ASM) |
-| BO2 | Minotaur & Werewolf | 5 ASM |
+| BO2 | Minotaur & Werewolf | **linked** (patch `0037`; native C + generated `pcdata`; Maria tested, Alucard cutscene pending) |
 | BO3 | Scylla (+ Scylla Wyrm) | master 0 ASM; v1.5 5 ASM |
 | BO4 | Doppelganger | **linked** (patch `0036`; native C + generated `pcdata`; known cosmetic pixel-line issue) |
 | BO5 | Hippogryph | master 0 ASM; v1.5 9 ASM |
@@ -1173,3 +1174,27 @@ cosmetic follow-up: a black vertical pixel line appears beside the
 Doppelganger sprite (not on normal Alucard; transformations not yet tested);
 deferred. RBO5 (inverted Doppelganger) remains unlinked because the reverse
 Caverns path is not linked yet.
+
+## 2026-12-30 — BO2 Minotaur & Werewolf linked
+
+Patch `0037-v16-link-bo2-boss` (with psyz `0034-v16-register-bo2-overlay`)
+links the normal-castle Colosseum boss overlay BO2. Ported the reference
+native implementations for the 7 unmatched functions (`unk_26EF8.c` intro
+cutscene controller, `unk_224DC.c` fight controller keeping the Ultimate
+non-Alucard dialogue-skip mod block, `unk_337D0.c` energy wave/fire
+pillars/`EntityWerewolfDeathFlames` with the `gte_stszotz(&otz)` crash fix,
+and native `EntityCutsceneDialogue` adapted to v1.6's existing cutscene
+helpers). Added the tracked data/wrapper files
+(`background_block_init.c`, `graphics_banks.c`, `layers.c`, `palette_def.c`,
+`sprite_banks.c`, `stage_data.c`, `src/pc/bosses/boss_bo2.c` with cutscene
+symbol ranges), the BO2 `pcdata` template
+(`tools/pcdata/src/boss/bo2/d_pc_data.c.in`, generated locally as untracked
+`src/boss/bo2/d_pc_data.c`), BO2 assets config/generated `gen/*`, upstream
+CMake source set/`add_overlay(bo2)`, `BO2` in `SOTN3DS_LINKED_BOSSES`,
+regenerated `game_sources.cmake`, 19 shared Minotaur/Werewolf symbols in
+`STAGE_DUP_SYMS`, and the psyz module registry entry. Hardware test:
+fight works with Maria (doors, attacks, death/reward). Pending hardware
+test: Alucard intro/outro cutscene path (user has not reached the Colosseum
+with Alucard yet). Observation: the boss-spawn flames appear anchored to
+the screen while moving; the spawn-flame entity/draw-env code is unchanged
+stock v1.6 code, so this is believed stock behavior and left as-is.
