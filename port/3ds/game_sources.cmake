@@ -221,6 +221,53 @@ set(GAME_SOURCE_FILES_BOSS_BO3
     ${REPO}/src/boss/bo3/water_effects.c
 )
 
+set(GAME_SOURCE_FILES_BOSS_BO4
+    ${REPO}/src/pc/bosses/boss_bo4.c
+    ${REPO}/src/boss/bo4/background_block_init.c
+    ${REPO}/src/boss/bo4/bss.c
+    ${REPO}/src/boss/bo4/collision.c
+    ${REPO}/src/boss/bo4/create_entity.c
+    ${REPO}/src/boss/bo4/d_pc_sprites.c
+    ${REPO}/src/boss/bo4/d_prize_drops.c
+    ${REPO}/src/boss/bo4/doors.c
+    ${REPO}/src/boss/bo4/dop_anim.c
+    ${REPO}/src/boss/bo4/dop_collision.c
+    ${REPO}/src/boss/bo4/doppleganger.c
+    ${REPO}/src/boss/bo4/doppleganger_anim.c
+    ${REPO}/src/boss/bo4/e_breakable.c
+    ${REPO}/src/boss/bo4/e_collect.c
+    ${REPO}/src/boss/bo4/e_init.c
+    ${REPO}/src/boss/bo4/e_life_up.c
+    ${REPO}/src/boss/bo4/e_lock_camera.c
+    ${REPO}/src/boss/bo4/e_misc.c
+    ${REPO}/src/boss/bo4/e_particles.c
+    ${REPO}/src/boss/bo4/e_red_door.c
+    ${REPO}/src/boss/bo4/e_red_door_tiles.c
+    ${REPO}/src/boss/bo4/e_room_bg.c
+    ${REPO}/src/boss/bo4/e_room_fg.c
+    ${REPO}/src/boss/bo4/e_stage_name.c
+    ${REPO}/src/boss/bo4/graphics_banks.c
+    ${REPO}/src/boss/bo4/header.c
+    ${REPO}/src/boss/bo4/layers.c
+    ${REPO}/src/boss/bo4/palette_def.c
+    ${REPO}/src/boss/bo4/popup.c
+    ${REPO}/src/boss/bo4/prim_helpers.c
+    ${REPO}/src/boss/bo4/sprite_banks.c
+    ${REPO}/src/boss/bo4/spritesheets.c
+    ${REPO}/src/boss/bo4/st_common.c
+    ${REPO}/src/boss/bo4/st_update.c
+    ${REPO}/src/boss/bo4/stage_data.c
+    ${REPO}/src/boss/bo4/unk_365FC.c
+    ${REPO}/src/boss/bo4/unk_45648.c
+    ${REPO}/src/boss/bo4/unk_46040.c
+    ${REPO}/src/boss/bo4/unk_465F0.c
+    ${REPO}/src/boss/bo4/unk_49A6C.c
+    ${REPO}/src/boss/bo4/unk_50D4C.c
+    ${REPO}/src/boss/bo4/gen/e_laydef.c
+    ${REPO}/src/boss/bo4/gen/e_layout.c
+    ${REPO}/src/boss/bo4/gen/rooms.c
+)
+
 set(GAME_SOURCE_FILES_BOSS_BO5
     ${REPO}/src/pc/bosses/boss_bo5.c
     ${REPO}/src/boss/bo5/background_block_init.c

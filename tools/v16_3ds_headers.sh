@@ -120,4 +120,9 @@ if [ ! -f build/us/mod/resident/jp_banners.h ]; then
 HDR
 fi
 
+echo "== BO4 pcdata (disc-derived sprite/animation tables)"
+python3 "$ROOT/tools/pcdata/pcdata.py" --root "$UP" generate \
+    "$ROOT/tools/pcdata/src/boss/bo4/d_pc_sprites.c.in" \
+    "$UP/src/boss/bo4/d_pc_sprites.c"
+
 echo "v1.6 3DS headers ready in $UP"

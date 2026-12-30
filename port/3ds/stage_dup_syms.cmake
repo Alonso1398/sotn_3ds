@@ -876,4 +876,37 @@ set(STAGE_DUP_SYMS
     SetTexturedPrimRect
     # BO7 vs CHI
     EntityCerberusGateDebug
+    # BO4 Doppleganger copies Alucard/DRA player code and data tables
+    BatFormFinished
+    CheckMoveDirection
+    ControlBatForm
+    ControlMistForm
+    CreateEntFactoryFromEntity
+    DrawPlayerAfterImage
+    D_us_8018044C
+    D_us_801B2888
+    EnableAfterImage
+    EntityGravityBootBeam
+    EntityHitByIce
+    EntityMist
+    EntitySmokePuff
+    EntitySubwpnKnife
+    EntitySubwpnReboundStone
+    EntityWingSmashTrail
+    func_8010DA2C
+    func_8010E470
+    func_8010E570
+    func_8010E6AC
+    func_8010EA54
+    func_8010FAF4
+    func_80111CC0
+    func_80118C28
+    func_80121F14
+    GetFreeEntity
+    GetFreeEntityReverse
+    g_WingSmashTimer
+    InitPlayerAfterImage
+    PlayAnimation
+    UpdateAnim
+    UpdateUnarmedAnim
 )

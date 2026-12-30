@@ -1,0 +1,139 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 1df9cc2..edb9346 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -2180,6 +2180,53 @@ SET(SOURCE_FILES_BOSS_RBO7
+     src/boss/rbo7/bss.c
+ )
+ 
++set(SOURCE_FILES_BOSS_BO4
++    src/pc/bosses/boss_bo4.c
++    src/boss/bo4/background_block_init.c
++    src/boss/bo4/bss.c
++    src/boss/bo4/collision.c
++    src/boss/bo4/create_entity.c
++    src/boss/bo4/d_pc_sprites.c
++    src/boss/bo4/d_prize_drops.c
++    src/boss/bo4/doors.c
++    src/boss/bo4/dop_anim.c
++    src/boss/bo4/dop_collision.c
++    src/boss/bo4/doppleganger.c
++    src/boss/bo4/doppleganger_anim.c
++    src/boss/bo4/e_breakable.c
++    src/boss/bo4/e_collect.c
++    src/boss/bo4/e_init.c
++    src/boss/bo4/e_life_up.c
++    src/boss/bo4/e_lock_camera.c
++    src/boss/bo4/e_misc.c
++    src/boss/bo4/e_particles.c
++    src/boss/bo4/e_red_door.c
++    src/boss/bo4/e_red_door_tiles.c
++    src/boss/bo4/e_room_bg.c
++    src/boss/bo4/e_room_fg.c
++    src/boss/bo4/e_stage_name.c
++    src/boss/bo4/graphics_banks.c
++    src/boss/bo4/header.c
++    src/boss/bo4/layers.c
++    src/boss/bo4/palette_def.c
++    src/boss/bo4/popup.c
++    src/boss/bo4/prim_helpers.c
++    src/boss/bo4/sprite_banks.c
++    src/boss/bo4/spritesheets.c
++    src/boss/bo4/st_common.c
++    src/boss/bo4/st_update.c
++    src/boss/bo4/stage_data.c
++    src/boss/bo4/unk_365FC.c
++    src/boss/bo4/unk_45648.c
++    src/boss/bo4/unk_46040.c
++    src/boss/bo4/unk_465F0.c
++    src/boss/bo4/unk_49A6C.c
++    src/boss/bo4/unk_50D4C.c
++    src/boss/bo4/gen/e_laydef.c
++    src/boss/bo4/gen/e_layout.c
++    src/boss/bo4/gen/rooms.c
++)
++
+ set(SOURCE_FILES_BOSS_RBO5
+     src/pc/bosses/boss_rbo5.c
+     src/boss/rbo5/header.c
+@@ -2580,6 +2627,7 @@ add_overlay(rwrp ${SOURCE_FILES_STAGE_RWRP})
+ add_overlay(bo7 ${SOURCE_FILES_BOSS_BO7})
+ add_overlay(rbo6 ${SOURCE_FILES_BOSS_RBO6})
+ add_overlay(rbo7 ${SOURCE_FILES_BOSS_RBO7})
++add_overlay(bo4 ${SOURCE_FILES_BOSS_BO4})
+ add_overlay(rbo5 ${SOURCE_FILES_BOSS_RBO5})
+ add_overlay(rbo4 ${SOURCE_FILES_BOSS_RBO4})
+ add_overlay(rbo3 ${SOURCE_FILES_BOSS_RBO3})
+diff --git a/src/boss/bo4/dop_anim.c b/src/boss/bo4/dop_anim.c
+index 1b9f54c..6e84c1f 100644
+--- a/src/boss/bo4/dop_anim.c
++++ b/src/boss/bo4/dop_anim.c
+@@ -15,7 +15,13 @@ void func_us_801C5354(s32 resetAnims, s32 arg1) {
+         g_Entities[E_ID_41].ext.disableAfterImage.resetFlag = 1;
+         g_Entities[E_ID_41].animCurFrame = g_Entities[E_ID_42].animCurFrame =
+             g_Entities[E_ID_43].animCurFrame = 0;
++#ifdef PLATFORM_PSYZ
++        prim = (g_Entities[E_AFTERIMAGE_1].flags & FLAG_HAS_PRIMS)
++                   ? &g_PrimBuf[g_Entities[E_AFTERIMAGE_1].primIndex]
++                   : NULL;
++#else
+         prim = &g_PrimBuf[g_Entities[E_AFTERIMAGE_1].primIndex];
++#endif
+         while (prim != NULL) {
+             prim->x1 = 0;
+             prim = prim->next;
+@@ -32,7 +38,7 @@ void func_us_801C5354(s32 resetAnims, s32 arg1) {
+     }
+ }
+ 
+-static void ForceAfterImageOn(void) UNUSED {
++static UNUSED void ForceAfterImageOn(void) {
+     g_Entities[STAGE_ENTITY_START + E_AFTERIMAGE_1].ext.afterImage.index = 0;
+ }
+ 
+diff --git a/src/boss/bo4/doppleganger.c b/src/boss/bo4/doppleganger.c
+index e257e3d..8036684 100644
+--- a/src/boss/bo4/doppleganger.c
++++ b/src/boss/bo4/doppleganger.c
+@@ -58,12 +58,18 @@ static void func_us_801C1A38(void) {
+         entity->flags = FLAG_POS_CAMERA_LOCKED;
+     }
+     g_Entities[E_ID_41].primIndex = g_api.AllocPrimitives(PRIM_TILE, 6);
+-    g_Entities[E_ID_41].flags |= FLAG_HAS_PRIMS;
+-    prim = &g_PrimBuf[g_Entities[E_ID_41].primIndex];
++#ifdef PLATFORM_PSYZ
++    if (g_Entities[E_ID_41].primIndex >= 0) {
++#endif
++        g_Entities[E_ID_41].flags |= FLAG_HAS_PRIMS;
++        prim = &g_PrimBuf[g_Entities[E_ID_41].primIndex];
+ 
+-    for (i = 0; prim != NULL; i++, prim = prim->next) {
+-        prim->drawMode = DRAW_HIDE | DRAW_UNK02;
++        for (i = 0; prim != NULL; i++, prim = prim->next) {
++            prim->drawMode = DRAW_HIDE | DRAW_UNK02;
++        }
++#ifdef PLATFORM_PSYZ
+     }
++#endif
+ 
+     for (i = 0; i < 32; i++) {
+         angle = (rand() & 0x3FF) + 0x100;
+diff --git a/src/pc/bosses/boss_bo4.c b/src/pc/bosses/boss_bo4.c
+index 610f251..78ddbfd 100644
+--- a/src/pc/bosses/boss_bo4.c
++++ b/src/pc/bosses/boss_bo4.c
+@@ -15,14 +15,6 @@ extern PfnEntityUpdate* PfnEntityUpdates;
+ extern LayoutEntity** g_pStObjLayoutHorizontal;
+ extern LayoutEntity** g_pStObjLayoutVertical;
+ 
+-// stubs
+-AluFrame* D_us_801B0A78[1] = {0};
+-DopWeaponAnimation D_us_80184278[1] = {0};
+-SpriteParts* D_us_801B159C[1] = {0};
+-SpriteParts* D_us_801B1664[1] = {0};
+-SpriteParts* D_us_801B2068[1] = {0};
+-SpriteParts* D_us_801B252C[1] = {0};
+-
+ void Psyz_ModuleStart(void* param) {
+     Overlay* o = param;
+ 
