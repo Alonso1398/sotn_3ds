@@ -177,6 +177,46 @@ set(GAME_SOURCE_FILES_BOSS_BO1
     ${REPO}/src/boss/bo1/unk_210A8.c
 )
 
+set(GAME_SOURCE_FILES_BOSS_BO2
+    ${REPO}/src/pc/bosses/boss_bo2.c
+    ${REPO}/src/boss/bo2/background_block_init.c
+    ${REPO}/src/boss/bo2/collision.c
+    ${REPO}/src/boss/bo2/create_entity.c
+    ${REPO}/src/boss/bo2/d_pc_data.c
+    ${REPO}/src/boss/bo2/d_prize_drops.c
+    ${REPO}/src/boss/bo2/e_boss_doors.c
+    ${REPO}/src/boss/bo2/e_boss_torch.c
+    ${REPO}/src/boss/bo2/e_collect.c
+    ${REPO}/src/boss/bo2/e_cutscene_dialogue.c
+    ${REPO}/src/boss/bo2/e_init.c
+    ${REPO}/src/boss/bo2/e_life_up.c
+    ${REPO}/src/boss/bo2/e_lock_camera.c
+    ${REPO}/src/boss/bo2/e_misc.c
+    ${REPO}/src/boss/bo2/e_particles.c
+    ${REPO}/src/boss/bo2/e_red_door.c
+    ${REPO}/src/boss/bo2/e_red_door_tiles.c
+    ${REPO}/src/boss/bo2/e_room_fg.c
+    ${REPO}/src/boss/bo2/e_stage_name.c
+    ${REPO}/src/boss/bo2/gen/e_laydef.c
+    ${REPO}/src/boss/bo2/gen/e_layout.c
+    ${REPO}/src/boss/bo2/gen/rooms.c
+    ${REPO}/src/boss/bo2/gen/us/sprites.c
+    ${REPO}/src/boss/bo2/graphics_banks.c
+    ${REPO}/src/boss/bo2/header.c
+    ${REPO}/src/boss/bo2/layers.c
+    ${REPO}/src/boss/bo2/palette_def.c
+    ${REPO}/src/boss/bo2/popup.c
+    ${REPO}/src/boss/bo2/prim_helpers.c
+    ${REPO}/src/boss/bo2/sprite_banks.c
+    ${REPO}/src/boss/bo2/st_common.c
+    ${REPO}/src/boss/bo2/st_update.c
+    ${REPO}/src/boss/bo2/stage_data.c
+    ${REPO}/src/boss/bo2/unk_22258.c
+    ${REPO}/src/boss/bo2/unk_224DC.c
+    ${REPO}/src/boss/bo2/unk_26EF8.c
+    ${REPO}/src/boss/bo2/unk_337D0.c
+)
+
 set(GAME_SOURCE_FILES_BOSS_BO3
     ${REPO}/src/pc/bosses/boss_bo3.c
     ${REPO}/src/boss/bo3/background_block_init.c

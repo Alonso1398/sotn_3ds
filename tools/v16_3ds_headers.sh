@@ -125,4 +125,9 @@ python3 "$ROOT/tools/pcdata/pcdata.py" --root "$UP" generate \
     "$ROOT/tools/pcdata/src/boss/bo4/d_pc_sprites.c.in" \
     "$UP/src/boss/bo4/d_pc_sprites.c"
 
+echo "== BO2 pcdata (disc-derived animations, hitboxes, cutscene scripts)"
+python3 "$ROOT/tools/pcdata/pcdata.py" --root "$UP" generate \
+    "$ROOT/tools/pcdata/src/boss/bo2/d_pc_data.c.in" \
+    "$UP/src/boss/bo2/d_pc_data.c"
+
 echo "v1.6 3DS headers ready in $UP"

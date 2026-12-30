@@ -909,4 +909,24 @@ set(STAGE_DUP_SYMS
     PlayAnimation
     UpdateAnim
     UpdateUnarmedAnim
+    # BO2 Minotaur & Werewolf shared symbols
+    D_us_80180524
+    D_us_80180704
+    D_us_80180810
+    D_us_80180824
+    D_us_80180908
+    D_us_80180AAC
+    D_us_80180B74
+    D_us_80181ACC
+    EntityMinotaurAttackHitbox
+    EntityMinotaurDeathPuff
+    EntityMinotaurFireball
+    EntityMinotaurSpitLiquid
+    EntityWerewolfAttackHitbox
+    EntityWerewolfDeathFlames
+    EntityWerewolfSpinAttackAfterImage
+    g_EInitMinotaurAttackHitbox
+    g_EInitMinotaurFireball
+    g_EInitMinotaurSpitLiquid
+    g_EInitWerewolfAttackHitbox
 )
