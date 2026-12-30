@@ -837,3 +837,27 @@ Current artifacts: `dist/SOTN3DS.3dsx` md5
 `504757fa466acff0e948f3b198d81fa4`; `dist/SOTN3DS.elf` md5
 `ff20ae6f7bd2eecd427c658b57e23944`; `dist/SOTN3DS.cia` md5
 `45ecb95076036b5cb1316d26125516d3`.
+
+## BO0 / Olrox boss overlay linked (2026-12-30)
+
+BO0 (normal-castle Olrox boss, `STAGE_BO0 = 0x1E`) is linked. Ported the
+reference native `e_true_form.c` implementation for all 36 `INCLUDE_ASM`
+functions (normal/true form, head/tail/hands, lasers, fireballs, etc.),
+added the tracked `bss.c` and `src/pc/bosses/boss_bo0.c` wrapper, named the
+`ET_OlroxLaser` `unkA8`/`unkAC` fields in `include/entity.h`, and ported the
+`e_normal_form.c` signed-literal and `e_olrox_drool.c` `UNUSED` placement
+fixes. No `pcdata` was needed (BO0 assets/config/generated `gen/*` were
+already present). Patch `0038` adds `SOURCE_FILES_BOSS_BO0` and
+`add_overlay(bo0)` to `CMakeLists.txt`; `port/3ds` adds `BO0` to
+`SOTN3DS_LINKED_BOSSES`, regenerates `game_sources.cmake`, and dedupes 12
+shared Olrox/marionette symbols in `STAGE_DUP_SYMS`; psyz
+`0035-v16-register-bo0-overlay.patch` registers the static `bo0` module.
+Parity: 36 SOTN patches and 32 psyz patches.
+
+Hardware-confirmed by the user: the full fight works start to finish. Small
+issues were noticed and will be reported later.
+
+Current artifacts: `dist/SOTN3DS.3dsx` md5
+`4b78ab7e2e9a17e9781ec60e4f0751a6`; `dist/SOTN3DS.elf` md5
+`fa27477a6a59871f0757bdc994474b3e`; `dist/SOTN3DS.cia` md5
+`ccbd048252315c95e93b74db0c3f94c7`.

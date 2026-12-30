@@ -4,8 +4,8 @@ Status: **working**, hardware-confirmed by the user (2026-12-26) after Azahar
 validation; the packaging was promoted with wide/HUD to `develop` (`277fec6`).
 The current `develop` build includes the rebuilt CIA with the wide-view
 polish (`0028`..`0034`), the native BO7/Cerberus (`0035`),
-BO4/Doppelganger (`0036`) and BO2/Minotaur & Werewolf (`0037`) boss
-overlays, FPS COUNTER setting and renderer fixes, included in
+BO4/Doppelganger (`0036`), BO2/Minotaur & Werewolf (`0037`) and BO0/Olrox
+(`0038`) boss overlays, FPS COUNTER setting and renderer fixes, included in
 the user's hardware-confirmed wide build. The stable 0.0.1-beta release on
 `main` remains 3DSX-only; this document covers the current v1.6/wide branch.
 
@@ -73,12 +73,13 @@ permissions/mappings the game actually uses:
   core 2 YES, I/O mapping `0x1FF00000-0x1FFFFF`, static mapping
   `0x1F000000-0x1F5FFFFF:r`, `ptm:sysm`, Direct SDMC read/write.
 - Current artifact: `dist/SOTN3DS.cia`, md5
-  `45ecb95076036b5cb1316d26125516d3`, 9,365,952 bytes, version `0.0.2`
-  (rebuilt with patches `0028`..`0037`, renderer fixes including the
+  `ccbd048252315c95e93b74db0c3f94c7`, 9,580,480 bytes, version `0.0.2`
+  (rebuilt with patches `0028`..`0038`, renderer fixes including the
   `DRAWENV` background-fill sky fix, the bottom-screen FPS COUNTER setting,
   the wide-room slide/dash edge fix, and the native BO7/Cerberus +
-  BO4/Doppelganger + BO2/Minotaur & Werewolf links; version stays 0.0.2;
-  included in the hardware-confirmed build and merged into `develop`).
+  BO4/Doppelganger + BO2/Minotaur & Werewolf + BO0/Olrox links; version
+  stays 0.0.2; included in the hardware-confirmed build and merged into
+  `develop`).
 - Azahar install (`azahar -i`) and launch of the installed `.app`: title
   screen and NO3 stage boot; trace shows `boot: ...`, `MODULE open=sel/no3`;
   zero `UnmappedAccess` log lines (previously ~70k from NDSP).

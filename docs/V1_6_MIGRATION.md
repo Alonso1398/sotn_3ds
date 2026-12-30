@@ -541,8 +541,8 @@ Clean-tree test build: `dist/v16-test/SOTN3DS.3dsx` (md5
 **Open issue — boss-room freeze:** v1.6's `LoadStagePrg` returns false and
 `Play_LoadStagePrg` retries forever when a requested overlay is not statically
 linked; v1.5 ignored the failure (warping into a wrong room). Most boss
-overlays are still unlinked (BO0/BO6, RBO1/RBO2/RBO5/RBO8; linked:
-BO1/BO2/BO3/BO4/BO5/BO7/MAR/RBO0/RBO3/RBO4/RBO6/RBO7). Waiting for the specific room to
+overlays are still unlinked (BO6, RBO1/RBO2/RBO5/RBO8; linked:
+BO0/BO1/BO2/BO3/BO4/BO5/BO7/MAR/RBO0/RBO3/RBO4/RBO6/RBO7). Waiting for the specific room to
 decide between linking more bosses and a graceful non-freeze fallback. Azahar checks confirmed music
 plays at the main menu, existing-save file loading advances through all cards
 and slots, and the patch series still applies cleanly to pristine v1.6.
@@ -685,6 +685,19 @@ done
   the boss-spawn flames appear anchored to the screen while moving; the
   spawn-flame entity/draw-env code is unchanged stock v1.6 code, so this
   is believed stock behavior — left as-is.
+- **BO0 / Olrox linked (`0038`, psyz `0035`)** — the normal-castle Olrox
+  boss overlay. Ported the reference native `e_true_form.c` implementation
+  for all 36 `INCLUDE_ASM` functions (normal/true form, head/tail/hands,
+  lasers, fireballs, etc.), added the tracked `bss.c` and
+  `src/pc/bosses/boss_bo0.c` wrapper, named the `ET_OlroxLaser`
+  `unkA8`/`unkAC` fields in `include/entity.h`, and ported the
+  `e_normal_form.c` signed-literal and `e_olrox_drool.c` `UNUSED` placement
+  fixes. No `pcdata` needed (BO0 assets/gen were already configured).
+  Added `SOURCE_FILES_BOSS_BO0`/`add_overlay(bo0)` in `CMakeLists.txt`,
+  `BO0` in `SOTN3DS_LINKED_BOSSES`, regenerated `game_sources.cmake`, 12
+  shared Olrox/marionette symbols in `STAGE_DUP_SYMS`, and psyz `0035`
+  registering the static `bo0` module. Hardware-confirmed by the user: the
+  full fight works start to finish; small issues are to be reported later.
 - **Hardware save disappearance (unreproduced)** — after the first boot of
   `dd764b3272cb49f2979f8012d18ed860`, `bu00/` and `bu10/` appeared empty.
   No save/card/file-backend code differs from the previous build; Azahar
@@ -744,7 +757,8 @@ done
 - New v1.6 areas/bosses reachable/tested: Scylla (BO3), Hippogryph (BO5),
   Cerberus (BO7, hardware-confirmed), Doppelganger (BO4, hardware-confirmed;
   known cosmetic pixel-line glitch), Minotaur & Werewolf (BO2, hardware-
-  confirmed with Maria; Alucard cutscene path pending), Anti-Chapel/Medusa
+  confirmed with Maria; Alucard cutscene path pending), Olrox (BO0, hardware-
+  confirmed full fight; small issues to be reported later), Anti-Chapel/Medusa
   (RDAI/BO3 path) and Forbidden Library (RLIB).
 - On-screen minimap works; Music/Minimap options worked (Maria).
 - HOME close and sleep/resume audio work.
@@ -767,21 +781,24 @@ done
   ending path already verified in Azahar.
 - **PSP Maria <-> Saturn Maria voice/SFX carryover** remains open.
 - **Unlinked decompilation gaps**: RNO4 (4 ASM files / 22 unmatched
-  functions) and boss overlays BO0/BO6, RBO1/RBO2/RBO5/RBO8.
+  functions) and boss overlays BO6, RBO1/RBO2/RBO5/RBO8.
   BO6/RBO6 affect the Castle Keep/Reverse Keep boss/final paths; RBO6 is
   now linked with visual stubs, BO7 (Cerberus) is linked natively (`0035`),
   BO4 (Doppelganger) is linked natively (`0036`, with generated BO4
-  `pcdata` sprite tables), and BO2 (Minotaur & Werewolf) is linked natively
-  (`0037`, with generated BO2 `pcdata` tables); RBO5 remains unlinked with
-  the reverse Caverns path, and BO6 (Richter) remains unlinked. Unlike RBO6
-  (only 2 visual ASM functions), the other bosses still have gameplay ASM
-  (e.g. BO0 36, BO6 73, RBO1 19, RBO2 25, RBO5 12, RBO8 9 `INCLUDE_ASM`
-  functions in v1.6; BO4's 8 are PSP-only branches).
+  `pcdata` sprite tables), BO2 (Minotaur & Werewolf) is linked natively
+  (`0037`, with generated BO2 `pcdata` tables), and BO0 (Olrox) is linked
+  natively (`0038`); RBO5 remains unlinked with the reverse Caverns path,
+  and BO6 (Richter) remains unlinked. Unlike RBO6 (only 2 visual ASM
+  functions), the other bosses still have gameplay ASM (e.g. BO6 73,
+  RBO1 19, RBO2 25, RBO5 12, RBO8 9 `INCLUDE_ASM` functions in v1.6; BO4's
+  8 are PSP-only branches).
   Known cosmetic follow-up on BO4: black vertical pixel line beside the
   Doppelganger sprite (fight otherwise functional).
   Pending hardware test: BO2/Colosseum intro and outro cutscenes with
   Alucard (Maria tested); the boss-spawn flames appearing screen-anchored
   are believed stock behavior (unchanged v1.6 entity/draw-env code).
+  Olrox (BO0) full fight hardware-confirmed; small issues to be reported
+  later.
   (`t`/`r` paths may hit the existing missing-overlay retry freeze.)
 - `.cia`: 0.0.1 beta remains 3DSX-only; the current branch has a working,
   hardware-confirmed CIA packaging path (New3DS 124MB/804MHz exheader,
@@ -792,13 +809,14 @@ done
   slightly light and Hell Garden parallax quirks remain accepted/known.
 
 Latest develop build: `dist/SOTN3DS.3dsx` (md5
-`504757fa466acff0e948f3b198d81fa4`, 15,724,100 bytes) with matching
+`4b78ab7e2e9a17e9781ec60e4f0751a6`, 16,052,980 bytes) with matching
 `dist/SOTN3DS.elf`; `dist/SOTN3DS.cia` md5
-`45ecb95076036b5cb1316d26125516d3` (9,365,952 bytes, version 0.0.2). It
+`ccbd048252315c95e93b74db0c3f94c7` (9,580,480 bytes, version 0.0.2). It
 includes the linked BO7/Cerberus (`0035`), BO4/Doppelganger (`0036`, known
-cosmetic pixel-line issue) and BO2/Minotaur & Werewolf (`0037`, Alucard
-cutscene test pending) overlays, the wide-view work and movement-edge
-refinement (`0026`..`0034`), native RBO6 Dracula with visual stubs, and the
+cosmetic pixel-line issue), BO2/Minotaur & Werewolf (`0037`, Alucard
+cutscene test pending) and BO0/Olrox (`0038`, small issues to be reported
+later) overlays, the wide-view work and movement-edge refinement
+(`0026`..`0034`), native RBO6 Dracula with visual stubs, and the
 renderer/gameplay/credits/save fixes listed above.
 `dist/sd/3ds/SOTN3DS/` holds the SD staging copy;
 `dist/archive/SOTN3DS-v0.0.1-beta.zip` preserves the v1.5 release.

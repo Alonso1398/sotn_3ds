@@ -20,15 +20,16 @@ Inbound teleports to **unlinked** stages: **52**.
 > research log; where an older section contradicts the end, the last notes
 > win.
 >
-> **STATUS NOTE (2026-12-30):** current `develop` links 39 stages and 12 boss
-> overlays: BO1, BO2, BO3, BO4, BO5, BO7, MAR, RBO0, RBO3, RBO4, RBO6, RBO7.
-> BO7 (Cerberus) was linked natively in patch `0035` (psyz `0032`); BO4
+> **STATUS NOTE (2026-12-30):** current `develop` links 39 stages and 13 boss
+> overlays: BO0, BO1, BO2, BO3, BO4, BO5, BO7, MAR, RBO0, RBO3, RBO4, RBO6,
+> RBO7. BO7 (Cerberus) was linked natively in patch `0035` (psyz `0032`); BO4
 > (Doppelganger) was linked natively in patch `0036` (psyz `0033`, with
 > generated BO4 `pcdata` sprite/animation tables); BO2 (Minotaur & Werewolf)
 > was linked natively in patch `0037` (psyz `0034`, with generated BO2
-> `pcdata` tables); RBO6 (Dracula) in patch `0020` with visual stubs.
-> Remaining unlinked destinations: RNO4, TEK and boss overlays BO0, BO6,
-> RBO1, RBO2, RBO5, RBO8; see `docs/V1_6_MIGRATION.md`.
+> `pcdata` tables); BO0 (Olrox) was linked natively in patch `0038` (psyz
+> `0035`); RBO6 (Dracula) in patch `0020` with visual stubs. Remaining
+> unlinked destinations: RNO4, TEK and boss overlays BO6, RBO1, RBO2, RBO5,
+> RBO8; see `docs/V1_6_MIGRATION.md`.
 
 ## Missing destinations, by number of connections into them
 
@@ -1115,7 +1116,7 @@ patches) adds **RNO3**, **RGDN**, **RPRS**, **RARE** and boss overlays
 
 | overlay | boss / purpose | v1.5 status |
 |---|---|---|
-| BO0 | Olrox | ASM in v1.5/master (master 1 ASM) |
+| BO0 | Olrox | **linked** (patch `0038`; native C; hardware-confirmed full fight, small issues pending report) |
 | BO1 | Granfaloon / Legion | **linked** (v1.5 0 ASM) |
 | BO2 | Minotaur & Werewolf | **linked** (patch `0037`; native C + generated `pcdata`; Maria tested, Alucard cutscene pending) |
 | BO3 | Scylla (+ Scylla Wyrm) | master 0 ASM; v1.5 5 ASM |
@@ -1198,3 +1199,19 @@ test: Alucard intro/outro cutscene path (user has not reached the Colosseum
 with Alucard yet). Observation: the boss-spawn flames appear anchored to
 the screen while moving; the spawn-flame entity/draw-env code is unchanged
 stock v1.6 code, so this is believed stock behavior and left as-is.
+
+## 2026-12-30 — BO0 Olrox linked
+
+Patch `0038-v16-link-bo0-boss` (with psyz `0035-v16-register-bo0-overlay`)
+links the normal-castle Olrox boss overlay BO0. Ported the reference native
+`e_true_form.c` implementation for all 36 `INCLUDE_ASM` functions
+(normal/true form, head/tail/hands, lasers, fireballs, etc.), added the
+tracked `bss.c` and `src/pc/bosses/boss_bo0.c` wrapper, named the
+`ET_OlroxLaser` `unkA8`/`unkAC` fields in `include/entity.h`, and ported the
+`e_normal_form.c` signed-literal and `e_olrox_drool.c` `UNUSED` placement
+fixes. No `pcdata` needed (BO0 assets/config/gen already present). Added
+`SOURCE_FILES_BOSS_BO0`/`add_overlay(bo0)`, `BO0` in
+`SOTN3DS_LINKED_BOSSES`, regenerated `game_sources.cmake`, 12 shared
+Olrox/marionette symbols in `STAGE_DUP_SYMS`, and the psyz module registry
+entry. Hardware-confirmed by the user: full fight works from start to
+finish; small issues to be reported later.

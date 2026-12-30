@@ -12,13 +12,16 @@ exact commit).
   `0032` + `0033` + `0034`), the hardware-confirmed native BO7/Cerberus
   boss overlay (`0035`, psyz `0032`), the hardware-tested native
   BO4/Doppelganger boss overlay (`0036`, psyz `0033`; one cosmetic pixel-line
-  issue documented for later), and the hardware-tested native BO2/Minotaur
+  issue documented for later), the hardware-tested native BO2/Minotaur
   & Werewolf boss overlay (`0037`, psyz `0034`; Maria tested, Alucard
-  cutscene test pending). The stable 0.0.1 beta on `main` is unchanged.
+  cutscene test pending), and the hardware-confirmed native BO0/Olrox boss
+  overlay (`0038`, psyz `0035`; full fight works, small issues to be
+  reported later). The stable 0.0.1 beta on `main` is unchanged.
 - **Current build (`develop`):**
-  `dist/SOTN3DS.3dsx` (md5 `504757fa466acff0e948f3b198d81fa4`, 15,724,100 bytes), matching
+  `dist/SOTN3DS.3dsx` (md5 `4b78ab7e2e9a17e9781ec60e4f0751a6`, 16,052,980 bytes), matching
   `dist/SOTN3DS.elf` and `dist/SOTN3DS.smdh`; SD staging copy under
-  `dist/sd/3ds/SOTN3DS/`. Includes BO2/Minotaur & Werewolf (patch `0037` +
+  `dist/sd/3ds/SOTN3DS/`. Includes BO0/Olrox (patch `0038` + psyz
+  `0035`; see below), BO2/Minotaur & Werewolf (patch `0037` +
   psyz `0034`; see below), BO4/Doppelganger (patch `0036` + psyz
   `0033`; see below), BO7/Cerberus (patch `0035` + psyz
   `0032`; see below) and wide-view polish (`0028` + `0029` + `0030` + `0031` + `0032` + `0033` + `0034` +
@@ -94,7 +97,18 @@ exact commit).
   with Maria; **Alucard intro/outro cutscene path pending** (user has not
   reached the Colosseum with Alucard yet). Observed: boss-spawn flames look
   screen-anchored while moving; spawn-flame code is unchanged stock v1.6,
-  believed stock behavior. Remaining optional backlog: shop/UI widening, inverted Caverns
+  believed stock behavior.
+  **BO0 / Olrox linked (`0038`, psyz `0035`):** ported the reference native
+  `e_true_form.c` implementation for all 36 `INCLUDE_ASM` functions
+  (normal/true form, head/tail/hands, lasers, fireballs), added tracked
+  `bss.c` and `src/pc/bosses/boss_bo0.c`, named the `ET_OlroxLaser`
+  `unkA8`/`unkAC` fields, and ported the signed-literal and `UNUSED`
+  placement fixes. No `pcdata` needed. `SOURCE_FILES_BOSS_BO0`/
+  `add_overlay(bo0)`, `BO0` in `SOTN3DS_LINKED_BOSSES`, regenerated
+  `game_sources.cmake`, 12 shared Olrox/marionette symbols in
+  `STAGE_DUP_SYMS`, and psyz `bo0` registration. Hardware-confirmed by the
+  user: full fight works start to finish; small issues to be reported
+  later. Remaining optional backlog: shop/UI widening, inverted Caverns
   (RNO4) full background effects, room stitch/room-edge fog, minor stage
   effects/audio pan/safe wide toggle, and broader transition/performance
   validation. See `docs/3DS_WIDESCREEN_400.md`.
@@ -104,9 +118,9 @@ exact commit).
   colours behind the clouds (`EntityClouds` sets draw-env `r0/g0/b0`). Azahar
   verified in DAI high rooms; side pillars/letterbox remain black. See
   `docs/CURRENT_STATE.md`.
-  **CIA build:** `dist/SOTN3DS.cia` (md5 `45ecb95076036b5cb1316d26125516d3`,
-  9,365,952 bytes, version 0.0.2, rebuilt with patches `0028`..`0037`,
-  renderer fixes, the FPS COUNTER setting and the BO7/BO4/BO2 boss links) uses the same New3DS
+  **CIA build:** `dist/SOTN3DS.cia` (md5 `ccbd048252315c95e93b74db0c3f94c7`,
+  9,580,480 bytes, version 0.0.2, rebuilt with patches `0028`..`0038`,
+  renderer fixes, the FPS COUNTER setting and the BO7/BO4/BO2/BO0 boss links) uses the same New3DS
   124MB/804MHz exheader, core 2/L2, DirectSdmcWrite, `ptm:sysm`, and DSP/VRAM
   mappings; included in the hardware-confirmed build. See
   `docs/CIA_PACKAGING.md`.
@@ -224,7 +238,7 @@ SD layout:
   `docs/EMULATOR_TESTING.md` and `AGENTS.md` in sync with the working rules
   (boot hooks, no synthetic keyboard input, Azahar functional-only tests).
 - Current build on `develop`: `dist/SOTN3DS.3dsx` (md5
-  `504757fa466acff0e948f3b198d81fa4`, 15,724,100 bytes); matching
+  `4b78ab7e2e9a17e9781ec60e4f0751a6`, 16,052,980 bytes); matching
   `dist/SOTN3DS.elf` and `dist/SOTN3DS.smdh`; SD copy under
   `dist/sd/3ds/SOTN3DS/`. `feature/wide-polish` has been merged into
   `develop`; the stable release line remains `main`. Canonical
@@ -240,12 +254,12 @@ SD layout:
   anchoring), 0028 (wide polish), 0029 (wide backgrounds), 0030 (map/fade
   visibility), 0031 (Winged Guard spawn), 0032 (Outer Wall CD door),
   0033 (Stone Rose spawn), 0034 (wide-room slide/dash edge checks),
-  0035 (BO7/Cerberus overlay link), 0036 (BO4/Doppelganger overlay link)
-  and 0037 (BO2/Minotaur & Werewolf overlay link), all verified to apply
-  sequentially to pristine v1.6 (`ff61d7e`) — 35 active patches. The psyz
-  series has 31 active patches (through `0034-v16-register-bo2-overlay`),
-  verified sequentially against the PsyZ pin. BO4's generated
-  `src/boss/bo4/d_pc_sprites.c` and BO2's generated
+  0035 (BO7/Cerberus overlay link), 0036 (BO4/Doppelganger overlay link),
+  0037 (BO2/Minotaur & Werewolf overlay link) and 0038 (BO0/Olrox overlay
+  link), all verified to apply sequentially to pristine v1.6 (`ff61d7e`) —
+  36 active patches. The psyz series has 32 active patches (through
+  `0035-v16-register-bo0-overlay`), verified sequentially against the PsyZ
+  pin. BO4's generated `src/boss/bo4/d_pc_sprites.c` and BO2's generated
   `src/boss/bo2/d_pc_data.c` are produced locally by
   `tools/v16_3ds_headers.sh` via `tools/pcdata/pcdata.py` and are not
   committed.
