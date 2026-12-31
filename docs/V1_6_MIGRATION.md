@@ -809,15 +809,17 @@ done
   slightly light and Hell Garden parallax quirks remain accepted/known.
 
 Latest develop build: `dist/SOTN3DS.3dsx` (md5
-`4b78ab7e2e9a17e9781ec60e4f0751a6`, 16,052,980 bytes) with matching
+`bfb33f93fce5a2d787716060fc47e6b3`, 16,071,632 bytes) with matching
 `dist/SOTN3DS.elf`; `dist/SOTN3DS.cia` md5
-`ccbd048252315c95e93b74db0c3f94c7` (9,580,480 bytes, version 0.0.2). It
+`9228719481abcd1d3dd9c0c67514e70d` (9,592,256 bytes, version 0.0.2). It
 includes the linked BO7/Cerberus (`0035`), BO4/Doppelganger (`0036`, known
 cosmetic pixel-line issue), BO2/Minotaur & Werewolf (`0037`, Alucard
 cutscene test pending) and BO0/Olrox (`0038`, small issues to be reported
 later) overlays, the wide-view work and movement-edge refinement
-(`0026`..`0034`), native RBO6 Dracula with visual stubs, and the
-renderer/gameplay/credits/save fixes listed above.
+(`0026`..`0034`), the confessional-room SEQ crash guard (`0039`) and the
+native confessional bells chime player (`0040`, hardware-confirmed), native
+RBO6 Dracula with visual stubs, and the renderer/gameplay/credits/save
+fixes listed above.
 `dist/sd/3ds/SOTN3DS/` holds the SD staging copy;
 `dist/archive/SOTN3DS-v0.0.1-beta.zip` preserves the v1.5 release.
 Suggestion: keep `main` as the stable v1.5/0.0.1 release line; merge to

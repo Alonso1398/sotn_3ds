@@ -861,3 +861,30 @@ Current artifacts: `dist/SOTN3DS.3dsx` md5
 `4b78ab7e2e9a17e9781ec60e4f0751a6`; `dist/SOTN3DS.elf` md5
 `fa27477a6a59871f0757bdc994474b3e`; `dist/SOTN3DS.cia` md5
 `ccbd048252315c95e93b74db0c3f94c7`.
+
+## Confessional-room SEQ crash fixed (2026-12-30)
+
+The Royal Chapel confessional room (and the Master Librarian room) crashed
+on entry with a data abort: `PlaySeq` dereferenced a NULL `g_SeqPointers`
+entry because the SEQ table is never populated on 3DS. Patch `0039` adds a
+NULL guard (`if (g_SeqPointers[index] == 0) return;`) so those rooms load
+silently instead of crashing. Root-caused from hardware crash dump
+`dumps/crash_dump_00000006.dmp` (Arm11 core 0, translation-section read
+fault, FAR `00000000`).
+
+## Confessional bells SEQ implemented (2026-12-31)
+
+The confessional bells (Royal Chapel, `MU_SEQ_CONFESSIONAL_BELLS`) now play
+on 3DS. The 3DS backend exposes no SEQ API (`_SsSeqPlay` is not
+implemented), so patch `0040` adds a self-contained native chime player in
+`src/dra/sound.c` (`PLATFORM_PSYZ` only): it reads the 376-byte `pQES`
+header from `ST/DAI/SEQ_DAI.SEQ` and drives the software SPU through
+`SsUtKeyOn`/`SsUtKeyOffV` on VAB 3, program 0, ticked per frame. The bells
+play and stop correctly on leaving the room (hardware-confirmed). The
+Master Librarian room music is SDL/PC-only and stays silent (pending a
+later test/fix).
+
+Current artifacts: `dist/SOTN3DS.3dsx` md5
+`bfb33f93fce5a2d787716060fc47e6b3`; `dist/SOTN3DS.elf` md5
+`ebd07ca002b9ce9570fd07e98cebe5cd`; `dist/SOTN3DS.cia` md5
+`9228719481abcd1d3dd9c0c67514e70d`.
