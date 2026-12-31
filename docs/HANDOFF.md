@@ -18,7 +18,7 @@ exact commit).
   overlay (`0038`, psyz `0035`; full fight works, small issues to be
   reported later). The stable 0.0.1 beta on `main` is unchanged.
 - **Current build (`develop`):**
-  `dist/SOTN3DS.3dsx` (md5 `eb10c5e02efd28572bd95994488c5987`, 16,053,140 bytes), matching
+  `dist/SOTN3DS.3dsx` (md5 `bfb33f93fce5a2d787716060fc47e6b3`, 16,071,632 bytes), matching
   `dist/SOTN3DS.elf` and `dist/SOTN3DS.smdh`; SD staging copy under
   `dist/sd/3ds/SOTN3DS/`. Includes BO0/Olrox (patch `0038` + psyz
   `0035`; see below), BO2/Minotaur & Werewolf (patch `0037` +
@@ -120,18 +120,28 @@ exact commit).
   confessional room (the Master Librarian room shares the path). `PlaySeq`
   now returns early when `g_SeqPointers[index] == 0`, degrading gracefully to
   silence. Hardware-confirmed by the user: the confessional room loads without
-  crashing (no music, as expected); normal music/SFX are unaffected (XA-based,
-  not this SEQ path). Bells/librarian stay silent for now — real bell music via
-  a self-contained native chime player (`SsUtKeyOn`-driven) is Phase 2,
-  pending. Patch `0039` (`src/dra/sound.c`); 37 SOTN / 32 psyz parity.
+  crashing; normal music/SFX are unaffected (XA-based, not this SEQ path).
+  Patch `0039` (`src/dra/sound.c`).
+  **Confessional bells SEQ implemented (`0040`):** libsnd/PSYZ has no SEQ
+  sequencer backend on 3DS (`_SsSeqPlay` is `NOT_IMPLEMENTED`), so
+  `MU_SEQ_CONFESSIONAL_BELLS` is played by a self-contained native chime player
+  ported from the sotn-native reference. `PlaySeq` intercepts the bells id and
+  `ChimeStart` reads `ST/DAI/SEQ_DAI.SEQ` from the disc via `FileReadToBuf`
+  (376 bytes, `pQES` header validated); a per-frame `ChimeUpdate` ticked from
+  `func_801361F8` parses the note events and drives the software SPU with
+  `SsUtKeyOn`/`SsUtKeyOffV` on VAB 3 (program 0), and `StopSeq` releases the
+  voices. Hardware-confirmed by the user: the bells play in the confessional
+  room and stop when leaving. The Master Librarian SEQ stays silent (its music
+  is SDL/PC-only, not portable) — pending a later test/fix. Patch `0040`
+  (`src/dra/sound.c`); 38 SOTN / 32 psyz parity.
   Renderer fix on `develop`: PS1 `DRAWENV` background fill (GP0 `0x02`/`0x60`)
   now records the draw-env RGB as the frame's background quad instead of
   leaving the C3D canvas black, restoring the Royal Chapel high-room sky
   colours behind the clouds (`EntityClouds` sets draw-env `r0/g0/b0`). Azahar
   verified in DAI high rooms; side pillars/letterbox remain black. See
   `docs/CURRENT_STATE.md`.
-  **CIA build:** `dist/SOTN3DS.cia` (md5 `dc2b3638ce302131019c16701bcc688a`,
-  9,580,480 bytes, version 0.0.2, rebuilt with patches `0028`..`0039`,
+  **CIA build:** `dist/SOTN3DS.cia` (md5 `9228719481abcd1d3dd9c0c67514e70d`,
+  9,592,256 bytes, version 0.0.2, rebuilt with patches `0028`..`0040`,
   renderer fixes, the FPS COUNTER setting and the BO7/BO4/BO2/BO0 boss links) uses the same New3DS
   124MB/804MHz exheader, core 2/L2, DirectSdmcWrite, `ptm:sysm`, and DSP/VRAM
   mappings; included in the hardware-confirmed build. See
@@ -267,9 +277,11 @@ SD layout:
   visibility), 0031 (Winged Guard spawn), 0032 (Outer Wall CD door),
   0033 (Stone Rose spawn), 0034 (wide-room slide/dash edge checks),
   0035 (BO7/Cerberus overlay link), 0036 (BO4/Doppelganger overlay link),
-  0037 (BO2/Minotaur & Werewolf overlay link) and 0038 (BO0/Olrox overlay
-  link), all verified to apply sequentially to pristine v1.6 (`ff61d7e`) —
-  36 active patches. The psyz series has 32 active patches (through
+  0037 (BO2/Minotaur & Werewolf overlay link), 0038 (BO0/Olrox overlay
+  link), 0039 (PlaySeq NULL SEQ guard) and 0040 (native confessional bells
+  chime player), all verified to apply sequentially to pristine v1.6
+  (`ff61d7e`) — 38 active patches. The psyz series has 32 active patches
+  (through
   `0035-v16-register-bo0-overlay`), verified sequentially against the PsyZ
   pin. BO4's generated `src/boss/bo4/d_pc_sprites.c` and BO2's generated
   `src/boss/bo2/d_pc_data.c` are produced locally by
