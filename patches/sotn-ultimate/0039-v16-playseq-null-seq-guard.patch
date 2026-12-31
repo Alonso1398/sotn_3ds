@@ -1,0 +1,20 @@
+diff --git a/src/dra/sound.c b/src/dra/sound.c
+index 9124120..65e86d4 100644
+--- a/src/dra/sound.c
++++ b/src/dra/sound.c
+@@ -817,6 +817,15 @@ void PlaySeq(s16 arg0) {
+         StopSeq();
+     }
+     index = (u8)(arg0 & 0xFF);
++    // g_SeqPointers is only populated on PSX, where func_80131EBC's write to
++    // D_80138784[id + 1] overflows the 488-entry array into it. On 3DS/PSYZ
++    // D_80138784 is a full 0x700-entry array, so the pointer is never stored
++    // here and stays NULL; SsSeqOpen would then read the SEQ header at address
++    // 0 and fault. Skip playback gracefully instead (confession bells and
++    // librarian have no libsnd SEQ backend on this platform).
++    if (g_SeqPointers[index] == 0) {
++        return;
++    }
+     g_SeqAccessNum =
+         SsSeqOpen(g_SeqPointers[index], g_SeqInfo[index].unk2 >> 4);
+     g_ReverbDepth = g_SeqInfo[index].reverb_depth;

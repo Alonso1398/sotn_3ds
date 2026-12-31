@@ -18,7 +18,7 @@ exact commit).
   overlay (`0038`, psyz `0035`; full fight works, small issues to be
   reported later). The stable 0.0.1 beta on `main` is unchanged.
 - **Current build (`develop`):**
-  `dist/SOTN3DS.3dsx` (md5 `4b78ab7e2e9a17e9781ec60e4f0751a6`, 16,052,980 bytes), matching
+  `dist/SOTN3DS.3dsx` (md5 `eb10c5e02efd28572bd95994488c5987`, 16,053,140 bytes), matching
   `dist/SOTN3DS.elf` and `dist/SOTN3DS.smdh`; SD staging copy under
   `dist/sd/3ds/SOTN3DS/`. Includes BO0/Olrox (patch `0038` + psyz
   `0035`; see below), BO2/Minotaur & Werewolf (patch `0037` +
@@ -112,14 +112,26 @@ exact commit).
   (RNO4) full background effects, room stitch/room-edge fog, minor stage
   effects/audio pan/safe wide toggle, and broader transition/performance
   validation. See `docs/3DS_WIDESCREEN_400.md`.
+  **Confessional room / librarian SEQ crash fixed (`0039`):** on 3DS/PSYZ
+  `g_SeqPointers` is never populated (the PSX `func_80131EBC` write overflow
+  into it does not occur because `D_80138784` is a full `0x700`-entry array
+  here), so `PlaySeq` handed `SsSeqOpen` a NULL score pointer and it read the
+  SEQ header at address 0 — a data abort on entering the Royal Chapel
+  confessional room (the Master Librarian room shares the path). `PlaySeq`
+  now returns early when `g_SeqPointers[index] == 0`, degrading gracefully to
+  silence. Hardware-confirmed by the user: the confessional room loads without
+  crashing (no music, as expected); normal music/SFX are unaffected (XA-based,
+  not this SEQ path). Bells/librarian stay silent for now — real bell music via
+  a self-contained native chime player (`SsUtKeyOn`-driven) is Phase 2,
+  pending. Patch `0039` (`src/dra/sound.c`); 37 SOTN / 32 psyz parity.
   Renderer fix on `develop`: PS1 `DRAWENV` background fill (GP0 `0x02`/`0x60`)
   now records the draw-env RGB as the frame's background quad instead of
   leaving the C3D canvas black, restoring the Royal Chapel high-room sky
   colours behind the clouds (`EntityClouds` sets draw-env `r0/g0/b0`). Azahar
   verified in DAI high rooms; side pillars/letterbox remain black. See
   `docs/CURRENT_STATE.md`.
-  **CIA build:** `dist/SOTN3DS.cia` (md5 `ccbd048252315c95e93b74db0c3f94c7`,
-  9,580,480 bytes, version 0.0.2, rebuilt with patches `0028`..`0038`,
+  **CIA build:** `dist/SOTN3DS.cia` (md5 `dc2b3638ce302131019c16701bcc688a`,
+  9,580,480 bytes, version 0.0.2, rebuilt with patches `0028`..`0039`,
   renderer fixes, the FPS COUNTER setting and the BO7/BO4/BO2/BO0 boss links) uses the same New3DS
   124MB/804MHz exheader, core 2/L2, DirectSdmcWrite, `ptm:sysm`, and DSP/VRAM
   mappings; included in the hardware-confirmed build. See
