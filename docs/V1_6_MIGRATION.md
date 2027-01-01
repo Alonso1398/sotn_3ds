@@ -809,15 +809,16 @@ done
   slightly light and Hell Garden parallax quirks remain accepted/known.
 
 Latest develop build: `dist/SOTN3DS.3dsx` (md5
-`bfb33f93fce5a2d787716060fc47e6b3`, 16,071,632 bytes) with matching
+`c2916e6d82102a861358c954cfebb14a`, 16,071,616 bytes) with matching
 `dist/SOTN3DS.elf`; `dist/SOTN3DS.cia` md5
-`9228719481abcd1d3dd9c0c67514e70d` (9,592,256 bytes, version 0.0.2). It
+`180b581c9c50f1aa4b49553e668f817a` (9,592,256 bytes, version 0.0.2). It
 includes the linked BO7/Cerberus (`0035`), BO4/Doppelganger (`0036`, known
 cosmetic pixel-line issue), BO2/Minotaur & Werewolf (`0037`, Alucard
 cutscene test pending) and BO0/Olrox (`0038`, small issues to be reported
 later) overlays, the wide-view work and movement-edge refinement
-(`0026`..`0034`), the confessional-room SEQ crash guard (`0039`) and the
-native confessional bells chime player (`0040`, hardware-confirmed), native
+(`0026`..`0034`), the confessional-room SEQ crash guard (`0039`), the
+native confessional bells chime player (`0040`, hardware-confirmed) and the
+XA voice-dialogue teardown fix (`0041`, hardware-confirmed), native
 RBO6 Dracula with visual stubs, and the renderer/gameplay/credits/save
 fixes listed above.
 `dist/sd/3ds/SOTN3DS/` holds the SD staging copy;

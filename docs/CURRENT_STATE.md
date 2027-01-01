@@ -888,3 +888,28 @@ Current artifacts: `dist/SOTN3DS.3dsx` md5
 `bfb33f93fce5a2d787716060fc47e6b3`; `dist/SOTN3DS.elf` md5
 `ebd07ca002b9ce9570fd07e98cebe5cd`; `dist/SOTN3DS.cia` md5
 `9228719481abcd1d3dd9c0c67514e70d`.
+
+## Story dialogue hang fixed (2026-12-31)
+
+All story/history dialogues hung after the first voiced line when playing as
+Alucard with the PS1 (retail) dub: the first text box and its voice played,
+but the next line never appeared (the prologue included). This was a systemic
+XA one-shot (mode-2) teardown deadlock, not a scene-script bug. The XA
+end-of-stream detector `func_80133FCC()` has a `MOD_ULTIMATE`-only gate
+`if (g_CdStep != CdStep_None) return;` that defers teardown while the CD state
+machine is loading a file. On 3DS the mod's PS1 CD descriptor chains (dub /
+voice banks, `ModCdBorrow`) arm `g_CdStep = CdStep_LoadInit`, but this target
+has no `UpdateCd` driver to complete them, so `g_CdStep` parks at `LoadInit`
+and the gate blocks the voice's `CdFadeOut2` teardown forever:
+`g_PlayingXaBgmId` is never cleared, and every cutscene `WAIT_FOR_SOUND` /
+`SCRIPT_UNKNOWN_11` op waits on it. A hardware `perf.txt` trace confirmed it
+(the voice reached `tdone=1` with `cdstep=1`, and no `XAFade` was ever
+queued). Patch `0041` scopes the gate to non-3DS
+(`#if defined(MOD_ULTIMATE) && !defined(SOTN3DS)`), mirroring the existing
+`CharBanks()` guard in `pause_menu/charmenu.c`. Hardware-confirmed by the
+user: three story dialogues including the prologue now play end-to-end.
+
+Current artifacts: `dist/SOTN3DS.3dsx` md5
+`c2916e6d82102a861358c954cfebb14a`; `dist/SOTN3DS.elf` md5
+`16f023827aa5ef5d1fe53c08af1f73ae`; `dist/SOTN3DS.cia` md5
+`180b581c9c50f1aa4b49553e668f817a`.

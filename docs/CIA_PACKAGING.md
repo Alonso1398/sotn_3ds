@@ -73,14 +73,14 @@ permissions/mappings the game actually uses:
   core 2 YES, I/O mapping `0x1FF00000-0x1FFFFF`, static mapping
   `0x1F000000-0x1F5FFFFF:r`, `ptm:sysm`, Direct SDMC read/write.
 - Current artifact: `dist/SOTN3DS.cia`, md5
-  `9228719481abcd1d3dd9c0c67514e70d`, 9,592,256 bytes, version `0.0.2`
-  (rebuilt with patches `0028`..`0040`, renderer fixes including the
+  `180b581c9c50f1aa4b49553e668f817a`, 9,592,256 bytes, version `0.0.2`
+  (rebuilt with patches `0028`..`0041`, renderer fixes including the
   `DRAWENV` background-fill sky fix, the bottom-screen FPS COUNTER setting,
   the wide-room slide/dash edge fix, the native BO7/Cerberus +
   BO4/Doppelganger + BO2/Minotaur & Werewolf + BO0/Olrox links, the
-  PlaySeq NULL-SEQ guard and the native confessional bells chime player;
-  version stays 0.0.2; included in the hardware-confirmed build and merged
-  into `develop`).
+  PlaySeq NULL-SEQ guard, the native confessional bells chime player and the
+  XA voice-dialogue teardown fix; version stays 0.0.2; included in the
+  hardware-confirmed build and merged into `develop`).
 - Azahar install (`azahar -i`) and launch of the installed `.app`: title
   screen and NO3 stage boot; trace shows `boot: ...`, `MODULE open=sel/no3`;
   zero `UnmappedAccess` log lines (previously ~70k from NDSP).

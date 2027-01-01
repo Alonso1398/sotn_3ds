@@ -18,7 +18,7 @@ exact commit).
   overlay (`0038`, psyz `0035`; full fight works, small issues to be
   reported later). The stable 0.0.1 beta on `main` is unchanged.
 - **Current build (`develop`):**
-  `dist/SOTN3DS.3dsx` (md5 `bfb33f93fce5a2d787716060fc47e6b3`, 16,071,632 bytes), matching
+  `dist/SOTN3DS.3dsx` (md5 `c2916e6d82102a861358c954cfebb14a`, 16,071,616 bytes), matching
   `dist/SOTN3DS.elf` and `dist/SOTN3DS.smdh`; SD staging copy under
   `dist/sd/3ds/SOTN3DS/`. Includes BO0/Olrox (patch `0038` + psyz
   `0035`; see below), BO2/Minotaur & Werewolf (patch `0037` +
@@ -134,14 +134,27 @@ exact commit).
   room and stop when leaving. The Master Librarian SEQ stays silent (its music
   is SDL/PC-only, not portable) — pending a later test/fix. Patch `0040`
   (`src/dra/sound.c`); 38 SOTN / 32 psyz parity.
+  **Story dialogue hang fixed (`0041`):** every story/history dialogue hung
+  after the first voiced line (Alucard, PS1 retail dub; prologue included).
+  The XA one-shot (mode-2) teardown detector `func_80133FCC()` has a
+  `MOD_ULTIMATE`-only gate `if (g_CdStep != CdStep_None) return;`; on 3DS the
+  mod's PS1 CD descriptor chains (dub / voice banks, `ModCdBorrow`) park
+  `g_CdStep` at `CdStep_LoadInit` with no `UpdateCd` driver to complete them,
+  so the gate blocked the voice's `CdFadeOut2` teardown forever,
+  `g_PlayingXaBgmId` was never cleared, and each cutscene `WAIT_FOR_SOUND` /
+  `SCRIPT_UNKNOWN_11` op hung. The gate is now scoped to non-3DS
+  (`#if defined(MOD_ULTIMATE) && !defined(SOTN3DS)`), mirroring the
+  `CharBanks()` guard. Hardware-confirmed by the user: three story dialogues
+  including the prologue play end-to-end. Patch `0041` (`src/dra/sound.c`);
+  39 SOTN / 32 psyz parity.
   Renderer fix on `develop`: PS1 `DRAWENV` background fill (GP0 `0x02`/`0x60`)
   now records the draw-env RGB as the frame's background quad instead of
   leaving the C3D canvas black, restoring the Royal Chapel high-room sky
   colours behind the clouds (`EntityClouds` sets draw-env `r0/g0/b0`). Azahar
   verified in DAI high rooms; side pillars/letterbox remain black. See
   `docs/CURRENT_STATE.md`.
-  **CIA build:** `dist/SOTN3DS.cia` (md5 `9228719481abcd1d3dd9c0c67514e70d`,
-  9,592,256 bytes, version 0.0.2, rebuilt with patches `0028`..`0040`,
+  **CIA build:** `dist/SOTN3DS.cia` (md5 `180b581c9c50f1aa4b49553e668f817a`,
+  9,592,256 bytes, version 0.0.2, rebuilt with patches `0028`..`0041`,
   renderer fixes, the FPS COUNTER setting and the BO7/BO4/BO2/BO0 boss links) uses the same New3DS
   124MB/804MHz exheader, core 2/L2, DirectSdmcWrite, `ptm:sysm`, and DSP/VRAM
   mappings; included in the hardware-confirmed build. See
@@ -278,9 +291,10 @@ SD layout:
   0033 (Stone Rose spawn), 0034 (wide-room slide/dash edge checks),
   0035 (BO7/Cerberus overlay link), 0036 (BO4/Doppelganger overlay link),
   0037 (BO2/Minotaur & Werewolf overlay link), 0038 (BO0/Olrox overlay
-  link), 0039 (PlaySeq NULL SEQ guard) and 0040 (native confessional bells
-  chime player), all verified to apply sequentially to pristine v1.6
-  (`ff61d7e`) — 38 active patches. The psyz series has 32 active patches
+  link), 0039 (PlaySeq NULL SEQ guard), 0040 (native confessional bells
+  chime player) and 0041 (XA voice-dialogue teardown fix), all verified to
+  apply sequentially to pristine v1.6 (`ff61d7e`) — 39 active patches. The
+  psyz series has 32 active patches
   (through
   `0035-v16-register-bo0-overlay`), verified sequentially against the PsyZ
   pin. BO4's generated `src/boss/bo4/d_pc_sprites.c` and BO2's generated

@@ -1,0 +1,26 @@
+diff --git a/src/dra/sound.c b/src/dra/sound.c
+index b0f922a..ae0bd33 100644
+--- a/src/dra/sound.c
++++ b/src/dra/sound.c
+@@ -1196,12 +1196,20 @@ void func_80133FCC(void) {
+     if (D_801390A0 != 0) {
+         return;
+     }
+-#ifdef MOD_ULTIMATE
++#if defined(MOD_ULTIMATE) && !defined(SOTN3DS)
+     // Saturn port: not while a file loads (UpdateCd): the end's CdlPause
+     // (CdFadeOut2) or loop's Setloc + ReadN (CdSoundCommand6) would take
+     // the drive from the read, which then never ends. The PSP / JP dubs'
+     // voices can outlast the scene timed for the PS1 ones; the stream was
+     // stopped by the load anyway, and ends once it is done
++    //
++    // 3DS: gate skipped. The mod's PS1 CD descriptor chains (dub / voice
++    // banks, ModCdBorrow) arm g_CdStep = CdStep_LoadInit, but this target
++    // has no UpdateCd driver to complete them, so g_CdStep parks at
++    // LoadInit and this gate blocks XA one-shot teardown forever: the
++    // voiced line never ends, g_PlayingXaBgmId is never cleared, and every
++    // cutscene WAIT_FOR_SOUND / SCRIPT_UNKNOWN_11 op hangs after the first
++    // line. Mirrors the CharBanks() guard in pause_menu/charmenu.c.
+     if (g_CdStep != CdStep_None) {
+         return;
+     }
